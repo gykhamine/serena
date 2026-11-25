@@ -1,0 +1,7 @@
+PROBLEME : /run/media/root (cadenas) : disques montes au nom de root, inaccessibles depuis Nautilus.
+ANALYSE : le relancement en sudo (0305) fait tourner l'appli en root ; block_devices lancait udisksctl tel quel.
+SOLUTION : toggle_mount et remonter_disques_memorises : commande passee par config.as_session_user (sudo -u SUDO_USER env DBUS_SESSION_BUS_ADDRESS XDG_RUNTIME_DIR DISPLAY). Sans effet hors root.
+RESULTAT : py_compile OK ; non lance.
+LIMITE : montages deja faits sous /run/media/root a demonter. Polkit doit autoriser l'utilisateur de la session active (cas normal).
+Complement : config.mount_volume_at (volumes du .env, appelee a l import en root) passe aussi par as_session_user.
+Modifie : block_devices.py, config.py, CHANGELOG.md.

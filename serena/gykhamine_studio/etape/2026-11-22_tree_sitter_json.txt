@@ -1,0 +1,5 @@
+PROBLEME : JSON absent des langages Tree-sitter (ts_core) alors que libtree-sitter-json est installe ; les fichiers .json passaient par le parseur generique et l'autocompletion ne s'y branchait pas.
+COMPREHENSION : ts_core charge n'importe quelle grammaire par ctypes (symbole tree_sitter_<langage>) ; il suffisait de l'ajouter aux consommateurs : parser.py (blocs), autocomplete.py (diagnostic).
+ANALYSE : racine objet -> un bloc par paire (nom = cle) ; racine tableau -> un bloc par element ; JSON invalide ou Tree-sitter absent -> parseur generique. Diagnostic : jeton MISSING ',' (ligne de l'element precedent) et noeud ERROR ; propose() ne suggere rien en JSON (sinon repli sur _propose_css).
+SOLUTION : ts_core (docstrings + langage json), parser._parse_json_blocks (+ routage .json/.jsonc/.json5/.geojson), autocomplete._lang('json'), _diag_json, cles i18n diag_virgule_json / diag_syntaxe_json (fr, en), README.
+RESULTAT : non teste a l'execution (libtree-sitter absent de l'environnement d'ecriture) ; syntaxe Python et JSON i18n verifies.

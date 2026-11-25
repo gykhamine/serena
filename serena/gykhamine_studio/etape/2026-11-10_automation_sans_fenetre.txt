@@ -1,0 +1,3 @@
+Probleme : les etapes de demarrage pouvaient ouvrir une fenetre d'authentification pkexec ou changer la vue.
+Solution : automation.sans_fenetre() lu par run_privileged, _sudo_run, _retour_terminal (experience/0277).
+Reste : methodes du panneau sur le thread GTK ; sudo sans mot de passe requis pour les services root.

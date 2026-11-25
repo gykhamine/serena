@@ -1,0 +1,7 @@
+PROBLEME : en live, tout ce que l'application ecrit doit aller sur le media deverrouille (/run/initramfs/live) ; le deverrouillage etait fait trop tard (apres l'import de config, qui cree deja conf/db/logs) et le chemin racine ne changeait pas.
+COMPREHENSION : demande explicite — live et persistant clairement distingues ; persistant : rien a faire ; live : lever le verrou puis ne modifier QUE le chemin du dossier racine (.../Gykhamine).
+ANALYSE : tout derive de config.GS_ROOT_DIR (work_dir, db, logs, plugins, docker, nfs...). GS_ROOT_DIR est calcule a l'import : le deverrouillage doit donc le preceder.
+SOLUTION : config.py : LIVE_UNLOCK_RESULT = unlock_live_media() avant GS_ROOT_DIR ; _compute_gs_root_dir() -> gy_machine.live_data_dir() (= /run/initramfs/live/Gykhamine si live ET media en ecriture, sinon None). Repli existant (_ensure_writable_root) conserve. app/core.py : thread retire, simple journal du resultat.
+RESULTAT : py_compile + verifier_noms_indefinis.py OK ; non lance.
+Modifie : gy_machine.py, config.py, app/core.py, CHANGELOG.md.
+Bugs trouves : le thread d'arriere-plan (experience 0293) deverrouillait trop tard pour la racine -> remplace.

@@ -1,0 +1,1 @@
+Probleme : telechargement du navigateur bloque (aucune boite, aucun fichier). Voir experience/0322_2026-11-14_telechargement_comme_firefox.txt.

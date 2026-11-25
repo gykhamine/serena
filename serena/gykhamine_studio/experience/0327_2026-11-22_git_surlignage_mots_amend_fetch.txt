@@ -1,0 +1,5 @@
+Probleme : l'interface Git devait ressembler davantage a GitHub Desktop et ne plus faire retaper les identifiants.
+Comprehension : la vue et le jeton persistant existaient deja ; manquaient mots modifies, amend, fetch automatique ; le README disait encore « 24 h en memoire ».
+Analyse : tout ce qui est logique reste dans git_support (testable sans GTK) ; le fetch de fond est silencieux pour ne jamais faire surgir une fenetre d'identifiants toutes les 5 minutes.
+Solution : voir etape/2026-11-22_git_surlignage_mots_amend_fetch.txt.
+Resultat : 9 tests OK ; non lance sous GTK.

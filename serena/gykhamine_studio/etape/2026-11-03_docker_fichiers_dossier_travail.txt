@@ -1,0 +1,2 @@
+Probleme : les fichiers lies a Docker (Dockerfile, docker-compose.yml, contexte de build) etaient crees/lus a la racine du projet ouvert ; aucune regle « dossier de travail par defaut », aucun reglage.
+Solution : docker_support.files_dir() (par defaut <dossier de travail>/docker, reglable via docker_files_dir dans Configurations, groupe Docker) utilise par le Dockerfile, la construction et les commandes compose ; le projet ouvert ne sert plus que de repli ; voir experience/0231_2026-11-03_docker_fichiers_dossier_travail.txt.

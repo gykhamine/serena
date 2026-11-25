@@ -1,0 +1,3 @@
+Probleme : Docker ne se pilotait que par des commandes isolees du Control Panel ; aucune vue des conteneurs et des images, pas de formulaire de creation, pas de renommage, pas d'acces au Dockerfile.
+Solution : widgets/docker_manager_dialog.py (dialogue GTK : listes conteneurs/images, boutons creer-lancer, creer, telecharger, demarrer, arreter, renommer, supprimer, Dockerfile, construire) ; bouton « Gestionnaire Docker » dans la carte Docker du Control Panel ; voir experience/0221_2026-11-02_gestionnaire_docker_visuel.txt.
+Complement : confirmation de suppression, redemarrer, journal, modification d'un conteneur existant (recreation avec reprise de ses reglages).

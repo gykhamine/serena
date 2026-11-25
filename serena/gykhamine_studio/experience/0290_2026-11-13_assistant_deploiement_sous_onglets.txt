@@ -1,0 +1,8 @@
+PROBLEME : (1) l'assistant occupait la moitié (ou le tiers) de la zone du navigateur, trop petit pour lire les étapes ; (2) les commandes à copier restaient vides à l'écran ; (3) les nouveaux libellés devaient passer par les catalogues.
+COMPREHENSION : l'utilisateur avait demandé deux sous-onglets (page / assistant), pas une division ; il veut tout l'espace pour chacun.
+ANALYSE : le Gtk.Paned imposait un partage de place. Pour les commandes : un Gtk.Label avec retour à la ligne, dans un Gtk.ScrolledWindow (propagate_natural_height, défilement horizontal interdit) lui-même dans la liste défilante : la hauteur naturelle revient à zéro, le texte disparaît ; seul le bouton Copier restait visible.
+SOLUTION : Gtk.Notebook (self._split) à deux pages, onglets via tab_label_box ; l'onglet Assistant est ajouté au premier appel de _guide_open, fermer l'assistant le masque et ramène la page, plein écran = page seule. Commande = Gtk.Box.deploy-cmd contenant le label, sans ScrolledWindow ; règle CSS `.deploy-cmd label`. Clés i18n tab_page, tab_guide ajoutées (fr, en) ; flip retirée.
+RESULTAT : py_compile et verifier_noms_indefinis.py OK ; interface non lancée (GTK absent).
+Modifie : widgets/deploy_guide.py, widgets/embedded_browser.py, styles.py, i18n_defaults/fr.json + en.json, patchs/v68_assistant_deploiement.py, tests/test_deploy_guide.py, README.md, CHANGELOG.md.
+Cree : etape/2026-11-13_assistant_deploiement_sous_onglets.txt, experience/0290_..., log_de_maintenace_ia_ign/assistant_sous_onglets_2026-11-13_0700.txt.
+Bugs trouves : aucun autre dans le périmètre relu (deploy_guide.py, construction du slot de page d'embedded_browser.py).

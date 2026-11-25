@@ -1,0 +1,5 @@
+PROBLEME : en live, une valeur enregistree en base (ancienne session) pouvait garder un chemin hors du dossier de travail (ex. modele sur /run/media/gy/GY).
+ANALYSE : load_config laisse la base l'emporter sur DEFAULT_CONFIG.
+SOLUTION : database.py::load_config : en live (live_data_dir()), toute cle de derive_work_dir_paths dont la valeur sort du dossier de travail est remplacee par le defaut derive. .env explicite inchange ; persistant inchange ; chemins systeme non concernes (hors derive_work_dir_paths).
+RESULTAT : py_compile + noms indefinis OK ; non lance.
+Modifie : database.py, CHANGELOG.md. Bugs trouves : aucun nouveau.

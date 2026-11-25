@@ -1,0 +1,5 @@
+PROBLEME : apres sudo mount -o remount,rw /run/initramfs/live, une premiere ecriture passe puis le disque repasse en lecture seule (copie du zip via Nautilus).
+ANALYSE : option errors=remount-ro du montage FAT : le noyau remet en ro a la premiere erreur du systeme de fichiers. Non confirme par dmesg (non fourni).
+SOLUTION : unlock_live_media : remount,rw,errors=continue pour les types de _FS_ERR, aussi quand le disque est deja rw sans cette option.
+RESULTAT : py_compile OK ; non lance.
+Modifie : gy_machine.py, CHANGELOG.md.

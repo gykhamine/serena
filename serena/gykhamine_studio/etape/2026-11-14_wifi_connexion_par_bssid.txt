@@ -1,0 +1,2 @@
+Probleme : SSID a espaces non connecte depuis gscode, OK depuis le systeme.
+Solution : voir experience/0313_2026-11-14_wifi_connexion_par_bssid.txt.

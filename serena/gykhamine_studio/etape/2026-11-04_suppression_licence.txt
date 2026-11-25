@@ -1,0 +1,1 @@
+Suppression du sous-système licence (écran, clés, verrou clavier, service systemd, gestionnaire GCI, boutons de maintenance). Conditions d'utilisation conservées (gy_terms_screen.py).

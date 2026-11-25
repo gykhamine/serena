@@ -1,0 +1,4 @@
+Problème : le popover Historique du navigateur était trop étroit (360 px) ; barre de défilement en superposition = bandeaux sur le texte, illisible.
+Cause : largeur fixe sans propagation, barres overlay.
+Solution : largeur/hauteur calculées sur la fenêtre à l'ouverture, set_overlay_scrolling(False), libellés adaptés (embedded_browser._build_history_menu).
+Pratique interdite : popover à contenu variable avec largeur fixe et barres en superposition.

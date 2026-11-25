@@ -1,0 +1,2 @@
+Probleme : en live, sssd_kcm affiche dans le terminal « Could not open file [/var/log/sssd/sssd_kcm.log] ... No such file or directory ».
+Solution : gy_machine.ensure_live_log_files() (live uniquement, best-effort, jamais d'exception) cree dossier + fichier vide, appelee au demarrage dans app/core.py ; liste extensible _LIVE_LOG_FILES. Volatile. GTK non lance.

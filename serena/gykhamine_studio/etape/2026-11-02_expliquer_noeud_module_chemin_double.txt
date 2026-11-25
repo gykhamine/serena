@@ -1,0 +1,4 @@
+Probleme : Expliquer sur un sous-module (ex. cv2.data) affichait « # Impossible de resoudre cv2.data.cv2.data : module 'cv2.data' has no attribute 'cv2' » comme code a expliquer.
+Cause : un noeud module est cree avec symbol == module == nom pointe complet ; le repli de _on_explain concatenait module + symbole -> nom double ; le message d'erreur etait ensuite pris pour du code.
+Solution : universal_builder_dialog._on_explain : pour un noeud module (extra _is_module_node) -> texte du fichier du module lui-meme (source_file ou _find_module_file) ; symbole jamais repete dans le chemin de repli ; resultat kind=error jamais utilise comme code. external_module_inspector.get_real_source inchange (une methode/fonction/classe passe toujours par module + parent + symbole). GTK non lance.
+Suite : noeud module sans .py -> repli get_explain_source(module) = signature + docstring reelle (au lieu de la seule phrase « Source non disponible »).

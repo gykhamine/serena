@@ -1,0 +1,5 @@
+PROBLEME : le telechargement ne demande plus ou enregistrer (aucune fenetre), alors que la page se charge ; onglet blanc sur l'URL du fichier.
+ANALYSE : chaine lue : create -> decision WebKit -> download-started (session) -> _relay -> decide-destination -> FileDialog. L'etape download-started n'est jamais cablee quand _get_persistent_session() renvoie None (mkdir des dossiers du navigateur dans le dossier de travail impossible : media live en lecture seule, constate le meme jour). Dans ce cas _create_webview cree une WebView SANS network_session (session par defaut) et _wire_downloads visait None puis webview.get_context() (supprime en WebKitGTK 6) : exceptions avalees, journal « cablage impossible ».
+SOLUTION : _wire_downloads : si session is None -> webview.get_network_session() (repli ancien comportement).
+RESULTAT : py_compile + verifier_noms_indefinis OK ; non lance. Mecanisme deduit du code, non confirme par le journal de la machine.
+Modifie : widgets/embedded_browser_downloads.py, CHANGELOG.md.

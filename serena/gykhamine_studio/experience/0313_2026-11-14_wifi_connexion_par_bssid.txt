@@ -1,0 +1,6 @@
+PROBLEME : un SSID sans espace (GCY) se connecte, un SSID avec espaces echoue depuis gscode ; depuis le systeme (GNOME) il se connecte.
+ANALYSE : GNOME active le point d'acces (objet AP) lui-meme ; gscode passait le NOM a nmcli, qui le cherche dans son cache. La comparaison de noms ajoutee en v104 (_ssid_exact) compliquait sans resoudre.
+SOLUTION : _ssid_exact supprime ; _bssid_de(ssid) relit nmcli (BSSID,SSID,SIGNAL), prend le BSSID du plus fort signal ; la commande devient nmcli dev wifi connect <BSSID> (repli sur le nom si introuvable).
+RESULTAT : py_compile OK ; non lance.
+VERIFIER : connecter un reseau a espaces depuis la fenetre Wi-Fi.
+Modifie : widgets/wifi_connect_dialog.py, CHANGELOG.md.

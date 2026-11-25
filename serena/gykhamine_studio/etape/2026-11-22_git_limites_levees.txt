@@ -1,0 +1,5 @@
+Limites de la sélection de lignes levées (fenêtre Git, widgets/git_changes.py, git_support.py)
+- Plus de plafond : au-delà de _MAX_COCHES lignes modifiées, cases par bloc (au lieu de « tout ou rien ») ; un diff coupé à l'affichage (_MAX_LIGNES) reste cochable, les blocs non affichés suivent l'état du fichier.
+- Nouveau fichier validé ligne par ligne : bit exécutable conservé (en-tête « new file mode 100755 » dans le patch).
+- Restent entiers par nature : fichiers renommés, supprimés, binaires.
+Tests : tests/test_git_support.py (bit exécutable), tests/test_git_changes_sans_gtk.py (grand diff).

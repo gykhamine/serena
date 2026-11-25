@@ -1,0 +1,1 @@
+Probleme : la boite « Enregistrer » n'apparait toujours pas depuis le navigateur. Voir experience/0321_2026-11-14_telechargement_boite_en_echec.txt.

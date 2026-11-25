@@ -1,0 +1,6 @@
+PROBLEME : en live l'application ecrit encore dans ~ (arborescence recreee dans le dossier personnel).
+ANALYSE : app/core.py : last_wd = .env work_dir ou get_last_work_dir() -> last_work_dir() relit last_startup_paths.json (cle puis ~/.config) ; un ancien choix ~ gagne, puis apply_work_dir(last_wd). Le correctif live n'etait que dans config._start_wd. load_config comparait aussi a DEFAULT_CONFIG["work_dir"] deja deplace.
+SOLUTION : config.last_work_dir() : live => live_data_dir() ; database.load_config : live => cfg["work_dir"] = cle, chemins derives compares a la cle.
+RESULTAT : py_compile + noms indefinis OK ; non lance.
+LIMITE : un work_dir ecrit dans le .env reste prioritaire (choix explicite).
+Modifie : config.py, database.py, CHANGELOG.md.

@@ -1,0 +1,725 @@
+"""git_support — commandes Git du Control Panel (module pur : ni GTK, ni import du projet).
+
+Partagé par widgets/control_panel/git_commands.py. Table des commandes (SPEC), construction des arguments (build), environnement qui
+évite tout blocage ou échec évitable (env) et petit cache JSON des dernières saisies par projet.
+Principe : rien ne bloque et rien n'échoue pour une raison propre à l'environnement — pas d'invite sans terminal (identifiants et phrase
+secrète SSH demandés par une fenêtre : scripts/git_askpass.py), pas d'éditeur ni de pager, pas de « dubious ownership » sur un disque monté,
+pas d'« upstream » manquant, pas de « divergent branches », pas d'identité absente. Ce que git refuse pour une raison de dépôt (conflit,
+rien à valider) est affiché tel quel, avec les boutons pour en sortir (abort / continue)."""
+from .erreurs import signaler_erreur
+import getpass
+import json
+import os
+import shlex
+import shutil
+import socket
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+_ASKPASS = Path(__file__).resolve().parent / "scripts" / "git_askpass.py"
+
+
+def _askpass_launcher():
+    """Chemin à donner à GIT_ASKPASS / SSH_ASKPASS. git et ssh lancent le programme tel quel (pas de shell) : le script seul s'exécute avec
+    `/usr/bin/env python3`, qui peut être un autre Python que celui de l'appli (venv sans GTK). Un lanceur de 2 lignes force le Python de
+    l'appli (sys.executable). Rangé dans le dossier de travail (work_subdir("temp"), comme les autres écritures) ; si ce volume refuse
+    l'exécution (média monté noexec, FAT32 sans droits Unix), repli sur ~/.cache/gscode, puis sur le script directement."""
+    txt = f"#!/bin/sh\nexec {shlex.quote(sys.executable)} {shlex.quote(str(_ASKPASS))} \"$@\"\n"
+    dossiers = []
+    try:
+        from .config import work_subdir
+        dossiers.append(work_subdir("temp"))
+    except Exception:
+        signaler_erreur()
+    dossiers.append(Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache") / "gscode")
+    for d in dossiers:
+        try:
+            d.mkdir(parents=True, exist_ok=True)
+            f = d / "git_askpass.sh"
+            if not f.is_file() or f.read_text(encoding="utf-8") != txt:
+                f.write_text(txt, encoding="utf-8")
+            f.chmod(0o755)
+            if os.access(f, os.X_OK):
+                return f
+        except OSError:
+            signaler_erreur()
+    return _ASKPASS
+
+# clé : (arguments de `git`, saisie, mini, maxi) — saisie : "" aucune ; "text" texte libre ajouté tel quel ; "words" des mots ajoutés à la fin
+# (maxi 0 = sans limite ; les comptes ne sont contrôlés que sans option, une saisie avec option part telle quelle à git).
+_PULL = ["pull", "--no-rebase", "--no-edit", "--autostash"]
+SPEC = {
+    "status": (["status", "-sb"], "", 0, 0), "log": (["log", "--oneline", "--graph", "--decorate", "-n", "30"], "", 0, 0),
+    "diff": (["diff"], "", 0, 0), "diff_staged": (["diff", "--staged"], "", 0, 0), "show": (["show", "--stat"], "", 0, 0),
+    "branches": (["branch", "-a", "-vv"], "", 0, 0), "remotes": (["remote", "-v"], "", 0, 0), "stashes": (["stash", "list"], "", 0, 0),
+    "tags": (["tag", "-n"], "", 0, 0), "config_list": (["config", "--list", "--show-origin"], "", 0, 0),
+    "reflog": (["reflog", "-n", "30"], "", 0, 0), "blame": (["blame"], "words", 1, 1), "grep": (["grep", "-n", "-I", "-e"], "text", 1, 1),
+    "show_commit": (["show"], "words", 1, 1),
+    "add_all": (["add", "-A"], "", 0, 0), "commit": (["commit", "-m"], "text", 1, 1), "commit_all": (["commit", "-m"], "text", 1, 1),
+    "commit_amend": (["commit", "--amend", "--no-edit"], "", 0, 0), "unstage": (["restore", "--staged"], "words", 1, 0),
+    "restore": (["restore"], "words", 1, 0), "reset": (["reset"], "words", 1, 1), "reset_hard": (["reset", "--hard"], "", 0, 0),
+    "clean": (["clean", "-fd"], "", 0, 0), "stash": (["stash", "push", "-u"], "", 0, 0), "stash_pop": (["stash", "pop"], "", 0, 0),
+    "stash_drop": (["stash", "drop"], "", 0, 0),
+    "switch": (["switch"], "words", 1, 1), "branch_new": (["switch", "-c"], "words", 1, 1), "branch_rename": (["branch", "-m"], "words", 2, 2),
+    "branch_delete": (["branch", "-d"], "words", 1, 1), "branch_force_delete": (["branch", "-D"], "words", 1, 1),
+    "merge": (["merge", "--no-edit"], "words", 1, 1), "merge_abort": (["merge", "--abort"], "", 0, 0),
+    "rebase": (["rebase"], "words", 1, 1), "rebase_abort": (["rebase", "--abort"], "", 0, 0), "rebase_continue": (["rebase", "--continue"], "", 0, 0),
+    "tag_new": (["tag"], "words", 1, 1), "tag_delete": (["tag", "-d"], "words", 1, 1), "cherry_pick": (["cherry-pick"], "words", 1, 0),
+    "revert": (["revert", "--no-edit"], "words", 1, 1),
+    "clone": (["clone"], "words", 1, 2), "init": (["init"], "", 0, 0), "remote_add": (["remote", "add"], "words", 2, 2),
+    "remote_url": (["remote", "set-url"], "words", 2, 2), "remote_remove": (["remote", "remove"], "words", 1, 1),
+    "fetch": (["fetch", "--all", "--prune"], "", 0, 0), "pull": (_PULL, "", 0, 0), "pull_rebase": (["pull", "--rebase", "--autostash"], "", 0, 0),
+    "pull_from": (_PULL, "words", 1, 2), "push": (["push"], "", 0, 0), "push_upstream": (["push", "-u", "origin", "HEAD"], "", 0, 0),
+    "push_force": (["push", "--force-with-lease"], "", 0, 0), "push_tags": (["push", "--tags"], "", 0, 0), "push_to": (["push"], "words", 1, 2),
+    "config_set": (["config", "--global"], "words", 2, 0), "submodule_update": (["submodule", "update", "--init", "--recursive"], "", 0, 0),
+    "gc": (["gc"], "", 0, 0),
+}
+PRE = {"commit_all": [["add", "-A"]]}  # commandes lancées avant (même enchaînement, arrêt à la première qui échoue)
+DESTRUCTIVE = {"reset_hard", "clean", "push_force", "stash_drop"}  # sans saisie : une confirmation avant ; avec saisie, le texte du dialogue prévient
+INIT_FIRST = {"add_all", "commit", "commit_all", "remote_add", "push_to"}  # dossier sans dépôt : `git init` d'abord, au lieu d'un refus
+
+
+def build(key, text="", projects=None):
+    """([commande, ...] chacune = arguments de git, dossier imposé ou None). ValueError si la saisie est vide ou n'a pas le bon nombre de mots
+    (sans option). clone : « url [nom] » -> `git clone url nom` dans `projects` ; push_to : « url [branche] » (HEAD par défaut) ;
+    config_set : « clé valeur… » (valeur = tout le reste). Une saisie avec option (tiret) part telle quelle : à l'utilisateur de la maîtriser."""
+    args, need, mini, maxi = SPEC[key]
+    steps = [list(a) for a in PRE.get(key, [])]
+    text = (text or "").strip()
+    if not need:
+        return steps + [list(args)], None
+    if not text:
+        raise ValueError("vide")
+    if need == "text":
+        return steps + [list(args) + [text]], None
+    try:
+        words = shlex.split(text)
+    except ValueError:  # guillemet non fermé : les mots tels quels
+        words = text.split()
+    opts = any(w.startswith("-") for w in words)
+    if not words or (not opts and (len(words) < mini or (maxi and len(words) > maxi and key != "config_set"))):
+        raise ValueError("mots")
+    if key == "config_set":
+        return steps + [list(args) + [words[0], " ".join(words[1:])]], None
+    if key == "clone":
+        if opts:
+            return steps + [["clone"] + words], projects
+        name = words[1] if len(words) > 1 else re.sub(r"\.git$", "", words[0].rstrip("/").replace(":", "/").split("/")[-1])
+        if not re.fullmatch(r"[\w.@+-]+", name) or name in (".", ".."):
+            raise ValueError("mots")
+        return steps + [["clone", words[0], name]], projects
+    if key == "push_to" and not opts and len(words) == 1:
+        words.append("HEAD")
+    return steps + [list(args) + words], None
+
+
+def _cfg(git, cwd, key):
+    try:
+        r = subprocess.run([git, "config", "--get", key], cwd=cwd, capture_output=True, text=True, timeout=5)
+        return r.stdout.strip()
+    except (OSError, subprocess.SubprocessError):
+        return ""
+
+
+CRED_MODES = ("auto", "libsecret", "cache", "store")   # réglage git_credential_storage (page de configuration / .env GSC_GIT_CREDENTIAL_STORAGE)
+_LIBSECRET: dict = {}
+
+
+def _libsecret_helper(git="git"):
+    """Chemin du programme git-credential-libsecret (trousseau du bureau : GNOME Keyring, KWallet…), \"\" s'il n'est pas installé."""
+    if "p" in _LIBSECRET:
+        return _LIBSECRET["p"]
+    dirs = []
+    try:
+        dirs.append(subprocess.run([git, "--exec-path"], capture_output=True, text=True, timeout=5).stdout.strip())
+    except (OSError, subprocess.SubprocessError):
+        signaler_erreur()
+    dirs += ["/usr/lib/git-core", "/usr/libexec/git-core", "/usr/lib/git", "/usr/share/doc/git/contrib/credential/libsecret"]
+    cands = [shutil.which("git-credential-libsecret")] + [os.path.join(d, "git-credential-libsecret") for d in dirs if d]
+    _LIBSECRET["p"] = next((c for c in cands if c and os.path.isfile(c) and os.access(c, os.X_OK)), "")
+    return _LIBSECRET["p"]
+
+
+def _home() -> Path:
+    """Dossier personnel de l'utilisateur de la session graphique (jamais /root sous sudo/pkexec)."""
+    try:
+        import pwd
+        u = os.environ.get("SUDO_USER") or os.environ.get("PKEXEC_UID")
+        if u and os.geteuid() == 0:
+            return Path((pwd.getpwuid(int(u)) if u.isdigit() else pwd.getpwnam(u)).pw_dir)
+    except (ImportError, KeyError, ValueError, OSError):
+        signaler_erreur()
+    return Path.home()
+
+
+def _conf_dir() -> Path:
+    """Dossier conf/ du DOSSIER DE TRAVAIL (config.work_subdir, point de passage unique des écritures du logiciel). Repli sur
+    ~/.config/gscode seulement si le module de configuration est inutilisable (tests sans GTK)."""
+    try:
+        from .config import work_subdir
+        d = work_subdir("conf")
+    except Exception:
+        signaler_erreur()
+        d = Path(os.environ.get("XDG_CONFIG_HOME") or _home() / ".config") / "gscode"
+    try:   # `git credential-store` NE CRÉE PAS le dossier : sans lui, « unable to get credential storage lock : No such file or directory »
+        d.mkdir(parents=True, exist_ok=True)   # et le jeton n'est jamais enregistré (identifiants redemandés à chaque push)
+    except OSError:
+        signaler_erreur()
+    return d
+
+
+def credentials_file() -> Path:
+    """Fichier des identifiants Git (jetons) : <dossier de travail>/conf/git-credentials, comme toutes les écritures du logiciel (droits 600
+    là où le système de fichiers les gère). Le jeton saisi une fois est retrouvé à chaque démarrage tant que le dossier de travail est le même.
+    Anciens emplacements (~/.config/gscode/git-credentials, <racine>/conf/git-credentials) : repris tels quels, une fois."""
+    f = _conf_dir() / "git-credentials"
+    if not f.exists():
+        try:
+            from .config import GS_ROOT_DIR
+            anciens = [Path(os.environ.get("XDG_CONFIG_HOME") or _home() / ".config") / "gscode" / "git-credentials",
+                       Path(GS_ROOT_DIR) / "conf" / "git-credentials"]
+            old = next((o for o in anciens if o != f and o.is_file()), None)
+            if old:
+                f.write_text(old.read_text(encoding="utf-8"), encoding="utf-8")
+                f.chmod(0o600)
+        except Exception:
+            signaler_erreur()
+    return f
+
+
+def _persist_helper():
+    """Assistant PERSISTANT : `store --file=<credentials_file()>`. git efface lui-même l'entrée dès que le serveur refuse le jeton
+    (révoqué, expiré) : conservé donc tant qu'il est valide, redemandé sinon."""
+    return "store --file=" + shlex.quote(str(credentials_file()))
+
+
+def credential_helpers(mode="auto", git="git"):
+    """Assistants d'identifiants (`credential.helper`), dans l'ordre. auto : fichier persistant d'abord, puis le trousseau du bureau s'il
+    existe (hors live) ; libsecret : trousseau puis fichier ; cache : mémoire 24 h (choix explicite) ; store : ~/.git-credentials EN CLAIR
+    (choix explicite). Jamais la seule mémoire par défaut : un trousseau verrouillé faisait retaper l'identifiant à chaque redémarrage."""
+    mode = mode if mode in CRED_MODES else "auto"
+    if mode == "store":
+        return ["store"]
+    if mode == "cache":
+        return ["cache --timeout=86400"]
+    from .gy_machine import is_live_system
+    ls = "" if mode == "auto" and is_live_system() else _libsecret_helper(git)
+    return ([_persist_helper(), ls] if mode == "auto" else [ls, _persist_helper()]) if ls else [_persist_helper()]
+
+
+# ── Connexion par jeton, une fois pour toutes (comme GitHub Desktop) ─────────────────────────────────
+def _entries():
+    f = credentials_file()
+    try:
+        return [l.strip() for l in f.read_text(encoding="utf-8").splitlines() if l.strip()]
+    except OSError:
+        return []
+
+
+def _write_entries(lines):
+    f = credentials_file()
+    f.parent.mkdir(parents=True, exist_ok=True)
+    tmp = f.with_name(f.name + ".tmp")
+    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)   # 600 dès la création : le jeton n'est jamais lisible par un autre
+    with os.fdopen(fd, "w", encoding="utf-8") as h:
+        h.write("".join(l + "\n" for l in lines))
+    os.replace(tmp, f)
+
+
+def list_logins():
+    """[(hôte, utilisateur)] des connexions enregistrées (jamais le jeton)."""
+    from urllib.parse import urlsplit, unquote
+    out = []
+    for l in _entries():
+        try:
+            u = urlsplit(l)
+            out.append((u.hostname or "", unquote(u.username or "")))
+        except ValueError:
+            continue
+    return out
+
+
+def save_token(host, user, token):
+    """Enregistre (ou remplace) le jeton de `host` pour `user` : toutes les commandes git (Control Panel, terminal, clonage, Deeper) le
+    reprennent sans rien redemander. ValueError si un champ est vide ou contient un caractère interdit."""
+    from urllib.parse import quote
+    host, user, token = (host or "").strip().lower(), (user or "").strip(), (token or "").strip()
+    if not (re.fullmatch(r"[a-z0-9.-]+(:\d+)?", host) and user and token and not re.search(r"\s", token)):
+        raise ValueError("connexion")
+    keep = [l for l in _entries() if (h := next(iter(re.findall(r"@([^/]+)$", l)), "")) != host]
+    _write_entries(keep + [f"https://{quote(user, safe='')}:{quote(token, safe='')}@{host}"])
+    return credentials_file()
+
+
+def token_for(host):
+    """(utilisateur, jeton) enregistrés pour `host` (même fichier que les commandes git), ou None."""
+    from urllib.parse import urlsplit, unquote
+    host = (host or "").strip().lower()
+    for l in _entries():
+        try:
+            u = urlsplit(l)
+        except ValueError:
+            continue
+        if u.netloc.rpartition("@")[2].lower() == host and u.password:
+            return unquote(u.username or ""), unquote(u.password)
+    return None
+
+
+def account_repos(host="github.com", api=None, timeout=20, max_pages=50):
+    """([{name, full, url, private}], erreur) : les dépôts du compte connecté sur `host`, lus avec le jeton enregistré UNE fois
+    (aucune autre saisie). GitHub (api.github.com ou <hôte>/api/v3 pour Enterprise) et GitLab (<hôte>/api/v4). Pages de 100, sans plafond
+    utile (max_pages = garde-fou). erreur : \"\" si tout va bien, sinon \"nologin\" (aucun jeton), \"auth\" (jeton refusé/expiré),
+    \"network\", \"unsupported\" (serveur sans cette liste), \"other\" ; les dépôts déjà lus sont rendus malgré l'erreur. `api` : base d'URL
+    de remplacement (tests)."""
+    import urllib.request, urllib.error
+    host = (host or "").strip().lower()
+    cred = token_for(host)
+    if not cred:
+        return [], "nologin"
+    token = cred[1]
+    gitlab = "gitlab" in host
+    if gitlab:
+        base = api or f"https://{host}/api/v4"
+        head = {"PRIVATE-TOKEN": token}
+        page_url = lambda n: f"{base}/projects?membership=true&per_page=100&order_by=last_activity_at&page={n}"
+    else:
+        base = api or ("https://api.github.com" if host == "github.com" else f"https://{host}/api/v3")
+        head = {"Authorization": f"Bearer {token}", "Accept": "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28"}
+        page_url = lambda n: f"{base}/user/repos?per_page=100&sort=updated&affiliation=owner,collaborator,organization_member&page={n}"
+    head["User-Agent"] = "gscode"
+    out = []
+    for n in range(1, max_pages + 1):
+        try:
+            with urllib.request.urlopen(urllib.request.Request(page_url(n), headers=head), timeout=timeout) as r:
+                page = json.loads(r.read().decode("utf-8", "replace"))
+        except urllib.error.HTTPError as e:
+            return out, "auth" if e.code in (401, 403) else "unsupported" if e.code == 404 else "other"
+        except (urllib.error.URLError, OSError, TimeoutError):
+            return out, "network"
+        except ValueError:
+            return out, "other"
+        if not isinstance(page, list):
+            return out, "other"
+        for d in page:
+            try:
+                if gitlab:
+                    out.append({"name": d["path"], "full": d["path_with_namespace"], "url": d["http_url_to_repo"], "private": d.get("visibility") != "public"})
+                else:
+                    out.append({"name": d["name"], "full": d["full_name"], "url": d["clone_url"], "private": bool(d.get("private"))})
+            except (KeyError, TypeError):
+                continue
+        if len(page) < 100:
+            break
+    return out, ""
+
+
+def remove_login(host):
+    host = (host or "").strip().lower()
+    _write_entries([l for l in _entries() if next(iter(re.findall(r"@([^/]+)$", l)), "") != host])
+
+
+def ensure_global_helper(git="git"):
+    """Déclare le fichier de jetons dans ~/.gitconfig (une seule fois) : le `git push` tapé dans le terminal intégré, le clonage et les
+    scripts le reprennent aussi, sans passer par le Control Panel. True si déjà présent ou ajouté."""
+    h = _persist_helper()
+    try:
+        r = subprocess.run([git, "config", "--global", "--get-all", "credential.helper"], capture_output=True, text=True, timeout=5,
+                           env={**os.environ, "HOME": str(_home())})
+        for vieux in r.stdout.splitlines():   # fichier de jetons d'un ancien emplacement (~/.config/gscode, autre dossier de travail) : retiré,
+            if vieux != h and vieux.startswith("store --file=") and vieux.rstrip("'").endswith("git-credentials"):   # sinon git signale un verrou introuvable
+                subprocess.run([git, "config", "--global", "--fixed-value", "--unset-all", "credential.helper", vieux], capture_output=True,
+                               timeout=5, env={**os.environ, "HOME": str(_home())})
+        if h in r.stdout.splitlines():
+            return True
+        return subprocess.run([git, "config", "--global", "--add", "credential.helper", h], capture_output=True, timeout=5,
+                              env={**os.environ, "HOME": str(_home())}).returncode == 0
+    except (OSError, subprocess.SubprocessError):
+        signaler_erreur()
+        return False
+
+
+# Reconnaissance des échecs réseau/authentification de git → clé i18n d'une ligne d'aide (widgets/control_panel/git_commands.py:hint:<clé>).
+_DIAG = (
+    ("no_gui", r"could not read (username|password)|terminal prompts disabled"),
+    ("auth", r"authentication failed|invalid username or password|returned error: (401|403)|http (401|403)|permission to .+ denied to|support for password authentication was removed"),
+    ("noremote", r"does not appear to be a git repository|no such remote|no configured push destination"),
+    ("ssh", r"permission denied \(publickey|host key verification failed|no matching host key|could not read from remote repository"),
+    ("notfound", r"repository not found|repository .* not found|project you were looking for could not be found|returned error: 404"),
+    ("protected", r"protected branch|gh006|pre-receive hook declined|you are not allowed to push"),
+    ("rejected", r"non-fast-forward|fetch first|updates were rejected|failed to push some refs"),
+    ("network", r"could not resolve host|timed out|operation too slow|failed to connect|unable to access|connection (refused|reset)|network is unreachable|early eof|rpc failed"),
+    ("nocommit", r"src refspec .* does not match any|no commits yet"),
+)
+
+
+def diagnostic(texte):
+    """Clé de l'aide à afficher pour la sortie d'erreur d'une commande git, ou None si rien de reconnu."""
+    low = (texte or "").lower()
+    for cle, rx in _DIAG:
+        if re.search(rx, low):
+            return cle
+    return None
+
+
+def env(git="git", cwd=None, cred_mode=None):
+    """Variables d'environnement des commandes (ajoutées à celles du processus). Les réglages passent par GIT_CONFIG_* : niveau « ligne de
+    commande » de git (seul niveau lu pour safe.directory, et sans toucher aux fichiers de configuration de l'utilisateur)."""
+    e = {"GIT_PAGER": "cat", "GIT_EDITOR": "true", "GIT_SEQUENCE_EDITOR": "true", "GIT_MERGE_AUTOEDIT": "no"}
+    if cred_mode is None:
+        try:
+            from .config import DEFAULT_CONFIG
+            cred_mode = DEFAULT_CONFIG.get("git_credential_storage", "auto")
+        except Exception:
+            cred_mode = "auto"
+    cfg = [("credential.helper", h) for h in credential_helpers(cred_mode, git)]  # un seul envoi de jeton : trousseau du bureau ou fichier persistant
+    cfg += [           ("http.lowSpeedLimit", "1000"), ("http.lowSpeedTime", "60"),  # liaison GitHub/GitLab figée : échec au bout de 60 s, au lieu d'attendre sans fin
+           ("push.autoSetupRemote", "true"),  # `push` sur une branche neuve : suit origin au lieu d'échouer
+           ("pull.rebase", "false"),  # pas d'erreur « divergent branches »
+           ("safe.directory", "*"),  # disque monté / dossier d'un autre propriétaire : pas de « dubious ownership »
+           ("init.defaultBranch", "main"), ("advice.detachedHead", "false")]
+    for i, (k, v) in enumerate(cfg):
+        e[f"GIT_CONFIG_KEY_{i}"], e[f"GIT_CONFIG_VALUE_{i}"] = k, v
+    e["GIT_CONFIG_COUNT"] = str(len(cfg))
+    have_gui = bool(os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY"))
+    if have_gui and _ASKPASS.is_file():  # identifiants / phrase secrète : une fenêtre, jamais d'invite sur un terminal absent
+        lanceur = str(_askpass_launcher())
+        if not os.environ.get("GIT_ASKPASS"):
+            e["GIT_ASKPASS"] = lanceur
+        if not os.environ.get("SSH_ASKPASS"):
+            e["SSH_ASKPASS"], e["SSH_ASKPASS_REQUIRE"] = lanceur, "force"
+    else:
+        e["GIT_TERMINAL_PROMPT"] = "0"
+    if not os.environ.get("GIT_SSH_COMMAND") and not _cfg(git, cwd, "core.sshCommand"):  # nouvelle machine acceptée, clé changée refusée
+        e["GIT_SSH_COMMAND"] = "ssh -o StrictHostKeyChecking=accept-new -o AddKeysToAgent=yes"  # phrase secrète SSH saisie une seule fois (agent)
+    user = getpass.getuser()
+    if not _cfg(git, cwd, "user.name") and not os.environ.get("GIT_AUTHOR_NAME"):  # identité absente : commit/stash/merge échoueraient
+        e["GIT_AUTHOR_NAME"] = e["GIT_COMMITTER_NAME"] = user
+    if not _cfg(git, cwd, "user.email") and not os.environ.get("GIT_AUTHOR_EMAIL"):
+        e["GIT_AUTHOR_EMAIL"] = e["GIT_COMMITTER_EMAIL"] = f"{user}@{socket.gethostname() or 'localhost'}"
+    return e
+
+
+def clone_env(git="git", ask=True):
+    """Environnement complet (os.environ + env()) pour un clonage lancé hors Control Panel (dialogue « Cloner », page GitHub).
+    ask=True (réglage git_clone_ask_credentials) : identifiants demandés par une fenêtre (dépôt privé / saisie erronée) ;
+    ask=False : aucune invite, git échoue tout de suite avec son message."""
+    e = {**os.environ, **env(git)}
+    if not ask:
+        for k in ("GIT_ASKPASS", "SSH_ASKPASS", "SSH_ASKPASS_REQUIRE"):
+            e.pop(k, None)
+        e["GIT_TERMINAL_PROMPT"] = "0"
+    return e
+
+
+def in_repo(path):
+    """Vrai si `path` ou l'un de ses parents contient .git (dossier, ou fichier d'un worktree/sous-module) : un projet peut être un sous-dossier d'un dépôt."""
+    p = os.path.abspath(path)
+    while True:
+        if os.path.exists(os.path.join(p, ".git")):
+            return True
+        parent = os.path.dirname(p)
+        if parent == p:
+            return False
+        p = parent
+
+
+# ── Vue « Modifications » façon GitHub Desktop : état, diff, historique, commit (logique pure, sans GTK) ─────────────────────────
+def run(git, cwd, args, timeout=120, ok=(0,), quiet=False):
+    """(code, sortie texte) d'une commande git dans `cwd`, avec l'environnement de env() (identifiants, pas d'éditeur ni de pager).
+    Jamais d'exception : (-1, message) si git est absent, introuvable ou trop lent. quiet : aucune fenêtre d'identifiants (tâche de fond)."""
+    try:
+        e = {**os.environ, **env(git, cwd)}
+        if quiet:
+            for k in ("GIT_ASKPASS", "SSH_ASKPASS", "SSH_ASKPASS_REQUIRE"):
+                e.pop(k, None)
+            e["GIT_TERMINAL_PROMPT"] = "0"
+        r = subprocess.run([git, *args], cwd=cwd, capture_output=True, timeout=timeout, env=e)
+        return r.returncode, (r.stdout + (b"" if r.returncode in ok else r.stderr)).decode("utf-8", "replace")
+    except (OSError, subprocess.SubprocessError) as e:
+        return -1, str(e)
+
+
+_KIND = {"?": "added", "A": "added", "D": "deleted", "R": "renamed", "C": "added", "M": "modified", "T": "modified", "U": "conflict"}
+
+
+def parse_status(out):
+    """Résultat de `git status --porcelain=v1 -z -b --untracked-files=all` -> {branch, upstream, ahead, behind, unborn, files}.
+    files : [{path, orig, x, y, kind}] ; kind : modified | added | deleted | renamed | conflict ; 'untracked' si x == y == '?'."""
+    recs, res = [r for r in out.split("\0")], {"branch": "", "upstream": "", "ahead": 0, "behind": 0, "unborn": False, "files": []}
+    i = 0
+    if recs and recs[0].startswith("## "):
+        b = recs[0][3:]
+        m = re.match(r"(?:No commits yet on |Initial commit on )(.+)$", b)
+        if m:
+            res["branch"], res["unborn"] = m.group(1), True
+        elif b.startswith("HEAD (no branch)"):
+            res["branch"] = "HEAD"
+        else:
+            m = re.match(r"(.+?)(?:\.\.\.(\S+))?(?: \[(.*)\])?$", b)
+            res["branch"], res["upstream"] = m.group(1), m.group(2) or ""
+            for n, w in re.findall(r"(ahead|behind) (\d+)", m.group(3) or ""):
+                res[n] = int(w)
+        i = 1
+    while i < len(recs):
+        r = recs[i]
+        i += 1
+        if len(r) < 4:
+            continue
+        x, y, path, orig = r[0], r[1], r[3:], ""
+        if x in "RC" or y in "RC":   # renommage : le nom d'origine est l'enregistrement suivant
+            orig = recs[i] if i < len(recs) else ""
+            i += 1
+        conflict = x == "U" or y == "U" or (x, y) in (("A", "A"), ("D", "D"))
+        k = "conflict" if conflict else _KIND.get(x if x not in " ?" else y, "modified")
+        res["files"].append({"path": path, "orig": orig, "x": x, "y": y, "kind": k, "untracked": x == "?" and y == "?"})
+    return res
+
+
+def status(git, cwd):
+    code, out = run(git, cwd, ["status", "--porcelain=v1", "-z", "-b", "--untracked-files=all"])
+    return parse_status(out) if code == 0 else None
+
+
+def parse_diff(text):
+    """Diff unifié -> {binary, hunks:[{header, lines:[(sign, ancien_n, nouveau_n, texte)]}]} ; sign : ' ', '+', '-' ou '\\' (pas de fin de ligne)."""
+    res, h, a, b = {"binary": False, "hunks": []}, None, 0, 0
+    for l in text.split("\n"):
+        m = re.match(r"@@ -(\d+)(?:,\d+)? \+(\d+)(?:,\d+)? @@", l)
+        if m:
+            h, a, b = {"header": l, "lines": []}, int(m.group(1)), int(m.group(2))
+            res["hunks"].append(h)
+        elif h is None:
+            if l.startswith("Binary files ") or l.startswith("GIT binary patch"):
+                res["binary"] = True
+        elif l.startswith("+"):
+            h["lines"].append(("+", None, b, l[1:]))
+            b += 1
+        elif l.startswith("-"):
+            h["lines"].append(("-", a, None, l[1:]))
+            a += 1
+        elif l.startswith("\\"):
+            h["lines"].append(("\\", None, None, l[1:].strip()))
+        elif l.startswith(" "):
+            h["lines"].append((" ", a, b, l[1:]))
+            a += 1
+            b += 1
+    return res
+
+
+def word_spans(old, new):
+    """([(début, fin)] dans old, [(début, fin)] dans new) : les mots qui diffèrent entre deux lignes (surlignage au mot près de GitHub Desktop).
+    Rien si les lignes n'ont presque rien en commun (ligne réécrite : tout surligner n'apprend rien)."""
+    import difflib
+    ta, tb = re.findall(r"\w+|\s+|[^\w\s]", old), re.findall(r"\w+|\s+|[^\w\s]", new)
+    sm = difflib.SequenceMatcher(None, ta, tb, autojunk=False)
+    if sm.ratio() < 0.4:
+        return [], []
+    pa, pb, a, b = [0], [0], [], []
+    for t in ta: pa.append(pa[-1] + len(t))
+    for t in tb: pb.append(pb[-1] + len(t))
+    for op, i1, i2, j1, j2 in sm.get_opcodes():
+        if op != "equal":
+            if i2 > i1: a.append((pa[i1], pa[i2]))
+            if j2 > j1: b.append((pb[j1], pb[j2]))
+    return a, b
+
+
+def diff_file(git, cwd, entry, unborn=False):
+    """Diff d'un fichier de status() : ce qui changerait dans le prochain commit s'il était coché (travail ET index par rapport à HEAD),
+    comme GitHub Desktop. Fichier non suivi : comparé à /dev/null (code 1 = différences, normal)."""
+    p = entry["path"]
+    if entry.get("untracked"):
+        return parse_diff(run(git, cwd, ["diff", "--no-color", "--no-index", "--", os.devnull, p], ok=(0, 1))[1])
+    args = ["diff", "--no-color", "-M", "--cached" if unborn else "HEAD", "--", p] + ([entry["orig"]] if entry.get("orig") else [])
+    return parse_diff(run(git, cwd, args)[1])
+
+
+def commit_steps(paths, summary, description="", amend=False, extra=()):
+    """Commandes d'un commit des seuls fichiers cochés (GitHub Desktop) : désindexer tout, indexer ces chemins, valider.
+    ValueError si résumé vide ou aucun fichier. amend : remplace le dernier commit (message seul accepté sans fichier, comme GitHub Desktop)."""
+    summary, paths = (summary or "").strip(), [p for p in dict.fromkeys(paths) if p]
+    if not summary or not (paths or amend or extra):
+        raise ValueError("commit")
+    msg = ["-m", summary] + (["-m", description.strip()] if (description or "").strip() else [])
+    return [["reset", "-q"]] + ([["add", "-A", "--", *paths]] if paths else []) + [list(x) for x in extra] + [["commit", *(["--amend"] if amend else []), *msg]]
+
+
+def changeable(d):
+    """{(bloc, ligne)} des lignes « + » et « - » d'un diff de parse_diff : ce qu'on peut cocher une à une."""
+    return {(i, j) for i, h in enumerate(d["hunks"]) for j, l in enumerate(h["lines"]) if l[0] in "+-"}
+
+
+def selection_patch(path, d, sel, new_file=False, executable=False):
+    """Patch (pour `git apply --cached --recount`) qui ne contient QUE les lignes cochées de `sel` ({(bloc, ligne)}) : un « + » décoché est
+    écarté, un « - » décoché redevient une ligne de contexte (la ligne reste). Bloc sans ligne cochée : écarté. new_file : fichier créé
+    (comparé à /dev/null) ; executable : ce fichier créé garde son bit exécutable (mode 100755). Texte vide si rien n'est coché."""
+    out, delta = [], 0
+    for i, h in enumerate(d["hunks"]):
+        m = re.match(r"@@ -(\d+)(?:,\d+)? \+\d+", h["header"])
+        old_start, body, old_n, new_n, changed, kept = int(m.group(1)) if m else 1, [], 0, 0, False, False
+        for j, (sign, _a, _b, text) in enumerate(h["lines"]):
+            if sign == "\\":
+                if kept:
+                    body.append("\\ " + text)
+            elif sign == " ":
+                body.append(" " + text); old_n += 1; new_n += 1; kept = True
+            elif sign == "-":
+                old_n += 1; kept = True
+                if (i, j) in sel:
+                    body.append("-" + text); changed = True
+                else:
+                    body.append(" " + text); new_n += 1
+            elif (i, j) in sel:
+                body.append("+" + text); new_n += 1; changed = kept = True
+            else:
+                kept = False
+        if changed:
+            ns = (old_start + delta if old_n else 1) if new_n else 0
+            out.append(f"@@ -{old_start},{old_n} +{ns},{new_n} @@")
+            out += body
+            delta += new_n - old_n
+    if not out:
+        return ""
+    tete = [f"diff --git a/{path} b/{path}", "new file mode 100755"] if new_file and executable else []
+    return "\n".join(tete + ["--- /dev/null" if new_file else f"--- a/{path}", f"+++ b/{path}"] + out) + "\n"
+
+
+def _est_executable(chemin):
+    """Fichier ordinaire (pas un lien) dont le bit exécutable est posé."""
+    try:
+        return os.path.isfile(chemin) and not os.path.islink(chemin) and bool(os.stat(chemin).st_mode & 0o100)
+    except OSError:
+        return False
+
+
+def partial_steps(partial, cwd=None):
+    """([commande git], [fichier temporaire]) pour les fichiers à lignes choisies : `partial` = [(entrée de status(), diff, {(bloc, ligne)})].
+    Chaque commande est un `git apply --cached` ; les fichiers temporaires sont à supprimer avec cleanup() quand les commandes ont fini.
+    cwd (racine du dépôt) : un nouveau fichier exécutable garde son bit exécutable dans l'index (mode 100755 dans le patch)."""
+    import tempfile
+    steps, tmp = [], []
+    for e, d, sel in partial:
+        neuf = e.get("kind") == "added"
+        patch = selection_patch(e["path"], d, sel, neuf, bool(cwd and neuf and _est_executable(os.path.join(cwd, e["path"]))))
+        if not patch:
+            continue
+        fd, name = tempfile.mkstemp(prefix="gscode_lignes_", suffix=".patch")
+        with os.fdopen(fd, "w", encoding="utf-8", newline="") as h:
+            h.write(patch)
+        tmp.append(name)
+        steps.append(["apply", "--cached", "--recount", "--whitespace=nowarn", name])
+    return steps, tmp
+
+
+def cleanup(files):
+    for f in files or ():
+        try:
+            os.unlink(f)
+        except OSError:
+            signaler_erreur()
+
+
+def stash_list(git, cwd):
+    """[{ref, subject}] des remisages (stash@{0} = le plus récent)."""
+    code, out = run(git, cwd, ["stash", "list", "--format=%gd%x1f%gs%x1e"])
+    if code != 0:
+        return []
+    return [{"ref": r, "subject": sub} for r, _, sub in (x.strip("\n").partition("\x1f") for x in out.split("\x1e") if x.strip())]
+
+
+def stash_steps(kind, ref="", msg=""):
+    """kind : push (tout, fichiers non suivis compris), pop (restaurer et retirer), drop (supprimer)."""
+    if kind == "push":
+        return [["stash", "push", "-u"] + (["-m", msg.strip()] if (msg or "").strip() else [])]
+    return [["stash", kind, ref]]
+
+
+def discard_steps(entry):
+    """Annule les modifications d'un fichier (suivi : retour à HEAD, index compris ; non suivi : supprimé)."""
+    if entry.get("untracked"):
+        return [["clean", "-f", "--", entry["path"]]]
+    return [["restore", "--source=HEAD", "--staged", "--worktree", "--", entry["path"]] + ([entry["orig"]] if entry.get("orig") else [])]
+
+
+def history(git, cwd, limit=200):
+    """[{sha, short, author, date, subject}] du plus récent au plus ancien (la branche courante)."""
+    code, out = run(git, cwd, ["log", f"-n{limit}", "--date=relative", "--format=%H%x1f%h%x1f%an%x1f%ad%x1f%s%x1e"])
+    if code != 0:
+        return []
+    return [dict(zip(("sha", "short", "author", "date", "subject"), r.strip("\n").split("\x1f"))) for r in out.split("\x1e") if r.strip()]
+
+
+def commit_files(git, cwd, sha):
+    """[{path, orig, kind}] des fichiers d'un commit."""
+    code, out = run(git, cwd, ["diff-tree", "--no-commit-id", "--name-status", "-r", "-M", "--root", "-z", sha])
+    t, res, i = out.split("\0"), [], 0
+    while code == 0 and i < len(t) and t[i]:
+        st = t[i][0]
+        if st in "RC" and i + 2 < len(t):
+            res.append({"path": t[i + 2], "orig": t[i + 1], "kind": _KIND.get(st, "modified")})
+            i += 3
+        elif i + 1 < len(t):
+            res.append({"path": t[i + 1], "orig": "", "kind": _KIND.get(st, "modified")})
+            i += 2
+        else:
+            break
+    return res
+
+
+def commit_diff(git, cwd, sha, path):
+    return parse_diff(run(git, cwd, ["show", "--no-color", "--format=", "-M", sha, "--", path])[1])
+
+
+def branches(git, cwd):
+    """([locales], [distantes]) ; la branche courante est en tête des locales."""
+    cur = run(git, cwd, ["branch", "--show-current"])[1].strip()
+    loc = [b for b in run(git, cwd, ["for-each-ref", "--format=%(refname:short)", "refs/heads"])[1].split() if b]
+    rem = [b for b in run(git, cwd, ["for-each-ref", "--format=%(refname:short)", "refs/remotes"])[1].split() if b and not b.endswith("/HEAD")]
+    return sorted(loc, key=lambda b: (b != cur, b.lower())), rem
+
+
+def find_repos(root, depth=2):
+    """Dépôts git trouvés sous `root` (lui-même compris), jusqu'à `depth` niveaux ; triés par nom."""
+    out, root = [], Path(root)
+    def walk(d, n):
+        if (d / ".git").exists():
+            out.append(d)
+            return
+        if n >= depth:
+            return
+        try:
+            for c in sorted(d.iterdir()):
+                if c.is_dir() and not c.name.startswith("."):
+                    walk(c, n + 1)
+        except OSError:
+            signaler_erreur()
+    walk(root, 0)
+    return out
+
+
+# ── Cache des dernières saisies (par projet) ───────────────────────────────────────────────────────────
+def load(path):
+    try:
+        with open(path, encoding="utf-8") as f:
+            data = json.load(f)
+        return data if isinstance(data, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def remembered(cache, root, key):
+    return str(((cache.get(str(root or "")) or {}).get("last") or {}).get(key, ""))
+
+
+def remember(cache, path, root, key, text):
+    """Retient la saisie (en mémoire puis sur disque, écriture atomique) ; jamais d'exception (volume non monté, lecture seule)."""
+    cache.setdefault(str(root or ""), {}).setdefault("last", {})[key] = text
+    try:
+        tmp = f"{path}.tmp"
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump(cache, f, ensure_ascii=False, indent=1)
+        os.replace(tmp, path)
+    except OSError:
+        signaler_erreur()

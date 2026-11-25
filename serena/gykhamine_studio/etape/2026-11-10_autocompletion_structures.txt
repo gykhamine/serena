@@ -1,0 +1,4 @@
+Probleme : l'autocompletion du texte brut proposait des noms (modules, membres, parametres) mais aucune structure de code (fonction, variable, boucle, exception, match/case, import).
+Solution : tables de structures par langage dans autocomplete.py (Python, JavaScript, C, HTML, CSS), proposees en debut de ligne ; le squelette est plaque a l'indentation courante (\t = tabulation de l'editeur), la zone a saisir est selectionnee ; `import`, `from` et `#include` enchainent aussitot sur le choix du module ou de l'en-tete (meme moteur que l'explorateur des dependances).
+Suite (meme jour) : C et C++ distingues (_lang) ; C = idiomes sans exceptions (try -> test du code retour + perror, catch -> errno, throw -> stderr + exit, malloc, fopen), C++ = vraies structures (try/catch, throw, class, namespace, template, for range, auto, using) et #include <iostream> (bibliotheque standard /usr/include/c++). Un .h reste du C.
+Reste : pas de choix de module JavaScript ; GTK non lance.

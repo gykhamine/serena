@@ -1,0 +1,8 @@
+PROBLEME : le jeton Git ne durait que 24 h (cache memoire en secours) et, en live, le trousseau est en RAM : le jeton etait redemande a chaque redemarrage.
+COMPREHENSION : demande explicite — persistant tant que le jeton est valide, pas 24 h.
+ANALYSE : git-credential-store garde l'entree et git la supprime (erase) seulement quand le serveur refuse l'authentification : c'est exactement « tant que valide ». Le fichier doit vivre sur le media live deverrouille (GS_ROOT_DIR).
+SOLUTION : git_support._persist_helper() = store --file=<GS_ROOT_DIR>/conf/git-credentials ; credential_helpers : auto -> en live ce fichier seul, sinon trousseau du bureau, a defaut ce fichier ; libsecret -> trousseau, a defaut fichier ; cache (24 h) et store (~/.git-credentials) restent des choix explicites. Plus de cache 24 h par defaut.
+RESULTAT : py_compile + verifier_noms_indefinis.py OK ; helpers verifies sur cas simules ; non lance.
+LIMITE : sur FAT32 (live) pas de droits Unix : le fichier est lisible par tout utilisateur qui monte la cle ; le jeton y est en clair.
+Modifie : git_support.py, config.py (commentaire), CHANGELOG.md.
+Bugs trouves : aucun.

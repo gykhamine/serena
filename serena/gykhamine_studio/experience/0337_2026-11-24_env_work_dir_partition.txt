@@ -1,0 +1,5 @@
+Problème : le chemin du dossier de travail du .env supposait que la partition est montée au point fixe /run/media/gy/GY ; le lien symbolique vers le vrai point de montage est créé au mieux et peut échouer (dossier plein, droits).
+Compréhension : mount_env_volumes monte ou retrouve le disque, mais ne renvoyait que les échecs ; work_dir lu du .env n'était jamais rapporté au chemin réel.
+Analyse : le point fixe doit rester (tous les chemins écrits dessus continuent de marcher) ; il suffit de rebaser seulement work_dir, après le montage, aux deux endroits où le .env est lu (démarrage, base). Piège : read_env_overrides alimente aussi la base : sans rebasage il ré-imposait l'ancien chemin.
+Solution : voir etape/2026-11-24_env_work_dir_partition.txt.
+Résultat : logique pure testée ; montage réel non essayé.

@@ -1,0 +1,2 @@
+Probleme : un ancien choix de dossier de travail ecrasait le media en live.
+Solution : voir experience/0299_2026-11-14_live_dossier_de_travail_toujours_media.txt.

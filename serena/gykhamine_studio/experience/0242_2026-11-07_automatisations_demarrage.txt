@@ -1,0 +1,5 @@
+Demande : la mise à jour « automatisations résilientes » (v49) avait été faite sur la mauvaise version ; la reporter sur la bonne base (gscode_corrige-20).
+Reporté : automation.py, widgets/automation_editor.py (repris tels quels) ; app/core.py (lancement 3 s après l'ouverture), app/shell.py (bouton), app/workspace.py (_open_automation_editor), ui_icons.py (sys_automation, tooltip à clé i18n), i18n_defaults fr/en (23 clés de l'éditeur + tooltip), README.md (section).
+Non reporté volontairement : tout ce qui touchait la licence/démarrage direct du v49 (déjà traité sur cette base : 0241_suppression_licence, interface épurée).
+À vérifier à l'écran : bouton Automatisations dans la bulle des outils, ouverture de l'éditeur, enregistrement puis lancement au démarrage. GTK non lancé.
+Ajout (meme jour) : demarrage direct dans app/core.py — plus d'ecran de conditions d'utilisation (integrate_terms_screen n'est plus appele), page de configuration remplacee par la validation d'office de la config (_on_startup_settings_saved(pre_config)), bouton Agent Gy retire de _build_header_panel. verifier_noms_indefinis : OK.

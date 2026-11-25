@@ -1,0 +1,2 @@
+Probleme : dans Deeper GitHub (bouton GitHub du panneau de fichiers), le clic sur un depot le clonait et l'ouvrait comme projet mais la fenetre restait affichee (Nouveau projet, lui, se retracte).
+Solution : apres ouverture du projet, la fenetre se reduit et l'IDE revient (app._go_home) ; voir experience/0227_2026-11-02_github_deeper_se_retracte.txt.

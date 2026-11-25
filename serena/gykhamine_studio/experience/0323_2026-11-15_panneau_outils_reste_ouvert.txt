@@ -1,0 +1,5 @@
+Problème : panneau Outils (popover parent) toujours ouvert après le choix d'un lien dans le sous-panneau Liens.
+Compréhension : les liens, favoris, historique et comptes sont des MenuButton déplacés dans le popover parent ; leur clic ne ferme que le sous-popover (pop.popdown()).
+Analyse : le parent n'était fermé que pour les boutons de close_on ; les MenuButton n'y étaient pas. Le clic extérieur ne le fermait plus après la fermeture du sous-popover (non reproduit ici : GTK absent du conteneur d'analyse).
+Solution : build_tools_button relie notify::active de chaque MenuButton enfant ; à la fermeture, pop.popdown() du parent (3 lignes).
+Résultat : à valider à l'usage (Outils > Kaggle, puis Favoris, Historique, Comptes).

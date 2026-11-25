@@ -1,0 +1,5 @@
+Problème : le paquet contenait des journaux de travail et des fichiers d'exécution.
+Compréhension : automation_startup.log est écrit dans <dossier de travail>/automation/ ; celui du paquet était un reste.
+Analyse : l'historique du CHANGELOG cite les logs supprimés : gardé tel quel, seule la phrase d'en-tête et le tableau du README sont à jour ; scripts/verifier_i18n_regex.py garde le nom du dossier dans sa liste d'exclusion (inoffensif).
+Solution : voir etape/2026-11-24_nettoyage_github.txt.
+Résultat : OK.

@@ -1,0 +1,2 @@
+Probleme : la barre du navigateur integre portait trop de boutons (une vingtaine).
+Solution : la barre garde 4 boutons pour naviguer (precedent, suivant, recharger, aller) + l'adresse ; tout le reste est regroupe dans un seul menu « Plus d'outils » (widgets/links_panel.build_tools_button), memes categories en rangees que le panneau de liens : Page, Favoris/historique/telechargements, Outils, Confidentialite ; voir experience/0233_2026-11-03_barre_navigateur_regroupee.txt.

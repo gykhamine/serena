@@ -1,0 +1,5 @@
+Probleme : messages de journal de l'automatisation (« abandonnee », « toujours en cours », « terminee », « essai n/m », « aucune instance active ») en francais quelle que soit la langue.
+Comprehension : demande de l'utilisateur — tout doit etre en i18n ; verification faite avant : les 20 cles de l'editeur existent en fr et en, seul le journal d'automation.py manquait.
+Analyse : le script v55 ne couvre que les f-strings avec mots ; il laissait 4 messages de plus dans automation.py (concatenation, « : ok », « essai », RuntimeError). Les 2 autres fichiers listes (docker_commands.py, embedded_browser_cache.py) etaient deja dans le meme cas depuis avant cette session.
+Solution : voir etape/2026-11-09_journal_automatisation_i18n.txt.
+Resultat : patchs/v55_i18n_journal_et_blocs.py --liste = 0 message(s) ; catalogues fr/en : +12 cles chacun, 0 modifiee, 0 vide ; syntaxe des 3 fichiers : OK. GTK non lance.

@@ -1,0 +1,5 @@
+PROBLEME : a 10 000-20 000 lignes l'ontologie (schema de liaison du tableau de bord) devient longue : la page trace tout le graphe.
+COMPREHENSION : ce n'est pas un bug mais un defaut de conception : un seul PNG de tous les noeuds, layout a ressorts O(n2), fleches et etiquettes pour chaque noeud.
+ANALYSE : decision du proprietaire : 2000 noeuds et liens affiches au plus (1000 trop juste, 2000 = equilibre) ; le reste n'est pas ignore, seulement non affiche ; presentation en arbre depuis l'entreprise ; la recherche et le clic donnent le focus a un noeud, qui devient la racine.
+SOLUTION : noeud racine company:<projet> ; _graph_view (parcours en largeur, 2000 noeuds les plus proches, anneaux par profondeur) ; _fill_graph / _focus_graph / _on_graph_search ; clic simple = focus, double-clic = ouvrir le fichier ; verrou matplotlib ; 6 cles de langue.
+RESULTAT : syntaxe et noms indefinis OK ; _graph_view verifie hors GTK (20 031 noeuds -> 2000 noeuds, 2000 liens, 0,04 s). GTK non lance. Reste : recalcul du focus en arriere-plan (quelques secondes sur un tres gros projet).

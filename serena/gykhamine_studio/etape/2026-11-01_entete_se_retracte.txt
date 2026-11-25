@@ -1,0 +1,3 @@
+PROBLEME (2026-11-01) — boutons de l'en-tete : seul « Nouveau projet Django » se retractait des la validation.
+« Cloner » gardait son dialogue ouvert avec une barre de progression jusqu'a la fin du clonage ; le popover du compteur de tokens restait ouvert apres un changement de frequence ou une remise a zero.
+Demande : tous les boutons de l'en-tete se comportent comme « Nouveau projet Django ».

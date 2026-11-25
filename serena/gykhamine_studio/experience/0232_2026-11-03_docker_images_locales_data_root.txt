@@ -1,0 +1,5 @@
+Probleme : usage hors Docker Hub (images et conteneurs maison deja sur le disque) et telechargements Docker Hub a ranger dans les chemins configures, jamais directement dans le systeme (systeme live).
+Comprehension : les images/conteneurs existants etaient deja listes et lancables ; manquaient l'entree/sortie de fichiers locaux et la maitrise de l'endroit ou le demon ecrit (data-root du demon, pas du client).
+Analyse : docker_support (data_root, daemon_root, apply_data_root_argv), docker_commands._docker_exec (garde avant tout ce qui peut telecharger), docker_manager_dialog (6 boutons), settings_dialog (reglage), ui_icons et i18n fr/en.
+Solution : voir etape/2026-11-03_docker_images_locales_data_root.txt. Reglage vide = aucune contrainte. Si le demon est injoignable, la commande part (l'erreur reelle s'affiche dans le terminal).
+Resultat : compilation OK ; fusion de daemon.json verifiee (autres reglages conserves). Non teste avec un vrai demon ni en interface GTK.

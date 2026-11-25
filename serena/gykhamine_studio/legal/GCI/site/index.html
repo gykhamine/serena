@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>GCI — Gykhamine Concept Investigation</title>
+  <meta http-equiv="refresh" content="1;url=fr/index.html"/>
+  <script>
+  // Choix de la langue : dossier <code>/index.html s'il existe (sur un serveur web), sinon français (fr/).
+  // En local (file://) le navigateur intégré choisit déjà le bon dossier côté application (legal/__init__.py).
+  (function () {
+    var defaut = "fr/index.html";
+    if (location.protocol.indexOf("http") !== 0) { location.replace(defaut); return; }
+    var codes = [];
+    (navigator.languages || [navigator.language || "fr"]).forEach(function (l) {
+      l = String(l).toLowerCase(); codes.push(l); if (l.indexOf("-") > 0) codes.push(l.split("-")[0]);
+    });
+    codes = codes.filter(function (c, i) { return /^[a-z]{2,3}(-[a-z0-9]+)?$/.test(c) && codes.indexOf(c) === i; });
+    (function essayer(i) {
+      if (i >= codes.length) { location.replace(defaut); return; }
+      var url = codes[i] + "/index.html";
+      fetch(url, { method: "HEAD" }).then(function (r) { r.ok ? location.replace(url) : essayer(i + 1); })
+                                    .catch(function () { essayer(i + 1); });
+    })(0);
+  })();
+  </script>
+</head>
+<body><p><a href="fr/index.html">GCI — Gykhamine Concept Investigation</a></p></body>
+</html>

@@ -1,0 +1,6 @@
+PROBLEME : en live, seul conf/last_startup_paths.json (24 octets = {"work_dir": "/home/gy"}) etait sur la cle ; .conf, db/ etc. etaient crees dans ~.
+ANALYSE : save_last_work_dir ecrit le pointeur dans BOOT_WORK_DIR (la cle) ; apply_work_dir et _on_startup_settings_saved utilisaient le chemin recu (ancien choix ~), re-enregistre a chaque demarrage.
+SOLUTION : config.live_work_dir / live_enforce_config ; appliques dans apply_work_dir, save_last_work_dir, _on_startup_settings_saved. Live : toujours la cle (arborescence + pointeur). GSC_WORK_DIR/.env explicite prioritaire. Hors live inchange. Pas de repli ajoute.
+RESULTAT : py_compile OK ; logique live/env/hors live testee isolement ; non lance.
+VERIFIER : apres lancement, last_startup_paths.json pointe vers /run/initramfs/live/Gykhamine (taille != 24) et .conf, db/ sont a cote.
+Modifie : config.py, database.py, app/core.py, CHANGELOG.md.

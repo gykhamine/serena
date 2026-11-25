@@ -1,0 +1,58 @@
+{
+  "database.py:log:compteur_lecture": [
+    "⚠️ Erreur lecture compteur de tokens: {0} - {1}",
+    "⚠️ Error reading the token counter: {0} - {1}"
+  ],
+  "database.py:log:compteur_ecriture": [
+    "⚠️ Erreur enregistrement compteur de tokens: {0} - {1}",
+    "⚠️ Error saving the token counter: {0} - {1}"
+  ],
+  "app/projects.py:log:mode_django": [
+    "Django",
+    "Django"
+  ],
+  "app/projects.py:log:mode_generique": [
+    "générique",
+    "generic"
+  ],
+  "app/workspace.py:log:nettoyage": [
+    "⚠️ Nettoyage : {0}",
+    "⚠️ Cleanup: {0}"
+  ],
+  "widgets/embedded_browser_permissions.py:log:loc_on": [
+    "📍 Localisation du système activée",
+    "📍 System location enabled"
+  ],
+  "widgets/embedded_browser_permissions.py:log:loc_off": [
+    "📍 Localisation du système désactivée",
+    "📍 System location disabled"
+  ],
+  "widgets/embedded_browser_permissions.py:log:loc_echec": [
+    "⚠️ Localisation du système : réglage impossible",
+    "⚠️ System location: the setting could not be changed"
+  ],
+  "widgets/embedded_browser_permissions.py:log:gst_oui": [
+    "oui",
+    "yes"
+  ],
+  "widgets/embedded_browser_permissions.py:log:gst_absent": [
+    "ABSENT",
+    "MISSING"
+  ],
+  "widgets/embedded_browser_permissions.py:log:gst_illisible": [
+    "GStreamer illisible ({0})",
+    "GStreamer unreadable ({0})"
+  ],
+  "widgets/embedded_browser_permissions.py:log:geoclue_dispo": [
+    "disponible",
+    "available"
+  ],
+  "widgets/embedded_browser_permissions.py:log:geoclue_illisible": [
+    "geoclue illisible ({0})",
+    "geoclue unreadable ({0})"
+  ],
+  "widgets/embedded_browser_permissions.py:log:diag_titre": [
+    "🩺 Diagnostic caméra/micro/position : ",
+    "🩺 Camera/microphone/position diagnostic: "
+  ]
+}

@@ -1,0 +1,1 @@
+Probleme : plus de fenetre Enregistrer au telechargement. Voir experience/0316_2026-11-14_telechargement_session_absente.txt.

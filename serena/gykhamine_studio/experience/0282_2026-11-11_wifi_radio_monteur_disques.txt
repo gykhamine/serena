@@ -1,0 +1,8 @@
+PROBLEME : a la connexion Wi-Fi, le systeme demandait d'abord d'activer le Wi-Fi a la main ; et aucun moyen de monter un disque depuis la barre systeme.
+COMPREHENSION : connect_to_network / scan_networks lancent nmcli sans verifier la radio (nmcli radio wifi off ou blocage rfkill) ; la barre systeme ne propose que des commandes externes. Le dialogue de scan des disques (partition_picker_row) existe deja, sans noms de partitions.
+ANALYSE : un seul point d'entree commun (ensure_wifi_radio) couvre dialogue, reconnexion au demarrage et automatisation. Pour le monteur : sous-classe du dialogue de scan, noms lus dans les liens udev (aucune dependance).
+SOLUTION : ensure_wifi_radio ; block_devices (_labels, _mountpoint, toggle_mount) ; DiskMountDialog ; bouton sys_mount ; 7 cles i18n.
+RESULTAT : non teste (demande explicite) ; syntaxe et noms indefinis verifies. Reste : verifier sur le vrai systeme que udisksctl monte sans mot de passe en session live.
+Modifie : widgets/wifi_connect_dialog.py, block_devices.py, widgets/partition_picker_row.py, ui_icons.py, app/shell.py, app/workspace.py, i18n_defaults/fr.json + en.json, README.md, CHANGELOG.md, obligation_pour_les_ia_avant_de_commencer.txt (regles).
+Cree : cette page, etape/2026-11-11_wifi_radio_monteur_disques.txt, log de maintenance.
+Bugs trouves : (1) connexion Wi-Fi sans activer la radio ; (2) icone emoji passee comme nom d'icone GTK ; (3) libelle « amovible » en dur hors i18n.

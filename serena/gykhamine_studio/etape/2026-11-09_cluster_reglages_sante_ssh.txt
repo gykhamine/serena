@@ -1,0 +1,3 @@
+Probleme : les noms de role du cluster n'etaient pas utilises par les reglages Django d'agentgy ; baux inconnus non signales ; aucune sonde de sante ; aucun acces SSH aux noeuds.
+Solution : bouton « Utiliser le cluster » dans l'editeur de settings Django, baux inconnus proposes a l'ajout, onglet Sante (sondes TCP par role, retrait des noeuds tombes des noms de role), cluster_ssh.py (cle et commandes). Voir experience/0264_2026-11-09_cluster_reglages_sante_ssh.txt.
+Reste : ecran SSH (generer/distribuer la cle, tester l'acces), sonde de replication, promotion d'un replica, installation par role, PXE, deploiement, NFS, reprise du DNS/DHCP.

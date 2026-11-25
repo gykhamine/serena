@@ -1,0 +1,2 @@
+PROBLEME : conversion de medias a rendre optionnelle et dernier recours (WebKit d'abord), pour tout ce qui implemente WebKit.
+SOLUTION : voir experience/0286_2026-11-12_conversion_media_dernier_recours.txt.

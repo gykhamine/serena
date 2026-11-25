@@ -1,0 +1,5 @@
+PROBLEME : les controles JS/C/C++ de l'autocompletion etaient des regex ecrites a la main, alors que le proprietaire avait demande Tree-sitter (libtree-sitter) pour les langages sans analyseur.
+COMPREHENSION : ts_core.py charge deja libtree-sitter + grammaires javascript/c/cpp par ctypes ; autocomplete.py ne l'utilisait pas.
+ANALYSE : un nœud ERROR / MISSING marque la ligne fautive ; les autres constats se lisent dans les types de nœuds (if_statement, while_statement, for_statement, binary_expression, assignment_expression...). Repli regex conserve (ts_core est optionnel par conception).
+SOLUTION : ts_core (+is_missing, +children), autocomplete._diag_ts / _ts_ligne / _ts_const ; _diag_c_js essaie Tree-sitter puis _diag_regex.
+RESULTAT : non teste (demande explicite), libtree-sitter absent de l'environnement d'ecriture.

@@ -1,0 +1,6 @@
+PROBLEME : question de l'utilisateur — pourquoi tous les dossiers de travail ne pointent-ils pas directement vers le media live ?
+ANALYSE : work_dir (donc projets, db, logs, plugins, docker, redis, nfs, nginx, coturn, sauvegardes, modeles, telechargements) derive de DEFAULT_CONFIG["work_dir"] = GS_ROOT_DIR, deja le media en live. MAIS config.py ecrasait ce defaut au demarrage par _ENV_WORK_DIR (GSC_WORK_DIR/.env) ou par le dernier choix memorise (last_startup_paths.json) : un ancien choix hors du media gagnait.
+SOLUTION : config.py : en live (live_data_dir() non vide), le dernier choix memorise est ignore ; le dossier de travail de depart est le media. GSC_WORK_DIR reste prioritaire (choix explicite). Persistant : inchange.
+HORS PERIMETRE, VOLONTAIREMENT : chemins systeme (/etc/nginx, /var/lib/pgsql, /srv/nfs, /bin/llama-server, modele sous /usr/share) ; ~/.ssh/id_rsa et runtime jupyter (exigent des droits Unix 600 que FAT32 ne gere pas) ; telechargements : retombent sur le dossier de l'utilisateur seulement si le dossier de travail n'est pas inscriptible.
+RESULTAT : py_compile + noms indefinis OK ; non lance.
+Modifie : config.py, CHANGELOG.md. Bugs trouves : GY_DATA_DIR (/home/gy/.local/GSCODE) est defini mais n'est utilise nulle part (non touche).

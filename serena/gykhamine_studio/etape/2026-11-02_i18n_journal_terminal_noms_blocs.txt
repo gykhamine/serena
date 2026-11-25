@@ -1,0 +1,3 @@
+Probleme : interface en anglais mais terminal (global_log) et noms de blocs du parseur restaient en francais.
+Solution : patchs/v55_i18n_journal_et_blocs.py + patchs/v55_trad_journal_en.json ; voir experience/0216_2026-11-02_i18n_journal_terminal_noms_blocs.txt.
+Controle : python3 patchs/v55_i18n_journal_et_blocs.py --liste doit afficher « 0 message(s) ».

@@ -1,0 +1,5 @@
+PROBLEME : catalogue de demarrage trop restreint ; l'utilisateur veut tout le Control Panel.
+COMPREHENSION : ~193 boutons, beaucoup via lambdas/dispatchers (_run_django_special(cmd)) : impossible a lister par analyse statique ; la barre de recherche indexe deja (widget, libelle, section).
+ANALYSE : reutiliser _searchable_controls et emettre « clicked » sur le widget garde le comportement exact du bouton.
+SOLUTION : automation.boutons_panneau / bouton_panneau / _sur_gtk ; editeur : entrees groupees par section, preset des arguments.
+RESULTAT : 13 tests OK (faux boutons). GTK non lance.

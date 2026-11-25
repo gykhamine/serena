@@ -1,0 +1,1 @@
+Problème : après Outils > Kaggle, la page se charge mais le panneau Outils reste ouvert ; un clic dans le vide ne le ferme pas, seul Échap le ferme.

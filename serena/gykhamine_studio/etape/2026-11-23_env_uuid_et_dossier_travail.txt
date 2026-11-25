@@ -1,0 +1,4 @@
+BESOIN : le .env livré (env/) recopiait toute la configuration, inutile : il ne doit contenir que l'UUID de la partition et le chemin du dossier de travail, avec montage automatique.
+SOLUTION : rien à coder, tout existait (config.mount_env_volumes monte GSC_VOLUME_MOUNTS avant la recherche de GSC_WORK_DIR ; tous les autres réglages ont leur défaut dans le code, la base ou le dossier de travail). Seul env/.env est réduit à ces deux lignes (commentées : à renseigner avec l'UUID réel, sinon le démarrage attendrait 15 s un disque inexistant).
+RESULTAT : lecture testée par env_file.read_overrides ; GTK non lancé.
+SUITE : conf/.conf livré contenait work_dir et 13 chemins dérivés (logs, db, plugins, redis, nfs, nginx, docker…) pointant vers un chemin de test. Ces 14 lignes sont retirées : elles suivent désormais le dossier de travail choisi (défauts du code / derive_work_dir_paths).

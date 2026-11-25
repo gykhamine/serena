@@ -1,0 +1,7 @@
+Probleme : le bouton executer du bloc ne montrait rien dans le terminal (seulement le message de fin) ; print et input() inutilisables.
+Comprehension : le script doit se comporter comme dans un vrai terminal : sortie en direct, saisie au clavier.
+Analyse : app/workspace.py::_run_python_file utilisait Popen avec tubes (pas de tty) donc tampon + pas de stdin. terminal_panel.py::_run_custom_command_text a deja le pty, PYTHONUNBUFFERED, la detection d'invite (_pty_pump) et la saisie (_run_custom_command).
+Solution : _run_python_file delegue au terminal avec « ( cd -- dossier && exec python -u fichier ) » (sous-shell : cwd et variables de l'onglet intacts ; sys.executable conserve). Ancien code (threads de lecture) supprime.
+Resultat : compilation complete OK. Non teste en interface GTK. Limite : une invite d'input() sans signe final (: ? > ] )) apparait apres 0,4 s de silence comme ligne normale ; la saisie reste possible via la barre si l'invite a ete detectee.
+Suite : limite levee — _run_custom_command envoie la saisie au pty d'un onglet occupe meme sans invite detectee (input("Age")) ; texte du placeholder mis a jour (fr/en).
+Suite : limite levee — _run_custom_command envoie la saisie au pty d'un onglet occupe meme sans invite detectee (input("Age")) ; texte du placeholder mis a jour (fr/en).

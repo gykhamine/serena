@@ -1,0 +1,3 @@
+Probleme : dernieres limites de l'automatisation sans personne (intervalle fige, pas de retour au Wi-Fi principal, gel au lancement, controles de la machine).
+Solution : voir experience/0255_2026-11-09_automatisation_limites_restantes.txt.
+Reste : un reglage manuel de l'utilisateur prime toujours sur le .env (drapeau auto remis a False par l'editeur).

@@ -1,0 +1,2 @@
+PROBLEME : explication d'une commande tronquee malgre « pas de limite » (3000 caracteres sur man/help au changement de source ; max_tokens 2048 sur la reponse IA).
+STATUT : corrige, voir experience/0218_2026-11-02_explication_commande_sans_plafond.txt.

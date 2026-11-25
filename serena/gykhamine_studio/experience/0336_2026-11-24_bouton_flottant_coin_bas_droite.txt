@@ -1,0 +1,5 @@
+Problème : le bouton flottant (haut-droite, marges de 8) était trop visible.
+Compréhension : c'est un enfant de Gtk.Overlay ; sa place ne dépend que de halign/valign et des marges.
+Analyse : changement minimal sur la ligne existante, sans toucher au reste. Un bouton collé au coin peut passer sous un élément de l'interface du projet placé au même endroit (superposition) : à vérifier à l'écran.
+Solution : voir etape/2026-11-24_bouton_flottant_coin_bas_droite.txt.
+Résultat : compilation OK, GTK non lancé.

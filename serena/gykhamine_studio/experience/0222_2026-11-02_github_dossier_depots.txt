@@ -1,0 +1,17 @@
+PROBLEME
+Demande : dans Deeper GitHub, passer le dossier de destination comme on passe utilisateur/dépôt (au lieu d'un système d'envoi de dossiers) ; ouvrir/récupérer un dépôt depuis la liste de ses dépôts lue sur la page GitHub ; boutons « Modifier » (i18n) sur les fichiers d'un dépôt déjà en local, ouvrant le fichier dans l'éditeur principal.
+
+COMPREHENSION
+Le champ (DeeperTab._gh_entry) ne faisait que charger https://github.com/<texte>/upload. GitHub accepte /upload/<branche>/<dossier> et redirige /upload vers /upload/<branche>. La session WebKit de l'onglet est déjà connectée au compte : elle peut lire la page « dépôts ». Le projet clone déjà via git (app/projects.py) dans work_dir/projects.
+
+ANALYSE
+Aucune API ni jeton : lecture de la page (#user-repositories-list, itemprop codeRepository, a.next_page) par evaluate_javascript. « Repris en local » = .git/config contenant github.com/<user>/<repo> dans le projet ouvert ou work_dir/projects/* (pas de table à maintenir). Le bouton vit dans la page (script utilisateur, page principale seulement) et parle à Python par un gestionnaire dédié « gsgh » ; Python décide et ouvre via app._on_file_selected (point d'entrée unique de l'éditeur).
+
+SOLUTION
+- _gh_go : analyse « user/repo[@branche][/dossier] » ou URL collée ; sans branche, _gh_pend + _gh_uri ajoutent le dossier à la redirection /upload/<branche>.
+- Bascule « Mes dépôts » (deeper_repos) : _gh_scan / _gh_scraped / _gh_fill ; clic = _gh_row (git clone --depth 1, GIT_TERMINAL_PROMPT=0, dossier homonyme étranger refusé) puis app._load_project.
+- _GH_JS : bouton « Modifier » (MutationObserver, hors README et arbre latéral) ; _gh_push donne window.__gsL ; _gh_msg retrouve le fichier (branche à « / » gérée) et l'ouvre.
+- patchs/github_dossier_depots.py (idempotent) ; ui_icons : deeper_repos, gh_repo_local, gh_repo_remote ; 12 clés i18n fr+en.
+
+RESULTAT
+Vérifié : py_compile, verifier_noms_indefinis (OK), clés i18n présentes fr/en, patch relancé sans effet, analyse du champ sur 5 saisies, script de page testé dans Chromium sur une page factice (bouton ajouté seulement pour un dépôt local, README et dossiers exclus, message émis au clic, lecture de liste). Non testé : GTK/WebKit, GitHub réel (sélecteurs, redirection /upload), clone réel. Dépôts privés : le clone git n'utilise pas la session web.

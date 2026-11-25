@@ -1,0 +1,3 @@
+Probleme : l'interface restait sombre meme quand le theme du systeme est clair.
+Solution : le sombre (theme actuel) est inchange ; en theme systeme clair, un theme blanc a contrastes inverses est derive du sombre au chargement (styles_unifie.vers_clair) et l'interface suit le systeme en direct (Adw.StyleManager, notify::dark). Schema de code gy-light. Voir experience/0245_2026-11-09_theme_clair_suit_systeme.txt.
+Reste : une feuille de style nouvelle se charge par styles_unifie.installer_css(), jamais par Gtk.CssProvider directement (sinon elle ne suit pas le theme).

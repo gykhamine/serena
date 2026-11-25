@@ -1,0 +1,6 @@
+PROBLEME : en cliquant sur telecharger (Kaggle, Donnees_Conso_Stage_IA (1).xlsx), le navigateur affiche « Unable to load https://storage.googleapis.com/...X-Goog-Signature=... — Frame load interrupted ».
+ANALYSE : « Frame load interrupted » = WebKitPolicyError 102 (FRAME_LOAD_INTERRUPTED_BY_POLICY_CHANGE), emis quand une navigation est convertie en telechargement (Content-Disposition: attachment). embedded_browser._on_load_failed traitait toute erreur comme un echec et affichait le bandeau.
+SOLUTION : _on_load_failed ignore cette erreur (code 102 + domaine « policy ») : fin de l'etat de chargement, bandeau masque. Le telechargement reste gere par embedded_browser_downloads (decide-destination -> dialogue d'enregistrement, dossier de travail/downloads).
+RESULTAT : py_compile OK ; non lance.
+VERIFIER : relancer le telechargement ; le dialogue « Enregistrer » doit s'ouvrir sans bandeau rouge. Si le dialogue ne s'ouvre pas, le probleme est ailleurs (signal download-started) : envoyer le journal.
+Modifie : widgets/embedded_browser.py, CHANGELOG.md.

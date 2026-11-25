@@ -1,0 +1,6 @@
+PROBLEME : en live chez l'utilisateur, l'application ne se reconnaissait pas en live : dossier de travail habituel (~) au lieu de la cle.
+ANALYSE : is_live_system() depend de /proc/cmdline et de /etc/gykhamine/persistent ; l'un ou l'autre peut ne pas correspondre. Tout (live_data_dir, deverrouillage, relance sudo) en dependait.
+SOLUTION : gy_machine.en_live() : is_live_system() OU cle montee sur /run/initramfs/live avec Gykhamine. Utilisee par live_data_dir, unlock_live_media, relancer_en_sudo_si_live, git_support (jeton).
+RESULTAT : py_compile + noms indefinis OK ; non lance.
+Non touche : autres usages de is_live_system (app/core.py, app/shell.py : boutons de maintenance).
+Modifie : gy_machine.py, git_support.py, CHANGELOG.md.

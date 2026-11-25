@@ -1,0 +1,6 @@
+EXPERIENCE 0202 — 2026-11-01 — boutons de l'en-tete : retractation a la validation
+
+Probleme : voir etape/2026-11-01_entete_se_retracte.txt.
+Comprehension : l'en-tete (app/core.py) porte 5 elements — Ouvrir (selecteur systeme, se ferme seul puis dialogue Adw non bloquant), Nouveau projet Django (deja corrige en v50), Agent Gy (aucun dialogue), Cloner (dialogue Gtk.Dialog garde ouvert), compteur de tokens (Gtk.MenuButton + popover).
+Solution (patchs/v51_entete_se_retracte.py, idempotent) : Cloner ferme le dialogue des la validation (URL non vide), notifie le debut (cle app/projects.py:clone:started), puis le succes ou l'echec (cle app/projects.py:clone:failed, detail aussi dans global_log) ; barre de progression et _pulse du clonage supprimes. Compteur de tokens : popdown() apres changement de frequence (jamais lors du set programmatique de _apply, drapeau _applying) et apres remise a zero.
+Resultat : tous les boutons de l'en-tete se retractent des la validation. Verifie par compilation complete et scripts/verifier_noms_indefinis.py ; GTK non lance. Bloc _pulse/progress inutilise laisse en place dans _open_new_project_dialog (code mort inoffensif).

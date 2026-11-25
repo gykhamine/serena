@@ -1,0 +1,2 @@
+PROBLEME : l'assistant de déploiement avait été mis dans un onglet du navigateur (Page / Assistant) alors que la demande était de diviser l'espace de l'assistant en deux onglets ; le rendu d'origine (page et assistant côte à côte) était déjà bon.
+SOLUTION : voir experience/0292_2026-11-13_assistant_deploiement_deux_onglets_internes.txt.

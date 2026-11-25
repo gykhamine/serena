@@ -1,0 +1,5 @@
+PROBLEME : aperçu README (rendu) ouvert puis retour a la structure en blocs / bascule mono : moitie rendu README, moitie blocs.
+ANALYSE : _toggle_mono_mode ne fermait pas l'apercu Markdown ; _enter_mono_mode/_exit_mono_mode affichent blocs ou mono sans toucher a _md_preview_view, reste visible.
+SOLUTION : block_editor_view.py : _toggle_mono_mode appelle _garde_apercu_markdown() avant de changer de mode ; nouvelle _garde_modes_vue() (un seul mode visible : blocs, mono ou apercu) appelee apres la bascule, apres _finish_exit_mono et en fin de _restore_tab_context ; sans effet si viewer media/PDF.
+RESULTAT : py_compile + noms indefinis OK ; GTK non lance.
+Modifie : widgets/block_editor_view.py, CHANGELOG.md.

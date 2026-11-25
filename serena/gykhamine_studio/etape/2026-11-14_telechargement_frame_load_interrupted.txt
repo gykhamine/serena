@@ -1,0 +1,2 @@
+Probleme : bandeau « Frame load interrupted » a chaque telechargement dans le navigateur integre.
+Solution : voir experience/0312_2026-11-14_telechargement_frame_load_interrupted.txt.

@@ -1,0 +1,3 @@
+BESOIN : projet prêt pour GitHub : logs de maintenance et fichiers parasites retirés.
+SOLUTION : suppression de log_de_maintenace_ia_ign/, automation/ (journal d'exécution), caches Python ; .gitignore ajouté ; références mises à jour (CHANGELOG, README). Aucun code touché ; secrets cherchés : aucun réel.
+RESULTAT : compileall et tests purs OK. À faire chez vous : git init / remote / premier commit.

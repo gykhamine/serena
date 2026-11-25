@@ -1,0 +1,3 @@
+BESOIN : « sans limite » : les seuils (complexité > 10, imbrication > 4, paramètres > 6, chaîne >= 15 caractères x3) restaient une limite.
+SOLUTION : patchs/fiche_diag_sans_seuil.py : _SEUIL à 0, chaînes >= 2 occurrences, fonctions identiques dès 1 instruction, textes non coupés ; listes > 100 lignes en expandeur paresseux (fiche_dialog.py).
+RESULTAT : py_compile, noms indéfinis, cas synthétique OK ; 926 fichiers analysés sans erreur. GTK non lancé.

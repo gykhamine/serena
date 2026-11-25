@@ -1,0 +1,3 @@
+PROBLEME : /run/initramfs/live (partition FAT32 du media live) est monte en lecture seule : impossible d'y ecrire alors que c'est necessaire.
+SOLUTION : voir experience/0293_2026-11-13_deverrouillage_media_live.txt.
+SUITE : racine des donnees sur le media live, voir experience/0294_2026-11-13_racine_donnees_media_live.txt.

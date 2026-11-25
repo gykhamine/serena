@@ -1,0 +1,4 @@
+Problème : après OK dans « Nom du fichier » (et frères du File Panel), le dialogue reste affiché et le panneau ne se rétracte pas ; fermeture manuelle obligatoire.
+Analyse : file_operations._fin faisait dlg.destroy() ; sur un dialogue routé dans le stack la page n'est pas retirée (voir config._close_hidden_window). _retract_origin refuse d'agir tant qu'un dialogue est au premier plan.
+Solution : config.close_routed(dlg) (page du stack retirée, repli destroy) utilisée par _fin et open_with_dialog.
+Résultat : OK ferme le dialogue puis rétracte le File Panel. Note : si le nom existe déjà (ex. g.py), le dialogue reste ouvert volontairement avec un message d'erreur.

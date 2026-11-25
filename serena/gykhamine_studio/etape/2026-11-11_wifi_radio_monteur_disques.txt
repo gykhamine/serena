@@ -1,0 +1,2 @@
+PROBLEME : Wi-Fi a activer a la main avant connexion ; pas de monteur de disques dans la barre systeme.
+SOLUTION : voir experience/0282_2026-11-11_wifi_radio_monteur_disques.txt.

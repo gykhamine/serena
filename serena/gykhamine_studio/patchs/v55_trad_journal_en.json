@@ -1,0 +1,7 @@
+{
+ "{0} : abandonnée — la chaîne continue": "{0}: given up — the chain continues",
+ "{0} : toujours en cours après {1} s — la chaîne continue": "{0}: still running after {1} s — the chain continues",
+ "{0}gestionnaire Docker indisponible : {1}": "{0}Docker manager unavailable: {1}",
+ "⚠️ Automatisation : passage impossible ({0} - {1})": "⚠️ Automation: run failed ({0} - {1})",
+ "⚠️ Cache navigateur ({0}) : {1}": "⚠️ Browser cache ({0}): {1}"
+}

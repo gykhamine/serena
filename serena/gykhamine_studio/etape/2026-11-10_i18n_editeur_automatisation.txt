@@ -1,0 +1,3 @@
+Probleme : textes de l'editeur d'automatisation (descriptions, titres, parametres) restes en francais en interface anglaise ; Control Panel a verifier.
+Solution : catalogue de langue (automation.py:titre/doc/param) + 4 residus du Control Panel corriges ; voir experience/0275.
+Reste : identifiants conserves dans le script genere et le journal ; toute nouvelle action de demarrage doit recevoir ses 3 sortes de cles (le test echoue sinon).

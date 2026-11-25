@@ -1,0 +1,7 @@
+PROBLEME : meme erreur que la video pour le son (musique) et les images dans le navigateur integre.
+COMPREHENSION : meme cause (decodeur GStreamer absent pour MP3/AAC/FLAC… ; HEIC/TIFF non lus par WebKit).
+ANALYSE : un seul point de repli (_on_load_failed -> media_convert) ; sortie choisie par extension ; la conversion ne part qu'apres un echec, la liste d'extensions peut etre large.
+SOLUTION : media_convert.convertir (WebM / Ogg Opus / PNG), cle i18n generique.
+RESULTAT : non teste (demande explicite).
+Modifie : media_convert.py, widgets/embedded_browser.py, i18n_defaults/*.json, README.md, CHANGELOG.md.
+Bugs trouves : aucun nouveau.

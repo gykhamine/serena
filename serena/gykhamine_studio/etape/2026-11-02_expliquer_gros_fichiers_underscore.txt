@@ -1,0 +1,2 @@
+Probleme : Dependances > Expliquer gelait sur les gros fichiers (code entier d'un bloc, lu sur le thread GTK) et cachait les noms en « _ ».
+Solution : lecture hors thread, choix du morceau (fonction/classe/methode/tranche) au-dela de 300 lignes, noms en « _ » listes ; voir experience/0223_2026-11-02_expliquer_gros_fichiers_underscore.txt.

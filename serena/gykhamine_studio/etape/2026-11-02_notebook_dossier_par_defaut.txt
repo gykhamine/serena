@@ -1,0 +1,2 @@
+Probleme : le bouton Notebook proposait le dernier dossier memorise (ou le dossier personnel).
+Solution : proposition d'office = projet ouvert, sinon dossier de travail ; voir experience/0226_2026-11-02_notebook_dossier_par_defaut.txt.

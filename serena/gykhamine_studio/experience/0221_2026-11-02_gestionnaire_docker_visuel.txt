@@ -1,0 +1,23 @@
+PROBLEME
+Demande : un panneau visuel pour les conteneurs Docker (demarrer, configurer par formulaire, supprimer, creer, renommer, pull, run, images, Dockerfile), dans le Control Panel, avec i18n, sur le modele des autres interfaces GTK ; 50 lignes visees, 100 au plus.
+
+COMPREHENSION
+Le Control Panel lance deja toute commande par DockerCommandsMixin._docker_exec -> DjangoCommandsMixin._run_cmd (thread, journal du terminal, sudo -n puis pkexec, registre de processus) ; docker_support.build() resout executable, socket et environnement. Les dialogues du panneau suivent le patron Gtk.Dialog + _arm_dialog + enable_window_controls + set_margins (precedent : _show_servers_manager_dialog). Le Control Panel est verrouille : seule exception demandee ici, le bouton ; la fonctionnalite vit dans widgets/docker_manager_dialog.py.
+
+ANALYSE
+Aucun backend a ecrire : les actions reutilisent _docker_exec, seule la LISTE est lue (docker ps -a / images --format json, lecture seule, via docker_support.build, dans un fil ; la configuration est lue dans le fil principal). Une commande lancee depuis un dialogue ramene au terminal et reduit le dialogue (_retour_terminal) : comportement identique aux autres dialogues, donc pas de retour d'etat a gerer. Docker ne permet pas de modifier les ports/volumes d'un conteneur existant : le « formulaire de configuration » est le formulaire de creation (prerempli avec l'image choisie), le renommage passe par docker rename.
+
+SOLUTION
+- widgets/docker_manager_dialog.py (82 lignes de code) : _rows (lecture), _run_args (docker run/create : --name, --restart, -p, -v, -e), _form (formulaire generique ; 1er champ obligatoire ; jamais de valeur commencant par « - »), show_docker_manager (2 onglets tab_label_box, barre de 9 icon_button, liste rafraichie toutes les 5 s en gardant la ligne choisie). Dockerfile : cree vide s'il manque puis ouvert dans l'editeur (on_open_in_editor) ; construire : docker build -t <nom> . dans le projet ouvert.
+- widgets/control_panel/docker_commands.py : import + bouton « Gestionnaire Docker » (3 lignes).
+- ui_icons.py : 10 cles docker_* ; i18n_defaults/{fr,en}.json : 27 cles, aucune vide.
+
+RESULTAT
+Verifie : py_compile, scripts/verifier_noms_indefinis.py (OK), cles i18n fr/en presentes, cles ACTION_ICONS presentes, logique de construction des commandes et lecture de liste testees avec un faux docker. Non teste : affichage GTK (pas d'ecran ici), docker reel.
+
+MISE A JOUR (meme jour, demande explicite : limite de 50-100 lignes levee)
+- Suppression : confirmation (Gtk.AlertDialog) avant rm / rmi.
+- Nouveaux boutons : redemarrer, journal (200 dernieres lignes), modifier.
+- Modifier = vraie reconfiguration : les reglages reels du conteneur (docker inspect : image, ports, volumes, variables hors celles de l'image, politique de redemarrage) remplissent le formulaire ; a la validation, une chaine unique « sh -c » (sudo pose une seule fois, donc sudo -n puis pkexec par _run_cmd) fait : stop, rename en « <nom>.ancien », run -d du nouveau, rm de l'ancien. Si le nouveau ne demarre pas, l'ancien reste intact sous son nom de secours (a renommer a la main). Volumes anonymes de l'ancien conteneur non repris.
+- Ports, volumes, variables : syntaxe shell (guillemets si espace), guillemets non fermes refuses.
+- Limite connue : docker_manager_dialog.py ~150 lignes. Non teste : affichage GTK, docker reel ; teste avec faux docker : _prefill, _chain, _run_args.

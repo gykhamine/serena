@@ -1,0 +1,5 @@
+PROBLEME : voir etape/2026-11-11_autocompletion_limites_diagnostic.txt (quatre limites du diagnostic de ligne).
+COMPREHENSION : l'analyse `ast` ne voyait ni les portees, ni les noms d'un `import *`, et s'arretait a la premiere erreur de syntaxe du fichier ; JS/C n'avaient pas de controle propre.
+ANALYSE : portee = pile de noeuds (module/def/lambda/class/comprehension) ; une classe n'est visible que de son propre corps ; texte JS/C nettoye (commentaires, chaines) en gardant les numeros de ligne.
+SOLUTION : autocomplete._liaisons, _diag_ast(texte, ligne, racine), _nettoyer, _diag_c_js ; diagnostiquer branche _diag_c_js pour javascript/c/cpp ; erreurs de saisie en cours (bloc sans corps, parenthese non fermee) ignorees.
+RESULTAT : aucun test execute (demande explicite), GTK non lance. Reste : types, noms non declares et bibliotheques en JS/C (il faudrait un vrai analyseur).

@@ -1,0 +1,6 @@
+Probleme : un serveur doit se configurer seul au demarrage du PC et en continu, sans personne ; une erreur ne doit jamais casser la chaine.
+Solution : le paquet est reutilise comme module ; un editeur no-code liste les fonctions/methodes scannees et assemble un script ; chaque etape passe par step() (essais, delai max, abandon journalise, suite), $N reutilise un resultat, intervalle optionnel de relance, journal conf/automation_startup.log.
+Limites restantes : l'application doit demarrer au boot (autostart/service systemd existants) ; les arguments sont des litteraux Python, du texte ou $N ; une fonction qui bloque pour toujours reste dans son thread (daemon) apres le delai max.
+Probleme : l'ecran des conditions d'utilisation, la page de configuration et le bouton Agent Gy bloquaient le demarrage ; un serveur qui demarre seul ne peut pas attendre un clic.
+Solution : app/core.py demarre directement (plus de conditions bloquantes, configuration enregistree ou par defaut validee d'office, bouton Agent Gy retire du panneau d'en-tete).
+Reste : gy_terms_screen.py et legal/ conserves mais plus appeles ; _install_agentgy et la cle i18n du bouton laissees en place ; la configuration se modifie toujours depuis l'engrenage.

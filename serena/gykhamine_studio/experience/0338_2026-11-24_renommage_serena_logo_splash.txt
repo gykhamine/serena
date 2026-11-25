@@ -1,0 +1,5 @@
+Problème : renommer le logiciel partout sans casser les installations existantes, changer le logo, ajouter une animation sans retarder le démarrage.
+Compréhension : le nom apparaît à la fois comme texte affiché ET comme identifiant (paquet, dossier de config, base, APP_ID, licence) ; certains textes servent de marqueurs relus plus tard dans des fichiers déjà écrits.
+Analyse : piège principal — remplacer en masse aurait changé le marqueur `# === GYSTUDIO:<clé> START — géré par Gykhamine Studio ===` : les blocs déjà écrits dans des projets Django ne seraient plus retrouvés (ré-appliquer ajouterait un doublon), idem bloc GRUB et resolv.conf. Le logo vit hors du paquet (/usr/share/Gykhamine/icon) : il est livré dans le paquet avec repli sur l'ancien chemin. Animation : un calque Overlay avec can_target=False ne capte rien, donc ne bloque pas ; elle est dessinée au snapshot pour pouvoir zoomer au-delà de la taille du widget sans CSS animé.
+Solution : voir etape/2026-11-24_renommage_serena_logo_splash.txt.
+Résultat : logique pure testée, GTK non lancé : l'effet visuel (durée, taille, fond blanc) est à juger à l'écran.

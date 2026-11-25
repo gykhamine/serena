@@ -1,0 +1,3 @@
+Probleme : generique TSX `<T,>(x) =>` lu comme une balise ; JSX d'un fichier .js non traite (fermeture automatique des paires).
+Solution : voir experience/0263_2026-11-09_fermeture_automatique_generique_tsx_jsx_js.txt.
+Reste : rien dans le perimetre JS/TS/JSX/TSX ; a verifier a l'usage dans l'editeur.

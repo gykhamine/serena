@@ -1,0 +1,3 @@
+Probleme : noeud neuf installe a la main, aucun acces SSH ni installation par role depuis Studio, replication et promotion non geres.
+Solution : PXE/TFTP dans le dnsmasq du cluster, onglet « Acces et installation » (cle, test, installation par role, promotion), cluster_roles.py, sonde de replication. Voir experience/0265_2026-11-09_cluster_pxe_ssh_roles.txt.
+Reste : points 8 (NFS : sauvegardes ; exports et montages existent deja) et 9 (reprise du DNS/DHCP lui-meme) ; point 7 (deploiement et mises a jour) abandonne sur demande ; essai reel sur machines de test ; reconstruction des autres replicas apres une promotion.

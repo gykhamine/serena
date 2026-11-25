@@ -1,0 +1,4 @@
+Problème : le bouton Run d'un bloc Python lançait le script dans le terminal intégré, mais le panneau terminal restait fermé ; l'utilisateur devait l'ouvrir lui-même pour voir la sortie.
+Analyse : app/workspace.py::_run_python_file appelait seulement terminal_panel._run_custom_command_text, sans rendre le panneau visible.
+Solution : _show_ide() puis _toggle_terminal_panel() si terminal_visible est faux (points de passage existants de shell.py).
+Résultat : Run affiche le terminal automatiquement, même depuis une autre vue.

@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Schéma clair de l'appli (thème blanc) : Adwaita + sélection inversée (fond sombre / texte bleu clair, mêmes valeurs que styles_unifie.css_unifie(True)).
+     Teintes = celles de gy-dark assombries par styles_unifie._clair(texte=True), comme syntax_palette.couleur(). -->
+<style-scheme id="gy-light" name="GY Light" parent-scheme="Adwaita" version="1.0">
+  <style name="selection" foreground="#1f5484" background="#1a1c1f"/>
+  <style name="def:keyword" foreground="#6c2182"/>
+  <style name="def:statement" foreground="#6c2182"/>
+  <style name="def:function" foreground="#0f5894"/>
+  <style name="def:builtin" foreground="#076e9d" italic="true"/>
+  <style name="def:type" foreground="#0f7f94"/>
+  <style name="def:constant" foreground="#a25801"/>
+  <style name="def:boolean" foreground="#a25801"/>
+  <style name="def:special-constant" foreground="#a25801"/>
+  <style name="def:string" foreground="#4d7132"/>
+  <style name="def:character" foreground="#4d7132"/>
+  <style name="def:number" foreground="#7d5026"/>
+  <style name="def:decimal" foreground="#7d5026"/>
+  <style name="def:base-n-integer" foreground="#7d5026"/>
+  <style name="def:floating-point" foreground="#7d5026"/>
+  <style name="def:operator" foreground="#474e5d"/>
+  <style name="def:identifier" foreground="#871c25"/>
+  <style name="def:preprocessor" foreground="#3f148f"/>
+  <style name="def:comment" foreground="#4a4f5a" italic="true"/>
+  <style name="def:doc-comment-element" foreground="#4a4f5a" italic="true"/>
+</style-scheme>

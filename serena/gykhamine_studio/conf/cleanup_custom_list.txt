@@ -1,0 +1,4 @@
+# Liste personnalisée de nettoyage (un chemin par ligne, "#" = commentaire).
+# Combinée à la liste prédéfinie de maintenance_cleanup.py par le bouton
+# "nettoyage" de la barre de statut. Un fichier est supprimé ; un dossier
+# est vidé (contenu effacé, dossier conservé).

@@ -1,0 +1,3 @@
+Probleme : une etape bouton suivait le libelle (change avec la langue) ; les fenetres de confirmation bloquaient la chaine sans personne.
+Solution : cle immuable = rappel du bouton (cle_bouton, posee par suivre_cles a la construction du panneau) ; champ `reponses` par etape, fenetres du panneau repondues dans l'ordre (noter_dialogue/_repondre), editable dans l'editeur.
+Reste : etapes de la v53 (section/bouton) non reprises ; fenetres non ouvertes via _arm_dialog et selecteurs de fichiers non repondus ; interrupteurs non faits ; GTK non lance.

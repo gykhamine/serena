@@ -1,0 +1,2 @@
+Probleme : champs de saisie des dialogues IA d'une seule ligne ; hauteur du champ du terminal non adaptee ; dictee.
+Solution : multiline_input.py (MultilineInput, partage terminal + _ChatView, hauteur mesuree par Pango) ; voir experience/0212_2026-11-02_champs_dialogue_multiligne.txt.

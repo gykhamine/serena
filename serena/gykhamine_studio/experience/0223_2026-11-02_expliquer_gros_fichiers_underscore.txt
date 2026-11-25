@@ -1,0 +1,17 @@
+PROBLEME
+Dependances > Expliquer : sur un fichier de centaines ou milliers de lignes, tout devient lent et on ne peut pas viser une methode ; les noms commencant par « _ » sont introuvables.
+
+COMPREHENSION
+_on_explain (universal_builder_dialog.py) lisait le fichier, le parsait en AST (get_real_source) et ouvrait AIExplainDialog sur le thread GTK, avec le fichier entier dans une GtkSource.View. Aucun decoupage : un noeud module envoie tout le fichier. Cote listes, inspect_python_module/inspect_python_class (callable_operation.py), list_submodules / list_stdlib_module_names (python_environment_analyzer.py) et le filtre des paquets pip ecartaient tout nom en « _ ».
+
+ANALYSE
+Le decoupage par nom suffit avec l'AST du texte deja lu (aucun import, donc rapide et sans effet de bord) ; pour C/C++ et JS les analyseurs existent deja (analyze_native_file, analyze_js_file) ; le reste (HTML, shell, CSS) n'a pas de « methode » : tranches de lignes. Les __dunder__ sont du bruit : seuls les « _prives » sont ouverts.
+
+SOLUTION
+- external_module_inspector.split_code_parts (+ EXPLAIN_MAX_LINES = 300) ; universal_builder_dialog : _on_explain (thread via run_async) -> _explain_code -> _explain_show (liste filtrable, « Tout le code » en tete, nombre de lignes par morceau).
+- callable_operation, python_environment_analyzer (parametre private, defaut False), dialogue : noms en « _ » listes apres les publics.
+- patchs/explicateur_gros_fichiers_underscore.py (idempotent) ; 6 cles i18n fr+en.
+
+RESULTAT
+Verifie : py_compile, verifier_noms_indefinis (OK), patch relance sans effet, split_code_parts sur _pydecimal.py (6425 lignes -> 256 morceaux, 0,03 s, methodes « _ » incluses ; tranches sur un texte sans definitions), inspect_python_module('os') et inspect_python_class(pathlib.Path) listent les « _ », stdlib/sous-modules avec private=True. Non teste : fenetre GTK. Non traite : fichiers _xxx.py du projet (logic_module_analyzer).
+Complement : fichiers _xxx.py et __init__.py du projet inclus dans le scan (logic_module_analyzer.find_logic_module_files).

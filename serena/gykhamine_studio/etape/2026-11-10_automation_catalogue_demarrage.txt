@@ -1,0 +1,3 @@
+Probleme : l'editeur no-code des automatisations proposait toutes les fonctions et methodes du paquet (generateurs de commandes IA, boutons de dialogues) et aucune action utile au demarrage (migrations notamment) ; sa fenetre s'ouvrait a part au lieu du canal stack.
+Solution : automation.catalogue() (actions de demarrage groupees : reseau, Django/base, services) remplace scan() dans l'editeur ; nouvelles actions sans fenetre (migrations, collectstatic, services...) ; _gy_stack_exempt retire de AutomationEditorDialog.
+Reste : commande shell libre non proposee (le script ne contient jamais de code saisi) ; loaddata/dumpdata, docker, nginx, cluster non encore dans le catalogue ; GTK non lance.

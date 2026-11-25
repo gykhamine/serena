@@ -1,0 +1,2 @@
+PROBLEME : pas de commandes Git dans le Control Panel (cartes Django, Docker et GNOME Shell seulement).
+SOLUTION : voir experience/0287_2026-11-12_control_panel_git.txt.

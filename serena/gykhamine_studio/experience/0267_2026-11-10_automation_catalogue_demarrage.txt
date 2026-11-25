@@ -1,0 +1,5 @@
+PROBLEME : editeur no-code inutilisable pour configurer un demarrage : liste de ~3000 fonctions/boutons (AICmdGeneratorDialog._on_send...), pas de migrations, fenetre independante.
+COMPREHENSION : scan() parcourait tout le paquet ; _instance/call_method ne servent qu'aux boutons d'une instance vivante ; la fenetre posait _gy_stack_exempt=True.
+ANALYSE : les services du Control Panel sont des threads sans dialogue ; _service_alive(base) dit s'ils tournent ; manage.py se retrouve via DjangoCommandsMixin._manage_path.
+SOLUTION : fonctions publiques dans automation.py (_django, _demarrer, attendre, attendre_port), liste ordonnee _DEMARRAGE, catalogue() ; editeur : titres de groupe, nom court, stack ; generate() : delai max releve selon le defaut de `attente`.
+RESULTAT : tests/test_automation_demarrage.py (9) OK ; test_automation_absence : meme unique echec qu'avant (test_garde_chaine_bloquee, script shell). GTK non lance.

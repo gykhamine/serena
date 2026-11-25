@@ -1,0 +1,3 @@
+Probleme : dernieres limites de l'automatisation sans personne (thread remplace, etape sans limite, mot de passe en clair, session automatique).
+Solution : voir experience/0257_2026-11-09_automatisation_sans_limite.txt.
+Reste : toute etape de chaine passe par step() (verification du thread en charge) ; un thread qui lance des etapes ne contourne jamais step().

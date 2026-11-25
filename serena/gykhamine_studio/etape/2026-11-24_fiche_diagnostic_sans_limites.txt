@@ -1,0 +1,3 @@
+BESOIN : « briser les limites » de l'analyse de code de la fiche fichier (plafonds, JavaScript seulement en métriques, imbrications comptées en double, faux « inutilisé » sur code généré).
+SOLUTION : patchs/fiche_diag_sans_limites.py (fiche_fichier.py) : plafonds retirés, _own/_depth sans fonctions imbriquées, _js_qualite (9 constats JS), scripts générés en chaîne comptés comme usage d'un import.
+RESULTAT : py_compile, noms indéfinis, cas synthétiques Python/JS OK ; 923 fichiers analysés sans erreur. GTK non lancé.

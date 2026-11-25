@@ -1,0 +1,1 @@
+Problème : interface principale trop chargée au premier démarrage. Solution : en-tête réduit à logo + panneau, flèches masquer/afficher (no-code, plugins, boutons fichiers), bandeau coloré pour explorateur/panneau/terminal.

@@ -1,0 +1,7 @@
+PROBLEME : connexions du navigateur integre perdues a la fermeture (reconnexions), alors que les identifiants doivent durer tant qu'ils sont valides.
+COMPREHENSION : demande explicite — comme pour Git : persistant partout ou l'on se connecte dans le navigateur.
+ANALYSE : cookies deja en SQLite sous <dossier de travail>/browser/data (donc sur le media live deverrouille, la racine suit GS_ROOT_DIR). Mais WebKit jette les cookies de SESSION (sans date d'expiration) a la fermeture : la plupart des connexions. Les identifiants HTTP (boite d'authentification) vont au trousseau libsecret : en RAM en live, hors de portee.
+SOLUTION : embedded_browser._keep_session_cookies : a chaque changement du CookieManager, tout cookie sans expiration recoit max-age d'un an (get_all_cookies puis add_cookie ; pas de boucle : les cookies dates sont ignores). Session normale seulement (Tor inchange). Le bouton corbeille du menu continue d'effacer.
+RESULTAT : py_compile + verifier_noms_indefinis.py OK ; WebKit absent ici, NON TESTE : a verifier a l'usage (se connecter, fermer, relancer).
+Modifie : widgets/embedded_browser.py, i18n_defaults/fr.json + en.json, CHANGELOG.md.
+Bugs trouves : aucun.

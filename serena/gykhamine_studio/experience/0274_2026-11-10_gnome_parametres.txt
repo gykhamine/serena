@@ -1,0 +1,5 @@
+PROBLEME : l'exploration GNOME ne lisait que les noms ; demande : lire aussi les parametres.
+COMPREHENSION : PyGObject expose pour chaque fonction/methode une signature d'introspection dans __doc__ (« f(self, a:Type=defaut) -> Retour »).
+ANALYSE : le sous-processus renvoie ce texte ; l'analyse (parametres) se fait cote interface : decoupe a la virgule hors parentheses, defaut = facultatif.
+SOLUTION : gjs_support.membres/parametres, callable_operation._ops_gnome, autocomplete._appel_gi, tests.
+RESULTAT : 9 tests OK ; verifie sur GLib reel (file_get_contents(filename:str) -> bool, contents:list). Bibliotheques privees du Shell non testables ici.
