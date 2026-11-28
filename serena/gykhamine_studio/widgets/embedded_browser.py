@@ -17,7 +17,7 @@ Widget Gtk.Box utilisé comme vue alternative à l'espace de travail :
   en base comme les favoris.
 - Comptes e-mail : l'adresse d'un formulaire soumis (hors recherche) est mémorisée par site ;
   menu « comptes » pour la remplir d'un clic dans la page et gérer/supprimer.
-- Tor actif par défaut (bascule possible) ; serveurs locaux (127.0.0.1) hors proxy ;
+- Tor inactif au départ (bascule par le bouton) ; serveurs locaux (127.0.0.1) hors proxy ;
   nouvel onglet = serveur actif du projet.
 - Onglets (Gtk.Notebook) : tous partagent la même NetworkSession ; cookies
   persistés en SQLite → une seule connexion Google, même après redémarrage.
@@ -43,6 +43,7 @@ from .links_panel import build_links_button, build_tools_button
 from .deploy_guide import BrowserGuideMixin  # assistant de déploiement (à côté de la page, deux onglets internes)
 from .embedded_browser_cache import build_clear_cache_button  # effacer le cache, sessions au choix
 from ..navigation_identity import apply_firefox_identity
+from ..reprise_session import derniere_page, reprise_site
 from ..remote_fetch import is_onion_url, system_tor_socks_available
 from ..net_dualstack import probe_scheme
 from ..ui_icons import tab_label_box, icon_button
@@ -70,7 +71,7 @@ _WEBKIT = _try_import_webkit()
 from .embedded_browser_test import BrowserTestMixin  # outils de test avant la production
 from .embedded_browser_home import BrowserHomeMixin  # page par défaut des nouveaux onglets (réglage utilisateur)
 from . import gnome_extensions
-from .embedded_browser_downloads import BrowserDownloadsMixin, _get_downloads_dir  # gestionnaire de téléchargements
+from .embedded_browser_downloads import BrowserDownloadsMixin, _get_downloads_dir, _media_locale  # gestionnaire de téléchargements
 from .embedded_browser_permissions import BrowserPermissionsMixin, system_location_enabled, set_system_location  # caméra, micro, position, permissions par site
 
 _TOR_SOCKS_PROXY_URI = "socks5://127.0.0.1:9050"
@@ -151,8 +152,70 @@ def _keep_session_cookies(cm):
     cm.connect("changed", lambda m: m.get_all_cookies(None, _done))
 
 
+def _filet_cookies(cm, fichier: Path):
+    """FILET DE SÉCURITÉ des connexions : copie JSON de tous les cookies dans le dossier de travail, rejouée au lancement suivant.
+    Le SQLite de WebKit peut ne rien garder (disque FAT/NTFS/NFS du système live, fichier -wal ou verrou refusé, arrêt brutal avant
+    l'écriture) sans aucune erreur visible ; cette copie, atomique et indépendante de SQLite, garantit le retour des connexions."""
+    now = time.time()
+    try:
+        from gi.repository import Soup
+        for n, v, d, p, exp, sec, ho in json.loads(fichier.read_text("utf-8")):
+            if exp > now:
+                c = Soup.Cookie.new(n, v, d, p, int(exp - now))
+                c.set_secure(bool(sec)); c.set_http_only(bool(ho))
+                cm.add_cookie(c, None, lambda *_: None)
+    except FileNotFoundError:
+        pass
+    except Exception as e:
+        global_log(tf("widgets/embedded_browser.py:log:filet_lecture", e))
+    attente = [0]
+
+    def _ecrit(src, res):
+        try:
+            t0, rows = time.time(), []
+            for c in src.get_all_cookies_finish(res):
+                e = c.get_expires()
+                exp = e.to_unix() if e else t0 + 31536000   # cookie de session : un an, comme _keep_session_cookies
+                if exp > t0:
+                    rows.append([c.get_name(), c.get_value(), c.get_domain(), c.get_path(), exp, c.get_secure(), c.get_http_only()])
+            tmp = fichier.with_name(fichier.name + ".tmp")
+            tmp.write_text(json.dumps(rows), "utf-8")
+            os.chmod(tmp, 0o600)   # ces valeurs OUVRENT les comptes : lisibles par l'utilisateur seul
+            os.replace(tmp, fichier)
+        except Exception as e:
+            global_log(tf("widgets/embedded_browser.py:log:filet_ecriture", e))
+
+    def _plus_tard():
+        attente[0] = 0
+        cm.get_all_cookies(None, _ecrit)
+        return False
+    cm.connect("changed", lambda m: attente[0] or attente.__setitem__(0, GLib.timeout_add(1500, _plus_tard)))
+
+
+def _etat_session(data_dir: Path) -> str:
+    """Une ligne qui dit POURQUOI une connexion n'a pas survécu : état du dossier de session AU LANCEMENT (avant que WebKit y touche)."""
+    import sqlite3
+    try:
+        fs = max((l.split() for l in Path("/proc/mounts").read_text().splitlines() if str(data_dir).startswith(l.split()[1])),
+                 key=lambda m: len(m[1]), default=["?", "?", "?"])[2]
+        sq = data_dir / "cookies.sqlite"
+        try:
+            n = sqlite3.connect(f"file:{sq}?mode=ro&immutable=1", uri=True).execute("select count(*) from moz_cookies").fetchone()[0] if sq.exists() else "absent"
+        except Exception as e:
+            n = f"illisible ({type(e).__name__})"
+        try:
+            m = len(json.loads((data_dir / "cookies_filet.json").read_text("utf-8")))
+        except Exception:
+            m = "absente"
+        return tf("widgets/embedded_browser.py:log:etat_session", str(data_dir), fs, data_dir.stat().st_uid, os.geteuid(), n, m,
+                  len(list(data_dir.parent.glob(data_dir.name + ".refuse_*"))))
+    except Exception as e:
+        return f"état de session illisible : {e}"
+
+
 def _persist_cookies(session, data_dir: Path, keep_session=False):
     """Cookies en SQLite : sinon perdus à la fermeture (reconnexion Google). keep_session : cookies de session conservés aussi."""
+    global_log(_etat_session(data_dir))
     try:
         # WebKitGTK 6 : le CookieManager est sur la NetworkSession (repli : WebsiteDataManager)
         getter = getattr(session, "get_cookie_manager", None) or session.get_website_data_manager().get_cookie_manager
@@ -160,6 +223,11 @@ def _persist_cookies(session, data_dir: Path, keep_session=False):
         cm.set_persistent_storage(str(data_dir / "cookies.sqlite"), _WEBKIT.CookiePersistentStorage.SQLITE)
         if keep_session:
             _keep_session_cookies(cm)
+        _filet_cookies(cm, data_dir / "cookies_filet.json")
+        try:
+            session.set_itp_enabled(False)   # la prévention de traçage de WebKit purge cookies/stockage de sites : Firefox ne le fait pas ainsi
+        except Exception:
+            signaler_erreur()
     except Exception as e:
         global_log(tf("widgets/embedded_browser.py:log:137:19", e))
 
@@ -201,7 +269,11 @@ def _get_persistent_session():
     try:
         data, cache = _dossier_session(_work_browser("data")), _dossier_session(_work_browser("cache"))
         _persistent_session = _WEBKIT.NetworkSession.new(str(data), str(cache))
-        _persist_cookies(_persistent_session, data, keep_session=True)   # session normale seulement : la session Tor garde le comportement d'origine
+        _persist_cookies(_persistent_session, data, keep_session=True)
+        try:
+            _persistent_session.set_persistent_credential_storage_enabled(True)   # identifiants HTTP (authentification de site) gardés
+        except Exception:
+            signaler_erreur()
     except Exception as e:
         global_log(tf("widgets/embedded_browser.py:log:152:19", e))
     return _persistent_session
@@ -214,7 +286,7 @@ def _get_tor_session():
     try:
         tor_data, tor_cache = _dossier_session(_work_browser("tor_data")), _dossier_session(_work_browser("tor_cache"))
         session = _WEBKIT.NetworkSession.new(str(tor_data), str(tor_cache))
-        _persist_cookies(session, tor_data)
+        _persist_cookies(session, tor_data, keep_session=True)   # mêmes connexions gardées qu'en session normale
         proxy = _WEBKIT.NetworkProxySettings.new(_TOR_SOCKS_PROXY_URI, _TOR_NO_PROXY)
         session.set_proxy_settings(_WEBKIT.NetworkProxyMode.CUSTOM, proxy)
         _tor_session = session
@@ -575,14 +647,15 @@ class EmbeddedBrowser(BrowserHomeMixin, BrowserTestMixin, BrowserDownloadsMixin,
         self._btn_show_bar.set_visible(False)
         self._show_bar_overlay.add_overlay(self._btn_show_bar)
 
-        # Bouton flottant « quitter le plein écran » (haut-droite), visible seulement en plein écran
+        # Bouton flottant « quitter le plein écran » (coin bas-droite, marges à 0 : même place que celui de l'interface GTK du projet,
+        # app/core.py::_btn_gtk_fs), visible seulement en plein écran
         self._btn_exit_fs = Gtk.Button(icon_name="view-restore-symbolic")
         self._btn_exit_fs.set_tooltip_text(t("widgets/embedded_browser.py:385:44"))
         self._btn_exit_fs.add_css_class("suggested-action")
         self._btn_exit_fs.set_halign(Gtk.Align.END)
-        self._btn_exit_fs.set_valign(Gtk.Align.START)
-        self._btn_exit_fs.set_margin_top(8)
-        self._btn_exit_fs.set_margin_end(8)
+        self._btn_exit_fs.set_valign(Gtk.Align.END)
+        self._btn_exit_fs.set_margin_bottom(0)
+        self._btn_exit_fs.set_margin_end(0)
         self._btn_exit_fs.set_visible(False)
         self._show_bar_overlay.add_overlay(self._btn_exit_fs)
 
@@ -668,9 +741,7 @@ class EmbeddedBrowser(BrowserHomeMixin, BrowserTestMixin, BrowserDownloadsMixin,
             self._ucm.add_style_sheet(_WEBKIT.UserStyleSheet.new(_SCROLLBAR_CSS, _WEBKIT.UserContentInjectedFrames.ALL_FRAMES,
                                                                  _WEBKIT.UserStyleLevel.AUTHOR, None, None))
             self._view_slot.append(self._nb)
-            tor_on = tor_ready()  # Tor par défaut seulement si le démon répond réellement
-            self._btn_tor.set_active(tor_on)  # Tor par défaut
-            self._update_tor_visual(tor_on)
+            self._update_tor_visual(False)  # session normale au départ ; Tor = bascule volontaire (bouton), jamais par défaut
             self._new_tab(url=None)  # vierge : l'ouverture du navigateur charge le serveur actif (shell._open_embedded_browser)
 
             def _navigate(*_):
@@ -788,13 +859,17 @@ class EmbeddedBrowser(BrowserHomeMixin, BrowserTestMixin, BrowserDownloadsMixin,
     def _load_query(self, text: str, new_tab: bool = False):
         if not text:
             return
-        url = test_url(text, self._test_base())
+        url = reprise_site(test_url(text, self._test_base()))  # site nu (« github.com ») : on y reprend là où on s'était arrêté
+        local = _media_locale(url)
+        if local:
+            return self._open_media_tab(local)  # image/son/vidéo du disque : MediaViewer natif, nouvel onglet (la page en cours reste)
         if is_onion_url(url) and not self._btn_tor.get_active():
             self._btn_tor.set_active(True)  # .onion : Tor activé automatiquement (message clair si le démon est arrêté)
             if not self._btn_tor.get_active():
                 return
-        if new_tab or getattr(self._nb.get_nth_page(self._nb.get_current_page()), "_gs_pdf", False):
-            self._new_tab(url=url)  # nouvel onglet demandé, ou onglet PDF : l'adresse s'ouvre dans un nouvel onglet web, le PDF reste lisible
+        pg = self._nb.get_nth_page(self._nb.get_current_page())
+        if new_tab or getattr(pg, "_gs_pdf", False) or getattr(pg, "_gs_media", False):
+            self._new_tab(url=url)  # nouvel onglet demandé, ou onglet PDF/média : l'adresse s'ouvre dans un nouvel onglet web, le PDF reste lisible
             return
         if self._webview:
             self._error_revealer.set_reveal_child(False)
@@ -867,7 +942,7 @@ class EmbeddedBrowser(BrowserHomeMixin, BrowserTestMixin, BrowserDownloadsMixin,
             wv = _WEBKIT.WebView(user_content_manager=self._ucm)
         wv.set_hexpand(True)
         wv.set_vexpand(True)
-        apply_firefox_identity(wv, _WEBKIT)
+        apply_firefox_identity(wv, _WEBKIT, "navigateur")
         accepter_tls_local(wv)
         wv.connect("create", self._on_wv_create)
         wv.connect("notify::uri", self._only_current(self._sync_url_entry))
@@ -1106,7 +1181,7 @@ class EmbeddedBrowser(BrowserHomeMixin, BrowserTestMixin, BrowserDownloadsMixin,
         self._nb.set_current_page(self._nb.append_page(wv, head))
         if url is _HOME_URL:
             perso = self.home_url_perso() if page is None else ""   # page choisie par l'utilisateur (bouton « maison » du menu) : prioritaire
-            url = perso or (self._test_base() if page is None and self._project_url() else _gci_home_url())  # sinon serveur du projet, sinon accueil GCI
+            url = perso or (self._test_base() if page is None and self._project_url() else (page is None and derniere_page("navigateur")) or _gci_home_url())  # sinon serveur du projet, sinon DERNIÈRE PAGE VUE, sinon accueil GCI
         if url:
             wv.load_uri(url)
 
@@ -1127,6 +1202,8 @@ class EmbeddedBrowser(BrowserHomeMixin, BrowserTestMixin, BrowserDownloadsMixin,
             self._nb.remove_page(self._nb.page_num(wv))
             if hasattr(wv, "_key"):
                 wv.close()  # onglet IA (DeeperTab)
+            elif getattr(wv, "_gs_media", False):
+                wv.close()  # onglet MediaViewer : son coupé, clip FFmpeg et flux audio libérés
             self._nb.set_show_tabs(self._nb.get_n_pages() > 1)
 
     # ── Raccourcis appelés par l'interface principale quand le navigateur est le contexte actif (app/shell.py) ──
@@ -1156,6 +1233,9 @@ class EmbeddedBrowser(BrowserHomeMixin, BrowserTestMixin, BrowserDownloadsMixin,
             return
         self._nb.set_show_tabs(self._nb.get_n_pages() > 1)
         pg = self._nb.get_nth_page(self._nb.get_current_page())
+        for p in map(self._nb.get_nth_page, range(self._nb.get_n_pages())):
+            if p is not pg and getattr(p, "_gs_media", False):
+                p.stop()  # le son d'un onglet qu'on quitte ne continue pas en fond
         uri = getattr(pg, "_gs_uri", None) or wv.get_uri()  # onglet PDF : adresse du fichier local
         self._url_entry.set_text(uri or "")
         self._update_security_icon(uri)

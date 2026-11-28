@@ -1049,8 +1049,10 @@ class GitChanges:
     # ── Fetch / Pull / Push ────────────────────────────────────────────────────────────────────────────
     def _sync_key(self):
         st = self.st
-        if not st or not self.remotes:
+        if not st:
             return None
+        if not self.remotes:
+            return "create_remote"   # aucun dépôt distant : créer celui de l'hébergeur (GitHub, GitLab, Gitea…) et l'y relier
         if not st["upstream"]:
             return "push_upstream"
         return "pull" if st["behind"] else "push" if st["ahead"] else "fetch"
@@ -1058,8 +1060,9 @@ class GitChanges:
     def _update_sync(self):
         key = self._sync_key()
         st = self.st or {}
-        icon = {"push_upstream": "network-transmit-symbolic", "pull": "go-down-symbolic", "push": "go-up-symbolic"}.get(key, "emblem-synchronizing-symbolic")
-        text = {"push_upstream": t(_P + "publish"), "pull": tf(_P + "pull", st.get("behind", 0)), "push": tf(_P + "push", st.get("ahead", 0)),
+        icon = {"push_upstream": "network-transmit-symbolic", "pull": "go-down-symbolic", "push": "go-up-symbolic",
+                "create_remote": "network-server-symbolic"}.get(key, "emblem-synchronizing-symbolic")
+        text = {"create_remote": t(_P + "create_remote"), "push_upstream": t(_P + "publish"), "pull": tf(_P + "pull", st.get("behind", 0)), "push": tf(_P + "push", st.get("ahead", 0)),
                 "fetch": t(_P + "fetch")}.get(key, t(_P + "no_remote"))
         self.sync_lab[0].get_first_child().set_from_icon_name(icon)
         self.sync_lab[1].set_text(text)
@@ -1067,8 +1070,18 @@ class GitChanges:
 
     def _sync(self, *_):
         key = self._sync_key()
+        if key == "create_remote":
+            return self._create_remote()
         if key:
             self._run_steps(gs.build(key)[0], t(_P + "sync_ok"))
+
+    def _create_remote(self):
+        """Fenêtre « Créer le dépôt distant » (widgets/create_remote_dialog.py) : dépôt créé chez l'hébergeur, relié, branche envoyée."""
+        if self.busy or not self.git:
+            return
+        from .create_remote_dialog import show_create_remote_dialog
+        show_create_remote_dialog(self.dlg, self.git, self.cwd, self._log, lambda ok, text: (self._say(text, not ok), self._refresh(force=True)),
+                                  getattr(self.panel, "_arm_dialog", None))
 
     # ── Dépôt et branche ───────────────────────────────────────────────────────────────────────────────
     def _switch_repo(self, path):

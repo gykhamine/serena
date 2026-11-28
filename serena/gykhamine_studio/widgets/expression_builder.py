@@ -35,6 +35,7 @@ simple » : ce widget vient uniquement en complément, sur les champs qui
 from __future__ import annotations
 from ..i18n import t, t_const
 from .nocode.text_escape import vers_affichage, vers_source
+from .autosize_text import bind_autosize
 
 import ast as _ast
 
@@ -262,9 +263,6 @@ class _MultilineLiteral(Gtk.ScrolledWindow):
     def __init__(self, lang: str, placeholder_text: str = ""):
         super().__init__(hexpand=True)
         self._lang = lang
-        self.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
-        self.set_min_content_height(64)
-        self.set_propagate_natural_height(True)
         # Même vue que les blocs carte (block_card) : GtkSource coloré, classe code-editor.
         self._view = GtkSource.View(wrap_mode=Gtk.WrapMode.WORD_CHAR, monospace=True,
                                     auto_indent=True, insert_spaces_instead_of_tabs=True,
@@ -281,6 +279,7 @@ class _MultilineLiteral(Gtk.ScrolledWindow):
         self._view.set_buffer(buf)
         self._view.set_tooltip_text(placeholder_text)
         self.set_child(self._view)
+        bind_autosize(self, self._view, min_lines=3)   # hauteur = contenu, sans plafond ni barre qui mange la place
 
     def connect_changed(self, callback) -> None:
         self._view.get_buffer().connect("changed", lambda *_: callback())

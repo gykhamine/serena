@@ -26,11 +26,11 @@ _ICONS = {  # une icône par commande, jamais deux fois la même (contexte propr
     "reset_hard": "edit-delete-symbolic", "clean": "edit-clear-all-symbolic", "stash": "document-save-symbolic",
     "stash_pop": "edit-paste-symbolic", "stash_drop": "user-trash-symbolic", "switch": "go-next-symbolic",
     "branch_new": "document-new-symbolic", "branch_rename": "accessories-text-editor-symbolic", "branch_delete": "edit-cut-symbolic",
-    "branch_force_delete": "dialog-error-symbolic", "merge": "view-dual-symbolic", "merge_abort": "process-stop-symbolic",
+    "branch_force_delete": "dialog-error-symbolic", "merge": "view-dual-symbolic", "merge_squash": "edit-select-all-symbolic", "merge_abort": "process-stop-symbolic",
     "rebase": "media-playlist-shuffle-symbolic", "rebase_abort": "media-playback-stop-symbolic", "rebase_continue": "media-playback-start-symbolic",
     "tag_new": "bookmark-new-symbolic", "tag_delete": "list-remove-symbolic", "cherry_pick": "emblem-favorite-symbolic",
     "revert": "object-rotate-left-symbolic", "clone": "folder-download-symbolic", "init": "folder-new-symbolic",
-    "remote_add": "insert-link-symbolic", "remote_url": "preferences-system-network-symbolic", "remote_remove": "network-offline-symbolic",
+    "create_remote": "network-workgroup-symbolic", "remote_add": "insert-link-symbolic", "remote_url": "preferences-system-network-symbolic", "remote_remove": "network-offline-symbolic",
     "fetch": "emblem-synchronizing-symbolic", "pull": "go-down-symbolic", "pull_rebase": "network-receive-symbolic",
     "pull_from": "folder-remote-symbolic", "push": "go-up-symbolic", "push_upstream": "network-transmit-symbolic",
     "push_force": "dialog-warning-symbolic", "push_tags": "go-top-symbolic", "push_to": "send-to-symbolic",
@@ -39,9 +39,9 @@ _ICONS = {  # une icône par commande, jamais deux fois la même (contexte propr
 _GROUPS = (
     ("sub:etat", ("status", "log", "diff", "diff_staged", "show", "show_commit", "branches", "remotes", "stashes", "tags", "reflog", "blame", "grep")),
     ("sub:modifs", ("add_all", "commit", "commit_all", "commit_amend", "unstage", "restore", "reset", "reset_hard", "clean", "stash", "stash_pop", "stash_drop")),
-    ("sub:branches", ("switch", "branch_new", "branch_rename", "branch_delete", "branch_force_delete", "merge", "merge_abort", "rebase", "rebase_abort",
+    ("sub:branches", ("switch", "branch_new", "branch_rename", "branch_delete", "branch_force_delete", "merge", "merge_squash", "merge_abort", "rebase", "rebase_abort",
                       "rebase_continue", "tag_new", "tag_delete", "cherry_pick", "revert")),
-    ("sub:distant", ("clone", "init", "remote_add", "remote_url", "remote_remove", "fetch", "pull", "pull_rebase", "pull_from", "push", "push_upstream",
+    ("sub:distant", ("clone", "init", "create_remote", "remote_add", "remote_url", "remote_remove", "fetch", "pull", "pull_rebase", "pull_from", "push", "push_upstream",
                      "push_force", "push_tags", "push_to")),
     ("sub:outils", ("config_list", "config_set", "submodule_update", "gc")),
 )
@@ -66,6 +66,7 @@ class GitCommandsMixin:
                 btn.connect("clicked", lambda _, k=key: self._run_git(k))
                 grid.attach(btn, idx % 3, idx // 3, 1, 1)
             self.append(grid)
+        self._build_git_server_row()  # serveur Git local façon GitHub (widgets/control_panel/git_server_panel.py)
 
     def _open_git_changes(self):
         """Fenêtre « Modifications » : fichiers modifiés, diff coloré, commit, historique, branches, connexion par jeton (widgets/git_changes.py)."""
@@ -75,11 +76,24 @@ class GitCommandsMixin:
         open_git_changes(self)
 
     def _run_git(self, key):
+        if key == "create_remote":
+            return self._create_remote_repo()
         if git_support.SPEC[key][1]:
             return self._ask_git(key)  # le texte du dialogue prévient quand la commande détruit des données (restore, branch -D)
         if key in git_support.DESTRUCTIVE:
             return self._git_dialog(t(_P + "tip:" + key), tf(_P + "confirm", t(_P + "tip:" + key)), None, lambda _t: self._git_exec(key, "", True))
         self._git_exec(key, "")
+
+    def _create_remote_repo(self):
+        """Crée le dépôt distant du projet ouvert (GitHub, GitLab, Gitea…), le relie et envoie la branche (widgets/create_remote_dialog.py)."""
+        git = shutil.which("git")
+        if not git:
+            return self.terminal._log(t(_P + "absent"))
+        root = self.get_project_root()
+        if not root:
+            return self.terminal._log(t(_P + "pas_projet"))
+        from ..create_remote_dialog import show_create_remote_dialog
+        show_create_remote_dialog(self.get_root(), git, str(root), self.terminal._log, None, self._arm_dialog)
 
     def _git_exec(self, key, text, retract=False):
         """Construit les commandes (git_support.build) et les lance par _run_cmd dans le dossier du projet ouvert (clone : dossier des projets).

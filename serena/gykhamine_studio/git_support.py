@@ -64,7 +64,7 @@ SPEC = {
     "stash_drop": (["stash", "drop"], "", 0, 0),
     "switch": (["switch"], "words", 1, 1), "branch_new": (["switch", "-c"], "words", 1, 1), "branch_rename": (["branch", "-m"], "words", 2, 2),
     "branch_delete": (["branch", "-d"], "words", 1, 1), "branch_force_delete": (["branch", "-D"], "words", 1, 1),
-    "merge": (["merge", "--no-edit"], "words", 1, 1), "merge_abort": (["merge", "--abort"], "", 0, 0),
+    "merge": (["merge", "--no-edit"], "words", 1, 0), "merge_squash": (["merge", "--squash"], "words", 1, 0), "merge_abort": (["merge", "--abort"], "", 0, 0),
     "rebase": (["rebase"], "words", 1, 1), "rebase_abort": (["rebase", "--abort"], "", 0, 0), "rebase_continue": (["rebase", "--continue"], "", 0, 0),
     "tag_new": (["tag"], "words", 1, 1), "tag_delete": (["tag", "-d"], "words", 1, 1), "cherry_pick": (["cherry-pick"], "words", 1, 0),
     "revert": (["revert", "--no-edit"], "words", 1, 1),
@@ -210,6 +210,23 @@ def credential_helpers(mode="auto", git="git"):
 
 
 # ── Connexion par jeton, une fois pour toutes (comme GitHub Desktop) ─────────────────────────────────
+def is_local_host(host):
+    """Vrai pour un serveur Git du réseau local (localhost, adresse privée ou de bouclage, .local/.lan/.home) : ces serveurs parlent HTTP\n    (serveur Git local de git_server.py), pas HTTPS. Le port éventuel est ignoré."""
+    import ipaddress
+    h = (host or "").strip().lower().rsplit(":", 1)[0] if re.search(r":\d+$", (host or "").strip()) else (host or "").strip().lower()
+    if h in ("localhost", "::1") or h.endswith((".local", ".lan", ".home", ".internal")):
+        return True
+    try:
+        a = ipaddress.ip_address(h)
+        return a.is_private or a.is_loopback or a.is_link_local
+    except ValueError:
+        return False
+
+
+def scheme_for(host):
+    return "http" if is_local_host(host) else "https"
+
+
 def _entries():
     f = credentials_file()
     try:
@@ -249,7 +266,7 @@ def save_token(host, user, token):
     if not (re.fullmatch(r"[a-z0-9.-]+(:\d+)?", host) and user and token and not re.search(r"\s", token)):
         raise ValueError("connexion")
     keep = [l for l in _entries() if (h := next(iter(re.findall(r"@([^/]+)$", l)), "")) != host]
-    _write_entries(keep + [f"https://{quote(user, safe='')}:{quote(token, safe='')}@{host}"])
+    _write_entries(keep + [f"{scheme_for(host)}://{quote(user, safe='')}:{quote(token, safe='')}@{host}"])
     return credentials_file()
 
 
@@ -281,11 +298,11 @@ def account_repos(host="github.com", api=None, timeout=20, max_pages=50):
     token = cred[1]
     gitlab = "gitlab" in host
     if gitlab:
-        base = api or f"https://{host}/api/v4"
+        base = api or f"{scheme_for(host)}://{host}/api/v4"
         head = {"PRIVATE-TOKEN": token}
         page_url = lambda n: f"{base}/projects?membership=true&per_page=100&order_by=last_activity_at&page={n}"
     else:
-        base = api or ("https://api.github.com" if host == "github.com" else f"https://{host}/api/v3")
+        base = api or ("https://api.github.com" if host == "github.com" else f"{scheme_for(host)}://{host}/api/v3")
         head = {"Authorization": f"Bearer {token}", "Accept": "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28"}
         page_url = lambda n: f"{base}/user/repos?per_page=100&sort=updated&affiliation=owner,collaborator,organization_member&page={n}"
     head["User-Agent"] = "gscode"
@@ -313,6 +330,101 @@ def account_repos(host="github.com", api=None, timeout=20, max_pages=50):
         if len(page) < 100:
             break
     return out, ""
+
+
+KINDS = ("github", "gitlab", "gitea")   # serveurs dont l'API sait créer un dépôt (Gitea : Forgejo, Gogs, Codeberg)
+
+
+def host_kind(host):
+    """Type de serveur déduit du nom d'hôte, comme account_repos : gitlab (gitlab.com et GitLab auto-hébergé), gitea (Gitea, Forgejo, Gogs,
+    Codeberg), sinon github (github.com et GitHub Enterprise). Un serveur au nom neutre se choisit à la main (create_repo, `kind`)."""
+    h = (host or "").strip().lower()
+    if "gitlab" in h:
+        return "gitlab"
+    if h == "codeberg.org" or any(k in h for k in ("gitea", "forgejo", "gogs")):
+        return "gitea"
+    return "github"
+
+
+def create_repo(host, name, private=True, description="", kind="auto", api=None, timeout=30):
+    """({url, ssh, web, kind}, erreur) : crée le dépôt VIDE `name` dans le compte connecté sur `host`, avec le jeton enregistré une fois
+    (aucune autre saisie). GitHub (api.github.com ou <hôte>/api/v3 pour Enterprise), GitLab (<hôte>/api/v4), Gitea/Forgejo (<hôte>/api/v1).
+    kind : "auto" (déduit de l'hôte, voir host_kind) ou l'un de KINDS. erreur : "" si tout va bien, sinon "host" / "name" (saisie refusée
+    avant tout envoi), "nologin" (aucun jeton), "auth" (jeton refusé, expiré ou sans droit de création), "exists" (nom déjà pris),
+    "network", "unsupported" (serveur sans cette API ou mauvais type), "other". `api` : base d'URL de remplacement (tests)."""
+    import urllib.request, urllib.error
+    host, name = (host or "").strip().lower(), (name or "").strip()
+    if not re.fullmatch(r"[a-z0-9.-]+(:\d+)?", host):
+        return None, "host"
+    if not re.fullmatch(r"[A-Za-z0-9._-]{1,100}", name) or name in (".", "..") or name.endswith(".git"):
+        return None, "name"
+    cred = token_for(host)
+    if not cred:
+        return None, "nologin"
+    token, desc = cred[1], (description or "").strip()
+    kind = kind if kind in KINDS else host_kind(host)
+    if kind == "gitlab":
+        url, head = f"{api or f'{scheme_for(host)}://{host}/api/v4'}/projects", {"PRIVATE-TOKEN": token}
+        body = {"name": name, "path": name, "visibility": "private" if private else "public", "description": desc}
+    elif kind == "gitea":
+        url, head = f"{api or f'{scheme_for(host)}://{host}/api/v1'}/user/repos", {"Authorization": f"token {token}"}
+        body = {"name": name, "private": bool(private), "description": desc}
+    else:
+        base = api or ("https://api.github.com" if host == "github.com" else f"{scheme_for(host)}://{host}/api/v3")
+        url = f"{base}/user/repos"
+        head = {"Authorization": f"Bearer {token}", "Accept": "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28"}
+        body = {"name": name, "private": bool(private), "description": desc}
+    head.update({"Content-Type": "application/json", "User-Agent": "gscode"})
+    try:
+        req = urllib.request.Request(url, data=json.dumps(body).encode("utf-8"), headers=head, method="POST")
+        with urllib.request.urlopen(req, timeout=timeout) as r:
+            d = json.loads(r.read().decode("utf-8", "replace"))
+    except urllib.error.HTTPError as e:
+        try:
+            msg = e.read().decode("utf-8", "replace").lower()
+        except OSError:
+            msg = ""
+        if e.code in (401, 403):
+            return None, "auth"
+        if e.code == 404:
+            return None, "unsupported"
+        if e.code in (400, 409, 422) and any(k in msg for k in ("already", "exist", "taken")):
+            return None, "exists"
+        return None, "other"
+    except (urllib.error.URLError, OSError, TimeoutError):
+        return None, "network"
+    except ValueError:
+        return None, "other"
+    try:
+        if kind == "gitlab":
+            return {"url": d["http_url_to_repo"], "ssh": d.get("ssh_url_to_repo", ""), "web": d.get("web_url", ""), "kind": kind}, ""
+        return {"url": d["clone_url"], "ssh": d.get("ssh_url", ""), "web": d.get("html_url", ""), "kind": kind}, ""
+    except (KeyError, TypeError):
+        return None, "other"
+
+
+def attach_remote(git, cwd, url, log=lambda _l: None, name="origin"):
+    """Relie le dossier au dépôt distant `url` : `git init` si ce n'est pas encore un dépôt, remote `name` ajouté (ou son adresse remplacée s'il
+    existe déjà), puis envoi de la branche courante (`push -u`) si elle a au moins un commit. Rend (code, sortie, envoyé) ; `log(ligne)` reçoit
+    chaque commande et sa sortie. Un dépôt sans commit est relié mais rien n'est envoyé : code 0, envoyé False."""
+    def step(args, timeout=120):
+        log("▶ " + shlex.join(["git", *args]))
+        code, out = run(git, cwd, args, timeout=timeout)
+        if out.strip():
+            log(out.rstrip())
+        return code, out
+    if not in_repo(cwd):
+        code, out = step(["init"])
+        if code:
+            return code, out, False
+    existe = name in run(git, cwd, ["remote"])[1].split()
+    code, out = step(["remote", "set-url" if existe else "add", name, url])
+    if code:
+        return code, out, False
+    if run(git, cwd, ["rev-parse", "--verify", "-q", "HEAD"])[0] != 0:
+        return 0, "", False
+    code, out = step(["push", "-u", name, "HEAD"], timeout=600)
+    return code, out, code == 0
 
 
 def remove_login(host):

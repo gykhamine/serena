@@ -203,7 +203,7 @@ def _js_catalog_button(entry: Gtk.Entry, ai_engine=None, log=None) -> Gtk.MenuBu
     box.append(doc_lbl)
 
     box.append(Gtk.Label(label=t("widgets/js_editor_widget.py:202:32"), xalign=0))
-    template_scroll = Gtk.ScrolledWindow(min_content_height=60)
+    template_scroll = Gtk.ScrolledWindow(min_content_height=60, propagate_natural_height=True)
     template_scroll.set_child(template_lbl)
     box.append(template_scroll)
     box.append(hint_title)

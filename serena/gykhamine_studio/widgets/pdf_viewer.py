@@ -67,6 +67,17 @@ class PdfViewer(Gtk.Box):
         wheel.set_propagation_phase(Gtk.PropagationPhase.CAPTURE)
         wheel.connect("scroll", self._on_wheel)
         self._scroll.add_controller(wheel)
+        # Clavier : les pages sont des DrawingArea non focalisables, donc rien ne
+        # donnait le focus au ScrolledWindow → flèches/PgUp/PgDn ne faisaient rien.
+        self._scroll.set_focusable(True)
+        keys = Gtk.EventControllerKey()
+        keys.set_propagation_phase(Gtk.PropagationPhase.CAPTURE)
+        keys.connect("key-pressed", self._on_key)
+        self._scroll.add_controller(keys)
+        click = Gtk.GestureClick()
+        click.set_propagation_phase(Gtk.PropagationPhase.CAPTURE)
+        click.connect("pressed", lambda *_: self._scroll.grab_focus())
+        self._scroll.add_controller(click)
         self.append(self._scroll)
 
     # ── chargement ───────────────────────────────────────────────────
@@ -142,6 +153,53 @@ class PdfViewer(Gtk.Box):
         if tries > 0:
             self._fit_src = GLib.timeout_add(60, self._fit_when_ready, tries - 1)
         return False
+
+    def focus_pages(self):
+        """Donne le focus clavier à la zone des pages (appelé à l'ouverture du PDF)."""
+        self._scroll.grab_focus()
+        return False
+
+    def _on_key(self, _ctl, keyval, _keycode, state):
+        """Flèches, PgUp/PgDn, Espace, Début/Fin pour défiler ; Ctrl + / − / 0 pour le zoom."""
+        adj = self._scroll.get_vadjustment()
+        ctrl = bool(state & Gdk.ModifierType.CONTROL_MASK)
+        shift = bool(state & Gdk.ModifierType.SHIFT_MASK)
+        if ctrl:
+            if keyval in (Gdk.KEY_plus, Gdk.KEY_equal, Gdk.KEY_KP_Add):
+                self._set_zoom(self._zoom * 1.25)
+                return True
+            if keyval in (Gdk.KEY_minus, Gdk.KEY_KP_Subtract):
+                self._set_zoom(self._zoom / 1.25)
+                return True
+            if keyval in (Gdk.KEY_0, Gdk.KEY_KP_0):
+                self.fit_width()
+                return True
+            return False
+        line, page = 60.0, max(adj.get_page_size() * 0.9, 60.0)
+        if keyval in (Gdk.KEY_Down, Gdk.KEY_KP_Down):
+            delta = line
+        elif keyval in (Gdk.KEY_Up, Gdk.KEY_KP_Up):
+            delta = -line
+        elif keyval in (Gdk.KEY_Page_Down, Gdk.KEY_KP_Page_Down):
+            delta = page
+        elif keyval in (Gdk.KEY_Page_Up, Gdk.KEY_KP_Page_Up):
+            delta = -page
+        elif keyval == Gdk.KEY_space:
+            delta = -page if shift else page
+        elif keyval in (Gdk.KEY_Home, Gdk.KEY_KP_Home):
+            adj.set_value(adj.get_lower())
+            return True
+        elif keyval in (Gdk.KEY_End, Gdk.KEY_KP_End):
+            adj.set_value(adj.get_upper() - adj.get_page_size())
+            return True
+        elif keyval in (Gdk.KEY_Right, Gdk.KEY_Left):
+            hadj = self._scroll.get_hadjustment()
+            hadj.set_value(hadj.get_value() + (line if keyval == Gdk.KEY_Right else -line))
+            return True
+        else:
+            return False
+        adj.set_value(max(adj.get_lower(), min(adj.get_upper() - adj.get_page_size(), adj.get_value() + delta)))
+        return True
 
     def _on_wheel(self, ctl, _dx, dy):
         if ctl.get_current_event_state() & Gdk.ModifierType.CONTROL_MASK:

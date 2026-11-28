@@ -28,6 +28,11 @@ class WorkspaceMixin:
 
     def _open_file_for_edit(self, path: Path, mode=None):
         """mode : None = demander (fichier .html/.css/.js) ; "main" = éditeur principal ; "preview" = éditeur avec aperçu."""
+        if path.suffix.lower() in (".gspres", ".pptx"):  # présentation : studio natif (widgets/presentation_studio.py)
+            return self._open_presentations(path)
+        if path.suffix.lower() == ".ipynb":  # notebook Jupyter : interface native (widgets/notebook_view.py), jamais le texte JSON brut
+            from ..widgets.notebook_launcher import open_native
+            return open_native(self, path)
         if path.suffix.lower() not in self._LIVE_EDIT_EXTENSIONS or mode == "main":
             self.editor_view.load_file(path)
         elif mode == "preview":
@@ -72,7 +77,13 @@ class WorkspaceMixin:
 
     def _open_in_ide(self, path: Path, line: int = 0):
         """« Ouvrir dans l'éditeur » depuis un dialogue/constructeur : charge le fichier PUIS bascule sur l'IDE (dialogue réduit,
-        page conservée — voir _go_home) au lieu de laisser l'utilisateur chercher l'éditeur."""
+        page conservée — voir _go_home) au lieu de laisser l'utilisateur chercher l'éditeur. Un .ipynb va au notebook natif (comme
+        _open_file_for_edit), jamais au texte JSON brut de l'éditeur."""
+        if path.suffix.lower() in (".gspres", ".pptx"):
+            return self._open_presentations(path)
+        if path.suffix.lower() == ".ipynb":
+            from ..widgets.notebook_launcher import open_native
+            return open_native(self, path)
         self.editor_view.load_file(path, line)
         self._go_home()
 
@@ -291,6 +302,27 @@ class WorkspaceMixin:
         """Barre système : monteur de disques (partitions nommées, un clic monte ou démonte ; widgets/partition_picker_row.py)."""
         from ..widgets.partition_picker_row import DiskMountDialog
         DiskMountDialog(self.win, self._show_toast).present(self.win)
+
+    def _open_native_notebook(self, *_):
+        """Barre d'activité (après le terminal) : notebook natif (widgets/notebook_view.py), même ouverture que le bouton système."""
+        from ..widgets.notebook_launcher import open_native
+        open_native(self)
+
+    def _open_presentations(self, path=None, *_):
+        """Barre d'activité : studio de présentations et de motion design (widgets/presentation_studio.py), fichiers .gspres."""
+        from ..widgets.presentation_studio import open_studio
+        if not isinstance(path, (str, os.PathLike)): path = None  # clic sur le bouton : GTK passe le bouton lui-même, pas un chemin
+        open_studio(self, path)
+
+    def _open_autonomy(self, *_):
+        """Barre d'activité : autonomie complète, conversation avec une IA qui agit sur l'ordinateur (widgets/autonomy_window.py)."""
+        from ..widgets.autonomy_window import open_autonomy
+        open_autonomy(self)
+
+    def _open_env_mount(self, *_):
+        """Barre système : éditeur du dossier de travail et de la partition du .env de démarrage (widgets/env_mount_dialog.py)."""
+        from ..widgets.env_mount_dialog import EnvMountDialog
+        EnvMountDialog(self.win, self._show_toast).present()
 
     def _open_module_finder(self, *_):
         """Barre système : chercheur de module Python / commande Linux (widgets/module_finder_dialog.py)."""

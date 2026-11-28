@@ -34,7 +34,7 @@ class EnvDialog(Gtk.Window):
         self._buf.set_text(self._disk_text if exists else C.env_default_text())
         view = Gtk.TextView(buffer=self._buf, monospace=True, wrap_mode=Gtk.WrapMode.NONE, top_margin=6, bottom_margin=6,
                             left_margin=8, right_margin=8)
-        info = Gtk.Label(label=tf("widgets/env_dialog.py:path", str(C.env_write_path())) + ("" if exists else "  —  " + t("widgets/env_dialog.py:missing")),
+        info = Gtk.Label(label=tf("widgets/env_dialog.py:path", str(C.env_write_path())) + "  →  " + str(C.ENV_PATH) + ("" if exists else "  —  " + t("widgets/env_dialog.py:missing")),
                          xalign=0, wrap=True, selectable=True, wrap_mode=Pango.WrapMode.WORD_CHAR)
         defaults = Gtk.Button(label=t("widgets/env_dialog.py:defaults"), tooltip_text=t("widgets/env_dialog.py:defaults_tip"))
         defaults.connect("clicked", lambda *_: self._buf.set_text(C.env_default_text()))
@@ -67,5 +67,8 @@ class EnvDialog(Gtk.Window):
         except OSError as e:
             return self._toast(tf("widgets/env_dialog.py:write_error", e))
         self._disk_text = text
+        ok, info = C.env_startup_write()   # copie le fichier enregistré vers ENV_PATH, lu au démarrage
+        if not ok:
+            return self._toast(tf("widgets/env_dialog.py:startup_not_written", str(info[1] if info else "")))
         self._toast(t("widgets/env_dialog.py:saved") + (" — " + tf("widgets/env_dialog.py:ignored", ", ".join(problems[:3])) if problems else ""))
         _close_hidden_window(self, force=True)  # Gtk.Window.close() est ignoré sur la fenêtre native masquée du canal stack

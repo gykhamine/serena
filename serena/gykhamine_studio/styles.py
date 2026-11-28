@@ -175,10 +175,14 @@ viewport > box {
    gardant le défilement kinétique actif. */
 overshoot,
 overshoot.top, overshoot.bottom, overshoot.left, overshoot.right {
-    background-color: #1a1c1f !important;
+    background: none !important;
+    background-color: transparent !important;
     background-image: none !important;
+    border: none !important;
     box-shadow: none !important;
     opacity: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
     min-width: 0 !important;
     min-height: 0 !important;
 }
@@ -847,6 +851,16 @@ scrollbar.vertical slider { min-height: 40px; }
 scrollbar.horizontal slider { min-width: 40px; }
 scrollbar slider:hover { background-color: #7a8590; }
 scrollbar slider:active { background-color: #5b9dd9; }
+
+/* ── Curseurs (Gtk.Scale : progression média, volume, zoom…) ─────────────
+   Le `* { background-color }` du haut peignait rail, partie remplie et poignée
+   de la couleur du fond : curseur invisible (thème clair : blanc sur blanc).
+   Règles explicites ici ; vers_clair() en dérive le thème clair (rail gris
+   moyen, remplissage bleu soutenu, poignée foncée) sans feuille dupliquée. */
+scale trough, scale trough:hover { background-color: #5c6670; min-height: 6px; min-width: 6px; border: none; }
+scale trough highlight { background-color: #5b9dd9; border: none; }
+scale trough slider { background-color: #a8d4ff; border: 1px solid #5b9dd9; min-width: 14px; min-height: 14px; }
+scale trough slider:hover, scale trough slider:active { background-color: #ffffff; }
 scrollbar button, scrollbar stepper { min-width: 0; min-height: 0; padding: 0; margin: 0; border: none; background: none; box-shadow: none; }
 scrolledwindow > junction,
 scrolledwindow > junction * {
@@ -1092,6 +1106,14 @@ entry:hover, entryrow:hover,
 entry:hover text, entryrow:hover text {
     background-color: #1e2023 !important;
     opacity: 1 !important;
+}
+
+/* .card d'Adwaita : son cadre est un box-shadow, supprimé par le reset `*` ci-dessus -> sans cette bordure, toute carte (champ de saisie de la fenêtre d'autonomie, livre des docstrings, guides...) se fondait dans le fond, champ invisible. Cadre posé UNE fois pour toutes les cartes. */
+.card {
+    border: 1px solid #33373c;
+}
+.card:focus-within {
+    border-color: #5b9dd9;
 }
 
 listbox, listbox row {
@@ -1457,8 +1479,7 @@ radiobutton radio {
    généralisé) — couvert précisément par listbox.boxed-list / .file-list
    / treeview.view plus bas. */
 actionrow:hover, expanderrow:hover, switchrow:hover,
-notebook header tab:hover,
-scale trough:hover {
+notebook header tab:hover {
     background-color: #202327;
     transition: background-color 0.15s ease;
 }
@@ -1841,11 +1862,18 @@ row:selected, row:hover:selected {
 
 /* Bandeau des 3 vues (explorateur / panneau de contrôle / terminal) : bordures colorées symboliques,
    comme les badges de blocs (.badge-*) ; flèches masquer/afficher (.gy-collapse-btn). */
-.gy-band { margin: 2px 3px; padding: 2px; border-radius: 8px; background-color: #222427; }
+/* !important : la règle générique `box { background-color: #1a1c1f !important }` (haut du fichier) l'emporte sur toute
+   règle de classe sans !important — le fond du bandeau n'était donc jamais appliqué. */
+.gy-band { margin: 2px 3px; padding: 2px; border-radius: 8px; background-color: #222427 !important; }
 .gy-band-cell { border: 2px solid #3a3e43; border-radius: 6px; margin: 2px 0; }
 .gy-band-files { border-color: #3498db; }
 .gy-band-ctrl { border-color: #e67e22; }
 .gy-band-term { border-color: #2ecc71; }
+.gy-band-nb { border-color: #e84393; }
 .gy-collapse-btn { min-height: 18px; min-width: 24px; padding: 0; border-radius: 0; color: #9aa0a6; }
 .gy-collapse-btn:hover { color: #ffffff; background-color: #2f6fed33; }
+/* Grille des constructeurs no-code : la cellule porte la taille (calculée sur la fenêtre, activity_bar.py), le bouton la remplit — pas de min-width/min-height fixes */
+.gy-nocode-cell .activity-bar-btn { min-width: 0; min-height: 0; padding: 0; }
+.gy-fluid-s .activity-bar-btn { font-size: 13px; }
+.gy-fluid-l .activity-bar-btn { font-size: 24px; }
 """

@@ -10,12 +10,10 @@ panel.
 Ne duplique aucun dialogue : chaque bouton appelle directement les méthodes
 publiques `open_*` déjà exposées par ControlPanel (widgets/control_panel.py).
 
-Simple, comme demandé : un simple Gtk.Box vertical, les boutons empilés
-un en dessous de l'autre dans l'ordre, dans un ScrolledWindow (scroll
-vertical seulement, jamais horizontal) si la hauteur manque. (Une variante
-en Gtk.FlowBox vertical, repliant sur plusieurs colonnes selon la hauteur
-disponible, a été essayée mais donnait un rendu cassé : la deuxième colonne
-débordait du cadre fixe de 48px.)
+Les boutons d'activité restent empilés dans la colonne. Les constructeurs
+no-code s'ouvrent, via le bouton ⇄, dans une GRILLE de boutons (Gtk.FlowBox
+dans un popover, comme l'historique du navigateur) : plus de liste défilante
+dans la colonne étroite (rognage des boutons, scrollbar par-dessus).
 
 Boutons "Explorateur universel no-code" / "Utiliser une commande système" /
 "Utiliser un module Python" retirés à la demande (leur infrastructure
@@ -40,24 +38,27 @@ class ActivityBar(Gtk.Box):
     existants plutôt que d'introduire un second système de visibilité."""
 
     def __init__(self, control_panel, on_toggle_explorer=None, on_toggle_panel=None,
-                 on_toggle_terminal=None, on_settings=None):
+                 on_toggle_terminal=None, on_settings=None, on_notebook=None, on_presentations=None, on_autonomy=None):
         super().__init__(orientation=Gtk.Orientation.VERTICAL, spacing=2)
         self.add_css_class("activity-bar")
         self.set_hexpand(False)
         self.set_vexpand(True)
-        self.set_size_request(48, -1)
-        # Aucun enfant (icône, séparateur...) ne doit jamais déborder visuellement
-        # de cette colonne, quelle que soit la hauteur de la fenêtre.
-        self.set_overflow(Gtk.Overflow.HIDDEN)
+        # Largeur : un bouton (48 px) + bordure/padding de cellule + marge du bandeau = ~62 px. Aucune scrollbar dans cette
+        # colonne (voir plus bas, comme la v34) : rien ne se superpose aux boutons ni ne leur prend de la place.
+        self.set_size_request(64, -1)
 
         # ── Vues / panneaux (équivalent Explorateur/Recherche/Terminal de VS
         # Code) : toujours en haut, une seule colonne fixe, jamais scrollée.
         top = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
         top.add_css_class("gy-band")  # bandeau commun ; une cellule à bordure colorée par vue
-        self.append(top)
+        toggle_row = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, vexpand=False, valign=Gtk.Align.START); self.append(toggle_row)  # bouton de bascule, hauteur d'un bouton, rien de plus
+        top.set_valign(Gtk.Align.START)
         for _cb, _ic, _key, _cls in ((on_toggle_explorer, "📁", "widgets/activity_bar.py:g:58:42", "gy-band-files"),
                                      (on_toggle_panel, "🧰", "widgets/activity_bar.py:g:59:42", "gy-band-ctrl"),
-                                     (on_toggle_terminal, "🖥", "widgets/activity_bar.py:r:62:42", "gy-band-term")):
+                                     (on_toggle_terminal, "🖥", "widgets/activity_bar.py:r:62:42", "gy-band-term"),
+                                     (on_notebook, "📓", "widgets/activity_bar.py:notebook", "gy-band-nb"),
+                                     (on_presentations, "🎬", "widgets/activity_bar.py:presentations", "gy-band-nb"),
+                                     (on_autonomy, "🦾", "widgets/activity_bar.py:autonomy", "gy-band-nb")):   # notebook natif, après le terminal, bordure rose, distincte du orange du Control Panel
             if _cb is not None:
                 _cell = Gtk.Box(orientation=Gtk.Orientation.VERTICAL); _cell.add_css_class("gy-band-cell"); _cell.add_css_class(_cls)
                 self._add_button(_cell, _ic, t(_key), _cb); top.append(_cell)
@@ -112,39 +113,52 @@ class ActivityBar(Gtk.Box):
             ("🔔", "Signals Builder", control_panel.open_signals_builder),
             ("🏷️", "Templatetags Builder", control_panel.open_templatetags_builder),
         ]
-        # Simple Gtk.Box vertical — même principe que la section `top`
-        # ci-dessus (toggle Explorateur/Panneau/Terminal) : les boutons
-        # s'empilent un en dessous de l'autre, un point c'est tout. Le
-        # FlowBox vertical essayé précédemment repliait sur plusieurs
-        # colonnes dès que la hauteur manquait, ce qui débordait du cadre
-        # de 48px et donnait un rendu cassé (grille de lignes visible à
-        # l'écran).
-        no_code_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
-        for icon, tooltip, handler in no_code_buttons:
-            self._add_button(no_code_box, icon, tooltip, handler)
-        # Scrollable verticalement (jamais horizontalement, la barre reste
-        # à 48px de large) : si la fenêtre est trop basse pour les 18
-        # boutons, on scrolle au lieu de les tasser ou de déborder.
-        no_code_scroller = Gtk.ScrolledWindow()
-        no_code_scroller.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
-        no_code_scroller.set_vexpand(True)
-        no_code_scroller.set_hexpand(False)
-        # Sans ça, un GtkScrolledWindow ne connaît pas la largeur naturelle
-        # de son enfant et se réduit à 0px (la barre entière disparaissait) :
-        # on fixe explicitement 48px, largeur des boutons de la barre.
-        no_code_scroller.set_min_content_width(48)
-        no_code_scroller.set_propagate_natural_width(True)
-        no_code_scroller.set_child(no_code_box)
-        self.append(collapse_toggle(no_code_scroller))  # flèche : constructeurs no-code masqués au démarrage
-        self.append(no_code_scroller)
+        # Bascule ⇄ : au clic, une GRILLE de boutons (Gtk.FlowBox dans un popover, comme l'historique du navigateur) avec tous les
+        # constructeurs no-code. Plus de liste défilante dans la colonne étroite (c'était elle qui rognait les boutons et laissait
+        # un blanc/une scrollbar par-dessus) : la colonne ne garde que les boutons d'activité.
+        grid = Gtk.FlowBox(selection_mode=Gtk.SelectionMode.NONE, homogeneous=True, min_children_per_line=3, max_children_per_line=4,
+                           column_spacing=4, row_spacing=4)
+        grid.add_css_class("gy-band")  # même bandeau que les boutons d'activité : icônes lisibles en thème clair comme en sombre
+        for _side in ("top", "bottom", "start", "end"):
+            getattr(grid, "set_margin_" + _side)(6)
+        pop = Gtk.Popover(); cells = []
+        for icon, tooltip, handler in no_code_buttons:   # chaque bouton dans une cellule à bordure, comme les boutons d'activité
+            _cell = Gtk.Box(orientation=Gtk.Orientation.VERTICAL); _cell.add_css_class("gy-band-cell"); _cell.add_css_class("gy-band-ctrl"); _cell.add_css_class("gy-nocode-cell")
+            self._add_button(_cell, icon, tooltip, lambda b, h=handler: (pop.popdown(), h(b))[1]).set_vexpand(True)   # la grille se referme dès qu'on choisit
+            grid.append(_cell); cells.append(_cell)
+        # Règle « POPOVERS GTK » : enveloppe ScrolledWindow (jamais de carré vide) ; le défilement ne sert que sur un très petit écran.
+        grid_scroll = Gtk.ScrolledWindow(child=grid, hscrollbar_policy=Gtk.PolicyType.NEVER, vscrollbar_policy=Gtk.PolicyType.AUTOMATIC)
+        grid_scroll.set_propagate_natural_width(True); grid_scroll.set_propagate_natural_height(True)
+        grid_scroll.set_min_content_height(60)
+        pop.set_child(grid_scroll)
+
+        def _fit(*_):
+            """AUCUNE taille fixe : à chaque ouverture, colonnes et taille des boutons se recalculent sur l'espace de la fenêtre (portrait, petite fenêtre : pas de débordement)."""
+            root = self.get_root(); n = len(cells)
+            if root is None or not n: return
+            W = (root.get_width() or root.get_default_size()[0]) - self.get_width() - 48   # à droite de la colonne, marges et flèche déduites
+            H = (root.get_height() or root.get_default_size()[1]) - 60
+            def taille(c): return max(24, int(min(72, (W - 4 * (c - 1)) / c, (H - 8 * (-(-n // c) - 1)) / -(-n // c))))   # cellule carrée ; entre-cellules : 4 px en largeur, 8 px en hauteur (marges comprises)
+            c = max(range(1, n + 1), key=lambda k: (taille(k), -abs(k - 4)))   # la plus grande cellule ; à taille égale, la grille la plus carrée
+            sz = taille(c)
+            for cl in cells: cl.set_size_request(sz, sz)
+            for k in ("s", "m", "l"): grid.remove_css_class("gy-fluid-" + k)
+            grid.add_css_class("gy-fluid-" + ("s" if sz < 40 else "l" if sz >= 60 else "m"))
+            grid.set_max_children_per_line(c); grid.set_min_children_per_line(c)
+            grid_scroll.set_max_content_width(max(60, int(W))); grid_scroll.set_max_content_height(max(60, int(H)))   # filet de sécurité : défilement plutôt que débordement
+        pop.connect("show", _fit)
+        top.set_vexpand(True)   # les boutons d'activité en haut ; le bas de barre (réglages) reste en bas
+        self.append(top)
+        _bascule = Gtk.MenuButton(label="⇄", direction=Gtk.ArrowType.RIGHT); _bascule.set_popover(pop)   # la grille s'ouvre à droite de la colonne
+        for _w in (_bascule, _bascule.get_first_child()):
+            if _w is not None: _w.add_css_class("flat"); _w.add_css_class("gy-collapse-btn")   # même style que l'ancienne flèche masquer/afficher (18 px)
+        _bascule.set_tooltip_text(t("widgets/activity_bar.py:show_nocode"))
+        toggle_row.append(_bascule)
 
         if on_settings is not None:
             bottom = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
-            bottom.set_valign(Gtk.Align.END)  # reste en bas même quand les no-code sont masqués
-            # Un seul des deux prend l'espace libre : le défileur des no-code quand il est affiché (sinon les deux
-            # se partageaient la hauteur à moitié et les boutons étaient tassés), le bas de barre quand il est masqué.
-            _sync_bottom = lambda *_: bottom.set_vexpand(not no_code_scroller.get_visible())
-            no_code_scroller.connect("notify::visible", _sync_bottom); _sync_bottom()
+            bottom.set_valign(Gtk.Align.END)  # toujours en bas de la colonne
+            bottom.set_vexpand(False)  # `top` prend l'espace libre ; le bas de barre reste en bas
             self.append(bottom)
             self._add_separator(bottom)
             self._add_button(bottom, "⚙", t("widgets/activity_bar.py:g:143:44"), on_settings)
@@ -343,7 +357,7 @@ class PluginActivityBar(Gtk.Box):
                 tf("widgets/activity_bar.py:g:326:16", icon, mode_label, t("widgets/activity_bar.py:g:327:19") if enabled else t("widgets/activity_bar.py:g:327:45")))
 
     def refresh(self) -> None:
-        from .plugin_loader import get_plugins_dir, list_plugin_files, load_plugin
+        from .plugin_loader import get_plugins_dir, list_plugin_files, load_plugin, plugin_id
 
         child = self._plugins_box.get_first_child()
         while child is not None:
@@ -362,7 +376,7 @@ class PluginActivityBar(Gtk.Box):
                 btn.set_label(str(idx))
             btn.add_css_class("activity-bar-btn")
             btn.add_css_class("flat")
-            btn.set_tooltip_text(error or display_name or path.stem)
+            btn.set_tooltip_text(error or display_name or plugin_id(path))
             if error:
                 btn.set_sensitive(False)
             else:

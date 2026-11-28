@@ -64,6 +64,7 @@ from urllib.parse import quote, unquote
 from ..async_utils import run_async
 from ..config import set_margins, enable_window_controls, WEB_AI_LINKS, WEB_SEARCH_LINKS, get_graphical_session_user, global_log, _STACK_HOST, get_projects_root
 from ..navigation_identity import apply_firefox_identity
+from ..reprise_session import reprise_site
 from ..ui_icons import icon_button, icon_toggle_button, resolve
 from .responsive import RigidPane, free_paned
 from .embedded_browser import _WEBKIT, _get_persistent_session, _get_tor_session, make_tor_toggle_widgets
@@ -547,7 +548,7 @@ class DeeperTab(DeeperExtrasMixin, Gtk.Box):
                     wv = _WEBKIT.WebView(user_content_manager=self._deeper_ucm, **kw)
                 except Exception:
                     wv = _WEBKIT.WebView(user_content_manager=self._deeper_ucm)
-                apply_firefox_identity(wv, _WEBKIT)
+                apply_firefox_identity(wv, _WEBKIT, "deeper")
                 try:   # téléchargements d'un onglet IA : sans câblage de la session, aucune boîte « Enregistrer »
                     from .embedded_browser_downloads import cabler_session
                     cabler_session(wv.get_network_session())
@@ -578,9 +579,9 @@ class DeeperTab(DeeperExtrasMixin, Gtk.Box):
             self._wv = _make_deeper_wv(_get_persistent_session())
             web_page.append(self._wv)
             if github:
-                self._wv.load_uri("https://github.com")
-            elif _S["last"]:  # nouvel onglet : la dernière IA choisie
-                self._wv.load_uri(_S["last"])
+                self._wv.load_uri(reprise_site("https://github.com"))   # GitHub : la dernière page où l'on était, déjà connecté
+            elif _S["last"]:  # nouvel onglet : la dernière IA choisie, à sa dernière page
+                self._wv.load_uri(reprise_site(_S["last"]))
 
         if github:  # épuré : ni contexte, ni ramener, ni captures, ni moteurs de recherche, ni dictée
             for w in (self._t_ctx, self._t_back, self._chip_back, self._chip_cap, self._btn_send, self._btn_search_menu,
@@ -891,7 +892,7 @@ class DeeperTab(DeeperExtrasMixin, Gtk.Box):
     def _open_ai(self, url):
         _S["last"] = url
         if self._wv is not None:
-            self._wv.load_uri(url)
+            self._wv.load_uri(reprise_site(url))   # l'IA reprend sa dernière conversation, connexion déjà active
 
     def _fill_ctx(self):
         """(Re)construit la liste du contexte : à l'ouverture, et à chaque réouverture du même sujet (code à jour)."""
@@ -1184,7 +1185,7 @@ class DeeperTab(DeeperExtrasMixin, Gtk.Box):
             new_wv = _WEBKIT.WebView(**kw)
         except Exception:
             new_wv = _WEBKIT.WebView()
-        apply_firefox_identity(new_wv, _WEBKIT)
+        apply_firefox_identity(new_wv, _WEBKIT, "deeper")
         new_wv.connect("run-file-chooser", self._on_file_chooser)
         new_wv.connect("create", self._on_wv_create)
         new_wv.connect("decide-policy", self._on_wv_policy)

@@ -1223,6 +1223,104 @@ def install_global_containment():
         patch(cls)
 
 
+def install_global_popover_fit():
+    """Aucun popover ne déborde de la fenêtre, quel que soit le panneau qui l'ouvre (un seul point, comme
+    install_global_containment). À chaque affichage d'un Gtk.Popover créé en Python, sa taille est plafonnée à celle de la
+    fenêtre : un contenu défilant (Gtk.ScrolledWindow) reçoit des plafonds de largeur/hauteur ; un contenu qui ne tient pas
+    et n'est pas défilant est enveloppé dans un Gtk.ScrolledWindow. Un popover qui tient déjà n'est pas touché ; le plafond
+    est recalculé à chaque ouverture, donc il suit le passage portrait/paysage."""
+    from gi.repository import Gtk
+
+    if getattr(Gtk.Popover, "_gy_fit_patched", False):
+        return
+    Gtk.Popover._gy_fit_patched = True
+    HZ, VT = Gtk.Orientation.HORIZONTAL, Gtk.Orientation.VERTICAL
+    MARGE = 24
+
+    def fit(pop, *_):
+        try:
+            if isinstance(pop, Gtk.PopoverMenu):
+                return  # menus modèles : GTK les fait déjà défiler
+            root, child = pop.get_root(), pop.get_child()
+            if root is None or child is None:
+                return
+            fen_w, fen_h = root.get_width(), root.get_height()
+            if fen_w <= 0 or fen_h <= 0:
+                return
+            max_w, max_h = max(160, fen_w - MARGE), max(120, fen_h - MARGE)
+            if not isinstance(child, Gtk.ScrolledWindow):
+                if child.measure(HZ, -1)[1] <= max_w and child.measure(VT, -1)[1] <= max_h:
+                    return  # tient déjà : rien à faire
+                sc = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.AUTOMATIC, propagate_natural_width=True,
+                                        propagate_natural_height=True)
+                pop.set_child(None)
+                sc.set_child(child)
+                pop.set_child(sc)
+                child = sc
+            orig = getattr(child, "_gy_fit_orig", None)
+            if orig is None:  # réglages d'origine, restitués à l'ouverture suivante si la fenêtre a grandi
+                orig = child._gy_fit_orig = (child.get_min_content_width(), child.get_max_content_width(), child.get_max_content_height())
+            mn_w, mx_w, mx_h = orig
+            child.set_max_content_width(min(mx_w, max_w) if mx_w > 0 else max_w)
+            child.set_max_content_height(min(mx_h, max_h) if mx_h > 0 else max_h)
+            if mn_w > 0:
+                child.set_min_content_width(min(mn_w, max_w))
+        except Exception:
+            journaliser_erreur()  # confort visuel : ne doit jamais empêcher l'ouverture d'un popover
+
+    orig_init = Gtk.Popover.__init__
+
+    def _init(self, *args, **kwargs):
+        orig_init(self, *args, **kwargs)
+        self.connect("show", fit)
+        self.connect("map", fit)
+    Gtk.Popover.__init__ = _init
+
+
+def install_global_window_reflow():
+    """Toute fenêtre/dialogue, pas seulement la fenêtre principale et les réglages, se réorganise en portrait ou en
+    écran étroit : même Reflow que le contenu de la fenêtre principale (rangées empilées, libellés à la ligne, champs et
+    colonnes bornés à la largeur), annulé au retour en large. Un seul point de branchement ; les fenêtres dont le contenu
+    est déjà un ResponsiveRoot (fenêtre principale, réglages de démarrage) gèrent leur propre Reflow et sont ignorées.
+    Aucun widget n'est déplacé : le Reflow lit le contenu de la fenêtre au moment voulu."""
+    from gi.repository import Gtk
+
+    if getattr(Gtk.Window, "_gy_reflow_patched", False):
+        return
+    Gtk.Window._gy_reflow_patched = True
+
+    def brancher(win, *_):
+        if getattr(win, "_gy_reflow_on", False):
+            return
+        win._gy_reflow_on = True
+        try:
+            from .widgets.responsive import Reflow, ResponsiveRoot, TABLET_MAX_WIDTH
+        except Exception:
+            journaliser_erreur()
+            return
+        reflow = Reflow(lambda: [win.get_child()])
+
+        def tick(w, _clock):
+            try:
+                child = w.get_child()
+                if child is None or isinstance(child, ResponsiveRoot):
+                    return True  # contenu déplacé ailleurs, ou déjà géré par son propre Reflow
+                largeur, hauteur = w.get_width(), w.get_height()
+                if largeur > 0 and hauteur > 0:
+                    reflow.set_narrow(hauteur > largeur or largeur <= TABLET_MAX_WIDTH)
+            except Exception:
+                journaliser_erreur()
+            return True
+        win.add_tick_callback(tick)
+
+    orig_init = Gtk.Window.__init__
+
+    def _init(self, *args, **kwargs):
+        orig_init(self, *args, **kwargs)
+        self.connect("map", brancher)
+    Gtk.Window.__init__ = _init
+
+
 def install_menu_list_style():
     """Boutons menu (Gtk.MenuButton) : leur popover reçoit le style de liste déjà défini pour
     les Gtk.ListBox (explorateur système...) — classe `.menu-list`, voir styles.py. Un seul
@@ -1385,6 +1483,10 @@ def force_x11_backend():
     force_software_renderer_workaround), sinon GDK a déjà choisi son
     backend."""
     os.environ["GDK_BACKEND"] = "x11"
+    # Saisie : sous XWayland, un module de méthode de saisie absent ou en panne (ibus/fcitx) laisse le curseur clignoter
+    # sans qu'aucune touche n'écrive, dans TOUTE l'interface. Module simple de GTK (accents, touches mortes, AltGr : OK).
+    os.environ["GTK_IM_MODULE"] = "gtk-im-context-simple"
+    os.environ.pop("QT_IM_MODULE", None)
 
 
 def force_in_process_dialogs():
@@ -2332,6 +2434,83 @@ def env_write_path() -> Path:
 def env_edit_path() -> Path:
     """.env montré dans l'éditeur : la copie du dossier de travail si elle existe, sinon le .env livré."""
     return env_write_path() if env_write_path().exists() else ENV_PATH
+
+
+def device_ident(dev: str) -> str:
+    """/dev/sdb1 -> « UUID=… » (stable d'un démarrage à l'autre) ; sans UUID lisible, le chemin tel quel."""
+    try:
+        u = subprocess.run(["lsblk", "-no", "UUID", dev], capture_output=True, text=True, timeout=5).stdout.strip().split("\n")[0]
+    except Exception:
+        u = ""
+    return f"UUID={u}" if u else dev
+
+
+def env_volume_id(vols) -> str:
+    """Identifiant du 1er disque d'une liste volume_mounts (texte ou {\"id\": …}) ; \"\" si aucun."""
+    v = (vols or [None])[0]
+    return (v.get("id") or "") if isinstance(v, dict) else (v or "")
+
+
+def env_startup_read() -> tuple:
+    """(dossier de travail, volume_mounts) des lignes ACTIVES du .env lu au démarrage (ENV_PATH) ; (\"\", []) si absentes."""
+    try:
+        vals = env_file.parse_text(ENV_PATH.read_text(encoding="utf-8"))
+    except OSError:
+        vals = {}
+    out = []
+    for key, vide in (("work_dir", ""), ("volume_mounts", [])):
+        raw = vals.get(env_file.env_name(key))
+        try:
+            out.append(vide if raw is None else env_file.typed(vide, raw, GS_ROOT_DIR))
+        except ValueError:
+            out.append(vide)
+    return out[0], out[1] if isinstance(out[1], list) else []
+
+
+def env_startup_save(work_dir: str, device: str, vols=None) -> tuple:
+    """Pose dossier de travail et 1re partition dans le .env lu au démarrage. D'abord la partition qui le porte est remontée en
+    lecture-écriture (déjà inscriptible : rien n'est touché ; ISO/squashfs ou remontage refusé : rien n'est écrit), puis le fichier
+    est écrit (atomique) ; la partition reste en lecture-écriture. Vide : ligne désactivée. Les autres disques de `vols` sont gardés.
+    Renvoie (ok, (clé i18n, argument) ou None). Ne lève jamais."""
+    try:
+        ok, info = lever_verrou(ENV_PATH.parent)
+        if not ok:
+            return False, info
+        rest = list(vols or [])[1:]
+        first = (vols or [None])[0]
+        if device:
+            rest.insert(0, {**first, "id": device} if isinstance(first, dict) else device)
+        text = ENV_PATH.read_text(encoding="utf-8") if ENV_PATH.exists() else ENV_HEADER + "\n"
+        new = env_file.set_lines(text, {
+            env_file.env_name("work_dir"): env_file.format_value("", work_dir, GS_ROOT_DIR) if work_dir else None,
+            env_file.env_name("volume_mounts"): json.dumps(rest, ensure_ascii=False) if rest else None})
+        env_file.write_text(ENV_PATH, new)
+        return True, info
+    except OSError as e:
+        return False, ("widgets/env_mount_dialog.py:write_error", str(e))
+    except Exception as e:
+        journaliser_erreur()
+        return False, ("widgets/env_mount_dialog.py:write_error", f"{type(e).__name__} - {e}")
+
+
+def env_startup_write() -> tuple:
+    """Copie simplement le .env du dossier de travail (déjà enregistré) vers le .env LU au démarrage (ENV_PATH) : le démarrage ne lit
+    pas la copie du dossier de travail, sans cette copie la modification n'avait aucun effet. Remonte d'abord la partition en
+    lecture-écriture si besoin (lever_verrou). Renvoie (ok, (clé i18n, argument) ou None). Ne lève jamais."""
+    try:
+        src = env_write_path()
+        if src.resolve() == ENV_PATH.resolve():
+            return True, None
+        ok, info = lever_verrou(ENV_PATH.parent)
+        if not ok:
+            return False, info
+        shutil.copyfile(src, ENV_PATH)
+        return True, info
+    except OSError as e:
+        return False, ("widgets/env_dialog.py:write_error", str(e))
+    except Exception as e:
+        journaliser_erreur()
+        return False, ("widgets/env_dialog.py:write_error", f"{type(e).__name__} - {e}")
 
 
 DEFAULT_CONFIG.update(read_env_overrides())

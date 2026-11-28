@@ -95,7 +95,7 @@ class ProjectsMixin:
         if not self.project_root:
             self._show_toast(t("app/projects.py:projet_gtk:no_project")); return
         from ..widgets.projet_gtk_dialog import ProjetGtkDialog
-        self._projet_gtk_conf_dlg = ProjetGtkDialog(self.win, self.project_root, self._projet_gtk_refresh_button, self._projet_gtk_lancer)
+        self._projet_gtk_conf_dlg = ProjetGtkDialog(self.win, self.project_root, self._projet_gtk_refresh_button, self._projet_gtk_lancer, self._projet_gtk_lancer_separe)
         self._projet_gtk_conf_dlg.present()
 
     def _projet_gtk_vivante(self):
@@ -117,6 +117,8 @@ class ProjectsMixin:
         from .. import projet_gtk
         if self._projet_gtk_vivante() is not None:
             return self._projet_gtk_montrer()
+        if projet_gtk.contient_gscode(self.project_root):   # gscode ouvert comme projet : jamais intégré à sa propre fenêtre (plantage)
+            self._show_toast(t("app/projects.py:projet_gtk:gscode_lui_meme")); return False
         conf = projet_gtk.lire(self.project_root)
         if not conf["entree"]:
             self._open_projet_gtk_config(); return False
@@ -131,6 +133,48 @@ class ProjectsMixin:
         self._projet_gtk_win = win
         win.present()  # routé dans le stack comme un plugin (config._defer_native_show)
         return self._projet_gtk_montrer()
+
+    def _projet_gtk_lancer_separe(self, *_):
+        """Interface du projet lancée À PART : le point d'entrée tourne comme un programme normal dans son propre processus
+        (session graphique réelle si gscode est root), visible dans le gestionnaire de processus. Un plantage du projet
+        n'arrête pas gscode : sa sortie est lue et l'erreur affichée."""
+        if not self.project_root:
+            self._show_toast(t("app/projects.py:projet_gtk:no_project")); return False
+        import tempfile
+        from .. import projet_gtk
+        from ..config import as_session_user
+        from ..process_registry import REGISTRY
+        conf = projet_gtk.lire(self.project_root)
+        cmd = projet_gtk.commande_separee(self.project_root, conf["entree"])
+        if cmd is None:
+            self._open_projet_gtk_config(); return False
+        argv, dossier = cmd
+        try:
+            journal = tempfile.NamedTemporaryFile(prefix="gscode_projet_gtk_", suffix=".log", delete=False)
+            proc = subprocess.Popen(as_session_user(argv), cwd=dossier, stdout=journal, stderr=subprocess.STDOUT, start_new_session=True)
+            journal.close()
+        except Exception as e:
+            global_log(tf("app/projects.py:projet_gtk:sep_err", f"{type(e).__name__}: {e}"))
+            self._show_toast(tf("app/projects.py:projet_gtk:sep_err", f"{type(e).__name__}: {e}")); return False
+        REGISTRY.add(proc, conf["entree"], kind="projet_gtk")
+        global_log(tf("app/projects.py:projet_gtk:sep_ok", conf["entree"]))
+        self._show_toast(tf("app/projects.py:projet_gtk:sep_ok", conf["entree"]))
+
+        def _attendre():
+            code = proc.wait()
+            try:
+                fin = Path(journal.name).read_text(encoding="utf-8", errors="replace").strip().splitlines()[-6:]
+            except Exception:
+                fin = []
+            return code, "\n".join(fin)
+
+        def _fini(res):
+            code, fin = res
+            REGISTRY.finish(proc)
+            if code not in (0, -15, -9):  # arrêt normal ou demandé : pas une erreur
+                self._show_toast(tf("app/projects.py:projet_gtk:sep_crash", code, fin or "—"))
+        run_async(_attendre, _fini)
+        return True
 
     def _projet_gtk_montrer(self):
         """Ramène l'interface du projet devant (restaurée de la barre des réduits si besoin) ; plein écran si le réglage le demande."""
@@ -165,7 +209,10 @@ class ProjectsMixin:
         racine = self.project_root
         def _calcul():
             return bool(racine) and projet_gtk.entree_valide(racine, projet_gtk.lire(racine)["entree"]) is not None
-        run_async(_calcul, lambda ok: self._btn_projet_gtk.set_visible(bool(ok) or self._projet_gtk_vivante() is not None))
+        def _affiche(ok):
+            self._btn_projet_gtk.set_visible(bool(ok) or self._projet_gtk_vivante() is not None)
+            self._btn_projet_gtk_sep.set_visible(bool(ok))
+        run_async(_calcul, _affiche)
 
     def _projet_gtk_apres_ouverture(self, path, essais=30):
         """Après l'ouverture d'un projet : bouton d'en-tête à jour ; lancement automatique si le réglage le demande
@@ -553,6 +600,45 @@ class ProjectsMixin:
 
         btn_ok.connect("clicked", _do_create)
         entry_name.connect("activate", _do_create)
+        dlg.present()
+
+    def _open_new_folder_project_dialog(self, *_):
+        """Dialog « Créer un projet » : crée seulement un dossier vide dans le dossier des projets (aucune structure, contrairement
+        au projet Django) puis l'ouvre comme projet."""
+        P = "app/projects.py:dossier_"
+        dlg = Gtk.Dialog(title=t(P + "titre"), transient_for=self.win)
+        dlg.set_default_size(480, 200)
+        enable_window_controls(dlg, t(P + "titre"))
+        box = dlg.get_content_area(); box.set_spacing(8); set_margins(box, 14)
+        box.append(Gtk.Label(label=t(P + "nom"), xalign=0))
+        entry = Gtk.Entry(placeholder_text=t(P + "ex_nom"), hexpand=True); box.append(entry)
+        root = get_projects_root(self.config.get("work_dir"))
+        box.append(Gtk.Label(label=str(root), xalign=0, wrap=True, css_classes=["dim-label"]))
+        status_lbl = Gtk.Label(label="", xalign=0, wrap=True); box.append(status_lbl)
+        btn_row = Gtk.Box(spacing=8); btn_row.set_halign(Gtk.Align.END)
+        btn_cancel = Gtk.Button(icon_name="window-close-symbolic"); btn_cancel.set_tooltip_text(t("app/projects.py:298:37"))
+        btn_cancel.connect("clicked", lambda *_: self._fin(dlg))
+        btn_ok = Gtk.Button(css_classes=["suggested-action"], icon_name="list-add-symbolic"); btn_ok.set_tooltip_text(t("app/projects.py:301:33"))
+        btn_row.append(btn_cancel); btn_row.append(btn_ok); box.append(btn_row)
+
+        def _do_create(*_):
+            name = entry.get_text().strip()
+            if not name or name in (".", "..") or any(c in name for c in "/\\\0"):
+                return status_lbl.set_text(t(P + "err_nom"))
+            path = Path(root) / name
+            if path.exists():
+                return status_lbl.set_text(tf(P + "err_existe", path))
+            try:
+                path.mkdir(parents=True)
+            except OSError as e:
+                return status_lbl.set_text(str(e))
+            self._fin(dlg)
+            if self._load_project(path):
+                self.file_panel.stack.set_visible_child_name("files")
+                self._show_toast(tf(P + "ok", name))
+
+        btn_ok.connect("clicked", _do_create)
+        entry.connect("activate", _do_create)
         dlg.present()
 
     def _open_new_extension_dialog(self, *_):

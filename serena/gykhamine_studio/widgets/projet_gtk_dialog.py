@@ -14,9 +14,9 @@ K = "widgets/projet_gtk_dialog.py:"
 
 class ProjetGtkDialog(Gtk.Window):
     """`enregistre()` est appelé après l'écriture du réglage ; `lancer()` ouvre l'interface avec le réglage enregistré."""
-    def __init__(self, parent, racine, enregistre, lancer):
+    def __init__(self, parent, racine, enregistre, lancer, lancer_separe):
         super().__init__(transient_for=parent)
-        self.racine, self.enregistre, self.lancer = Path(racine), enregistre, lancer
+        self.racine, self.enregistre, self.lancer, self.lancer_separe = Path(racine), enregistre, lancer, lancer_separe
         conf = pg.lire(self.racine)
         self.set_default_size(560, 380)
         enable_window_controls(self, t(K + "title"))
@@ -35,7 +35,7 @@ class ProjetGtkDialog(Gtk.Window):
         self.etat = Gtk.Label(xalign=0, wrap=True)
         box.append(self.etat)
         rangee = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8); box.append(rangee)
-        for cle, cb, css in (("enregistrer", self._enregistrer, "suggested-action"), ("lancer", self._lancer, None)):
+        for cle, cb, css in (("enregistrer", self._enregistrer, "suggested-action"), ("lancer", self._lancer, None), ("lancer_separe", self._lancer_separe, None)):
             b = Gtk.Button(label=t(K + cle), css_classes=[css] if css else [])
             b.connect("clicked", cb); rangee.append(b)
         self._propositions_chargees = []
@@ -66,3 +66,7 @@ class ProjetGtkDialog(Gtk.Window):
     def _lancer(self, *_):
         if self._enregistrer():
             self.lancer()
+
+    def _lancer_separe(self, *_):
+        if self._enregistrer():
+            self.lancer_separe()

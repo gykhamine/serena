@@ -35,6 +35,7 @@ gi.require_version("Gtk", "4.0")
 from gi.repository import Gtk
 
 from ..async_utils import run_async
+from .plugin_install import list_entries, manifest_name, plugin_id, plugin_root
 
 _PLUGIN_MODULE_PREFIX = "gscode_plugin_"
 _counter = 0
@@ -61,20 +62,29 @@ def get_plugins_dir(cfg: dict) -> Path:
 
 
 def list_plugin_files(plugins_dir: Path):
-    """Liste triée (par nom) des fichiers .py installés — ignore les fichiers
-    privés (préfixés par _) et tout ce qui n'est pas un simple fichier."""
-    if not plugins_dir.is_dir():
-        return []
-    return sorted(
-        (p for p in plugins_dir.glob("*.py") if p.is_file() and not p.name.startswith("_")),
-        key=lambda p: p.stem.lower(),
-    )
+    """Points d'entrée triés des plugins installés : un par dossier-plugin (plugin.json à sa racine) et un par ancien
+    fichier .py posé à la racine ; fichiers privés (préfixés par _) ignorés."""
+    return list_entries(plugins_dir)   # dossiers marqués plugin.json (point d'entrée) + anciens .py à la racine (plugin_install.py)
 
 
 def default_display_name(path: Path) -> str:
     """Nom de bouton par défaut dérivé du nom de fichier (le nom du plugin),
     utilisé quand le fichier ne définit pas PLUGIN_NAME."""
-    return path.stem.replace("_", " ").replace("-", " ").strip().title()
+    return plugin_id(path).replace("_", " ").replace("-", " ").strip().title()
+
+
+def _prepare_root(root: Path) -> None:
+    """Plugin-dossier : son dossier devient importable (import absolu entre ses modules) et ses modules déjà chargés sont
+    oubliés, pour que la modification d'un de ses fichiers soit prise en compte sans redémarrer (comme pour le point d'entrée)."""
+    if str(root) not in sys.path:
+        sys.path.insert(0, str(root))
+    for name, mod in list(sys.modules.items()):
+        f = getattr(mod, "__file__", None)
+        try:
+            if f and Path(f).resolve().is_relative_to(root.resolve()):
+                sys.modules.pop(name, None)
+        except (OSError, ValueError):
+            signaler_erreur()
 
 
 def load_plugin(path: Path):
@@ -91,6 +101,8 @@ def load_plugin(path: Path):
     """
     global _counter
     _counter += 1
+    if plugin_root(path) != path:
+        _prepare_root(plugin_root(path))
     mod_name = f"{_PLUGIN_MODULE_PREFIX}{_counter}_{int(time.time() * 1000)}"
 
     try:
@@ -128,7 +140,7 @@ def load_plugin(path: Path):
     if dialog_cls is None:
         return None, None, t("widgets/plugin_loader.py:v:127:27")
 
-    display_name = getattr(module, "PLUGIN_NAME", None) or default_display_name(path)
+    display_name = getattr(module, "PLUGIN_NAME", None) or manifest_name(path) or default_display_name(path)
     return dialog_cls, display_name, None
 
 

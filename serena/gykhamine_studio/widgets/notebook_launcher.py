@@ -32,6 +32,13 @@ def open_notebook(app, *_):
     dlg.select_folder(app.win, None, _done)
 
 
+def open_native(app, path=None, *_):
+    """Notebook natif (widgets/notebook_view.py) : mêmes fichiers .ipynb que Jupyter, sans serveur ; dossier proposé = projet ouvert, sinon dossier de travail."""
+    from .notebook_view import NotebookDialog
+    start = lambda: app.project_root or load_config().get("work_dir") or GS_ROOT_DIR
+    NotebookDialog(app.win, Path(path) if path else None, app._show_toast, start).present()
+
+
 def _check_and_start(app, path):
     readable = os.access(path, os.R_OK | os.X_OK)
     writable = readable and os.access(path, os.W_OK)

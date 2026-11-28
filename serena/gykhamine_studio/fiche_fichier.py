@@ -490,6 +490,20 @@ def get_index(root, refresh: bool = False) -> ProjectIndex:
 
 
 # ── fiche d'un fichier ─────────────────────────────────────────────────────────────────────────────────────────────────
+def _adjacence(start: str, nxt) -> dict:
+    """{fichier: [voisins]} pour `start` et tout fichier atteint depuis lui : de quoi dessiner l'ARBRE (chaque fichier se déplie
+    en ses voisins) sans rien recalculer dans l'interface. Les cycles restent dans le graphe ; c'est l'affichage qui les coupe."""
+    adj, frontier = {}, [start]
+    while frontier:
+        suite = []
+        for f in frontier:
+            if f not in adj:
+                adj[f] = nxt(f)
+                suite += [n for n in adj[f] if n not in adj]
+        frontier = suite
+    return adj
+
+
 def _bfs(start: str, nxt):
     """Niveaux de parcours en largeur depuis `start` (start exclu, cycles sans effet) : [[rel…] niveau 1, [rel…] niveau 2, …]."""
     seen, levels, frontier = {start}, [], [start]
@@ -958,6 +972,7 @@ def fiche(root, target, refresh: bool = False) -> dict:
         "defs": defs, "mentions": mentions,
         "impact": _bfs(rel, link_in),      # niveaux : qui casse si on modifie ce fichier
         "needs": _bfs(rel, link_out),      # niveaux : de quoi ce fichier dépend, directement ou non
+        "tree": {"needs": _adjacence(rel, link_out), "impact": _adjacence(rel, link_in)},   # même parcours, en arbre (onglet Arbre)
         "project_files": len(idx.files),
         "diag": _diagnostic(idx, fi, defs, importers, link_in, link_out),
         "modules": _modules(idx, fi),   # cartographie des modules (dossiers) autour du fichier

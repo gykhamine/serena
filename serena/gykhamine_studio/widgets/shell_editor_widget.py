@@ -27,6 +27,7 @@ from ..i18n import t
 from ..autoclose import installer as _installer_autoclose
 from ..ui_icons import EMOJI_ICON_MAP
 from .nocode.syntax_entry import NoCodeSyntaxEntry
+from .autosize_text import autosize_textview
 from .nocode.syntax_palette import mot_cle, bloc_mot_cle
 from .nocode.leaf_form import build_branch_button
 from .nocode.tree_ops import rebuild_tree_level, move_node, delete_node
@@ -217,9 +218,7 @@ class ShellEditorLevel(Gtk.Box):
             tv.get_buffer().set_text(node.text)
             tv.get_buffer().connect("changed", lambda b, n=node: self._set(
                 n, "text", b.get_text(b.get_start_iter(), b.get_end_iter(), False)))
-            sc = Gtk.ScrolledWindow(hexpand=True, min_content_height=70)
-            sc.set_child(tv)
-            header.append(sc)
+            header.append(autosize_textview(tv, min_lines=3))
             return
         m = _ASSIGN_RE.match(node.text.strip())
         if m and not node.meta.get("dependency"):  # nom = valeur, en formulaire

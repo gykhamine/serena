@@ -37,7 +37,7 @@ gi.require_version("Adw", "1")
 from gi.repository import Gtk, Adw, GLib
 
 from ..config import set_margins, enable_window_controls
-from ..navigation_identity import apply_firefox_identity
+from ..navigation_identity import apply_firefox_identity, creer_webview
 from ..ui_icons import icon_toggle_button
 from .django_project_utils import is_django_project
 from ..web_route_resolver import resoudre_route
@@ -203,7 +203,7 @@ class LiveWebEditorDialog(Gtk.Window):
         right.append(Gtk.Separator(orientation=Gtk.Orientation.HORIZONTAL))
 
         if self._webkit is not None:
-            self._webview = self._webkit.WebView()
+            self._webview = creer_webview(self._webkit)
             self._webview.set_hexpand(True)
             self._webview.set_vexpand(True)
             apply_firefox_identity(self._webview, self._webkit)

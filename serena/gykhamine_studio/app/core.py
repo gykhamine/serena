@@ -240,6 +240,9 @@ class GykhamineStudioApp(ServersMixin, ShellMixin, NetworkMixin, ProjectsMixin, 
         save_config(self.config)
         from ..live_restore import restaurer   # système live : jeton git, config et daemon.json de Docker remis en place depuis le dossier de travail
         restaurer(self.config)
+        if self.config.get("bluetooth_couper_demarrage", True):   # à CHAQUE démarrage (live ou machine installée) : le Bluetooth actif est coupé en tâche de fond (sécurité) ; réglage = false pour le laisser tel quel
+            from ..bluetooth_garde import demarrer
+            demarrer()
         # Recharge la langue enregistrée par l'utilisateur (i18n_defaults/
         # ne dépend pas du dossier de travail, rien à reconnecter ici),
         # AVANT de construire la moindre fenêtre : tous les t("clé")
@@ -257,6 +260,7 @@ class GykhamineStudioApp(ServersMixin, ShellMixin, NetworkMixin, ProjectsMixin, 
         for icon, key, cb, css in (
             ("folder-open-symbolic", "app.py:166:37", self._open_project_dialog, "suggested-action"),
             ("document-new-symbolic", "app/core.py:423:42", self._open_new_project_dialog, None),
+            ("folder-new-symbolic", "app/core.py:creer_dossier", self._open_new_folder_project_dialog, None),
             ("application-x-addon-symbolic", "app/core.py:creer_extension", self._open_new_extension_dialog, None),
             ("edit-copy-symbolic", "app.py:172:36", self._open_clone_dialog, None),
             ("folder-open-symbolic", "app.py:107:47", self._open_gyboard_dialog, None),
@@ -285,6 +289,10 @@ class GykhamineStudioApp(ServersMixin, ShellMixin, NetworkMixin, ProjectsMixin, 
         self._btn_projet_gtk = Gtk.Button(icon_name="video-display-symbolic", css_classes=["flat"], visible=False)
         self._btn_projet_gtk.set_tooltip_text(t("app/core.py:projet_gtk_btn")); self._btn_projet_gtk.connect("clicked", self._projet_gtk_bouton)
         header.pack_start(self._btn_projet_gtk)
+        # Même interface lancée À PART (programme normal, processus séparé) : le bouton précédent l'intègre à la fenêtre.
+        self._btn_projet_gtk_sep = Gtk.Button(icon_name="window-new-symbolic", css_classes=["flat"], visible=False)
+        self._btn_projet_gtk_sep.set_tooltip_text(t("app/core.py:projet_gtk_sep_btn")); self._btn_projet_gtk_sep.connect("clicked", self._projet_gtk_lancer_separe)
+        header.pack_start(self._btn_projet_gtk_sep)
         icon, tip = resolve("hdr_panel")
         mb = Gtk.MenuButton(popover=pop, icon_name=icon, css_classes=["flat"]); mb.set_tooltip_text(tip)
         header.pack_start(mb)
@@ -420,7 +428,8 @@ class GykhamineStudioApp(ServersMixin, ShellMixin, NetworkMixin, ProjectsMixin, 
         self.file_panel = FilePanel(self._on_file_selected, self._open_recent_entry, self._on_file_created, self._on_file_imported,
                                      event_cb=self.event_bus.emit, on_forget_project=self._forget_project,
                                      on_file_deleted=self._go_home,
-                                     on_open_workdir_project=self._open_workdir_project_dialog)
+                                     on_open_workdir_project=self._open_workdir_project_dialog,
+                                     on_open_in_editor=self._open_in_ide)   # livre des docstrings / fiche : ouverture À LA LIGNE, bloc précis sélectionné (goto_line)
         self.main_paned.set_start_child(RigidPane(self.file_panel))
         self.main_paned.set_position(270)
 
@@ -522,6 +531,9 @@ class GykhamineStudioApp(ServersMixin, ShellMixin, NetworkMixin, ProjectsMixin, 
             on_toggle_panel=self._toggle_right_panel,
             on_toggle_terminal=self._terminal_shortcut,
             on_settings=self._open_settings,
+            on_notebook=self._open_native_notebook,
+            on_presentations=self._open_presentations,
+            on_autonomy=self._open_autonomy,
         )
 
         # ── editor_row : éditeur de blocs + panneau de contrôle/IA +
@@ -607,7 +619,7 @@ class GykhamineStudioApp(ServersMixin, ShellMixin, NetworkMixin, ProjectsMixin, 
         self.main_paned.set_end_child(RigidPane(self.outer_paned))
         self.main_paned.set_hexpand(True)
 
-        # ── root_row : self.activity_bar (48px, pleine hauteur) + le reste
+        # ── root_row : self.activity_bar (72px, pleine hauteur) + le reste
         # (main_paned = explorateur | outer_paned) — même disposition que la
         # colonne d'icônes de VS Code, qui reste visible à gauche du panneau
         # Terminal plutôt que d'être recouverte par lui.

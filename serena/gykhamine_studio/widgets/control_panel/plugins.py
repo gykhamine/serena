@@ -12,6 +12,7 @@ from gi.repository import Gtk, GLib
 from ...config import set_margins, enable_window_controls
 from ..responsive import buttons_as_list
 from ..plugin_loader import get_plugins_dir, list_plugin_files, load_plugin
+from ..plugin_install import install_sources, plugin_id, remove_plugin
 from ... import remote_fetch
 
 
@@ -83,7 +84,7 @@ class PluginsMixin:
         fc.set_select_multiple(True)
         fc.add_button(t("widgets/control_panel/plugins.py:g:84:22"), Gtk.ResponseType.CANCEL)
         fc.add_button(t("widgets/control_panel/plugins.py:v:85:22"), Gtk.ResponseType.ACCEPT)
-        py_filter = Gtk.FileFilter(); py_filter.set_name(t("widgets/control_panel.py:keys:filter_python_files")); py_filter.add_pattern("*.py")
+        py_filter = Gtk.FileFilter(); py_filter.set_name(t("widgets/control_panel/plugins.py:filter_plugin")); py_filter.add_pattern("*.py"); py_filter.add_pattern("*.zip")
         fc.add_filter(py_filter)
 
         def _on_response(dlg, response):
@@ -208,41 +209,28 @@ class PluginsMixin:
                 btn_ok.set_sensitive(True); btn_cancel.set_sensitive(True)
 
             def _thread():
-                marker = plugins_dir / f".__download_{int(time.time() * 1000)}"
+                tmpd = plugins_dir / f".__download_{int(time.time() * 1000)}"
                 try:
+                    tmpd.mkdir(parents=True, exist_ok=True)
+                    name = url.rstrip("/").split("/")[-1].split("?")[0] or "plugin"
                     if kind == "zip":
-                        zip_path = marker.with_suffix(".zip")
-                        if via_tor:
-                            remote_fetch.download_file_via_torpy(url, zip_path)
-                        else:
-                            remote_fetch.download_file_plain(url, zip_path)
-                        extracted = remote_fetch.extract_zip_to_temp(zip_path, plugins_dir, marker.name)
-                        zip_path.unlink(missing_ok=True)
-                        try:
-                            found = remote_fetch.find_py_files(extracted)
-                            if not found:
-                                GLib.idle_add(_on_error, t("widgets/control_panel/plugins.py:r:224:57"))
-                                return
-                            installed = []
-                            for src in found:
-                                dest = self._unique_plugin_dest(plugins_dir, src.name)
-                                shutil.copy2(src, dest)
-                                installed.append(dest.name)
-                        finally:
-                            shutil.rmtree(extracted, ignore_errors=True)
+                        name += "" if name.lower().endswith(".zip") else ".zip"
+                    elif not name.endswith(".py"):
+                        name += ".py"
+                    dest = tmpd / name
+                    if via_tor:
+                        remote_fetch.download_file_via_torpy(url, dest)
                     else:
-                        name = url.rstrip("/").split("/")[-1].split("?")[0] or "plugin.py"
-                        if not name.endswith(".py"):
-                            name += ".py"
-                        dest = self._unique_plugin_dest(plugins_dir, name)
-                        if via_tor:
-                            remote_fetch.download_file_via_torpy(url, dest)
-                        else:
-                            remote_fetch.download_file_plain(url, dest)
-                        installed = [dest.name]
+                        remote_fetch.download_file_plain(url, dest)
+                    installed = install_sources(plugins_dir, [dest])   # un dossier par plugin, activé au rafraîchissement
+                    if not installed:
+                        GLib.idle_add(_on_error, t("widgets/control_panel/plugins.py:r:224:57"))
+                        return
                     GLib.idle_add(_on_success, installed)
                 except Exception as e:
                     GLib.idle_add(_on_error, str(e))
+                finally:
+                    shutil.rmtree(tmpd, ignore_errors=True)
 
             threading.Thread(target=_thread, daemon=True).start()
 
@@ -270,20 +258,14 @@ class PluginsMixin:
         récursivement, sont alors installés). Un seul point d'entrée pour
         fichier(s) unique(s), sélection multiple, et dossier."""
         plugins_dir = get_plugins_dir(self.get_config())
-        found = []
-        for p in sources:
-            found.extend(remote_fetch.find_py_files(Path(p)))
-        if not found:
+        try:   # un dossier par plugin : fichier seul -> dossier créé, dossier -> copié, zip -> décompressé (plugin_install.py)
+            installed = install_sources(plugins_dir, sources)
+        except Exception as e:
+            self.show_toast(tf("widgets/control_panel/plugins.py:285:34", ", ".join(Path(s).name for s in sources), e))
+            return
+        if not installed:
             self.show_toast(t("widgets/control_panel/plugins.py:275:29"))
             return
-        installed = []
-        for src in found:
-            dest = self._unique_plugin_dest(plugins_dir, src.name)
-            try:
-                shutil.copy2(src, dest)
-                installed.append(dest.name)
-            except Exception as e:
-                self.show_toast(tf("widgets/control_panel/plugins.py:285:34", src.name, e))
         if installed:
             label = ", ".join(installed) if len(installed) <= 4 else tf("widgets/control_panel/plugins.py:r:288:69", len(installed))
             self.show_toast(tf("widgets/control_panel/plugins.py:288:30", label))
@@ -305,7 +287,7 @@ class PluginsMixin:
         (toast) sur le nombre de nouveautés trouvées."""
         plugins_dir = get_plugins_dir(self.get_config())
         files = list_plugin_files(plugins_dir)
-        current_names = {p.name for p in files}
+        current_names = {plugin_id(p) for p in files}
         new_names = current_names - self._known_plugin_files
         removed_names = self._known_plugin_files - current_names
 
@@ -335,7 +317,7 @@ class PluginsMixin:
         (activity_bar.py) — plus de liste dans le control panel."""
         plugins_dir = get_plugins_dir(self.get_config())
         files = list_plugin_files(plugins_dir)
-        self._known_plugin_files = {p.name for p in files}
+        self._known_plugin_files = {plugin_id(p) for p in files}
         self._build_search_index()
         if self._plugin_bar is not None:
             self._plugin_bar.refresh()
@@ -418,10 +400,10 @@ class PluginsMixin:
 
     def _do_remove_plugin(self, path: Path):
         try:
-            path.unlink(missing_ok=True)
+            remove_plugin(path)   # dossier entier pour un plugin-dossier
         except Exception as e:
             self.show_toast(tf("widgets/control_panel/plugins.py:420:30", e))
             return
-        self.show_toast(tf("widgets/control_panel/plugins.py:422:26", path.stem))
+        self.show_toast(tf("widgets/control_panel/plugins.py:422:26", plugin_id(path)))
         self.terminal._log(tf("widgets/control_panel/plugins.py:r:426:27", path))
         self._refresh_plugins()

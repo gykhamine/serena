@@ -411,7 +411,8 @@ def _ensure_plugin_tagging(app):
         result = orig(path, *a, **kw)
         for wid in set(_window_registry.keys()) - before:
             _window_meta[wid]["plugin_path"] = str(path)
-            _window_meta[wid]["plugin_name"] = Path(path).stem
+            from .widgets.plugin_install import plugin_id
+            _window_meta[wid]["plugin_name"] = plugin_id(Path(path))
         return result
 
     cp._open_plugin_dialog = _tagged_open
@@ -849,7 +850,7 @@ class _Handler(BaseHTTPRequestHandler):
 
         if method == "GET"  and route == "/control/plugins":
             def _get():
-                from .widgets.plugin_loader import get_plugins_dir, list_plugin_files, load_plugin
+                from .widgets.plugin_loader import get_plugins_dir, list_plugin_files, load_plugin, plugin_id
                 cp = a.control_panel
                 plugins_dir = get_plugins_dir(cp.get_config())
                 open_names = {
@@ -860,10 +861,10 @@ class _Handler(BaseHTTPRequestHandler):
                 for path in list_plugin_files(plugins_dir):
                     _cls, display_name, error = load_plugin(path)
                     out.append({
-                        "name": path.stem, "file": path.name,
-                        "display_name": display_name or path.stem,
+                        "name": plugin_id(path), "file": path.name,
+                        "display_name": display_name or plugin_id(path),
                         "valid": error is None, "error": error,
-                        "open": path.stem in open_names,
+                        "open": plugin_id(path) in open_names,
                     })
                 return {"plugins": out, "plugins_dir": str(plugins_dir)}
             return _glib_run(_get)
@@ -875,10 +876,10 @@ class _Handler(BaseHTTPRequestHandler):
             name = body.get("name","").strip()
             if not name: return _err("'name' requis (nom du fichier plugin, sans .py)")
             def _do():
-                from .widgets.plugin_loader import get_plugins_dir, list_plugin_files
+                from .widgets.plugin_loader import get_plugins_dir, list_plugin_files, plugin_id
                 cp = a.control_panel
                 plugins_dir = get_plugins_dir(cp.get_config())
-                match = next((p for p in list_plugin_files(plugins_dir) if p.stem == name), None)
+                match = next((p for p in list_plugin_files(plugins_dir) if plugin_id(p) == name), None)
                 if match is None:
                     raise FileNotFoundError(f"Plugin introuvable : {name}")
                 before = set(_window_registry.keys())

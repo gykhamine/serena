@@ -34,6 +34,7 @@ from gi.repository import Gtk, Adw, GLib
 
 from ..config import global_log, set_margins, enable_window_controls
 from ..async_utils import run_async, StaleGuard
+from .autosize_text import autosize_textview
 from .. import cluster_reseau as _cr
 from ..ui_icons import icon_button
 from .django_project_utils import (
@@ -589,9 +590,7 @@ class DjangoSettingsEditorDialog(Gtk.Window):
                 _installer_autoclose(tv, "python")
                 buf = tv.get_buffer()
                 buf.set_text(text)
-                w = Gtk.ScrolledWindow(hexpand=True, min_content_height=70, max_content_height=220,
-                                       propagate_natural_height=True)
-                w.set_child(tv)
+                w = autosize_textview(tv, min_lines=3)  # hauteur = contenu (MIDDLEWARE, INSTALLED_APPS… entièrement visibles)
                 get = lambda b=buf: b.get_text(b.get_start_iter(), b.get_end_iter(), False)
             else:
                 secret = is_str and any(k in name for k in ("PASSWORD", "SECRET", "TOKEN", "KEY"))

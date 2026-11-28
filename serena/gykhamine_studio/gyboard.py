@@ -24,6 +24,7 @@ se modifie, et se sauvegarde — exactement comme on ouvre/modifie/enregistre un
 """
 from .erreurs import signaler_erreur
 import zipfile, tempfile, shutil, uuid, json, subprocess, os
+from pathlib import Path
 
 
 def _tmp_zip() -> Path:

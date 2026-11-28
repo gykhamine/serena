@@ -13,6 +13,7 @@ from ..responsive import buttons_as_list
 from ...terminal_tty import NativeTtyTerminal
 from ...database import save_config, is_port_in_use
 from . import nginx_shared
+from ..autosize_text import autosize_textview
 
 
 class NginxSshMixin:
@@ -62,7 +63,7 @@ class NginxSshMixin:
         grid.attach(Gtk.Label(label=t("widgets/control_panel.py:5237:37"), xalign=0), 0, row, 2, 1); row += 1
         txt_redirects = Gtk.TextView(); txt_redirects.set_wrap_mode(Gtk.WrapMode.WORD)
         txt_redirects.get_buffer().set_text(cfg.get("nginx_custom_redirects", ""))
-        scroll_redirects = Gtk.ScrolledWindow(); scroll_redirects.set_size_request(-1, 60); scroll_redirects.set_child(txt_redirects)
+        scroll_redirects = autosize_textview(txt_redirects, min_lines=3)
         grid.attach(scroll_redirects, 0, row, 2, 1); row += 1
         lbl_sec3 = Gtk.Label(label=t("widgets/control_panel.py:5242:36"), css_classes=["control-section-title"], xalign=0, margin_top=8, margin_bottom=4)
         grid.attach(lbl_sec3, 0, row, 2, 1); row += 1

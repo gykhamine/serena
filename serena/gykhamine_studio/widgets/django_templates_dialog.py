@@ -74,6 +74,7 @@ from . import html_catalog
 from . import django_tag_catalog
 from .extra_stmts_editor import build_readonly_code_preview, can_edit_as_js, open_toplevel_js_editor
 from .nocode.node_row import build_node_row
+from .autosize_text import autosize_textview
 
 
 def _collect_focus_roots(node: Node, lo: int, hi: int, acc: list) -> None:
@@ -1266,10 +1267,7 @@ class DjangoTemplateBuilderDialog(Gtk.Window):
         doc_lbl = Gtk.Label(xalign=0, wrap=True, selectable=True, visible=False)
         template_view = Gtk.TextView(monospace=True, wrap_mode=Gtk.WrapMode.WORD_CHAR)
         _installer_autoclose(template_view, "html")
-        template_scroll = Gtk.ScrolledWindow()
-        template_scroll.set_min_content_height(70)
-        template_scroll.set_max_content_height(160)
-        template_scroll.set_child(template_view)
+        template_scroll = autosize_textview(template_view, min_lines=3)
 
         def _current_tags() -> list:
             cat = django_tag_catalog.CATEGORIES[cat_dd.get_selected()]
@@ -1968,10 +1966,7 @@ class DjangoTemplateBuilderDialog(Gtk.Window):
                 editable=False, monospace=True, cursor_visible=False,
                 wrap_mode=Gtk.WrapMode.WORD_CHAR)
             prev_tv.get_buffer().set_text(block.html_preview)
-            prev_scroll = Gtk.ScrolledWindow()
-            prev_scroll.set_min_content_height(60)
-            prev_scroll.set_max_content_height(120)
-            prev_scroll.set_child(prev_tv)
+            prev_scroll = autosize_textview(prev_tv, min_lines=2)
             box.append(prev_scroll)
 
         # Aperçu du code JS, coloré, en lecture seule — plus jamais une

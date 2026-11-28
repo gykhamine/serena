@@ -112,7 +112,7 @@ class FicheDialog(Gtk.Window):
 
         self.stack = Gtk.Stack(vexpand=True, hexpand=True, transition_type=Gtk.StackTransitionType.NONE)
         self.pages: dict[str, Gtk.Box] = {}
-        for name in ("impact", "out", "inn", "defs", "mentions", "diag", "modules"):
+        for name in ("impact", "tree", "out", "inn", "defs", "mentions", "diag", "modules"):
             content = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
             set_margins(content, 4)
             self.pages[name] = content
@@ -205,6 +205,7 @@ class FicheDialog(Gtk.Window):
             txt += "\n" + tf("widgets/file_panel/fiche_dialog.py:syntax_error", data["error"])
         self.summary.set_text(txt)
         self._set_title("impact", t("widgets/file_panel/fiche_dialog.py:tab_impact"))
+        self._set_title("tree", t("widgets/file_panel/fiche_dialog.py:tab_tree"))
         self._set_title("out", tf("widgets/file_panel/fiche_dialog.py:tab_out", n_uses))
         self._set_title("inn", tf("widgets/file_panel/fiche_dialog.py:tab_in", n_users))
         self._set_title("defs", tf("widgets/file_panel/fiche_dialog.py:tab_defs", len(data["defs"])))
@@ -212,6 +213,7 @@ class FicheDialog(Gtk.Window):
         self._set_title("diag", t("widgets/file_panel/fiche_dialog.py:tab_diag"))
         self._set_title("modules", tf("widgets/file_panel/fiche_dialog.py:tab_modules", len({i["mod"] for i in data["modules"]["uses"] + data["modules"]["used_by"]})))
         self._render_impact(data)
+        self._render_tree(data)
         self._render_diag(data["diag"])
         self._render_modules(data["modules"])
         self._render_links(self.pages["out"], out_int, "dst", out_ext, t("widgets/file_panel/fiche_dialog.py:out_empty"))
@@ -282,6 +284,52 @@ class FicheDialog(Gtk.Window):
         page.append(Gtk.Separator())
         self._levels(page, data["needs"], "widgets/file_panel/fiche_dialog.py:needs_head", t("widgets/file_panel/fiche_dialog.py:needs_none"),
                      "widgets/file_panel/fiche_dialog.py:needs_level_1", "widgets/file_panel/fiche_dialog.py:needs_level_n")
+
+    # ── onglet Arbre : ce que le fichier utilise / qui l'utilise, en arbre ; un fichier se déplie à la demande (jamais tout d'un coup) ──
+    def _tree_node(self, rel, adj, chemin, ouvert=False):
+        """Un nœud : flèche (si le fichier a des voisins), nom, nombre de voisins, boutons fiche / ouvrir ; enfants construits au premier dépliage.
+        `chemin` = ancêtres : un voisin déjà dans le chemin est un cycle, affiché sans flèche (sinon l'arbre ne finirait jamais)."""
+        K = "widgets/file_panel/fiche_dialog.py:"
+        enfants = adj.get(rel, [])
+        node = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
+        tete = Gtk.Box(spacing=4)
+        fleche = Gtk.ToggleButton(icon_name="pan-end-symbolic", css_classes=["flat"], valign=Gtk.Align.CENTER, tooltip_text=t(K + "tree_toggle"), sensitive=bool(enfants) and rel not in chemin)
+        tete.append(fleche)
+        sub = tf(K + "tree_count", len(enfants)) if enfants else ""
+        if rel in chemin:
+            sub = t(K + "tree_cycle")
+        col = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, hexpand=True)
+        col.append(Gtk.Label(label=rel, xalign=0, wrap=True, wrap_mode=Pango.WrapMode.CHAR))
+        if sub:
+            col.append(Gtk.Label(label=sub, xalign=0, css_classes=["dim-label", "caption"]))
+        tete.append(col)
+        tete.append(self._icon_btn("dialog-information-symbolic", t(K + "btn_fiche"), lambda *_b, r=rel: self._goto(r)))
+        tete.append(self._icon_btn("document-edit-symbolic", t(K + "btn_open"), lambda *_b, r=rel: self._open(r)))
+        node.append(tete)
+        if enfants and rel not in chemin:
+            sous = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2, margin_start=22, visible=False)
+            node.append(sous)
+            etat = {"fait": False}
+
+            def _bascule(b):
+                if b.get_active() and not etat["fait"]:
+                    etat["fait"] = True
+                    for c in enfants:
+                        sous.append(self._tree_node(c, adj, chemin | {rel}))
+                b.set_icon_name("pan-down-symbolic" if b.get_active() else "pan-end-symbolic")
+                sous.set_visible(b.get_active())
+            fleche.connect("toggled", _bascule)
+            if ouvert:
+                fleche.set_active(True)
+        return node
+
+    def _render_tree(self, data):
+        page, K = self.pages["tree"], "widgets/file_panel/fiche_dialog.py:"
+        page.append(self._note(t(K + "tree_hint")))
+        for cle, vide, titre in (("needs", "needs_none", "tree_needs_head"), ("impact", "impact_none", "tree_impact_head")):
+            adj = data["tree"][cle]
+            page.append(self._heading(t(K + titre)))
+            page.append(self._tree_node(data["rel"], adj, frozenset(), ouvert=True) if adj.get(data["rel"]) else self._note(t(K + vide)))
 
     def _edge_sub(self, edges):
         kinds = sorted({_kind_text(e["kind"]) for e in edges})

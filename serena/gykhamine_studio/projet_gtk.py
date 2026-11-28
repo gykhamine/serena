@@ -6,6 +6,9 @@ afficher la fenêtre d'un autre processus dans la nôtre : le point d'entrée es
 est construite dans le stack principal (page routée comme tout dialogue), avec sa propre boucle d'événements GTK
 inchangée (celle de gscode : jamais de seconde boucle).
 
+Deux façons de la lancer : INTÉGRÉE (import, ci-dessus) ou À PART (`commande_separee` : le point d'entrée est exécuté
+comme un programme normal, dans son propre processus, comme depuis un terminal — un plantage du projet n'arrête pas gscode).
+
 Réglage PERMANENT, par projet, dans `<projet>/.gscode_gtk.json` :
     {"entree": "interface/main.py", "auto": true, "plein_ecran": true}
     entree       chemin relatif au projet (jamais hors du projet) ; vide = aucune interface GTK
@@ -25,6 +28,7 @@ from pathlib import Path
 
 from .erreurs import signaler_erreur
 
+_PAQUET = Path(__file__).resolve().parent   # dossier du code de gscode lui-même
 FICHIER = ".gscode_gtk.json"
 _DEFAUT = {"entree": "", "auto": False, "plein_ecran": True}
 _IGNORES = {".git", "__pycache__", "venv", ".venv", "env", "node_modules", "tests", "test", "migrations", "build", "dist"}
@@ -48,6 +52,26 @@ def lire(racine) -> dict:
     return conf
 
 
+def contient_gscode(racine) -> bool:
+    """Vrai si le dossier est celui de gscode, en contient le code, ou est une copie de gscode (gscode ouvert comme projet). L'intégrer à sa propre
+    fenêtre est interdit : second jeu de modules et d'application dans le même processus, et `oublier` viderait les
+    modules de gscode en cours d'exécution. Le lancement à part reste possible."""
+    base = Path(racine).resolve()
+    if base == _PAQUET or base in _PAQUET.parents:
+        return True
+    # Une COPIE de gscode ailleurs sur le disque (autre version, autre dossier) est reconnue à ses fichiers, pas à son chemin :
+    # à la racine du projet ou dans l'un de ses sous-dossiers directs (le projet peut être le dossier qui contient la copie).
+    try:
+        return _est_gscode(base) or any(_est_gscode(d) for d in base.iterdir() if d.is_dir() and not d.name.startswith("."))
+    except OSError:
+        return False
+
+
+def _est_gscode(dossier) -> bool:
+    d = Path(dossier)
+    return (d / "projet_gtk.py").is_file() and (d / "app" / "core.py").is_file()
+
+
 def entree_valide(racine, rel):
     """Chemin absolu du point d'entrée s'il existe ET reste à l'intérieur du projet (sinon None)."""
     rel = str(rel or "").strip()
@@ -62,6 +86,17 @@ def entree_valide(racine, rel):
     except ValueError:
         return None
     return chemin
+
+
+def commande_separee(racine, rel):
+    """(argv, dossier) pour exécuter le point d'entrée comme programme normal, ou None s'il est invalide.
+    Python du projet (.venv/ puis venv/) s'il existe, sinon celui de gscode ; dossier de départ = racine du projet."""
+    chemin = entree_valide(racine, rel)
+    if chemin is None:
+        return None
+    base = Path(racine).resolve()
+    python = next((str(p) for p in (base / ".venv" / "bin" / "python", base / "venv" / "bin" / "python") if p.is_file()), sys.executable)
+    return [python, str(chemin)], str(base)
 
 
 def ecrire(racine, entree, auto=False, plein_ecran=True):
@@ -142,6 +177,8 @@ def charger(racine, rel):
     chemin = entree_valide(racine, rel)
     if chemin is None:
         return None, None, "entree_invalide"
+    if contient_gscode(racine):
+        return None, None, "gscode_lui_meme"
     racine_txt = str(Path(racine).resolve())
     if racine_txt not in sys.path:
         sys.path.insert(0, racine_txt)
@@ -152,9 +189,13 @@ def charger(racine, rel):
 def oublier(racine) -> None:
     """Projet quitté : sa racine sort de sys.path et ses modules de sys.modules, pour qu'un autre projet qui a un module
     du même nom (utils, config...) ne reçoive jamais celui-ci."""
-    base = str(Path(racine).resolve())
+    if contient_gscode(racine):   # jamais importé (voir `charger`) : rien à oublier ; y toucher viderait des modules de gscode ou de ses dépendances
+        return
+    base, propre = str(Path(racine).resolve()), str(_PAQUET) + os.sep
     sys.path[:] = [p for p in sys.path if p != base]
     for nom, mod in list(sys.modules.items()):
         fichier = getattr(mod, "__file__", None)
-        if fichier and str(Path(fichier).resolve()).startswith(base + os.sep):
-            sys.modules.pop(nom, None)
+        if fichier:
+            f = str(Path(fichier).resolve())
+            if f.startswith(base + os.sep) and not f.startswith(propre):   # jamais un module de gscode lui-même
+                sys.modules.pop(nom, None)

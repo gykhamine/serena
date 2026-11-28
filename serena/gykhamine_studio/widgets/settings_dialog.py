@@ -116,6 +116,10 @@ class SettingsDialog(Gtk.Window):
         self._rows["llama_modele_externe"] = modele_row
         self._rows["llama_cle_api"] = cle_row
         grp_ext.add(fournisseur_row); grp_ext.add(url_row); grp_ext.add(modele_row); grp_ext.add(cle_row)
+        auto_ia_row = Adw.SwitchRow(title=t("widgets/settings_dialog.py:autonomie:title")); auto_ia_row.set_subtitle(t("widgets/settings_dialog.py:autonomie:sub"))
+        auto_ia_row.set_active(config.get("ia_autonomie_complete", False)); self._rows["ia_autonomie_complete"] = auto_ia_row; grp_ext.add(auto_ia_row)
+        noinst_row = Adw.SwitchRow(title=t("widgets/settings_dialog.py:autonomie:noinstall_title")); noinst_row.set_subtitle(t("widgets/settings_dialog.py:autonomie:noinstall_sub"))
+        noinst_row.set_active(config.get("ia_autonomie_interdire_installation", True)); self._rows["ia_autonomie_interdire_installation"] = noinst_row; grp_ext.add(noinst_row)
             
         grp_ports = Adw.PreferencesGroup(title=t("widgets/settings_dialog.py:58:48")); page.add(grp_ports)
         auto_port = Adw.SwitchRow(title=t("widgets/settings_dialog.py:59:41")); auto_port.set_active(config.get("auto_find_free_port", True)); self._rows["auto_find_free_port"] = auto_port; grp_ports.add(auto_port)

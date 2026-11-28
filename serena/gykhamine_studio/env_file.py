@@ -191,3 +191,20 @@ def write_updates(path: Path, new_cfg: dict, defaults: dict, root, only=None) ->
     if changed:
         write_text(path, "\n".join(lines) + "\n")
     return changed
+
+
+def set_lines(text: str, values: dict) -> str:
+    """Texte .env avec les réglages `{NOM: valeur brute}` posés : ligne ACTIVE remplacée, sinon ligne commentée (`# NOM=`) activée,
+    sinon ajoutée en fin ; valeur None = ligne active mise en commentaire (désactivée). Le reste (commentaires, ordre) est conservé."""
+    lines = text.splitlines()
+    for name, raw in values.items():
+        act = [i for i, l in enumerate(lines) if (m := _LINE.match(l)) and m.group(1) == name]
+        com = [i for i, l in enumerate(lines) if re.match(r"^\s*#\s*" + re.escape(name) + r"\s*=", l)]
+        if raw is None:
+            for i in act:
+                lines[i] = "# " + lines[i].lstrip()
+        elif act or com:
+            lines[(act or com)[-1 if act else 0]] = f"{name}={raw}"
+        else:
+            lines.append(f"{name}={raw}")
+    return "\n".join(lines) + "\n"

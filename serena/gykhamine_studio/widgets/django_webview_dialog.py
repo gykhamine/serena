@@ -220,6 +220,9 @@ class DjangoWebViewDialog(Gtk.Window):
         NetworkSession donnée (ex. session Tor). Rebranche
         systématiquement notify::uri sur la barre d'adresse."""
         webview = None
+        if network_session is None:   # sans Tor : la session PERSISTANTE commune (connexions du projet gardées d'un lancement à l'autre)
+            from .embedded_browser import _get_persistent_session
+            network_session = _get_persistent_session()
         if network_session is not None:
             try:
                 webview = self._webkit.WebView(network_session=network_session)

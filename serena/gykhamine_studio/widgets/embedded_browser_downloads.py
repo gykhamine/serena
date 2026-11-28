@@ -162,6 +162,15 @@ def _type_fichier(path) -> str:
     return (Gio.content_type_get_mime_type(ctype) or "").lower() if ctype else ""
 
 
+def _media_locale(url):
+    """Chemin du fichier local (file://) si c'est une image, un son ou une vidéo que MediaViewer sait lire, sinon None."""
+    from urllib.parse import unquote, urlparse
+    from .media_viewer import media_kind
+    u = urlparse(url or "")
+    p = Path(unquote(u.path)) if u.scheme == "file" else None
+    return p if p is not None and media_kind(p) and p.is_file() else None
+
+
 def _get_downloads_dir() -> Path:
     """Dossier des téléchargements : <dossier de travail>/downloads (plus le dossier « Téléchargements » du système)."""
     return work_subdir("downloads")
@@ -282,6 +291,8 @@ class BrowserDownloadsMixin:
         mime = _type_fichier(path)
         if mime == "application/pdf":
             return self._open_pdf_tab(path)
+        if _media_locale(Path(path).as_uri()):
+            return self._open_media_tab(path)  # image/son/vidéo : MediaViewer, comme l'éditeur (pas de GStreamer)
         if mime not in _AFFICHABLES:
             return False
         self._new_tab(url=None)  # onglet vide : les réglages sont posés AVANT tout chargement
@@ -308,6 +319,20 @@ class BrowserDownloadsMixin:
         viewer._wv = self._create_webview()  # WebView interne inerte (jamais affichée, jamais chargée) : la barre de navigation reste cohérente
         self._new_tab(url=None, page=viewer)
         self._url_entry.set_text(viewer._gs_uri)
+        return False  # GLib.idle_add : une seule exécution
+
+    def _open_media_tab(self, path):
+        """Image, son ou vidéo locale : onglet MediaViewer (OpenCV / MoviePy / PyDub), même principe que l'éditeur ; WebKit/GStreamer
+        ne sont pas sollicités. Même câblage que l'onglet PDF (WebView interne inerte, barre d'adresse = fichier)."""
+        from .media_viewer import MediaViewer, media_kind
+        path = Path(path)
+        viewer = MediaViewer()
+        viewer.title, viewer._gs_media, viewer._gs_uri = path.name, True, path.as_uri()
+        viewer._gs_icon_name = {"image": "image-x-generic-symbolic", "audio": "audio-x-generic-symbolic", "video": "video-x-generic-symbolic"}[media_kind(path)]
+        viewer._wv = self._create_webview()
+        self._new_tab(url=None, page=viewer)
+        self._url_entry.set_text(viewer._gs_uri)
+        viewer.open(path)  # ne lève jamais : un échec ou un paquet manquant s'écrit dans la zone d'affichage
         return False  # GLib.idle_add : une seule exécution
 
     def _open_download_folder(self, dest_path):

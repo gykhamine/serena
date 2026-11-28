@@ -10,7 +10,7 @@ import gi
 from ...i18n import t, tf
 gi.require_version("Gtk", "4.0")
 from gi.repository import Gtk, GLib
-from ...config import set_margins, enable_window_controls
+from ...config import set_margins, enable_window_controls, get_projects_root
 from ..responsive import buttons_as_list
 from ...terminal_tty import NativeTtyTerminal
 from ...process_registry import REGISTRY
@@ -582,15 +582,7 @@ class DjangoCommandsMixin:
             
         self.terminal._log(tf("widgets/control_panel/django_commands.py:r:467:27", app_name))
         # Exécution de la commande
-        self._run_cmd([sys.executable, str(mp), "startapp", app_name], cwd=str(mp.parent), retract=True)
-        
-        # Rafraîchissement de l'explorateur de fichiers après un court délai
-        def refresh_explorer():
-            if self.get_project_root() and self.on_load_project:
-                self.on_load_project(self.get_project_root())
-                self.show_toast(tf("widgets/control_panel/django_commands.py:446:34", app_name))
-        
-        GLib.timeout_add_seconds(2, refresh_explorer)
+        self._assist_startapp(mp, app_name)  # startapp + tout ce qu'une vraie application attend (widgets/django_assistance.py)
 
     def _show_startproject_dialog(self, *_):
         """Ouvre un dialogue pour démarrer un nouveau projet Django (django-admin startproject)."""
@@ -615,6 +607,14 @@ class DjangoCommandsMixin:
         entry_name.set_activates_default(True)
         content.append(entry_name)
 
+        # Projet indépendant : nouveau dossier dans les projets du dossier de travail, quel que soit le projet ouvert,
+        # sans rien effacer ni fusionner ; le projet créé est ensuite ouvert. Coché d'office s'il n'y a aucun projet ouvert.
+        P = "widgets/control_panel/django_commands.py:independant:"
+        chk_indep = Gtk.CheckButton(label=t(P + "option"), active=not self.get_project_root())
+        content.append(chk_indep)
+        lbl_indep = Gtk.Label(label=t(P + "aide"), xalign=0, wrap=True, css_classes=["dim-label"])
+        content.append(lbl_indep)
+
         btn_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6, halign=Gtk.Align.END, margin_top=12)
         btn_cancel = Gtk.Button(icon_name="window-close-symbolic")
         btn_cancel.set_tooltip_text(t("widgets/control_panel.py:1478:39"))
@@ -632,7 +632,10 @@ class DjangoCommandsMixin:
             if not re.match(r'^[a-zA-Z_]\w*$', project_name):
                 self.show_toast(t("widgets/control_panel/django_commands.py:486:33"))
                 return
-            self._run_startproject(project_name)
+            if chk_indep.get_active():
+                self._run_startproject_independant(project_name)
+            else:
+                self._run_startproject(project_name)
             dialog.destroy()
 
         btn_create.connect("clicked", on_create)
@@ -642,6 +645,56 @@ class DjangoCommandsMixin:
         buttons_as_list(content)
         dialog.present()
 
+    @staticmethod
+    def _dossier_libre(parent: Path, name: str) -> Path:
+        """Premier dossier inexistant parmi parent/name, parent/name_2, parent/name_3… : on ne réutilise ni n'efface
+        jamais un dossier déjà présent (projet créé auparavant compris)."""
+        cible, n = parent / name, 2
+        while cible.exists():
+            cible = parent / f"{name}_{n}"
+            n += 1
+        return cible
+
+    def _run_startproject_independant(self, project_name):
+        """Projet Django INDÉPENDANT : crée son propre dossier dans <dossier de travail>/projects (jamais dans le projet
+        ouvert), y lance `django-admin startproject`, puis l'ouvre. Rien de ce qui existe n'est modifié ni supprimé."""
+        P = "widgets/control_panel/django_commands.py:independant:"
+        try:
+            racine = get_projects_root((self.get_config() or {}).get("work_dir"))
+            racine.mkdir(parents=True, exist_ok=True)
+            cible = self._dossier_libre(racine, project_name)
+            cible.mkdir(parents=False, exist_ok=False)   # refuse de toucher un dossier apparu entre-temps
+        except OSError as e:
+            self.show_toast(tf(P + "erreur", e))
+            return
+        self.terminal._log(tf(P + "lancement", cible))
+
+        def _thread():
+            try:
+                res = subprocess.run([sys.executable, "-m", "django", "startproject", project_name, "."],
+                                     cwd=str(cible), capture_output=True, text=True, timeout=120)
+                if res.returncode != 0:
+                    GLib.idle_add(self._fin_independant, None, (res.stderr or res.stdout or "").strip(), project_name)
+                else:
+                    from ..django_assistance import completer_projet
+                    completer_projet(cible / "manage.py", self._assist_log)  # structure de projet sérieux
+                    GLib.idle_add(self._fin_independant, cible, "", project_name)
+            except Exception as e:
+                GLib.idle_add(self._fin_independant, None, str(e), project_name)
+        threading.Thread(target=_thread, daemon=True).start()
+
+    def _fin_independant(self, cible, erreur, project_name):
+        """Thread GTK : ouvre le projet indépendant créé, ou signale l'échec (le dossier vide créé n'est pas supprimé)."""
+        P = "widgets/control_panel/django_commands.py:independant:"
+        if cible is None:
+            self.terminal._log(tf(P + "erreur", erreur))
+            self.show_toast(tf(P + "erreur", erreur))
+            return False
+        if self.on_load_project:
+            self.on_load_project(cible)
+        self.show_toast(tf(P + "cree", project_name, cible))
+        return False
+
     def _run_startproject(self, project_name):
         """Exécute django-admin startproject dans le dossier actuellement ouvert."""
         root = self.get_project_root()
@@ -650,14 +703,7 @@ class DjangoCommandsMixin:
             return
 
         self.terminal._log(tf("widgets/control_panel/django_commands.py:r:536:27", project_name))
-        self._run_cmd([sys.executable, "-m", "django", "startproject", project_name, "."], cwd=str(root), retract=True)
-
-        def refresh_explorer():
-            if self.get_project_root() and self.on_load_project:
-                self.on_load_project(self.get_project_root())
-                self.show_toast(tf("widgets/control_panel/django_commands.py:512:34", project_name))
-
-        GLib.timeout_add_seconds(2, refresh_explorer)
+        self._assist_startproject(root, project_name)  # startproject + structure de projet sérieux
 
     def _open_full_project_generator(self, *_):
         """Copie le projet de base embarqué (base_projects/agentgy/) vers un

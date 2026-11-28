@@ -9,13 +9,15 @@ La chronologie (etat) est de la logique pure, sans GTK : voir tests/test_splash_
 from __future__ import annotations
 from .erreurs import journaliser_erreur
 
-T_APPARITION = 350    # ms : le logo apparaît (fondu + légère mise à l'échelle)
-T_MAINTIEN = 450      # ms : le logo reste en grand, à peine plus grand
-T_ZOOM = 900          # ms : zoom avant, le logo et le fond s'effacent
+T_APPARITION = 2000   # ms : le logo apparaît (fondu + légère mise à l'échelle)
+T_MAINTIEN = 5000     # ms : le logo reste en grand, à peine plus grand
+T_ZOOM = 8000         # ms : zoom avant, le logo et le fond s'effacent
 DUREE = T_APPARITION + T_MAINTIEN + T_ZOOM
 ECHELLE_MAINTIEN = 1.06
 ECHELLE_FIN = 4.5
 TAILLE_RELATIVE = 0.55   # côté du logo = cette part du plus petit côté de la fenêtre
+NOM = "Serena"           # nom affiché sous le logo, avec lui (même fondu, même zoom)
+TAILLE_NOM = 0.16        # hauteur du texte = cette part du côté du logo
 
 _deja_jouee = False
 
@@ -53,7 +55,8 @@ def _calque_classe():
     import gi
     gi.require_version("Gtk", "4.0")
     gi.require_version("Graphene", "1.0")
-    from gi.repository import Gtk, Gdk, Graphene
+    gi.require_version("Pango", "1.0")
+    from gi.repository import Gtk, Gdk, Graphene, Pango
 
     class CalqueSerena(Gtk.Widget):
         __gtype_name__ = "SerenaSplashLogo"
@@ -61,6 +64,7 @@ def _calque_classe():
         def __init__(self, texture, apres):
             super().__init__(hexpand=True, vexpand=True, can_target=False, can_focus=False)
             self._texture, self._apres, self._t0, self._etat = texture, apres, None, (0.92, 0.0, 1.0)
+            self._nom = (None, 0)   # (Pango.Layout du nom, côté du logo pour lequel il a été dimensionné)
             self.add_tick_callback(self._tick)
 
         def _tick(self, _w, horloge):
@@ -97,6 +101,19 @@ def _calque_classe():
                 snapshot.scale(echelle, echelle)
                 snapshot.push_opacity(op_logo)
                 snapshot.append_texture(self._texture, Graphene.Rect().init(-cote / 2, -cote / 2, cote, cote))
+                if self._nom[1] != cote:   # nom sous le logo : Pango.Layout recréé seulement si la taille de la fenêtre change
+                    lay = self.create_pango_layout(NOM)
+                    fonte = Pango.FontDescription()
+                    fonte.set_family("sans")
+                    fonte.set_weight(Pango.Weight.BOLD)
+                    fonte.set_absolute_size(max(cote * TAILLE_NOM, 1.0) * Pango.SCALE)
+                    lay.set_font_description(fonte)
+                    self._nom = (lay, cote)
+                lw, _lh = self._nom[0].get_pixel_size()
+                snapshot.save()
+                snapshot.translate(Graphene.Point().init(-lw / 2, cote / 2 + cote * 0.04))
+                snapshot.append_layout(self._nom[0], Gdk.RGBA(red=0.12, green=0.37, blue=0.60, alpha=1.0))
+                snapshot.restore()
                 snapshot.pop()
                 snapshot.restore()
 

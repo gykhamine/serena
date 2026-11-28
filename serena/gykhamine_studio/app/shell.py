@@ -169,6 +169,9 @@ class ShellMixin:
         btn = icon_button("sys_mount", css_classes=["flat"])  # monteur de disques : partitions nommées, un clic monte/démonte
         btn.connect("clicked", self._open_disk_mounter)
         maint_box.append(btn)
+        btn = icon_button("sys_env_mount", css_classes=["flat"])  # .env de démarrage : dossier de travail + partition, sa propre interface
+        btn.connect("clicked", self._open_env_mount)
+        maint_box.append(btn)
         btn = icon_button("sys_find_module", css_classes=["flat"])  # chercheur : l'IA propose modules/commandes, le système vérifie
         btn.connect("clicked", self._open_module_finder)
         maint_box.append(btn)
@@ -1066,8 +1069,11 @@ class ShellMixin:
         else:
             self._switch_main("browser")
             wv, url = self.embedded_browser._webview, self.embedded_browser._project_url()
-            if url and wv is not None and not wv.get_uri():  # onglet vierge : le serveur web actif, pas de page d'accueil
-                self.embedded_browser.navigate_to(url)
+            if wv is not None and not wv.get_uri():  # onglet vierge : le serveur web actif, sinon la dernière page vue
+                from ..reprise_session import derniere_page
+                url = url or derniere_page("navigateur")
+                if url:
+                    self.embedded_browser.navigate_to(url)
 
     def open_url_in_browser(self, url, new_tab=True):
         """POINT UNIQUE : ouvre `url` dans le navigateur intégré (nouvel onglet par défaut) depuis n'importe quelle vue

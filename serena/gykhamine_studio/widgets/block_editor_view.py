@@ -27,15 +27,15 @@ from .block_card import BlockCard
 from .c_compiler_dialog import CCompilerDialog
 from .file_panel import show_open_with_dialog
 from .directory_picker_row import DirectoryPickerRow
-from .markdown_preview import MarkdownPreviewView, _try_import_webkit
+from .markdown_preview import MarkdownPreviewView
 from .pdf_viewer import PdfViewer, try_import_poppler
+from .media_viewer import MediaViewer, MEDIA_EXTS
 from .c_danger_scanner import CDangerScanner, CDangerHit
 from .nocode.syntax_palette import colorier_tampon
 from .nocode.signaleur_longueur import nb_lignes, pastille, signaler
 
-# Fichiers que WebKit sait afficher seul (image / audio / vidéo) : load_uri direct, aucune dépendance externe.
-# Le PDF passe par Poppler (widgets/pdf_viewer.py) : WebKitGTK n'a pas de visionneuse PDF garantie.
-_WEBKIT_EXTS = frozenset("png jpg jpeg jpe gif webp svg bmp ico avif apng mp3 wav ogg oga opus flac m4a aac weba mp4 webm ogv m4v mov".split())
+# Image / vidéo / son : widgets/media_viewer.py (OpenCV, MoviePy + FFmpeg, PyDub + sounddevice), ni WebKit ni GStreamer.
+# Le PDF passe par Poppler (widgets/pdf_viewer.py).
 
 #  WIDGETS
 # ═══════════════════════════════════════════════════════════════════════
@@ -155,7 +155,14 @@ class BlockEditorView(Gtk.Box):
         self._mono_mode = False  # mode vue fichier entier (un seul éditeur)
         self._compact_mode = False  # mode Compact : blocs stricts (balises pour HTML, sans fusion/regroupement)
         self._selected_card = None  # bloc actuellement sélectionné
-        
+        # Affichage des blocs PAR LOTS (comme les clés d'un éditeur JSON) : on montre ce que la zone peut contenir, sans barre de défilement.
+        self._page_start, self._page_end = 0, 0   # lot courant : indices [début, fin[ dans la liste à plat des blocs
+        self._page_stack = []                    # débuts des lots déjà parcourus (retour exact avec « précédent »)
+        self._search_all = False                 # recherche active : tous les blocs sont rendus (filtrés), sans lots
+        self._pager_needed = False
+        self._fit_h = -1                         # hauteur de zone utilisée au dernier ajustement des lots
+        self._refit_id = None
+
         # Tab bar
         self.tab_bar = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=2)
         self.tab_bar.add_css_class("tab-bar")
@@ -217,6 +224,25 @@ class BlockEditorView(Gtk.Box):
         self.scroll.set_focusable(True)
         self.append(self.scroll)
 
+        # ── Barre des lots de blocs : ‹ précédent · « 9–16 sur 40 » · suivant › (visible seulement s'il y a plusieurs lots) ──
+        self._pager = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8, halign=Gtk.Align.CENTER, visible=False)
+        set_margins(self._pager, 4)
+        self.btn_page_prev = Gtk.Button(icon_name="go-previous-symbolic", css_classes=["flat"])
+        self.btn_page_prev.set_tooltip_text(t("widgets/block_editor_view.py:lots:precedent"))
+        self.btn_page_prev.connect("clicked", lambda *_: self._page_prev())
+        self.lbl_page = Gtk.Label(label="")
+        self.lbl_page.add_css_class("dim-label")
+        self.btn_page_next = Gtk.Button(icon_name="go-next-symbolic", css_classes=["flat"])
+        self.btn_page_next.set_tooltip_text(t("widgets/block_editor_view.py:lots:suivant"))
+        self.btn_page_next.connect("clicked", lambda *_: self._page_next())
+        for _w in (self.btn_page_prev, self.lbl_page, self.btn_page_next):
+            self._pager.append(_w)
+        self.insert_child_after(self._pager, self.scroll)
+        # La barre suit la visibilité de la zone des blocs (mono, aperçu, viewers la masquent déjà).
+        self.scroll.connect("notify::visible", lambda *_: self._pager.set_visible(self._pager_needed and self.scroll.get_visible()))
+        # Taille de la zone changée (fenêtre, rangées masquées) : on réajuste le nombre de blocs par lot.
+        self.scroll.get_vadjustment().connect("notify::page-size", self._on_blocks_viewport_resized)
+
         # ── Bandeau avertissement C/C++ (patterns dangereux) ─────────────────
         # Adw.Banner : visible seulement quand des patterns sont détectés à
         # l'ouverture d'un fichier C/C++. Ne bloque pas l'édition.
@@ -247,6 +273,9 @@ class BlockEditorView(Gtk.Box):
         self.lbl_count = Gtk.Label(label="0")
         self.lbl_count.add_css_class("block-count-badge")
         self.dot_fichier = pastille()   # point rouge : fichier de plus de 1000 lignes (signal seulement)
+        self.lbl_lignes = Gtk.Label(label="")   # nombre de lignes du fichier entier, à côté du nombre de blocs
+        self.lbl_lignes.add_css_class("block-types-label")
+        self.lbl_lignes.set_tooltip_text(t("widgets/block_editor_view.py:stats:lignes_tip"))
         self.lbl_types = Gtk.Label(label="")
         self.lbl_types.add_css_class("block-types-label")
         self.lbl_types.set_ellipsize(Pango.EllipsizeMode.END)
@@ -397,6 +426,7 @@ class BlockEditorView(Gtk.Box):
         set_margins(stats_row, 6)
         stats_row.append(self.lbl_count)
         stats_row.append(self.dot_fichier)
+        stats_row.append(self.lbl_lignes)
         stats_row.append(self.lbl_types)
         self._stats_row = stats_row
         self.append(stats_row)
@@ -501,8 +531,7 @@ class BlockEditorView(Gtk.Box):
                 self._render_blocks()
                 # Si le mode mono est actif, on met aussi à jour son buffer
                 if self._mono_mode and hasattr(self, '_mono_buf'):
-                    self._mono_buf.set_text(new_content)
-                    self._mono_buf.set_modified(False)
+                    self._mono_set_text(new_content)
                 self.toast_cb(tf("widgets/block_editor_view.py:400:32", len(new_blocks)))
 
             def _on_error(exc):
@@ -793,7 +822,7 @@ class BlockEditorView(Gtk.Box):
         self._push_state()
         self._render_blocks()
         if self._mono_mode and hasattr(self, '_mono_buf'):
-            self._mono_buf.set_text(content)
+            self._mono_set_text(content)
         self.toast_cb(t("widgets/block_editor_view.py:495:23") if self._compact_mode else t("widgets/block_editor_view.py:g:772:90"))
 
     def _toggle_mono_mode(self, btn):
@@ -984,6 +1013,8 @@ class BlockEditorView(Gtk.Box):
         # paquet au lieu d'un unique set_text() bloquant tout d'un coup.
         self.btn_mono.set_tooltip_text(t("widgets/block_editor_view.py:367:33"))
         self.btn_mono.set_sensitive(False)
+        self._mono_load_gen = getattr(self, "_mono_load_gen", 0) + 1
+        gen = self._mono_load_gen
         self._mono_buf.set_text("")
         self._mono_scroll.set_visible(True)
         self._mono_search_bar.set_visible(True)
@@ -994,13 +1025,25 @@ class BlockEditorView(Gtk.Box):
 
         def _bg_prepare():
             full = "".join(b["code"] for b in self.blocks)
-            GLib.idle_add(self._mono_start_chunked_load, full)
+            GLib.idle_add(self._mono_start_chunked_load, full, gen)
         threading.Thread(target=_bg_prepare, daemon=True).start()
+
+    def _mono_set_text(self, text: str, modified: bool = False):
+        """SEUL point d'entrée pour remplacer le contenu du buffer mono depuis
+        l'extérieur du chargement progressif. Invalide tout chargement par lots
+        encore en cours (sinon ses lots, insérés en fin de buffer, s'ajoutent au
+        texte posé ici : contenu doublé en changeant de fichier/d'onglet)."""
+        self._mono_load_gen = getattr(self, "_mono_load_gen", 0) + 1
+        self._mono_buf.set_text(text)
+        self._mono_buf.set_modified(modified)
+        self.btn_mono.set_sensitive(True)
 
     _MONO_CHUNK_LINES = 300  # taille d'un lot d'insertion (laisse la main à GTK entre deux)
 
-    def _mono_start_chunked_load(self, full: str):
+    def _mono_start_chunked_load(self, full: str, gen: int = None):
         """Prépare la langue puis lance l'insertion progressive du texte."""
+        if gen is not None and gen != getattr(self, "_mono_load_gen", 0):
+            return False  # obsolète : le buffer a été remplacé entre-temps
         lang = resolve_gtksource_language(get_gtksource_lang_id(self.file_ext))
         if lang:
             self._mono_buf.set_language(lang)
@@ -1011,6 +1054,8 @@ class BlockEditorView(Gtk.Box):
         state = {"i": 0}
 
         def _step():
+            if gen is not None and gen != getattr(self, "_mono_load_gen", 0):
+                return False  # obsolète : ne plus rien insérer dans le buffer
             i = state["i"]
             if i >= len(lines):
                 self._mono_buf.set_modified(False)
@@ -1034,6 +1079,9 @@ class BlockEditorView(Gtk.Box):
     def _exit_mono_mode(self):
         """Repasse en vue blocs, en synchronisant d'abord les modifications du mono."""
         if hasattr(self, '_mono_scroll'):
+            # Stoppe un éventuel chargement par lots encore en cours
+            self._mono_load_gen = getattr(self, "_mono_load_gen", 0) + 1
+            self.btn_mono.set_sensitive(True)
             # Récupérer le texte édité dans le mono et re-parser
             start = self._mono_buf.get_start_iter()
             end   = self._mono_buf.get_end_iter()
@@ -1314,6 +1362,11 @@ class BlockEditorView(Gtk.Box):
         query = entry.get_text().strip().lower()
         match_count = 0
         expanded_count = 0
+        if query and not self._search_all:
+            # Recherche : tous les blocs doivent être présents (pas seulement le lot courant) pour être filtrés.
+            self._save_cards_quiet()
+            self._search_all = True
+            self._render_blocks()
         self._suppress_save_toast = True
         try:
             for card in self._cards:
@@ -1369,6 +1422,9 @@ class BlockEditorView(Gtk.Box):
                     card._auto_expanded_by_search = False
         finally:
             self._suppress_save_toast = False
+        if not query and self._search_all:
+            self._search_all = False                 # recherche effacée : retour à l'affichage par lots
+            self._render_blocks()
         if query and match_count > self._SEARCH_AUTO_EXPAND_LIMIT:
             self.toast_cb(tf("widgets/block_editor_view.py:969:28", match_count))
 
@@ -1390,7 +1446,11 @@ class BlockEditorView(Gtk.Box):
 
     def _on_blocks_key_pressed(self, ctrl, keyval, keycode, state):
         """↑ / ↓ : si aucun bloc n'a le focus, donne le focus au premier/dernier
-        bloc visible pour amorcer la navigation clavier native des headers."""
+        bloc visible pour amorcer la navigation clavier native des headers.
+        Page↓ / Page↑ : lot de blocs suivant / précédent."""
+        if keyval in (Gdk.KEY_Page_Down, Gdk.KEY_Page_Up) and self._pager_needed:
+            (self._page_next if keyval == Gdk.KEY_Page_Down else self._page_prev)()
+            return True
         if keyval not in (Gdk.KEY_Up, Gdk.KEY_Down):
             return False
         visible = [c for c in self._cards if c.get_visible()]
@@ -1431,6 +1491,7 @@ class BlockEditorView(Gtk.Box):
             "compact_mode": self._compact_mode,
             "file_ext": self.file_ext,
             "css_file": self.css_file,
+            "page_start": self._page_start,
         }
         if self._mono_mode and hasattr(self, "_mono_buf"):
             s, e = self._mono_buf.get_start_iter(), self._mono_buf.get_end_iter()
@@ -1473,13 +1534,13 @@ class BlockEditorView(Gtk.Box):
         if self.css_file:
             self.btn_css.set_tooltip_text(self.css_file.name)
 
+        self._page_start, self._page_stack = ctx.get("page_start", 0), []
         self._render_blocks()
 
         if self._mono_mode:
             self._enter_mono_mode()
             if "mono_text" in ctx and hasattr(self, "_mono_buf"):
-                self._mono_buf.set_text(ctx["mono_text"])
-                self._mono_buf.set_modified(ctx.get("mono_modified", False))
+                self._mono_set_text(ctx["mono_text"], ctx.get("mono_modified", False))
         self._garde_modes_vue()
 
     def _leave_active_tab(self, key: str):
@@ -1542,8 +1603,8 @@ class BlockEditorView(Gtk.Box):
                 if self.open_tabs:
                     next_path = list(self.open_tabs.keys())[0]
                     self._activate_tab(next_path)
-            if not any(self._webkit_viewable(Path(p)) for p in self.open_tabs):
-                self._drop_media_view()  # plus aucun média ouvert : le processus WebKit est libéré
+            if not any(self._media_viewable(Path(p)) for p in self.open_tabs):
+                self._drop_media_view()  # plus aucun média ouvert : décodeurs libérés
 
     def close_all_tabs(self, root: Path | None = None):
         """Ferme tous les onglets ouverts (ou seulement ceux situés sous
@@ -1789,13 +1850,15 @@ class BlockEditorView(Gtk.Box):
             code, btype, display_name = self._generate_new_block(ext, type_key, raw_name)
 
             container, pos = self._find_selected_container_and_index()
-            container.insert(pos, {
+            nouveau = {
                 "type": btype, "name": display_name, "code": code,
                 "start": pos, "end": pos,
                 "children": []
-            })
+            }
+            container.insert(pos, nouveau)
             self._push_state()
             self._render_blocks()
+            self._reveal_block(nouveau)
             self._modified = True
             self.toast_cb(tf("widgets/block_editor_view.py:1384:28", display_name))
             dialog.destroy()
@@ -1831,16 +1894,17 @@ class BlockEditorView(Gtk.Box):
         self._render_blocks()
 
     # ── FILE LOADING ─────────────────────────────────────────────────
-    def _webkit_viewable(self, path: Path) -> bool:
-        """Image/audio/vidéo que WebKit affiche seul, où qu'il soit sur le disque (pas seulement dans le projet)."""
-        return path.suffix.lower().lstrip(".") in _WEBKIT_EXTS and _try_import_webkit() is not None
+    def _media_viewable(self, path: Path) -> bool:
+        """Image/audio/vidéo affichés par MediaViewer, où qu'ils soient sur le disque (pas seulement dans le projet).
+        Une bibliothèque absente n'écarte pas le fichier : le viewer dit quel paquet installer."""
+        return path.suffix.lower().lstrip(".") in MEDIA_EXTS
 
     def _pdf_viewable(self, path: Path) -> bool:
         """PDF affichable nativement (Poppler installé)."""
         return path.suffix.lower() == ".pdf" and try_import_poppler() is not None
 
     def _viewer_kind(self):
-        """"pdf" / "media" si le fichier courant est affiché dans un viewer (Poppler / WebKit), sinon None."""
+        """"pdf" / "media" si le fichier courant est affiché dans un viewer (Poppler / MediaViewer), sinon None."""
         if self.current_file is None:
             return None
         for name, kind in (('_pdf_view', 'pdf'), ('_media_view', 'media')):
@@ -1895,8 +1959,7 @@ class BlockEditorView(Gtk.Box):
         self.blocks = []
         self._render_blocks()
         if hasattr(self, '_mono_buf'):
-            self._mono_buf.set_text("")
-            self._mono_buf.set_modified(False)
+            self._mono_set_text("")
         self.undo_stack, self.redo_stack = [], []
         self._modified = False
 
@@ -1920,8 +1983,9 @@ class BlockEditorView(Gtk.Box):
         if not self._pdf_view.load(path):
             return False
         self._enter_viewer_state(path)
-        self._hide_webkit_media()
+        self._stop_media_view()
         self._pdf_view.set_visible(True)
+        GLib.idle_add(self._pdf_view.focus_pages)  # focus clavier : flèches/PgUp/PgDn défilent le PDF
         return True
 
     def _hide_pdf_viewer(self):
@@ -1930,52 +1994,35 @@ class BlockEditorView(Gtk.Box):
             self._pdf_view.clear()
 
     def _show_media_viewer(self, path: Path):
-        """Affiche le fichier dans un WebKit inerte (load_uri direct, aucune page HTML écrite) à la place de la zone blocs.
-        Inerte : pas de menu contextuel, toute navigation hors du fichier ouvert est refusée, JavaScript coupé pour le SVG."""
+        """Affiche image, vidéo ou son dans MediaViewer (OpenCV / MoviePy / PyDub) à la place de la zone blocs."""
         self._enter_viewer_state(path)
         self._hide_pdf_viewer()
-
         if not hasattr(self, '_media_view'):
-            WebKit = _try_import_webkit()
-            view = self._media_view = WebKit.WebView()
-            view.set_vexpand(True)
-            view.set_hexpand(True)
-            view.connect("context-menu", lambda *_: True)
-
-            def _decide(_v, decision, dtype):
-                if dtype in (WebKit.PolicyDecisionType.NAVIGATION_ACTION, WebKit.PolicyDecisionType.NEW_WINDOW_ACTION):
-                    if decision.get_navigation_action().get_request().get_uri() != self._media_uri:
-                        decision.ignore()
-                        return True
-                return False
-            view.connect("decide-policy", _decide)
-            self.append(view)
-
-        self._media_uri = path.resolve().as_uri()
-        self._media_view.get_settings().set_enable_javascript(path.suffix.lower() != ".svg")
+            self._media_view = MediaViewer()
+            self.append(self._media_view)
         self._media_view.set_visible(True)
-        self._media_view.load_uri(self._media_uri)
+        self._media_view.open(path)
 
     def _hide_media_viewer(self):
         """Sortie propre de tout viewer (fermeture, changement de fichier) : PDF libéré, média coupé, puis la vue
         d'édition et les boutons reviennent. Sans effet si aucun viewer n'est affiché."""
         was_open = self._viewer_open()
         self._hide_pdf_viewer()
-        self._hide_webkit_media()
+        self._stop_media_view()
         if was_open:
             self._set_viewer_chrome(False)
             self._restore_editor_widgets()
 
-    def _hide_webkit_media(self):
+    def _stop_media_view(self):
         if hasattr(self, '_media_view') and self._media_view.get_visible():
             self._media_view.set_visible(False)
-            self._media_uri = "about:blank"  # autorisé par la garde de navigation ; coupe aussi le son/la vidéo en cours
-            self._media_view.load_uri("about:blank")
+            self._media_view.stop()  # coupe son, vidéo et animation en cours
 
     def _drop_media_view(self):
-        """Plus aucun média ouvert : retire le WebView (et son processus WebKit) au lieu de le garder caché."""
+        """Plus aucun média ouvert : retire le viewer et libère ses décodeurs (FFmpeg, flux audio) au lieu de le garder caché."""
         view = getattr(self, '_media_view', None)
         if view is not None and not view.get_visible():
+            view.close()
             self.remove(view)
             del self._media_view
 
@@ -2097,10 +2144,26 @@ class BlockEditorView(Gtk.Box):
             self._mono_buf.place_cursor(self._mono_buf.get_iter_at_line(line - 1)[1])
             return self._mono_view.scroll_to_mark(self._mono_buf.get_insert(), 0.1, True, 0.5, 0.3)
         hit = [c for c in self._cards if c.block.get("start", 1) <= line - 1 <= c.block.get("end", -1)]
+        if not hit and not self._search_all:   # la ligne est dans un autre lot : on affiche ce lot
+            cible = [b for b, _l in self._flat_items() if b.get("start", 1) <= line - 1 <= b.get("end", -1)]
+            if cible and self._reveal_block(cible[-1]):
+                hit = [c for c in self._cards if c.block.get("start", 1) <= line - 1 <= c.block.get("end", -1)]
         if hit and hit[-1] is not self._selected_card:
             self._on_block_selected(hit[-1])
         if hit:   # après l'allocation des cartes : position de la carte dans la zone défilante
             GLib.idle_add(lambda c=hit[-1]: (p := c.translate_coordinates(self.blocks_box, 0, 0)) and self.scroll.get_vadjustment().set_value(p[1]) and False)
+            GLib.idle_add(self._focus_card, hit[-1])   # comme un clic sur le bloc : le focus clavier est sur son en-tête (flèches, Entrée, Suppr)
+
+    def _focus_card(self, card):
+        """Donne le focus au bloc comme le fait un clic (BlockCard._on_header_click) ; la fenêtre de l'éditeur est ramenée devant
+        si l'ouverture vient d'un dialogue (livre des docstrings, fiche), sinon le focus resterait dans ce dialogue."""
+        try:
+            root = card.get_root()
+            if root is not None and hasattr(root, "present") and not root.is_active(): root.present()
+            card.header.grab_focus()
+        except Exception:
+            signaler_erreur()
+        return False
 
     def load_file(self, path: Path, line: int = 0):
         self._goto_pending = line
@@ -2110,7 +2173,7 @@ class BlockEditorView(Gtk.Box):
 
         # L'onglet actif est quitté (contexte sauvegardé) AVANT tout changement d'état, sauf si le fichier part vers
         # « Ouvrir avec... » : dans ce cas rien ne bouge à l'écran.
-        binary = not (self._pdf_viewable(path) or self._webkit_viewable(path)) and self._looks_binary(path)
+        binary = not (self._pdf_viewable(path) or self._media_viewable(path)) and self._looks_binary(path)
         if not binary:
             self._leave_active_tab(str(path))
 
@@ -2125,8 +2188,8 @@ class BlockEditorView(Gtk.Box):
                 self._propose_open_with(path)
             return
 
-        # Image/audio/vidéo : WebKit intégré
-        if self._webkit_viewable(path):
+        # Image/audio/vidéo : MediaViewer intégré
+        if self._media_viewable(path):
             self.current_file = path
             self.file_label.set_text(f"📄  {path.name}")
             self._exit_md_preview()
@@ -2193,6 +2256,7 @@ class BlockEditorView(Gtk.Box):
                 return  # un autre fichier a été ouvert entre-temps
             content, blocks = result
             self.blocks = blocks
+            self._page_start, self._page_stack = 0, []   # nouveau fichier : on repart du premier lot
             self._push_state()
             self._render_blocks()
 
@@ -2210,8 +2274,7 @@ class BlockEditorView(Gtk.Box):
                 if lang:
                     self._mono_buf.set_language(lang)
                 colorier_tampon(self._mono_buf, get_gtksource_lang_id(self.file_ext))
-                self._mono_buf.set_text(content)
-                self._mono_buf.set_modified(False)
+                self._mono_set_text(content)
 
             # Count lines
             line_count = content.count('\n') + 1
@@ -2252,62 +2315,202 @@ class BlockEditorView(Gtk.Box):
             self.toast_cb(f"🎨 {self.css_file.name}")
 
     # ── BLOCK RENDERING ──────────────────────────────────────────────
-    def _render_blocks_recursive(self, blocks, container, level=0, parent_prefix=""):
-        """Rend les blocs et leurs enfants avec indentation et numérotation."""
-        visible_index = 0
-        for block in blocks:
-            # Ignorer les blocs dont le code est entièrement vide
-            if not block.get("code", "").strip():
-                continue
-            visible_index += 1
-            current_index = visible_index
-            if parent_prefix:
-                block["hierarchical_id"] = f"{parent_prefix}.{current_index}"
-            else:
-                block["hierarchical_id"] = str(current_index)
-            
-            card = BlockCard(
-                block,
-                self._on_block_save,
-                self._on_block_delete,
-                self._on_block_copy,
-                self.file_ext,
-                ai_engine=self.ai_engine,
-                parent_window=self,
-                on_compile_cb=self._open_c_compiler_for_block,
-                on_select_cb=self._on_block_selected,
-                on_multi_toggle_cb=None if self._deeper_ctx_cb else self._on_block_multi_toggle,
-                on_use_ctx_cb=self._deeper_ctx_cb
-            )
-            
-            if level > 0:
-                card.set_margin_start(level * 20)
-                card.add_css_class("child-block")
-            
-            container.append(card)
+    # Marge intérieure de la zone des blocs (set_margins(self.blocks_box, 16)) et espacement entre cartes.
+    _BOX_MARGIN, _BOX_SPACING, _PAGE_FALLBACK = 16, 8, 6
+
+    def _flat_items(self):
+        """Liste à plat [(bloc, niveau)] dans l'ordre d'affichage (parent puis enfants), blocs vides ignorés ;
+        attribue aussi `hierarchical_id` (1, 1.1, 1.2, 2…) à TOUS les blocs, affichés ou non."""
+        out = []
+
+        def walk(blocks, level, prefix):
+            index = 0
+            for block in blocks:
+                if not block.get("code", "").strip():
+                    continue
+                index += 1
+                block["hierarchical_id"] = f"{prefix}.{index}" if prefix else str(index)
+                out.append((block, level))
+                if block.get("children"):
+                    walk(block["children"], level + 1, block["hierarchical_id"])
+        walk(self.blocks, 0, "")
+        return out
+
+    def _make_card(self, block, level):
+        card = BlockCard(
+            block,
+            self._on_block_save,
+            self._on_block_delete,
+            self._on_block_copy,
+            self.file_ext,
+            ai_engine=self.ai_engine,
+            parent_window=self,
+            on_compile_cb=self._open_c_compiler_for_block,
+            on_select_cb=self._on_block_selected,
+            on_multi_toggle_cb=None if self._deeper_ctx_cb else self._on_block_multi_toggle,
+            on_use_ctx_cb=self._deeper_ctx_cb
+        )
+        if level > 0:
+            card.set_margin_start(level * 20)
+            card.add_css_class("child-block")
+        return card
+
+    def _viewport(self):
+        """(hauteur, largeur) utilisables pour les cartes ; (0, 0) tant que la zone n'a pas été allouée."""
+        h, w = self.scroll.get_height(), self.scroll.get_width()
+        if h <= 0 or w <= 0:
+            return 0, 0
+        return h - 2 * self._BOX_MARGIN, w - 2 * self._BOX_MARGIN
+
+    @staticmethod
+    def _card_height(card, width):
+        try:
+            return card.measure(Gtk.Orientation.VERTICAL, max(width - card.get_margin_start(), 120))[1]
+        except Exception:
+            return 0
+
+    def _render_page(self, items, start):
+        """Ajoute les cartes de items[start:] tant qu'elles tiennent dans la zone (au moins une) ; renvoie l'indice de fin."""
+        avail_h, avail_w = self._viewport()
+        used, i = 0, start
+        while i < len(items):
+            block, level = items[i]
+            card = self._make_card(block, level)
+            self.blocks_box.append(card)
+            if avail_h > 0:
+                height = self._card_height(card, avail_w) + (self._BOX_SPACING if i > start else 0)
+                if i > start and used + height > avail_h:
+                    self.blocks_box.remove(card)          # ne tient plus : fait partie du lot suivant
+                    break
+                used += height
             self._cards.append(card)
-            card.start_float_animation()
-            
-            if block.get("children"):
-                self._render_blocks_recursive(block["children"], container, level + 1, parent_prefix=block["hierarchical_id"])
+            i += 1
+            if avail_h <= 0 and i - start >= self._PAGE_FALLBACK:
+                break                                      # zone pas encore allouée : lot provisoire, réajusté à l'allocation
+        self._fit_h = avail_h
+        return i
+
+    def _count_fit_before(self, items, end):
+        """Nombre de blocs (au moins 1) qui tiennent dans la zone en reculant depuis items[end-1] : début du lot précédent."""
+        avail_h, avail_w = self._viewport()
+        if avail_h <= 0:
+            return min(end, self._PAGE_FALLBACK)
+        used, k = 0, 0
+        while end - k - 1 >= 0:
+            block, level = items[end - k - 1]
+            card = self._make_card(block, level)
+            self.blocks_box.append(card)
+            height = self._card_height(card, avail_w) + (self._BOX_SPACING if k else 0)
+            self.blocks_box.remove(card)
+            if k >= 1 and used + height > avail_h:
+                break
+            used += height
+            k += 1
+        return k
 
     def _render_blocks(self):
         while child := self.blocks_box.get_first_child():
             self.blocks_box.remove(child)
-        
+
         self._selected_card = None  # reset sélection au re-render
-        total_blocks = sum(1 for b in self._count_blocks(self.blocks))
-        self.lbl_count.set_text(str(total_blocks))
+        items = self._flat_items()
+        total = len(items)
+        self.lbl_count.set_text(str(total))
         self._refresh_type_breakdown()
         # Arrêter les animations des cards précédentes avant de les détruire
         for _c in self._cards:
             _c.stop_float_animation()
         self._cards = []
-        self._render_blocks_recursive(self.blocks, self.blocks_box, level=0)
+        if self._search_all or total == 0:
+            # Recherche en cours : tous les blocs sont rendus puis filtrés (un résultat peut être dans n'importe quel lot).
+            for block, level in items:
+                card = self._make_card(block, level)
+                self.blocks_box.append(card)
+                self._cards.append(card)
+            self._page_start, self._page_end = 0, total
+        else:
+            self._page_start = max(0, min(self._page_start, total - 1))
+            self._page_end = self._render_page(items, self._page_start)
+        for card in self._cards:
+            card.start_float_animation()
+        self._items_total = total
+        self._update_pager(total)
+
+    # ── LOTS DE BLOCS ────────────────────────────────────────────────
+    def _update_pager(self, total):
+        paged = (not self._search_all) and total > 0 and (self._page_start > 0 or self._page_end < total)
+        self._pager_needed = paged
+        self._pager.set_visible(paged and self.scroll.get_visible())
+        self.btn_page_prev.set_sensitive(self._page_start > 0)
+        self.btn_page_next.set_sensitive(self._page_end < total)
+        self.lbl_page.set_text(tf("widgets/block_editor_view.py:lots:position", self._page_start + 1, self._page_end, total))
+
+    def _save_cards_quiet(self):
+        """Referme (et donc enregistre) les blocs ouverts en édition, sans toast « enregistré »."""
+        self._suppress_save_toast = True
+        try:
+            self._save_current_editor_state()
+        finally:
+            self._suppress_save_toast = False
+
+    def _page_next(self):
+        if self._search_all or self._page_end >= getattr(self, "_items_total", 0):
+            return
+        self._save_cards_quiet()                        # écrit les blocs ouverts en édition avant de changer de lot
+        self._page_stack.append(self._page_start)
+        self._page_start = self._page_end
+        self._render_blocks()
+        self.scroll.get_vadjustment().set_value(0)
+
+    def _page_prev(self):
+        if self._search_all or self._page_start <= 0:
+            return
+        self._save_cards_quiet()
+        if self._page_stack:
+            self._page_start = self._page_stack.pop()
+        else:   # lot atteint par un saut (ligne, nouveau bloc…) : on recule du nombre de blocs qui tiennent
+            items = self._flat_items()
+            self._page_start = max(0, self._page_start - self._count_fit_before(items, self._page_start))
+        self._render_blocks()
+        self.scroll.get_vadjustment().set_value(0)
+
+    def _reveal_block(self, block):
+        """Affiche le lot qui contient `block` (nouveau bloc, résultat de recherche de ligne…). Renvoie True si re-rendu."""
+        if self._search_all:
+            return False
+        items = self._flat_items()
+        for idx, (b, _lvl) in enumerate(items):
+            if b is block:
+                if self._page_start <= idx < self._page_end:
+                    return False
+                self._page_stack = []
+                self._page_start = idx
+                self._render_blocks()
+                return True
+        return False
+
+    def _on_blocks_viewport_resized(self, *_a):
+        """Fenêtre redimensionnée / rangées masquées : réajuste (anti-rebond) le nombre de blocs du lot courant."""
+        if self._refit_id is not None:
+            GLib.source_remove(self._refit_id)
+
+        def _fire():
+            self._refit_id = None
+            if self._search_all or not self.scroll.get_visible() or not self.blocks:
+                return False
+            avail_h = self._viewport()[0]
+            if avail_h <= 0 or abs(avail_h - self._fit_h) < 24:
+                return False
+            if any(c.expanded for c in self._cards):    # jamais détruire un bloc en cours d'édition
+                return False
+            self._render_blocks()
+            return False
+        self._refit_id = GLib.timeout_add(200, _fire)
 
     def _signaler_fichier(self, n: int):
         """Point rouge si le fichier dépasse la norme (1000 lignes). Signal seulement : rien n'est bloqué."""
         signaler(self.dot_fichier, n, "fichier")
+        self.lbl_lignes.set_text(tf("widgets/block_editor_view.py:stats:lignes", n))
 
     def _refresh_type_breakdown(self):
         """Nombre de blocs par type + total de lignes, du plus fréquent au plus rare."""

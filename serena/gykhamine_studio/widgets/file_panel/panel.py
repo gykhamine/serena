@@ -182,7 +182,9 @@ class FilePanel(FileOperationsMixin, SelectionMenuMixin, FileSearchMixin, Gtk.Bo
         # 🚀 Déployer : compile le projet courant en .so (scripts/compiler_vers_so.py,
         # Nuitka) puis livre un .zip prêt à redéployer (voir widgets/deploy_compile_dialog.py)
         btn_deploy = Gtk.Button(icon_name="package-x-generic-symbolic"); btn_deploy.set_tooltip_text(t("widgets/file_panel/panel.py:168:40")); btn_deploy.add_css_class("flat"); btn_deploy.add_css_class("nav-icon-btn"); btn_deploy.connect("clicked", self._open_deploy_compile)
-        for i, b in enumerate((btn_files, btn_recent, btn_workdir, btn_new, btn_import, self.btn_hidden, self.btn_refresh, self.btn_select_mode, btn_clean, btn_export_tree, btn_forget, btn_github, btn_build, btn_deploy)):
+        # 📖 Livre de docstrings : les docstrings du projet en forme de livre, un clic ouvre le fichier dans l'éditeur (widgets/file_panel/livre_dialog.py)
+        btn_livre = Gtk.Button(icon_name="accessories-dictionary-symbolic"); btn_livre.set_tooltip_text(t("widgets/file_panel/panel.py:livre_docstrings")); btn_livre.add_css_class("flat"); btn_livre.add_css_class("nav-icon-btn"); btn_livre.connect("clicked", self._open_livre)
+        for i, b in enumerate((btn_files, btn_recent, btn_workdir, btn_new, btn_import, self.btn_hidden, self.btn_refresh, self.btn_select_mode, btn_clean, btn_export_tree, btn_forget, btn_github, btn_build, btn_deploy, btn_livre)):
             nav_bar.attach(b, i % 5, i // 5, 1, 1)
         _arrow = collapse_toggle(nav_bar); _arrow.set_hexpand(True)  # boutons du panneau masqués au démarrage
         self.append(_arrow)
@@ -288,6 +290,14 @@ class FilePanel(FileOperationsMixin, SelectionMenuMixin, FileSearchMixin, Gtk.Bo
             return
         from ..native_build_dialog import NativeBuildDialog
         NativeBuildDialog(self.get_root(), self.project_root, log_callback=self._log_message).present()
+
+    def _open_livre(self, *_):
+        if not self.project_root:
+            self._show_toast(t("widgets/file_panel/panel.py:213:30"))
+            self._retract_files()
+            return
+        from .livre_dialog import show_livre_dialog
+        show_livre_dialog(self.get_root(), self.project_root, self.on_open_in_editor or self.on_file_select)
 
     def _open_deploy_compile(self, *_):
         if not self.project_root:
