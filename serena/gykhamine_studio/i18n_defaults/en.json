@@ -381,11 +381,11 @@
   "app/workspace.py:191:98": "Saved",
   "app/workspace.py:201:18": "\\n",
   "app/workspace.py:56:27": "Created: {0}",
-  "app/workspace.py:57:27": "Created: {path.name}",
+  "app/workspace.py:57:27": "Created: {0}",
   "app/workspace.py:60:27": "Imported: {0}",
-  "app/workspace.py:61:27": "Imported: {path.name}",
+  "app/workspace.py:61:27": "Imported: {0}",
   "app/workspace.py:65:27": "Running {0}",
-  "app/workspace.py:66:27": "Running {path.name}",
+  "app/workspace.py:66:27": "Running {0}",
   "app/workspace.py:g:200:30": "Custom cleanup list",
   "app/workspace.py:g:226:30": "sudoers — Gykhamine rules (/etc/sudoers.d/)",
   "app/workspace.py:g:237:30": "polkit — Gykhamine rules (/etc/polkit-1/rules.d/)",
@@ -9091,5 +9091,6 @@
   "git_server.py:pr_err_missing": "Pull request not found.",
   "widgets/control_panel/git_commands.py:tip:merge_squash": "Merge one or more branches as a single change to commit (run git commit afterwards)",
   "widgets/control_panel/git_commands.py:ask:merge_squash": "Branch(es) to squash into one commit (space-separated):",
-  "git_server.py:pr_squash": "Squash and merge"
+  "git_server.py:pr_squash": "Squash and merge",
+  "app/network.py:log:wifi_sans_internet": "⚠️ WiFi '{0}' connected but without Internet access: trying the next saved network"
 }

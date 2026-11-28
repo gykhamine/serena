@@ -381,11 +381,11 @@
   "app/workspace.py:191:98": "Sauvegardé",
   "app/workspace.py:201:18": "\\n",
   "app/workspace.py:56:27": "Créé: {0}",
-  "app/workspace.py:57:27": "Créé: {path.name}",
+  "app/workspace.py:57:27": "Créé: {0}",
   "app/workspace.py:60:27": "Importé: {0}",
-  "app/workspace.py:61:27": "Importé: {path.name}",
+  "app/workspace.py:61:27": "Importé: {0}",
   "app/workspace.py:65:27": "Exécution {0}",
-  "app/workspace.py:66:27": "Exécution {path.name}",
+  "app/workspace.py:66:27": "Exécution {0}",
   "app/workspace.py:g:200:30": "Liste personnalisée de nettoyage",
   "app/workspace.py:g:226:30": "sudoers — règles Gykhamine (/etc/sudoers.d/)",
   "app/workspace.py:g:237:30": "polkit — règles Gykhamine (/etc/polkit-1/rules.d/)",
@@ -9091,5 +9091,6 @@
   "git_server.py:pr_err_missing": "Pull request introuvable.",
   "widgets/control_panel/git_commands.py:tip:merge_squash": "Fusionner une ou plusieurs branches en un seul changement à valider (git commit ensuite)",
   "widgets/control_panel/git_commands.py:ask:merge_squash": "Branche(s) à écraser dans un seul commit (séparées par un espace) :",
-  "git_server.py:pr_squash": "Fusionner en un seul commit"
+  "git_server.py:pr_squash": "Fusionner en un seul commit",
+  "app/network.py:log:wifi_sans_internet": "⚠️ WiFi '{0}' connecté mais sans accès à Internet : réseau mémorisé suivant essayé"
 }

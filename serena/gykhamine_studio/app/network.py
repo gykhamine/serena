@@ -2,7 +2,7 @@
 
 Extrait de `app.py` (scission par scripts/scinder_module.py, 1000 lignes maximum par fichier)."""
 from ..erreurs import signaler_erreur
-import os, subprocess, threading, socket, tempfile, re
+import os, subprocess, threading, socket, tempfile, re, time
 from ..ui_icons import tab_label_box
 from pathlib import Path
 from ..i18n import t, tf
@@ -823,17 +823,34 @@ class NetworkMixin:
         self._show_toast(t("app/network.py:826:26"))
 
     def _autoconnect_wifi_startup(self):
-        """Reconnexion WiFi silencieuse au démarrage, à partir du réseau marqué
-        'reconnexion automatique' dans l'unique base de données (voir wifi_connect_dialog)."""
+        """Reconnexion WiFi silencieuse au démarrage : compare les réseaux mémorisés (DB) à ceux réellement visibles, essaie ceux qui
+        existent (⭐ d'abord, puis le plus récent) et garde le premier qui donne accès à Internet ; un réseau déjà actif avec Internet reste."""
         try:
-            net = get_autoconnect_wifi_network(self.config)
-            if not net:
+            from ..automation import _joignable
+            from ..database import get_wifi_networks
+            from ..widgets.wifi_connect_dialog import scan_networks, get_active_ssid
+
+            def _internet(essais):
+                for _ in range(essais):
+                    if _joignable("1.1.1.1:443"):
+                        return True
+                    time.sleep(2)
+                return False
+            if get_active_ssid() and _internet(2):
                 return
-            ok, msg = connect_to_network(net["ssid"], net["password"] or "", hidden=net.get("hidden", False))
-            if ok:
-                touch_wifi_network_connected(self.config, net["ssid"])
-                GLib.idle_add(self._show_toast, tf("app/network.py:r:838:48", net['ssid']))
-            else:
-                global_log(tf("app/network.py:log:840:27", net['ssid'], msg))
+            saved, cand = get_wifi_networks(self.config), []
+            for _ in range(4):   # le scan de NetworkManager est asynchrone : on réessaie jusqu'à voir un réseau mémorisé
+                vus = {r["ssid"] for r in scan_networks()}
+                cand = sorted((n for n in saved if n["ssid"] in vus or n["hidden"]), key=lambda n: (n["ssid"] not in vus, not n["autoconnect"]))
+                if cand:
+                    break
+                time.sleep(2)
+            for net in cand:
+                ok, msg = connect_to_network(net["ssid"], net["password"] or "", hidden=net["hidden"])
+                if ok and _internet(5):
+                    touch_wifi_network_connected(self.config, net["ssid"])
+                    GLib.idle_add(self._show_toast, tf("app/network.py:r:838:48", net['ssid']))
+                    return
+                global_log(tf("app/network.py:log:840:27", net['ssid'], msg) if not ok else tf("app/network.py:log:wifi_sans_internet", net['ssid']))
         except Exception as e:
             global_log(tf("app/network.py:log:842:23", type(e).__name__, e))

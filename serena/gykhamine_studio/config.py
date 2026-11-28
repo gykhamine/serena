@@ -1610,11 +1610,15 @@ def _ensure_writable_root(root: Path) -> Path:
     restent TOUJOURS regroupés dans un seul et même dossier, jamais
     éclatés entre plusieurs emplacements selon lequel a échoué.
     """
-    probe = root / ".gs_write_test"
+    # Aucune création ici : ce dossier n'est que le défaut. Le créer à chaque import laissait un dossier ~/Gykhamine vide
+    # même quand le dossier de travail réel est ailleurs (disque externe). On vérifie seulement qu'il serait inscriptible :
+    # soit lui-même s'il existe, soit son plus proche parent existant. Il se crée à la première écriture réelle.
     try:
-        root.mkdir(parents=True, exist_ok=True)
-        probe.touch()
-        probe.unlink()
+        cible = root
+        while not cible.exists() and cible != cible.parent:
+            cible = cible.parent
+        if not os.access(cible, os.W_OK | os.X_OK):
+            raise PermissionError(str(cible))
         return root
     except (PermissionError, OSError):
         fallback = Path(__file__).resolve().parent.parent

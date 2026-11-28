@@ -165,7 +165,15 @@ def _connect_via_profile(ssid: str, password: str) -> tuple[bool, str]:
         return False, f"{type(e).__name__}: {e}"
 
 
+_VERROU = threading.Lock()   # une seule activation NetworkManager à la fois : deux demandes simultanées s'annulent (« New connection activation was enqueued »)
+
+
 def connect_to_network(ssid: str, password: str = "", hidden: bool = False) -> tuple[bool, str]:
+    with _VERROU:
+        return _connect_to_network(ssid, password, hidden)
+
+
+def _connect_to_network(ssid: str, password: str = "", hidden: bool = False) -> tuple[bool, str]:
     """Tente une connexion WiFi via nmcli. Retourne (succès, message).
 
     Pour les réseaux cachés (hidden=True), `nmcli dev wifi connect … hidden yes`
@@ -448,6 +456,8 @@ class WifiConnectDialog(Gtk.Window):
     # ── Connexion ────────────────────────────────────────────────────
 
     def _do_connect(self, ssid: str, password: str, remember: bool = None, autoconnect: bool = None, hidden: bool = None):
+        if not self._notebook.get_sensitive():   # une connexion est déjà en cours : pas de second clic
+            return
         if not ssid:
             self.connect_status_label.set_text(t("widgets/wifi_connect_dialog.py:341:48"))
             return
@@ -465,6 +475,8 @@ class WifiConnectDialog(Gtk.Window):
             hidden = self.hidden_check.get_active()
 
         self.connect_status_label.set_text(tf("widgets/wifi_connect_dialog.py:352:45", ssid))
+        self.status_label.set_text("⏳ " + tf("widgets/wifi_connect_dialog.py:352:45", ssid))   # statut du haut, visible depuis tous les onglets
+        self._notebook.set_sensitive(False)   # onglets grisés jusqu'au résultat
 
         def _thread():
             ok, msg = connect_to_network(ssid, password, hidden=hidden)
@@ -472,6 +484,7 @@ class WifiConnectDialog(Gtk.Window):
         threading.Thread(target=_thread, daemon=True).start()
 
     def _on_connect_result(self, ssid, password, security, remember, autoconnect, hidden, ok, msg):
+        self._notebook.set_sensitive(True)
         if ok:
             self.connect_status_label.set_text(tf("widgets/wifi_connect_dialog.py:361:49", ssid))
             self.show_toast(tf("widgets/wifi_connect_dialog.py:426:30", ssid))
@@ -485,3 +498,4 @@ class WifiConnectDialog(Gtk.Window):
             self.connect_status_label.set_text(tf("widgets/wifi_connect_dialog.py:370:49", msg))
             self.show_toast(tf("widgets/wifi_connect_dialog.py:435:30", msg))
             self.log(tf("widgets/wifi_connect_dialog.py:r:435:21", ssid, msg))
+            self._refresh_status()

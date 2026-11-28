@@ -34,6 +34,12 @@ from .gyboard import GyboardMixin
 from .workspace import WorkspaceMixin
 
 
+# Instance principale : le PID du premier processus gscode est posé dans l'environnement, que tout processus lancé depuis
+# gscode (terminal intégré, bouton Exécuter, sous-processus) hérite. Un gscode lancé DEPUIS gscode (ex. Exécuter sur gy.py d'un
+# projet) voit donc un PID différent du sien : c'est une instance imbriquée, qui ne doit jamais redémarrer la machine.
+os.environ.setdefault("GSC_INSTANCE_PID", str(os.getpid()))
+
+
 class GykhamineStudioApp(ServersMixin, ShellMixin, NetworkMixin, ProjectsMixin, GyboardMixin, WorkspaceMixin, Adw.Application):
     def __init__(self):
         super().__init__(application_id=APP_ID, flags=Gio.ApplicationFlags.DEFAULT_FLAGS)
@@ -79,6 +85,11 @@ class GykhamineStudioApp(ServersMixin, ShellMixin, NetworkMixin, ProjectsMixin, 
         self.connect("shutdown", self._on_app_shutdown)
 
     def _on_app_shutdown(self, _app):
+        # Instance imbriquée (lancée depuis le terminal intégré / le bouton Exécuter d'une instance gscode déjà ouverte) :
+        # sa fermeture, même sur une erreur au démarrage, ne concerne pas la session. Jamais de reboot dans ce cas.
+        if os.environ.get("GSC_INSTANCE_PID") != str(os.getpid()):
+            global_log("nested instance shutdown (started from gscode): no machine reboot")
+            return
         try:
             from ..gy_machine import is_live_system
             if not is_live_system():
