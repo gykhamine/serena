@@ -105,10 +105,16 @@ class WorkspaceMixin:
         courant et les variables de l'onglet ne sont pas modifiés ; dossier de travail = dossier du script."""
         if not path: return
         self._show_toast(tf("app/workspace.py:66:27", path.name))
-        cmd = f"( cd -- {shlex.quote(str(path.parent))} && exec {shlex.quote(sys.executable)} -u {shlex.quote(str(path))} )"
+        lancement = f"{shlex.quote(sys.executable)} -u {shlex.quote(str(path))}"
+        if os.geteuid() != 0:
+            # Toujours en ROOT (demande explicite) : sudo (mot de passe saisi dans la barre du terminal si besoin). sudo nettoie
+            # l'environnement : l'affichage et le marqueur d'instance gscode (pas de reboot d'une instance imbriquée) sont transmis.
+            transmis = " ".join(f"{k}={shlex.quote(os.environ[k])}" for k in ("GSC_INSTANCE_PID", "DISPLAY", "WAYLAND_DISPLAY", "XAUTHORITY", "XDG_RUNTIME_DIR", "DBUS_SESSION_BUS_ADDRESS", "GDK_BACKEND") if os.environ.get(k))
+            lancement = f"sudo env {transmis} {lancement}"
+        cmd = f"( cd -- {shlex.quote(str(path.parent))} && exec {lancement} )"
         self._show_ide()  # le script peut être lancé depuis un dialogue/une autre vue : retour à l'IDE
         if not self.terminal_visible: self._toggle_terminal_panel()  # terminal ouvert d'office, sans geste manuel
-        self.terminal_panel._run_custom_command_text(cmd)
+        self.terminal_panel._run_custom_command_text(cmd, as_root=True)   # le script est TOUJOURS lancé avec les droits root
 
     def _ask_tool_mode(self, cmd):
         """Boutons « système » de la barre d'outils (à côté de ceux de maintenance) : demande d'abord le mode d'ouverture,

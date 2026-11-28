@@ -41,7 +41,7 @@ class TabHandle:
         self._panel, self._tab, self._engine = panel, tab, None
         self.get_project_root, self.get_config = panel.get_project_root, panel.get_config
     def _log(self, text, level=None): self._panel._log(text, level, self._tab)
-    def _run_custom_command_text(self, cmd_text): self._panel._run_custom_command_text(cmd_text, self._tab)
+    def _run_custom_command_text(self, cmd_text, as_root=None): self._panel._run_custom_command_text(cmd_text, self._tab, as_root)
     @property
     def ai_engine(self):
         if self._engine is None: self._engine = BlockAIEngine(config_getter=self._panel.get_config, log_callback=self._log)
@@ -373,8 +373,14 @@ class TerminalPanel(Gtk.Box):
         view.set_cursor_visible(False); view.set_show_line_numbers(False); view.add_css_class("log-view")
         # Coloration : logique fixe (aucun langage/thème GtkSource), une seule fois par ligne, via des TextTag à couleur fixe.
         buf = view.get_buffer()
+        # Couleurs pensées pour le fond sombre : en thème BLANC elles sont assombries (teinte gardée), sinon bleu pâle sur blanc = illisible.
+        try:
+            from ..styles_unifie import est_clair, _clair
+            clair = bool(est_clair())
+        except Exception:
+            clair, _clair = False, None
         for name, color in (("log-error", "#e74c3c"), ("log-success", "#2ecc71"), ("log-warning", "#f39c12"), ("log-command", "#6bcfff"), ("log-default", "#4aa3df")):
-            buf.create_tag(name, foreground=color)
+            buf.create_tag(name, foreground=_clair(color, texte=True) if clair else color)
         connect_url_clicks(view)  # créé APRÈS les tags de niveau : sa couleur l'emporte ; clic = ouverture dans le navigateur
         scroll = Gtk.ScrolledWindow(); scroll.set_hexpand(True); scroll.set_vexpand(True); scroll.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC); scroll.set_child(view)
         tab = {"view": view, "scroll": scroll, "n": self._tab_n, "name": tf("widgets/terminal_panel.py:tab_name", self._tab_n), "busy": 0, "awaiting": None, "prompt": "", "secret": False, "unread": False, "procs": [], "fs": False, "emu": None, "tbv": None, "log_buf": None, "fs_q": [], "handle": None, "sh": ShellState()}
@@ -411,13 +417,13 @@ class TerminalPanel(Gtk.Box):
         elif tab["busy"]: e.set_placeholder_text(t("widgets/terminal_panel.py:tab_busy_hint"))
         else: e.set_placeholder_text(t("widgets/terminal_panel.py:78:75"))
 
-    def _run_custom_command_text(self, cmd_text, tab=None):
+    def _run_custom_command_text(self, cmd_text, tab=None, as_root=None):
         tab = tab if tab in self._tabs else self._cur()
         if tab["busy"]: tab = self._new_tab()  # appel programmatique : jamais deux commandes dans le même onglet
         tab["busy"] += 1; tab["name"] = f"{tab['n']}: {cmd_text.strip().split(chr(10), 1)[0][:18]}"; self._refresh_title(tab); self._sync_entry(tab)
         self._log("💻 $ " + cmd_text.replace("\n", "\n> "), level="command", tab=tab)  # script de plusieurs lignes : continuation « > » comme un shell
         root = self.get_project_root()
-        run_as_root = self._run_as_root
+        run_as_root = self._run_as_root if as_root is None else bool(as_root)   # as_root=True : cette commande en root, quel que soit le réglage de l'onglet
         other_user = os.geteuid() == 0 and not run_as_root
         sh = tab["sh"]; script, wd, start = sh.prepare(cmd_text, root, run_as_root, other_user)  # l'onglet garde dossier, variables, alias… d'une commande à l'autre (cd, export…)
         def _thread():
@@ -477,7 +483,12 @@ class TerminalPanel(Gtk.Box):
         if tab["emu"] is not None or not tab["fs"]: return
         view = tab["view"]; rows, cols = self._fs_size(tab)
         fsbuf = GtkSource.Buffer(); fsbuf.set_highlight_syntax(False); fsbuf.set_highlight_matching_brackets(False)
-        tab["emu"] = TermEmulator(rows, cols, write=lambda d, t=tab: self._fs_send(t, d)); tab["tbv"] = TermBufferView(fsbuf, tab["emu"], fg="#5b9dd9", bg="#1a1c1f", view=view)  # couleurs par défaut = celles du journal (.log-view)
+        try:   # programme plein écran : mêmes couleurs que le journal, foncées sur fond blanc en thème blanc
+            from ..styles_unifie import est_clair, _clair
+            _fs_fg, _fs_bg = (_clair("#5b9dd9", texte=True), _clair("#1a1c1f")) if est_clair() else ("#5b9dd9", "#1a1c1f")
+        except Exception:
+            _fs_fg, _fs_bg = "#5b9dd9", "#1a1c1f"
+        tab["emu"] = TermEmulator(rows, cols, write=lambda d, t=tab: self._fs_send(t, d)); tab["tbv"] = TermBufferView(fsbuf, tab["emu"], fg=_fs_fg, bg=_fs_bg, view=view)  # couleurs par défaut = celles du journal (.log-view)
         tab["log_buf"], tab["wrap"], tab["size"] = view.get_buffer(), view.get_wrap_mode(), None
         view.set_buffer(fsbuf); view.set_wrap_mode(Gtk.WrapMode.NONE); view.grab_focus()
         # Le programme reste DANS l'espace alloué au terminal : défilement horizontal externe (la largeur du contenu ne réclame jamais
