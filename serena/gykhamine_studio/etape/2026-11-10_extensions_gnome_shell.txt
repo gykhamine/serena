@@ -1,3 +1,0 @@
-Probleme : gscode ne savait pas aider a ecrire une extension GNOME Shell : pas d'exploration des bibliotheques GObject (Gio, GLib, St, Shell, Meta), import JavaScript sans priorite GObject, pas de creation d'extension, pas de commandes GNOME Shell dans le Control Panel.
-Solution : gjs_support.py (introspection), branche « gnome » dans l'explorateur des dependances, autocomplete._propose_gjs, bouton « Creer une extension GNOME Shell » (app/projects.py, widgets/gnome_extension_creator.py), carte « GNOME Shell » du Control Panel (gnome_shell_commands.py). Tout en i18n (fr/en).
-Reste : noms seulement (pas de parametres ni de types de retour) ; bibliotheques privees du Shell lisibles si GNOME Shell est installe ; GTK non lance.

@@ -1,3 +1,0 @@
-Probleme : identifiants Wi-Fi ecrits en dur dans le script d'automatisation genere, et aucun reglage unique du comportement en l'absence de l'utilisateur.
-Solution : identifiants lus dans le .env a chaque passage, mode absence reglable depuis le .env, service systemd utilisateur fourni. Voir experience/0253_2026-11-09_automatisation_absence_env.txt.
-Reste : tout reglage secret d'une etape passe par le .env (cle auto_*), jamais par un argument d'etape du script genere.

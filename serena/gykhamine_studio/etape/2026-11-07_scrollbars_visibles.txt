@@ -1,3 +1,0 @@
-Probleme : toutes les barres de defilement etaient masquees (CSS opacity:0 + set_visible(False) sur chaque Gtk.Scrollbar), y compris dans les listes de boutons rendues par WebKit.
-Solution : cause a la racine, pour toutes les pages d'un coup : styles.py (barres fines carrees visibles), app/__init__.py (patch de classe Gtk.ScrolledWindow desactive), widgets/container_engine.py (barre WebKit visible).
-Reste : une barre se masque au cas par cas par set_policy(NEVER) sur le ScrolledWindow ; la barre prend une gouttiere de 8 px (mode non-overlay conserve).

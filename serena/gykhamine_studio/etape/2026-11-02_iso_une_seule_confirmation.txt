@@ -1,4 +1,0 @@
-PROBLEME (2026-11-02) — « compiler l'ISO » demandait deux fois de confirmer : d'abord la boite « Compiler l'ISO ? » de l'application (open_confirm, avec le delai de suppression), puis la question de `eggs produce` lui-meme (boite Oui/Non issue de _show_tui_dialog) qui, elle, lance vraiment la suite.
-Demande : comprendre pourquoi, supprimer la confirmation inutile (la premiere).
-Solution (widgets/eggs_produce_dialog.py) : open_confirm lance directement EggsProduceDialog avec le delai memorise (eggs_delete_delay_seconds, 20 s par defaut) ; la seule confirmation restante est celle d'eggs. Le delai devient une fenetre d'annulation : _do_delete_then_launch ne fait rien si la fenetre a ete fermee (avant, la minuterie supprimait les chemins et lancait eggs meme apres fermeture).
-Limite : le delai n'est plus reglable dans l'interface (cle de config seulement). Cles i18n de l'ancienne boite laissees en place (inutilisees). GTK non lance.

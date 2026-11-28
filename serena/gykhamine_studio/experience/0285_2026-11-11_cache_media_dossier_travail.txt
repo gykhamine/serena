@@ -1,7 +1,0 @@
-PROBLEME : le cache des medias convertis etait ecrit dans /tmp, contre la regle « tout dans le dossier de travail ».
-COMPREHENSION : media_convert calculait tempfile.gettempdir() a l'import ; work_subdir est le point de passage unique des sorties.
-ANALYSE : ajouter la nature « media » a WORK_SUBDIRS et ecrire sous media/cache.
-SOLUTION : config.WORK_SUBDIRS + media_convert._cache().
-RESULTAT : non teste (demande explicite).
-Modifie : config.py, media_convert.py, CHANGELOG.md, obligation_pour_les_ia_avant_de_commencer.txt.
-Bug trouve : sortie ecrite hors du dossier de travail.

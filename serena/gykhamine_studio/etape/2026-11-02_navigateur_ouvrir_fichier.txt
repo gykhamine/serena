@@ -1,2 +1,0 @@
-Probleme : pas de moyen d'ouvrir un fichier local dans le navigateur ; « //hote » devenait un chemin du serveur du projet.
-Solution : bouton « Ouvrir un fichier » (info-bulle i18n) + « //hote » -> https://hote ; voir experience/0229_2026-11-02_navigateur_ouvrir_fichier.txt.

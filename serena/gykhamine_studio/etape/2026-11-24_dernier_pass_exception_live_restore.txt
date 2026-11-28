@@ -1,2 +1,0 @@
-Problème : un `except OSError: pass` subsistait dans live_restore.py::_ecrire (écart au pattern erreurs.py, règle « EXCEPTION AVALÉE PAR except ...: pass »).
-Solution : patchs/pass_patch.py relancé (signaler_erreur(), import ajouté). patchs/pass_inventaire.py : 0 gestionnaire avalant une exception.

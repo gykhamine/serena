@@ -1,6 +1,0 @@
-Probleme : vue Git sans validation ligne par ligne, sans vue cote a cote, sans remisage.
-Comprehension : tout le reste existait (fichiers, diff, jeton) ; la validation partielle exige un patch sur l'index, pas sur le disque.
-Analyse : voir etape/2026-11-22_git_lignes_cote_a_cote_remisage.txt (selection_patch, abandon de la selection si le fichier change).
-Solution : logique pure testee sur un vrai depot + affichage ; faux GTK pour exercer l'affichage sans GTK.
-Resultat : 18 tests OK ; non lance sous GTK.
-Bug trouve en route : le bloc `if __name__ == "__main__"` de tests/test_git_support.py avait avale les tests ajoutes apres lui (ils ne tournaient pas) -> deplace en fin de fichier.

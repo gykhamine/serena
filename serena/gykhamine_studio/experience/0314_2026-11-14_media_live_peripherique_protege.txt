@@ -1,6 +1,0 @@
-PROBLEME : /run/initramfs/live en lecture seule (sudo touch -> Read-only file system) alors que l'application est censee lever le verrou au lancement.
-ANALYSE : chemin nominal correct (unlock_live_media, config.py:1548). Lacunes lues dans le code : (1) aucun essai si le peripherique est protege en ecriture (remount,rw echoue) ; (2) verrou leve une seule fois au lancement : si le noyau remet un FAT en ro (errors=remount-ro) apres une erreur, rien ne le releve avant le lancement suivant. Cause reelle sur la machine NON confirmee.
-SOLUTION : (1) corrigee : blockdev --setrw <peripherique> puis 2e remontage. (2) non traitee.
-RESULTAT : py_compile OK ; non lance.
-Modifie : gy_machine.py, CHANGELOG.md.
-CONCLUSION : repli blockdev --setrw retire (v108) : la commande simple fonctionne a la main ; la cause du disque reste en lecture seule n'est pas dans ce code (logique lue : relance sudo puis remount,rw a l'import de config.py).

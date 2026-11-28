@@ -1,5 +1,0 @@
-Demande : supprimer tout ce qui touche à la licence, boutons de maintenance et code compris.
-Périmètre : écran/vérification/émission de licence, verrou clavier, service systemd de garde, serveur de dépannage, Machine ID, boutons .lock/.lci/aperçu/portail/GCI/systemd.
-Conservé volontairement : conditions d'utilisation au démarrage (gy_terms_screen.py), détection live/persistant (gy_machine.is_live_system), navigation_identity.py (utilisé par 4 widgets navigateur), section « Licence » du modèle de README de projet (widgets/readme_builder_dialog.py, contenu pour les projets de l'utilisateur), texte juridique des CGU (legal/*), historique (CHANGELOG, experience, etape, log_de_maintenace_ia_ign).
-Piège évité : la première suppression de navigation_identity.py cassait 4 imports ; verifier_noms_indefinis ne détecte pas les modules manquants -> contrôle des imports relatifs par script.
-À vérifier à l'écran : démarrage (CGU -> dossier de travail), barre de maintenance sans les 7 boutons. Deux imports déjà absents avant ce changement : widgets/file_panel/native_build_dialog, widgets/ia_format.

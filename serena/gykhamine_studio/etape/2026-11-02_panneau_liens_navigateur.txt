@@ -1,2 +1,0 @@
-Probleme : pas de raccourcis vers les plateformes courantes dans le navigateur integre ; ses donnees (cookies, cache) vivaient sous GS_ROOT_DIR et non dans le dossier de travail.
-Solution : bouton « Panneau de liens » (widgets/links_panel.py) + donnees du navigateur sous work_dir/browser ; voir experience/0224_2026-11-02_panneau_liens_navigateur.txt.

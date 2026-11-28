@@ -1,5 +1,0 @@
-PROBLEME : l'editeur d'automatisation proposait 187 actions dont ~160 boutons du Control Panel (clics simules, reponses aux fenetres de confirmation) ; l'utilisateur veut seulement demarrer serveur et projet Django sans personne, en arriere-plan.
-COMPREHENSION : la feature « tout le Control Panel » (etape/2026-11-10_automation_tout_le_control_panel.txt) allait a l'encontre de ce besoin : piloter l'interface graphique plutot que reutiliser les fonctions.
-ANALYSE : dependances = automation.py (bloc boutons/dialogues), editeur, deux accroches dans panel.py, tests, cles de langue, README.
-SOLUTION : bloc supprime, editeur ramene a catalogue(), accroches de panel.py retirees (bloc `with` deplie), tests et cles retires.
-RESULTAT : syntaxe et noms indefinis verifies (OK) ; rien execute. Reste : demarrer_* appellent encore les methodes de demarrage du panneau (thread GTK) ; a reecrire en pur arriere-plan si souhaite.

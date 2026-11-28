@@ -1,1 +1,0 @@
-Probleme : media live reste en lecture seule malgre unlock_live_media. Voir experience/0314_2026-11-14_media_live_peripherique_protege.txt.

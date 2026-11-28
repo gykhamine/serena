@@ -1,7 +1,0 @@
-0201 - 2026-11-01 - Liens navigateur/terminal, projets, langue par defaut
-
-Probleme : voir etape/2026-11-01_liens_projets_langue.txt (points 1, 2, 3, 5, 6 ; point 4 passe).
-Comprehension : le point 1 = ouvrir un lien dans un autre onglet (target=_blank, Ctrl/clic milieu, depuis Deeper ou une autre vue) ; le point 3 = le bouton « Nouveau projet Django » de l'en-tete doit se retracter seul ; le point 6 = valeurs par defaut ecrites en dur (fr-FR, libelles) au lieu de suivre le systeme, anglais sinon.
-Analyse : aucun gestionnaire « create » dans le navigateur ; Deeper creait une WebView orpheline ; copie du projet inconditionnelle dans _open_project_path ; stt_language lu avec « fr-FR » en 5 endroits.
-Solution : points d'entree uniques (open_in_new_tab, open_url_in_browser, url_links, speech_language, _ask_open_mode) ; patchs/v50_liens_projets_langue.py (idempotent).
-Resultat : verifie par py_compile, verifier_noms_indefinis (OK), catalogues fr/en (0 valeur vide) ; GTK non lance.

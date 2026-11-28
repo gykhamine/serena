@@ -1,5 +1,0 @@
-PROBLEME : l'autocompletion aide a ecrire mais ne previent pas des erreurs de definition ; un debutant ne sait pas ce que sa ligne va provoquer.
-COMPREHENSION : les moteurs existent deja (signatures du fichier, modules installes, catalogues HTML/CSS) ; il manque un controle de la ligne validee et un message adapte au langage.
-ANALYSE : demande du proprietaire : detecter, signaler, dire quel type d'erreur en resultera (Python : exception ; C/C++ : compilation ; JavaScript : affichage ; HTML/CSS : consequence), exhaustif, i18n, 50 lignes de code au plus, sans test.
-SOLUTION : autocomplete.diagnostiquer + _diag_appels (reutilisent _sig_fichier/_sig_js/_sig_c/_racines_py/html_catalog/css_catalog) ; declenche a Entree via _lancer(ligne=...) ; _montrer affiche le message en ligne non selectionnable ; _ouvert ne compte que les popups avec propositions ; 11 cles diag_* fr/en.
-RESULTAT : syntaxe verifiee seulement (ast), aucun test execute (demande explicite), GTK non lance. Limites : fonctions du fichier uniquement ; noms non definis en Python seulement ; pas d'#include / import JS introuvable.

@@ -1,2 +1,0 @@
-Probleme : apres remontage rw, l'utilisateur ne peut pas ecrire sur la partition FAT32 (uid/gid ignores).
-Solution : tout en sudo + bind idmap verifie, voir experience/0298_2026-11-14_media_live_ecriture_utilisateur_sudo.txt.

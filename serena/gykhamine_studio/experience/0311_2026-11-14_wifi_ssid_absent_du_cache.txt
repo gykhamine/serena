@@ -1,7 +1,0 @@
-PROBLEME : le scan liste C-N MWANA MBOKA (69 %, WPA/WPA2) mais la connexion echoue : "Error: No network with SSID 'C-N MWANA MBOKA' found."
-ANALYSE : message de nmcli dev wifi connect (code 10) : NM ne trouve pas l'AP dans SON cache de scan. Cause exacte non confirmee : cache perime, ou SSID avec espace debut/fin supprime par .strip() (scan_networks et saisie).
-SOLUTION : connect_to_network : essai, rescan cible + 3 s + 2e essai, puis profil hidden yes (con add + con up) via _connect_via_profile (extrait du chemin "cache").
-RESULTAT : py_compile OK ; non lance.
-VERIFIER : sur la machine, nmcli -t -f SSID dev wifi list | cat -A (espaces/caracteres speciaux) ; le journal doit montrer la ligne "repli sur un profil" si le repli a servi.
-Modifie : widgets/wifi_connect_dialog.py, CHANGELOG.md.
-COMPLEMENT (relecture du code) : chemin complet lu : scan_networks (strip) -> _pick_scan_result -> _do_connect (get_text().strip()) -> connect_to_network -> nmcli dev wifi connect. Aucun autre code (grep nmcli/rfkill/wpa_supplicant) ne touche NM entre scan et connexion. Seul mecanisme code : strip() qui peut retirer un espace du vrai SSID. Ajout : _ssid_exact (nom brut relu dans nmcli list, journalise "wifi: SSID exact ..."). Non confirme sur la machine.

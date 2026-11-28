@@ -1,2 +1,0 @@
-Probleme : Deeper GitHub n'acceptait que utilisateur/depot ; impossible de viser un dossier, de lister/recuperer ses depots, ni d'ouvrir un fichier d'un depot deja en local depuis la page GitHub.
-Solution : champ utilisateur/depot/dossier (redirection /upload/<branche> completee), bascule « Mes depots » (lecture de la page + git clone + ouverture projet), bouton « Modifier » sur les fichiers des depots locaux ; voir experience/0222_2026-11-02_github_dossier_depots.txt.

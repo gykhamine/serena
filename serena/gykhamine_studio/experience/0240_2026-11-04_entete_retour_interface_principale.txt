@@ -1,4 +1,0 @@
-Problème : les actions du header (regroupées dans le panneau) rétractaient le File Panel après validation au lieu de renvoyer seulement à l'interface principale.
-Analyse : shell._fin appelait _retract_origin("filepanel") pour tous ses appelants.
-Solution : _fin ferme le dialogue puis ramène à l'IDE ; retract_files=True uniquement pour « Oublier le projet » (venu du File Panel).
-Résultat : validation d'un dialogue d'en-tête = dialogue fermé, interface principale, panneaux inchangés.

@@ -1,2 +1,0 @@
-Probleme : Docker absent de la configuration et du Control Panel ; aucun chemin (executable, socket, daemon.json, config cliente) reglable, aucune commande.
-Solution : docker_support.py (chemins reels detectes ou regles, construction des commandes), groupe Docker de settings_dialog.py, carte Docker du panneau (docker_commands.py, meme principe que django_commands.py) ; voir experience/0220_2026-11-02_docker_configurations_control_panel.txt.

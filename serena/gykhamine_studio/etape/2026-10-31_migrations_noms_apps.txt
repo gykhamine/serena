@@ -1,5 +1,0 @@
-Migrations sans nom d'application (2026-10-31)
-
-Constat : makemigrations/migrate partaient sur toutes les apps (une app sans dossier migrations/ était ignorée) ; --fake* refusaient une app vide en silence ; makemigrations --empty envoyait le nom de migration comme application.
-Fait : django_commands._ask_apps_then_run (dialogue unique), apps facultatives pour --fake*, --empty = application + -n nom. i18n : clés widgets/control_panel/django_commands.py:apps_titre / apps_label / app_facultative.
-Limites : GTK non lancé. Infobulles de panel.py (verrouillé) inchangées.

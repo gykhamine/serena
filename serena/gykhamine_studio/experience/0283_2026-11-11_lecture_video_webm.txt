@@ -1,7 +1,0 @@
-PROBLEME : « Plug-in handled load » en ouvrant un .mp4 dans le navigateur integre.
-COMPREHENSION : erreur 204 WebKitGTK = type non affichable ; gst-inspect avdec_h264 absent (ffmpeg-free sans H.264). Aucun ffmpeg systeme, aucun lecteur video systeme (liste dnf) ; opencv-python, av et imageio-ffmpeg (pip) embarquent un FFmpeg avec H.264.
-ANALYSE : installer un decodeur = nouvelle dependance (interdit sans ordre) ; ouvrir un lecteur systeme impossible (aucun installe). Conversion a la volee avec imageio-ffmpeg, WebM lisible via libvpx/opus deja presents.
-SOLUTION : media_convert.py + _on_load_failed/_convertir_media/_media_pret + 2 cles i18n.
-RESULTAT : non teste (demande explicite). Reste : verifier sur le live que le WebM se lit et que /tmp ne sature pas.
-Modifie : widgets/embedded_browser.py, i18n_defaults/*.json, README.md, CHANGELOG.md. Cree : media_convert.py, cette page, etape, log.
-Bugs trouves : media local illisible = erreur brute au lieu d'une solution.

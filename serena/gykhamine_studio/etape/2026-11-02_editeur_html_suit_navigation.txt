@@ -1,2 +1,0 @@
-Probleme : dans l'editeur HTML, naviguer dans l'apercu vers une autre page ne changeait pas le fichier edite.
-Solution : en local statique (serveur statique du projet ou file://), la page ouverte dans l'apercu s'ouvre dans l'editeur ; voir experience/0225_2026-11-02_editeur_html_suit_navigation.txt.

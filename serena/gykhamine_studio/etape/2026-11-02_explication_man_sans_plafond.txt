@@ -1,2 +1,0 @@
-Probleme : Expliquer sur une commande sans source coupait la page man/help a 3000 caracteres.
-Solution : widgets/universal_builder_dialog.py (_on_explain) : plafond [:3000] retire, texte complet envoye ; l'utilisateur choisit lui-meme les lignes via la plage de lignes. GTK non lance.

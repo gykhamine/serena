@@ -1,7 +1,0 @@
-PROBLEME : le media live est monte en lecture seule (dracut) ; ecrire dans /run/initramfs/live exigeait un remontage manuel.
-COMPREHENSION : demande explicite — pas de bouton : l'application leve elle-meme le verrou a chaque lancement. Distinct du monteur de disque (droits utilisateur, inchange) : un remontage exige root.
-ANALYSE : mount -o remount,rw suffit sur une partition FAT32/ext4. ISO/squashfs (iso9660, udf) : lecture seule par nature, rien a faire.
-SOLUTION : gy_machine.unlock_live_media() (live uniquement, garde /etc/gykhamine/persistent respectee) : root direct, sinon sudo -n, sinon pkexec ; FAT : uid/gid de l'utilisateur d'abord, simple remontage si refuse ; etat relu dans /proc/mounts. Appelee en thread d'arriere-plan dans app/core.py::_on_activate (une seule fois, apres _startup_done). Resultat journalise (i18n gy_machine.py:log:unlock_*).
-RESULTAT : py_compile + verifier_noms_indefinis.py OK ; logique verifiee sur montages simules ; GTK non lance.
-Modifie : gy_machine.py, app/core.py, i18n_defaults/fr.json + en.json, CHANGELOG.md.
-Bugs trouves : aucun dans le perimetre (ensure_live_log_files(), decrite comme appelee au demarrage dans etape/2026-11-02_live_log_sssd_kcm.txt, n'est appelee nulle part dans app/core.py : non touche, a signaler).

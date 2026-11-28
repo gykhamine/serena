@@ -1,2 +1,0 @@
-Probleme : aucun cours sur l'entrainement des modeles d'IA dans la formation.
-Solution : dossier legal/formation/IA/ de 10 pages, voir experience/0297_2026-11-14_formation_dossier_ia_entrainement.txt.

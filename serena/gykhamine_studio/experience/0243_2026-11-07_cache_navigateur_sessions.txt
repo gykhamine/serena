@@ -1,2 +1,0 @@
-Demande : bouton pour supprimer le cache de differentes sessions au choix dans le navigateur.
-Fait : widgets/embedded_browser_cache.py (nouveau), branchement dans widgets/embedded_browser.py (groupe grp_privacy), 7 cles i18n fr/en. verifier_noms_indefinis OK. GTK/WebKit non lances : a verifier a l'ecran (session ouverte et session non ouverte).

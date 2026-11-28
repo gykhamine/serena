@@ -1,5 +1,0 @@
-Catalogues i18n fr/en mis à jour (2026-10-31)
-
-Constat : le zip i18n_fr_en_gtk.zip contenait une version plus avancée de fr.json et en.json (anglais traduit pour ~4 700 libellés, émojis de tête retirés des libellés).
-Fait : i18n_defaults/fr.json et en.json reprennent ces valeurs ; ordre des clés du projet conservé ; les 3 clés de widgets/control_panel/django_commands.py (apps_titre, apps_label, app_facultative) ajoutées après l'export sont gardées telles quelles.
-Limites : GTK non lancé. ~650 libellés en.json restent identiques au français (à traduire plus tard).

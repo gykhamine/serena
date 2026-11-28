@@ -1,3 +1,0 @@
-PROBLEME : en masquant les plugins (flèche de la barre de droite), les boutons disparaissaient mais la barre gardait sa colonne (48 px, pleine hauteur).
-SOLUTION : widgets/activity_bar.py::PluginActivityBar — après collapse_toggle, _sync_collapsed : replié = plus de largeur imposée, plus de vexpand, valign START (seule la flèche reste, pour rouvrir) ; déplié = 48 px pleine hauteur comme avant.
-RESULTAT : py_compile OK ; GTK non lancé, à vérifier. ActivityBar de gauche (no-code) non modifiée.

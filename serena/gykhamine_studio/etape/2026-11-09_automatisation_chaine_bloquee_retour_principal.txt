@@ -1,3 +1,0 @@
-Probleme : chaine d'automatisation bloquee non detectee tant que l'interface bat ; retour au Wi-Fi principal dependant du scan.
-Solution : voir experience/0256_2026-11-09_automatisation_chaine_bloquee_retour_principal.txt.
-Reste : une etape qui peut durer longtemps doit avoir un timeout (0 = sans limite = jamais surveillee).

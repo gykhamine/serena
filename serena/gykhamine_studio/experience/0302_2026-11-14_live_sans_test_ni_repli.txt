@@ -1,6 +1,0 @@
-PROBLEME : en live, le dossier de travail tombait sur ~ (dossier de l'application) : live_data_dir() testait l'ecriture de l'utilisateur et se repliait sinon.
-ANALYSE : le test (_user_can_write) echouait pour un utilisateur sans droits sur FAT ; _ensure_writable_root() faisait un second repli.
-SOLUTION : gy_machine.live_data_dir() sans test, sans repli ; config.py : GS_ROOT_DIR = ce dossier en live (mkdir best-effort), _ensure_writable_root seulement hors live. Persistant inchange.
-RESULTAT : py_compile + noms indefinis OK ; non lance.
-LIMITE : si l'application tourne sans droits d'ecriture sur la cle, les ecritures echouent (erreur visible) au lieu d'aller dans ~.
-Modifie : gy_machine.py, config.py, CHANGELOG.md.

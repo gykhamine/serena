@@ -1,5 +1,0 @@
-Probleme : regle voulue par l'utilisateur : par defaut, tous les fichiers lies a Docker vont dans le dossier de travail.
-Comprehension : le dossier de travail (work_dir, config.derive_work_dir_paths) range deja db/, logs/, models/, plugins/, projects/ ; Docker etait le seul a viser la racine du projet ouvert.
-Analyse : points concernes = Dockerfile et build (widgets/docker_manager_dialog.py), compose (widgets/control_panel/docker_commands.py), reglage (widgets/settings_dialog.py, groupe Docker).
-Solution : cle docker_files_dir (defaut <work_dir>/docker, derivee comme plugins_dir et resynchronisee en direct quand le dossier de travail change) ; docker_support.files_dir(cfg) cree le dossier au besoin ; repli sur la racine du projet seulement si aucun dossier n'est connu ; textes fr/en ajoutes.
-Resultat : compilation OK, files_dir verifie (work_dir seul, reglage explicite, rien). Non teste en interface GTK (pas d'affichage ici).

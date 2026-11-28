@@ -1,3 +1,0 @@
-Probleme : l'automatisation sans personne avait des limites connues (ancienne etape en echec, Wi-Fi unique, delai max, pkexec sans humain, logiciel gele).
-Solution : voir experience/0254_2026-11-09_automatisation_limites_durcies.txt.
-Reste : tout changement de signature d'une etape doit rester tolerant pour les etapes deja enregistrees (call_function ignore et journalise).

@@ -1,3 +1,0 @@
-BESOIN : le bouton flottant du plein écran de l'interface GTK du projet est trop visible ; il doit être dans le coin bas-droite, collé au coin (marge droite 0, marge bas 0, sans déborder), le moins encombrant possible.
-SOLUTION : modification ciblée de la construction du bouton dans app/core.py (Gtk.Overlay autour du stack) : valign=END (halign=END déjà en place), margin_top/bottom/start/end = 0. Aucun autre code touché ; patchs/projet_gtk_plein_ecran.py aligné pour ne pas réintroduire l'ancienne place.
-RESULTAT : py_compile OK ; GTK non lancé. À essayer : ouvrir l'interface du projet en plein écran, vérifier que le bouton est collé au coin bas-droite et qu'il entre/sort du plein écran.

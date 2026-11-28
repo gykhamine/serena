@@ -1,2 +1,0 @@
-PROBLEME (2026-11-01) — terminal : une commande qui reste active (ex. nautilus tant que sa fenetre est ouverte, un script, un serveur) devient impossible a arreter des qu'une autre commande est lancee ; aucune vue d'ensemble des processus lances.
-Demande : gestionnaire de processus dans le terminal — liste des processus lances (en cours et termines, gardes en memoire), arret en un clic, pour les commandes du terminal et les scripts, comme sur VS Code ; un bouton a cote des boutons du terminal.

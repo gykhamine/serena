@@ -1,3 +1,0 @@
-Probleme : l'editeur d'automatisation proposait les boutons du Control Panel (sessions/dialogues graphiques) alors que seul le demarrage automatique du serveur/projet Django en arriere-plan est voulu.
-Solution : boutons du panneau, bouton_panneau et reponses aux fenetres retires ; seules les actions de demarrage restent (experience/0276).
-Reste : demarrer_* passent encore par les methodes de demarrage du Control Panel.

@@ -1,2 +1,0 @@
-Probleme : dans les dialogues IA (Modificateur, etc.) le champ de saisie ne repondait pas au clic : le cadre etait etire par les boutons de 40 px de la barre d'envoi, le TextView restait a 1 ligne en haut, le reste du cadre etait une zone morte.
-Solution : multiline_input.py : tv/sc/overlay/stack/pw en vexpand (le champ remplit tout le cadre), self.set_vexpand(False) explicite, clic sur le cadre = focus dans le champ. Corrige partout (terminal + tous les _ChatView). GTK non lance.

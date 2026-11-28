@@ -1,5 +1,0 @@
-Problème : l'onglet Diagnostic de la fiche fichier dit où est le risque (dépendances, code mort, TODO) mais pas si le code lui-même est difficile à lire ou piégeux.
-Compréhension : fiche_fichier._diagnostic ne lit que l'index déjà construit ; tout ce qui concerne le corps des fonctions (branches, imbrication, paramètres, imports, except) demande l'arbre ast du fichier.
-Analyse : une seule ast.parse du fichier ouvert (fi.py non None garantit la syntaxe) suffit ; JavaScript ne reçoit que les métriques ; le constat « except » reprend la règle du projet (pas de pass seul) et ignore les essais d'import facultatifs, comme patchs/pass_inventaire.py::sondage.
-Solution : _qualite (10 constats), sections et métriques dans fiche_dialog.py, 18 clés i18n, patchs/fiche_diag_qualite.py. Premier essai : len(x.values) évalué sur tous les nœuds (AttributeError) corrigé avant livraison.
-Résultat : 919 fichiers analysés sans exception ; sur le projet : 613 fonctions complexes, 185 imbriquées, 342 imports inutilisés, 271 gestionnaires à revoir (pistes de travail, non corrigées ici).

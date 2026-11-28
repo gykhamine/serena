@@ -1,8 +1,0 @@
-PROBLEME
-Le clonage lance depuis Deeper GitHub (Mes depots) laissait la fenetre GitHub ouverte apres l'ouverture du projet. Le dialogue « Cloner » de l'en-tete (app/projects.py) se ferme deja des la validation (v51) : verifie, inchange.
-
-SOLUTION
-widgets/deeper.py::_gh_row._done : apres _load_project reussi, si la fenetre GitHub est la page affichee du stack, app._go_home() (la reduit, vue conservee, retour a l'IDE). Pas de retour si la fenetre n'est plus devant (l'utilisateur est parti ailleurs) ni en cas d'echec (le message reste visible dans la fenetre). Meme correction dans patchs/github_dossier_depots.py pour rester idempotent.
-
-RESULTAT
-py_compile + verifier_noms_indefinis OK. GTK non lance. Hypothese a confirmer : c'est bien ce bouton (et non « Cloner » de l'en-tete) qui ne se retractait pas.

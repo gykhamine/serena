@@ -1,2 +1,0 @@
-Probleme : Expliquer (IA) envoyait signature + docstring vide au lieu du code reel d'une classe/fonction de module installe.
-Solution : external_module_inspector.get_real_source ; voir experience/0217_2026-11-02_explication_ia_code_source_reel.txt.

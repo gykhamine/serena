@@ -1,5 +1,0 @@
-PROBLEME : demande « tout en arriere-plan, pas de sessions graphiques » : les actions demarrer_* appellent les methodes du panneau, qui pouvaient ouvrir une fenetre Polkit (pkexec) ou ramener l'interface au terminal.
-COMPREHENSION : aucune de ces methodes n'ouvre de dialogue de confirmation ; seuls pkexec (run_privileged, _sudo_run) et _retour_terminal touchent l'ecran. Les reecrire en doublon (gunicorn SSL/LB, coturn, NFS, PostgreSQL) casserait la regle « une seule implementation ».
-ANALYSE : le point commun est le thread d'etape (step) ; un compteur global (les methodes tournent sur le thread GTK, donc pas de thread-local) dit « une etape est en cours ».
-SOLUTION : automation.sans_fenetre() + 3 points de lecture (nginx_shared.run_privileged, service_state._sudo_run, panel._retour_terminal) ; demarrer_tor exige sudo -n sans condition ; test.
-RESULTAT : syntaxe et noms indefinis OK ; rien execute. Reste : thread GTK pour les methodes du panneau ; regle sudo sans mot de passe necessaire pour PostgreSQL/NFS/Tor.

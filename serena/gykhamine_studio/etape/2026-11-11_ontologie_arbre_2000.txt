@@ -1,3 +1,0 @@
-Probleme : l'ontologie tracait tout le graphe (lente a 10 000-20 000 lignes).
-Solution : apercu en arbre depuis l'entreprise, 2000 noeuds et liens au plus ; recherche/clic = focus (experience/0278).
-Reste : recalcul du focus en arriere-plan ; lecture par zoom.

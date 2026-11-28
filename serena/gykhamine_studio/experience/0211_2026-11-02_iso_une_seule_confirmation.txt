@@ -1,5 +1,0 @@
-PROBLEME (2026-11-02) — double confirmation a la compilation de l'ISO.
-COMPREHENSION : deux boites differentes : celle de l'application (avant lancement) et celle d'eggs (question propre a la commande, relayee par une boite).
-ANALYSE : open_confirm (Adw.MessageDialog) puis EggsProduceDialog ; eggs pose sa propre question Oui/Non, detectee par _on_output. Bug trouve : fermer la fenetre pendant le delai n'annulait pas la minuterie (suppression + lancement quand meme).
-SOLUTION : voir etape/2026-11-02_iso_une_seule_confirmation.txt.
-RESULTAT : compilation + verifier_noms_indefinis OK ; GTK non lance.

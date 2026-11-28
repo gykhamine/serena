@@ -1,5 +1,0 @@
-Problème : après une proposition du Chercheur, aucun moyen direct d'explorer le module (il fallait passer par un constructeur) ni de demander une explication à l'IA sans que « py: nom » ne soit envoyé tel quel.
-Compréhension : l'explorateur de dépendances (UniversalBuilderDialog) gère déjà l'exploration et les explications ; le Chercheur n'a qu'à y mener. Pour l'explication, AIExplainDialog accepte un bloc sans code et une question initiale qui part toute seule.
-Analyse : le bouton de l'explorateur est volontairement indépendant (la personne sait ce qu'elle cherche, elle explore elle-même) : aucun nom transmis. Le chercheur étant modal, il se ferme à l'ouverture, sinon il masquerait l'explorateur routé dans la page principale. Pour « Expliquer », le préfixe du format de sortie (Py: / Cmd:) ne sert qu'à lire la réponse de l'IA ; il est retiré avant d'interroger : seul le nom part, avec une phrase courte (clé i18n par genre).
-Solution : voir etape/2026-11-24_chercheur_explorateur_expliquer.txt.
-Résultat : vérifications statiques OK ; GTK non lancé, à essayer : bouton explorateur, bouton Expliquer sur un module qui existe et sur un qui n'existe pas.

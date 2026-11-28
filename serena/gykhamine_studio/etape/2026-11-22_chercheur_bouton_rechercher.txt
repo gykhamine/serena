@@ -1,3 +1,0 @@
-PROBLEME : le Chercheur de module/commande se validait seulement par Entrée, sans bouton visible.
-SOLUTION : widgets/module_finder_dialog.py — bouton « Rechercher » à droite du champ, appelle _ask (comme Entrée). Clé i18n widgets/module_finder_dialog.py:search (fr « Rechercher », en « Search »). Rien d'autre modifié.
-RESULTAT : py_compile et JSON i18n OK ; GTK non lancé.

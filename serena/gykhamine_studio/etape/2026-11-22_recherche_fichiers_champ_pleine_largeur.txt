@@ -1,3 +1,0 @@
-PROBLEME : dans le panneau FILES, le champ de recherche était écrasé (« Sea… ») : champ et case « Contenu des fichiers » partageaient la même ligne, dans un panneau étroit.
-SOLUTION : widgets/file_panel/search.py::build_file_search_bar — boîte verticale : champ sur toute la largeur, case dessous. Rien d'autre modifié.
-RESULTAT : py_compile OK ; GTK non lancé, aspect réel à vérifier.

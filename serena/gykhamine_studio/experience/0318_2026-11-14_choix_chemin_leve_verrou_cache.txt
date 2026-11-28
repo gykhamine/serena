@@ -1,5 +1,0 @@
-PROBLEME : apres le passage a ~/Gykhamine, choisir un autre dossier (disque/cle en lecture seule) obligeait a lever le verrou a la main a chaque fois.
-ANALYSE : save_last_work_dir ecrit deja le cache (chosen/conf et BOOT_WORK_DIR/conf) mais ne levait aucun verrou ; au lancement, un dernier choix non inscriptible etait ignore.
-SOLUTION : gy_machine.lever_verrou appelee par save_last_work_dir (choix) et par config (dernier choix au demarrage, resultat journalise via VERROU_DEMARRAGE dans app/core.py). Echec -> pas de bascule (workspace._switch_work_dir) / retour a ~/Gykhamine (app/core._on_startup_settings_saved).
-RESULTAT : compileall + verifier_noms_indefinis OK ; lever_verrou testee sur un dossier deja inscriptible (rien touche) et un chemin sans montage inscriptible ; remontage rw reel non teste ici (pas de disque ro).
-Modifie : gy_machine.py, config.py, database.py, app/core.py, app/workspace.py, i18n_defaults/fr.json, en.json, CHANGELOG.md.

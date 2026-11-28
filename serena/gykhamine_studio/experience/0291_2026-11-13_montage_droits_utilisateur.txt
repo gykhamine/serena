@@ -1,7 +1,0 @@
-PROBLEME : le monteur de disque doit monter avec les droits de l'utilisateur, jamais en root ; il restait du sudo dans config.mount_volume_at / _relier.
-COMPREHENSION : la barre système (block_devices) était déjà conforme ; le chemin « Volume GY » (Paramètres, premier lancement, .env) ne l'était pas.
-ANALYSE : mount_volume_at faisait sudo mkdir + sudo mount sur /run/media/gy/GY ; _relier faisait sudo -n rmdir/mkdir/ln. udisksctl monte sans root sous /run/media/<utilisateur>/<étiquette> (= le point fixe quand l'étiquette est GY).
-SOLUTION : udisksctl mount -b (UUID=/LABEL=/PARTUUID= résolus via /dev/disk/by-*), lien symbolique en droits utilisateur, sudo_args retiré.
-RESULTAT : py_compile + verifier_noms_indefinis.py OK ; non lancé.
-Modifie : config.py, widgets/volume_mount_row.py (commentaire), CHANGELOG.md.
-Bugs trouves : mount_env_volumes marquait « échec » un disque monté dont le lien ne pouvait être créé -> désormais au mieux.

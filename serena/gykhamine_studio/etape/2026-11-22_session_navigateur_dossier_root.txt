@@ -1,4 +1,0 @@
-PROBLEME : identifiants a retaper (Deeper, GitHub, sites du navigateur) a chaque redemarrage du PC, alors que cookies et sessions sont censes etre gardes dans <dossier de travail>/browser/data.
-ANALYSE : le code ecrit bien cookies.sqlite (NetworkSession persistante, cookies de session portes a un an) et rien ne vide ces donnees au demarrage. Cause probable : dossier browser/data cree par root (lancement sudo/pkexec) -> WebKit n'ecrit plus, aucune erreur visible. Hypothese deduite du code, non confirmee.
-SOLUTION : embedded_browser._dossier_session : test d'ecriture au demarrage de la session (normale et Tor) ; dossier non inscriptible -> renomme en *.refuse_<horodatage> (jamais supprime), dossier neuf a l'utilisateur, journalise (cles i18n log:dossier_ecarte / log:dossier_illisible, fr/en).
-RESULTAT : py_compile et JSON i18n OK ; non lance (GTK/WebKit absents du bac a sable). Si les connexions se perdent encore, lire ces lignes du journal.

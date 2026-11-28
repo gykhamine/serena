@@ -1,8 +1,0 @@
-PROBLEME
-Le selecteur du bouton Notebook s'ouvrait sur notebook_dir (dernier choix) ou ~.
-
-SOLUTION
-widgets/notebook_launcher.py : dossier propose = app.project_root si un projet est ouvert, sinon work_dir de la config (repli GS_ROOT_DIR). La cle notebook_dir n'est plus ecrite ni lue ; le selecteur reste libre.
-
-RESULTAT
-py_compile + verifier_noms_indefinis OK. GTK non lance.

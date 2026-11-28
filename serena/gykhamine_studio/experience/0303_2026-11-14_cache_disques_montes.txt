@@ -1,6 +1,0 @@
-PROBLEME : le monteur de disques (barre systeme) montait mais ne memorisait rien ; au demarrage suivant il fallait remonter a la main (seul .env volume_mounts existait, a ecrire a la main).
-ANALYSE : toggle_mount (udisksctl) ne laissait aucune trace ; mount_env_volumes ne lit que le .env.
-SOLUTION : block_devices.py : cache JSON <dossier de travail>/conf/disques_montes.json (ids stables), ecrit par toggle_mount, relu par remonter_disques_memorises() appelee dans config.py a l'import, apres BOOT_WORK_DIR, avant l'interface.
-RESULTAT : py_compile + noms indefinis OK ; ecriture/retrait du cache testes isolement ; non lance.
-LIMITE : cache illisible si le dossier de travail est sur le disque a remonter (non applicable en live : il est sur la cle).
-Modifie : block_devices.py, config.py, CHANGELOG.md.

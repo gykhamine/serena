@@ -1,5 +1,0 @@
-Problème : trop de boutons visibles dès le premier démarrage (en-tête, barre no-code, barre plugins, boutons du panneau de fichiers).
-Analyse : en-tête = Adw.HeaderBar avec 8 boutons + compteur + zoom ; ActivityBar et PluginActivityBar toujours déployées ; nav_bar du file panel toujours visible.
-Solution : un seul panneau (Gtk.Popover scrollé) derrière un MenuButton à côté du logo ; ui_icons.collapse_toggle(*cibles) = flèche partagée (masqué par défaut) utilisée 3 fois ; bandeau .gy-band avec cellules .gy-band-files/ctrl/term. Aucun bouton supprimé : tous gardent leur callback.
-Correction : le bouton du navigateur reste dans l'en-tête, à côté du logo (pas dans le panneau).
-Résultat : démarrage épuré, tout reste à un clic. À vérifier à l'écran (GTK non lancé).

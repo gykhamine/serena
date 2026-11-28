@@ -1,6 +1,0 @@
-PROBLEME : l'application tournait en gy ; sur la cle FAT, gy ne peut pas ecrire (touch refuse, sudo touch accepte) : pas d'ecriture possible dans le dossier de travail.
-ANALYSE : FAT/NTFS = tout a root ; le remappage idmap ne donne pas le droit chez l'utilisateur ; aucune ecriture n'etait en sudo.
-SOLUTION : gy_machine.relancer_en_sudo_si_live() appelee au debut de config.py : live + non root + sudo -n ok => execvp sudo -n -E <meme commande>, une fois (GSC_SUDO_RELANCE).
-RESULTAT : py_compile + noms indefinis OK ; non lance.
-RISQUE : GTK/WebKit sous root ; fichiers crees par root dans ~ ; sudo avec mot de passe => pas de relance (continue en gy).
-Modifie : gy_machine.py, config.py, CHANGELOG.md.

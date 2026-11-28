@@ -1,5 +1,0 @@
-PROBLEME : le diagnostic de la ligne validée avait quatre limites : portee des noms ignoree, `from x import *` coupait le controle des noms, un fichier qui ne compile pas ne montrait que l'erreur de syntaxe de la ligne, aucun controle propre a JavaScript / C / C++.
-COMPREHENSION : _diag_ast comptait tout nom lie n'importe ou comme declare ; un SyntaxError ailleurs dans le fichier interrompait toute l'analyse ; JS/C n'avaient que le controle des appels.
-ANALYSE : demande du proprietaire : lever toutes les limites, exhaustif, 100 lignes de code au plus, sans test.
-SOLUTION : _liaisons (portees reelles), _membres_py pour `import *`, ligne fautive ailleurs remplacee par `pass`, _nettoyer + _diag_c_js (8 controles), 14 cles diag_* fr/en.
-RESULTAT : non teste (demande explicite), GTK non lance. Limites : pas d'analyseur JS/C, controles ligne par ligne.

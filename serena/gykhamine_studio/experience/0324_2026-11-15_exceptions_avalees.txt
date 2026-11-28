@@ -1,6 +1,0 @@
-Problème : des centaines de `except ...: pass` cachent les erreurs réelles (ni journal, ni notification, ni console).
-Compréhension : le terminal et la Console applicative reçoivent déjà stdout/stderr (config.install_console_capture) ; global_log écrit dans logs/studio.log ; notifications.notifier prévient l'utilisateur.
-Analyse : 345 `pass` au total, 341 dans un gestionnaire (325 sur leur ligne, 16 après les deux-points). Corps vides légitimes : 4. Premier essai de patch : il aurait notifié les essais d'import facultatifs (WebKit...), annulé.
-Solution : erreurs.signaler_erreur() ; pass_inventaire.py (détection) + pass_patch.py (remplacement, idempotent, ne touche que le mot `pass` + 1 import). Exclus : essais d'import/gi.require_version (43), erreurs attendues, GLib.Error de dialogue fermé, config.py/notifications.py/erreurs.py (réentrance). Garde-fous : anti-réentrance, limitation par signature, repli stderr.
-Résultat : 258 remplacements dans 87 fichiers ; compilation et noms indéfinis OK ; module testé avec de faux modules. À observer à l'usage : notifications qui révèlent des erreurs jusqu'ici cachées.
-Complément : les 83 cas conservés silencieux passent par journaliser_erreur() (logs/studio.log seul). Plus aucun gestionnaire `except ...: pass` ne subsiste (reste 20 `pass` de corps vides légitimes).

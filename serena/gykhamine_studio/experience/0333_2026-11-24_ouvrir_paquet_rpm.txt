@@ -1,5 +1,0 @@
-Problème : les paquets RPM téléchargés dans downloads/dnf ne pouvaient pas être ouverts ; les ouvrir demandait rpm2cpio, cpio et des commandes manuelles, sans accès au spec ni à la recompilation.
-Compréhension : un paquet binaire ne contient pas son spec (il est dans le .src.rpm) ; un paquet source contient spec + sources. Maintenir un paquet, c'est aussi connaître ce dont il dépend et ce qui en dépend.
-Analyse : lire l'en-tête et le cpio en Python évite toute dépendance (règle : aucune dépendance nouvelle) et permet de contrôler les chemins (pas de sortie du projet). L'arborescence rpmbuild avec _topdir = dossier du projet rend la recompilation directe. Pour un paquet binaire, un spec reconstruit depuis l'en-tête permet de reconstruire le paquet ; pour recompiler le code, le .src.rpm est récupéré par dnf download --source et ouvert comme projet enfant.
-Solution : voir etape/2026-11-24_ouvrir_paquet_rpm.txt.
-Résultat : tests de logique OK sur des RPM fabriqués ; GTK non lancé, à essayer : ouvrir un .rpm et un .src.rpm de downloads/dnf, onglet Dépendances (ouvrir un paquet enfant), Recompilation (Préparer, Paquet binaire), Nouvelle release.

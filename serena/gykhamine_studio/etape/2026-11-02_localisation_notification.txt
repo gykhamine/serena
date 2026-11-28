@@ -1,2 +1,0 @@
-Probleme : activer/desactiver la localisation du systeme depuis le navigateur ne donnait aucun retour.
-Solution : widgets/embedded_browser.py (_loc_toggled) : notifier() (notification systeme) a l'activation, a la desactivation et en cas d'echec ; textes geo_sys_on/off/fail dans i18n_defaults fr+en. GTK non lance.

@@ -1,5 +1,0 @@
-Problème : la recherche du gestionnaire de fichiers ne trouvait que des noms.
-Compréhension : la barre (entrée + liste inline, FileSearchMixin) lit l'arbre affiché ; un contenu demande de lire des fichiers, donc hors du fil UI.
-Analyse : pas de plafond silencieux (règle) : 200 résultats affichés au plus, dépassement annoncé ; dossiers ignorés = IGNORED_DIRS de tree_scan (une seule définition) ; binaires écartés par octet nul.
-Solution : case CheckButton ; scan_contents (os.walk, lecture ligne à ligne, sans casse ni accents via _fp_normalize) lancé par run_async avec jeton d'obsolescence ; lignes « Ligne N : extrait » ; Entrée = premier fichier, clic = localisation dans l'arbre.
-Résultat : compilé, noms indéfinis OK, scan testé sur dossier factice (accents, .git, binaire) ; non lancé sous GTK.

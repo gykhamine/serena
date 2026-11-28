@@ -1,2 +1,0 @@
-Probleme : licence et page de configuration du demarrage non adaptees au portrait.
-Solution : voir experience/0215_2026-11-02_portrait_licence_et_configuration.txt.

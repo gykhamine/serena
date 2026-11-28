@@ -1,9 +1,0 @@
-PROBLEME
-Barre d'adresse : le debut d'une URL doit etre verifie comme la fin (deja complete -> rien ajoute) ; aucun bouton pour ouvrir un fichier du disque.
-
-SOLUTION
-- test_url : le debut « https:// » n'est ajoute que s'il manque (schema present, avec ou sans « // », garde tel quel) ; « //kaggle.com » (schema omis) -> https://kaggle.com.
-- widgets/embedded_browser.py : bouton document-open-symbolic apres « nouvel onglet », _open_file_dialog (Gtk.FileDialog, dossier initial = dossier de travail) -> navigate_to(file://...). Un PDF s'ouvre dans l'onglet PDF existant, une page HTML se charge directement. Cle i18n fr+en widgets/embedded_browser.py:open_file (info-bulle et titre du selecteur).
-
-RESULTAT
-py_compile + verifier_noms_indefinis OK ; test_url verifie. GTK non lance.

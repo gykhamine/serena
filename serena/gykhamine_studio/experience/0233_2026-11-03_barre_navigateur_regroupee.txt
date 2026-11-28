@@ -1,5 +1,0 @@
-Probleme : barre du navigateur surchargee ; l'utilisateur veut regrouper comme le panneau de liens (Kaggle, hebergeurs...) et ne garder que 4 boutons pour naviguer.
-Comprehension : « 4 boutons pour naviguer » = precedent, suivant, recharger/stop, aller. Le panneau de liens est un MenuButton + popover avec une rangee par categorie.
-Analyse : embedded_browser.__init__ (boucle d'ajout a la barre) ; les widgets sont references par attribut (sensibilite, signaux, popovers) : les deplacer dans un popover ne change rien a leur logique.
-Solution : build_tools_button(groups, close_on) dans links_panel.py ; le menu se referme apres une action ponctuelle (nouvel onglet, ouvrir un fichier, recherche, plein ecran, masquer la barre, Deeper, ajouter un favori) et reste ouvert pour le zoom et les bascules (Tor, localisation). Indicateur de securite, badge Tor et adresse restent sur la barre.
-Resultat : compilation OK. Non teste en interface GTK : un MenuButton dans un popover (favoris, historique, telechargements, comptes e-mail, test) ouvre son propre popover, a verifier visuellement.

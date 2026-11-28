@@ -1,5 +1,0 @@
-Problème : demander « quelle module pour la data science ? » donnait 14 commandes Linux (alias, apt-get, .bashrc…) et aucun module Python.
-Compréhension : _propose envoyait deux prompts (Py puis Cmd) et fusionnait les résultats ; _verifier n'a de repli (imports, noms en code, puces) que pour Python, et seulement si aucune ligne « Py: » n'est reconnue ; les commandes, plus régulières, ressortaient seules.
-Analyse : plutôt qu'un réglage caché, un choix binaire visible : une case. Décochée = Python (cas courant, défaut voulu par la personne) ; cochée = commande. Un seul prompt par recherche réduit aussi le temps et le bruit. La case est lue avant le thread (jamais un widget depuis l'arrière-plan).
-Solution : voir etape/2026-11-24_chercheur_case_commande.txt.
-Résultat : vérifications statiques OK ; GTK non lancé, à essayer sous GTK : question Python case décochée, puis cochée.

@@ -1,6 +1,0 @@
-PROBLEME : theme blanc : popup d'autocompletion blanc, textes des propositions invisibles (ligne selectionnee seule lisible).
-ANALYSE : _CSS_POP : fond #1b2a44 et texte #e6edf7 sans !important. Le CSS global (converti en blanc par vers_clair) force le fond des popover/box/scrolledwindow en !important -> fond blanc, texte clair conserve -> invisible.
-SOLUTION : modele CSS a deux palettes en !important (sombre / blanc), choisie par styles_unifie.est_clair(), meme fournisseur recharge si le theme change.
-RESULTAT : py_compile OK ; parentheses du CSS equilibrees ; non lance (pas de GTK ici).
-LIMITE : hauteur du popup (grand vide sous une seule proposition) non traitee : cause non confirmee.
-Modifie : autocomplete.py, CHANGELOG.md.

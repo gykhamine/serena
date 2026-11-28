@@ -1,2 +1,0 @@
-Probleme : la barre d'adresse du navigateur ouvrait un hote en HTTP et un nom seul (« kaggle ») visait le serveur du projet.
-Solution : HTTPS par defaut, nom seul -> https://nom.com ; voir experience/0228_2026-11-02_adresse_https_et_nom_com.txt.

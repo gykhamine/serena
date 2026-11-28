@@ -1,8 +1,0 @@
-EXPERIENCE 0236 — 2026-11-03 — dashboard HUD : services reels
-
-Probleme : voir etape/2026-11-03_hud_services_reels.txt.
-Analyse : SERVICES (HTML) et _gy_service_actions (Python) dupliquaient une liste figee de 7 services ; le panneau en suit 10 avec voyant (_status_dots).
-Solution : Python = source unique (service_defs poussee a chaque rafraichissement), HTML la prend telle quelle ; liste par defaut du HTML gardee pour l'apercu hors pont.
-Resultat : py_compile + verifier_noms_indefinis OK ; GTK non lance. Le « bug » signale n'est pas precise : a decrire pour cibler.
-
-Suite (photo 04/11 00:16) : le HUD s'affichait en bande d'environ 30 px (pont actif, page vide dessous). Cause : _cards_flow en valign START donne a la carte sa hauteur naturelle, et une WebView n'en a pas. Solution : carte marquee _gy_fill ; dashboard._open_section donne alors toute la hauteur au conteneur (valign/vexpand FILL), reinitialise sinon ; plancher 480 px sur la WebView. GTK non lance : a confirmer a l'usage.

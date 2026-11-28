@@ -1,2 +1,0 @@
-PROBLEME : video locale illisible dans le navigateur integre (Plug-in handled load).
-SOLUTION : voir experience/0283_2026-11-11_lecture_video_webm.txt.

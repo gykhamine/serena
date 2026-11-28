@@ -1,3 +1,0 @@
-Probleme : l'automatisation doit couvrir tout ce que contient le Control Panel (serveurs, services, commandes), pas une courte liste.
-Solution : boutons_panneau() + etape bouton_panneau (clic sur le bouton reel, repere par section/libelle/rang) ; actions pretes gardees en tete.
-Reste : bascules/cases/menus non proposes ; libelle dependant de la langue ; bouton a fenetre de confirmation attend un clic.

@@ -1,3 +1,0 @@
-Demande : les scrollbars sont masquees.
-Fait : fin du masquage global (styles.py, app/__init__.py, widgets/container_engine.py, commentaire config.py). Ancienne regle « aucune scrollbar visible » abandonnee.
-Risque connu : l'ancien espace mort de 48 px (barre d'activite, panneau de controle) etait cause par des barres masquees ; a verifier a l'ecran sur ces deux zones. GTK non lance.

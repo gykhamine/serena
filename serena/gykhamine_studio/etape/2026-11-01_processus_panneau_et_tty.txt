@@ -1,2 +1,0 @@
-PROBLEME (2026-11-01) — le gestionnaire de processus (v52) ne listait que les commandes du terminal et les scripts Python ; les commandes du panneau de controle (services, manage.py) et les fenetres terminal natives gardaient seulement leurs propres boutons d'arret.
-Demande : les voir aussi dans la liste.

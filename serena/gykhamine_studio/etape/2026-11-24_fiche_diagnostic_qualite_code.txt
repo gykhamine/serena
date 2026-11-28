@@ -1,3 +1,0 @@
-BESOIN : 10 fonctionnalités de plus pour analyser le code d'un fichier (fiche fichier), même optique que le diagnostic existant.
-SOLUTION : fiche_fichier._qualite(fi) (une seule ast.parse du fichier ouvert) fusionnée dans _diagnostic : cx, deep, params, mutdef, unused, dupstr, dupfn, swallow, unreach, metrics. fiche_dialog.py : 9 sections (g.get, JavaScript sans ces clés) + ligne de métriques + copie. Textes via t()/tf() (fr.json, en.json). Script : patchs/fiche_diag_qualite.py.
-RESULTAT : py_compile, noms indéfinis, i18n et cas synthétique OK ; 919 fichiers analysés sans erreur. GTK non lancé.

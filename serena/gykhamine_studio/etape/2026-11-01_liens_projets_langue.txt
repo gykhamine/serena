@@ -1,6 +1,0 @@
-Liens, projets et langue par defaut (2026-11-01)
-
-Constat : (1) le navigateur n'ouvrait aucun lien « nouvelle fenetre » (pas de signal create) et le create de l'onglet Deeper perdait le lien ; (2) les URL d'un terminal n'etaient pas cliquables ; (3) le bouton « Nouveau projet Django » de l'en-tete (django-admin startproject puis ouverture) gardait son dialogue affiche pendant la creation ; (5) ouvrir un projet le copiait aussitot dans le dossier de travail ; (6) la page de configuration proposait fr-FR (voix) et gardait trois libelles francais.
-Point 4 : passe, demande de l'utilisateur.
-Fait : embedded_browser.open_in_new_tab / _on_wv_create ; shell.open_url_in_browser ; deeper._on_wv_create ; url_links.py (terminal_panel, terminal_tty) ; projects._open_new_project_dialog (dialogue retracte des la validation, erreur par notification) ; projects._ask_open_mode ; i18n.speech_language + page de configuration. i18n : app/projects.py:open_choice:*, widgets/settings_dialog.py:ssh_client_port / ssh_client_user / venv_name.
-Limites : GTK non lance. Le Panneau de controle (verrouille) n'est pas touche.

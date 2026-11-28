@@ -1,7 +1,0 @@
-PROBLEME : la conversion de medias (WebM / Ogg / PNG) ne devait plus etre systematique : WebKit lit d'abord, la conversion n'est qu'un dernier recours, optionnel, valable pour tout WebView.
-COMPREHENSION : la conversion ne partait deja qu'apres un load-failed, mais seulement dans embedded_browser ; django_webview_dialog et le viewer media de block_editor_view affichaient l'erreur brute ; aucun moyen de la couper.
-ANALYSE : un seul point de passage (media_convert.repli) + un reglage de config (DEFAULT_CONFIG, surchargeable par .env) ; chaque WebView ne garde que son callback de fin.
-SOLUTION : config.media_conversion_dernier_recours ; media_convert.active/repli/message_attente/message_echec ; embedded_browser (_convertir_media supprimee) ; django_webview_dialog._media_pret ; block_editor_view._media_load_failed/_media_converti ; cles i18n renommees media_convert.py:wait/fail.
-RESULTAT : non teste (demande explicite) ; seule verification de syntaxe (py_compile) et JSON des langues.
-Modifie : media_convert.py, config.py, widgets/embedded_browser.py, widgets/django_webview_dialog.py, widgets/block_editor_view.py, i18n_defaults/*.json, README.md, CHANGELOG.md, obligation_pour_les_ia_avant_de_commencer.txt.
-Bugs trouves : repli media absent de la fenetre web Django et du viewer de l'editeur ; conversion impossible a couper ; a_convertir cree le dossier de cache a chaque appel (work_subdir create=True), sans gravite.

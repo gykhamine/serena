@@ -1,2 +1,0 @@
-Probleme : texte/code trop petit pour un malvoyant, aucun reglage.
-Solution : text_zoom.py ; voir experience/0214_2026-11-02_zoom_texte_partout.txt.

@@ -1,9 +1,0 @@
-EXPERIENCE 0235 — 2026-11-03 — dialogues du panneau fichiers : retractation
-
-Probleme : voir etape/2026-11-03_dialogues_fichiers_se_retractent.txt.
-Comprehension : _fin (destroy + retractation du File Panel) existe deja et sert la suppression ; creation, creation dans un dossier, renommage, import et suppression groupee l'appellent deja. Causes demontrables : (1) Entree ne validait rien (set_activates_default sans widget par defaut, et la fenetre native n'est plus la racine du contenu une fois route dans le stack) ; (2) « Ouvrir avec » se detruisait sans retracter ; (3) _fin ne planifiait la retractation qu'apres un destroy() reussi.
-Analyse : cas non reproduit (GTK non lance). Pour un fichier .html/.css/.js, _on_file_created ouvre LiveWebEditorDialog (page du stack) : la garde de _retract_origin (vue « ide ») empeche alors de replier le panneau — comportement voulu, inchange.
-Solution : 3 retouches ciblees (file_operations.py : _fin + 3 connexions « activate » ; open_with_dialog.py : 1 ligne).
-Resultat : py_compile + verifier_noms_indefinis OK ; a confirmer a l'usage.
-
-Suite (boutons de l'en-tete) : app/shell.py::_fin fermait par dlg.close() ; il ferme maintenant par config._close_hidden_window(dlg, True) (ou _gy_close), meme chemin que le panneau fichiers. Cause commune non prouvee (GTK non lance) ; a confirmer a l'usage.

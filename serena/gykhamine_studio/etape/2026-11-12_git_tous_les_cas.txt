@@ -1,2 +1,0 @@
-PROBLEME : carte Git trop restrictive (options refusees, pas de force-push ni reset --hard, pull --ff-only, echec sans terminal).
-SOLUTION : voir experience/0288_2026-11-12_git_tous_les_cas.txt.

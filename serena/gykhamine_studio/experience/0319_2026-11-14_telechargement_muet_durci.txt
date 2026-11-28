@@ -1,5 +1,0 @@
-PROBLEME : le telechargement ne propose plus d'emplacement et rien ne se telecharge (apres v112).
-ANALYSE : chaine lue : download-started (NetworkSession) -> _relay -> _on_download_started -> decide-destination -> FileDialog. Points fragiles : onglets IA (deeper.py) sans cablage ; attribut _gs_dl_wired perdu si le wrapper GObject est recree ; une exception avant le connect de decide-destination laisse le telechargement en attente sans trace. Aucun journal de la machine fourni : cause non confirmee.
-SOLUTION : cabler_session (hash, partage navigateur + onglets IA), repli _decide_sans_navigateur, _decide_ou_repli, journaux a chaque etape.
-RESULTAT : compileall + verifier_noms_indefinis OK ; non lance. Si ca persiste : lire les lignes « downloads: » de la Console applicative ; leur derniere ligne indique l'etape bloquee.
-Modifie : widgets/embedded_browser_downloads.py, widgets/deeper.py, CHANGELOG.md.

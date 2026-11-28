@@ -1,3 +1,0 @@
-Probleme : dans l'explorateur des dependances (« Construction de l'appel », options d'une commande comme ls), la case a cocher n'etait pas visible quand elle etait vide : seule la coche apparaissait une fois cochee, rien n'indiquait qu'on pouvait cliquer. Meme defaut pour toutes les cases et boutons radio de l'application.
-Solution : styles.py : regles `checkbutton check` / `radiobutton radio` (le reset `*` donnait a l'indicateur le meme fond que la page, sans bordure) : bordure bleue de 2 px, fond plein bleu + coche sombre quand c'est coche, bordure plus claire au survol, grisee si desactivee ; radio rond. Aucun changement de code Python.
-Reste : GTK non lance, rendu a verifier a l'ecran (taille 16 px, couleur de la coche sur fond plein).

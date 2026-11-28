@@ -1,7 +1,0 @@
-PROBLEME (2026-11-02) — Ctrl+W ferme le fichier de l'editeur depuis le navigateur ; raccourcis a distinguer aussi pour le terminal.
-COMPREHENSION : un raccourci doit agir sur la zone ou l'on est (terminal, navigateur, interface principale), jamais sur une autre ; dans le terminal les touches Ctrl appartiennent au terminal.
-ANALYSE : app/shell.py::_setup_keyboard_shortcuts enregistre des raccourcis de FENETRE (Gtk.Shortcut sur self.win), valables quel que soit le focus ; le navigateur a ses propres controleurs (Ctrl+W, Ctrl+Tab, F5...) mais le raccourci de fenetre pouvait agir en premier ou en plus. Un point unique decide maintenant du contexte.
-SOLUTION : voir etape/2026-11-02_raccourcis_par_contexte.txt.
-RESULTAT : tests hors GTK (tests/test_raccourcis_contexte.py, 3 tests) OK ; compilation + verifier_noms_indefinis OK ; GTK non lance : comportement reel des touches non verifie.
-BUGS TROUVES : Ctrl+Tab et F5 avaient le meme defaut que Ctrl+W (changeaient l'onglet de l'editeur / lancaient le fichier depuis le navigateur) ; Ctrl+Z / Ctrl+S / Ctrl+N / Ctrl+P agissaient sur l'IDE depuis le terminal. Regle ajoutee.
-LIMITES : le contexte suit le focus ; si le navigateur est affiche sans focus dedans, il reste le contexte (page 'browser'). Les controleurs locaux (control panel, explorateur de fichiers) ne sont pas touches.

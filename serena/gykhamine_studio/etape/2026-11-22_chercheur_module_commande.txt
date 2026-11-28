@@ -1,1 +1,0 @@
-Besoin : savoir quel module Python ou quelle commande Linux utiliser pour une action. Solution : bouton « Chercheur » dans les outils système (barre de statut) ; l'IA propose, le système vérifie (find_spec / find_command, comme l'exploration des modules et des commandes) et met en avant ce qui existe ; un clic ouvre Expliquer sur la vraie documentation/le vrai code.

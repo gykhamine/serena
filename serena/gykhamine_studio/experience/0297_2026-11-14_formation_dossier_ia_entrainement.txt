@@ -1,7 +1,0 @@
-PROBLEME : la formation (legal/formation/) n'avait aucun cours sur l'entrainement des modeles d'intelligence artificielle.
-COMPREHENSION : demande explicite — « Comment s'entrainent nos modeles d'intelligence artificielle en 10 pages en machine learning ? Un nouveau dossier seulement, tu mets les 10 pages. » Pas de documentation technique (IA_modules_documentation.md existe deja et n'est pas concernee).
-ANALYSE : lecons existantes = bloc ```text, bandeau, citation, sections « ── TITRE ── », tutoiement, « page n/N » en pied. Un fichier par page, comme Gykhamine_studio (un fichier par chapitre).
-SOLUTION : nouveau dossier legal/formation/IA/ avec 10 fichiers 01..10 : apprendre c'est ajuster ; les donnees ; separer train/validation/test (fuite de donnees) ; preparer les entrees ; modele et propagation avant ; fonction de perte ; descente de gradient et retropropagation ; boucle d'entrainement (code numpy complet) ; surapprentissage et evaluation ; sauvegarde, inference, derive, checklist. Exemples et reglages de depart repris des modeles existants (CNN, RNN, Transformer, vision, voice, GAN, LDM, SLM ; fichier .gy). Aucun code applicatif modifie : FORMATION_DIR est ouvert tel quel par le bouton Formation.
-RESULTAT : 10 fichiers, 67 a 76 lignes chacun, largeur max 71 ; relus a l'ecran (pages 1 et 8) ; GTK non lance.
-Modifie : CHANGELOG.md. Cree : legal/formation/IA/ (10 pages).
-Bugs trouves : aucun. Remarque : pas de lecon 25 dans Datascience_base (non touche).

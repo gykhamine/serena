@@ -1,5 +1,0 @@
-PROBLEME : depuis le navigateur, le telechargement ne propose pas d'emplacement et rien ne se telecharge (precision utilisateur : pas un onglet IA).
-ANALYSE : _create_webview : si WebView(network_session=...) echoue, repli sur WebView sans session mais _wire_downloads recevait toujours la session persistante -> celle de la page jamais cablee. Hypothese deduite du code, non confirmee.
-SOLUTION : _wire_downloads cable get_network_session() de la webview + la session demandee, et journalise le resultat.
-RESULTAT : compileall + verifier_noms_indefinis OK ; non lance. Si persiste : lire les lignes « downloads: » (cablage / demarrage recu / choix de l'emplacement).
-Modifie : widgets/embedded_browser_downloads.py, CHANGELOG.md.

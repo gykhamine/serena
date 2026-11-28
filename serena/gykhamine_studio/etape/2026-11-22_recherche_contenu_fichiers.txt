@@ -1,1 +1,0 @@
-Besoin : dans le gestionnaire de fichiers, chercher aussi dans le contenu des fichiers (case à cocher), avec fichier et ligne affichés, en i18n. Fait dans widgets/file_panel/search.py ; recherche par nom inchangée.

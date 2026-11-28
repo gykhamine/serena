@@ -1,5 +1,0 @@
-PROBLEME : voir etape/2026-11-11_autocompletion_tree_sitter.txt (regex a la place de Tree-sitter pour JS/C/C++).
-COMPREHENSION : la consigne « Tree-sitter pour les langages sans analyseur » n'avait pas ete appliquee : aucun grep de ts_core / Tree-sitter avant d'ecrire du code d'analyse.
-ANALYSE : le projet a deja un socle partage (ts_core.py) ; la position d'un MISSING depend du remplissage (padding) de la lecture suivante, donc la ligne fautive est celle de la derniere partie reelle de l'instruction.
-SOLUTION : lire l'arbre (_ts_ligne), compter les declarations en sur-estimant pour la constante (_ts_const), repli regex.
-RESULTAT : aucun test execute (demande explicite). Reste : verifier avec la vraie libtree-sitter les noms de champs (consequence, body, condition, initializer, update/increment) et la position des MISSING.

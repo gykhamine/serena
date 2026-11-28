@@ -1,1 +1,0 @@
-Problème : 341 `except ...: pass` avalent les erreurs sans trace (failles mortes invisibles).

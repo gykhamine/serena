@@ -1,5 +1,0 @@
-TLS refusé par les navigateurs intégrés (2026-10-31)
-
-Constat : https (IP, localhost, .onion) échouait en direct et via Tor : WebKit rejette un certificat sans autorité et rien n'écoutait « load-failed-with-tls-errors ».
-Fait : embedded_browser.accepter_tls_local(wv) + _hote_de_confiance : hôte local/privé/.onion/sans point => certificat accepté (NetworkSession.allow_tls_certificate_for_host, repli politique IGNORE de la session si l'API manque) puis rechargement (une fois par 3 s et par URL) ; hôte public => erreur normale. Branché sur le navigateur principal et la fenêtre Django.
-Limites : GTK non lancé. Panneau de contrôle non touché.

@@ -1,6 +1,0 @@
-PROBLEME : les modeles (llama, whisper, crispasr) ne passaient pas par defaut par le dossier de travail.
-ANALYSE : DEFAULT_CONFIG avait les trois chemins de modeles sur GY_VOLUME_MOUNT_POINT (/run/media/gy/GY/models, ancienne partition GY). Seul apply_work_dir() les redirigeait ensuite vers <dossier de travail>/models ; avant cet appel (import, premiere lecture de config) ils pointaient hors du dossier. Tous les autres chemins non systeme partaient deja de GS_ROOT_DIR.
-SOLUTION : config.py : les trois defauts deviennent str(GS_ROOT_DIR / "models" / <fichier>) (en live GS_ROOT_DIR = media deverrouille). Commentaires corriges (modele GGUF dans le dossier de travail ; dernier choix memorise ignore en live). Rien d'autre bouge : chemins systeme (/bin/*-server, /etc/nginx, /var/lib/pgsql, /srv/nfs), ~/.ssh et jupyter inchanges.
-RESULTAT : py_compile + noms indefinis OK ; non lance.
-LIMITE : une valeur de modele enregistree par l'utilisateur dans la base garde la priorite (choix explicite, comportement de load_config).
-Modifie : config.py, CHANGELOG.md. Bugs trouves : setup_dialogs.py garde un repli /run/media/gy/GY/models/... (affichage seulement si la cle est absente, non touche).

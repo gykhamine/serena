@@ -1,5 +1,0 @@
-PROBLEME : libelles = identite fragile ; confirmations bloquantes.
-COMPREHENSION : les boutons du panneau sont branches par connect("clicked", cb) (methode ou lambda a valeurs par defaut) ; _arm_dialog est appele pour chaque dialogue du panneau ; un dialogue route dans le stack garde son contenu dans window._gy_stack_slot.
-ANALYSE : l'identite d'un bouton = ce que fait son rappel ; le noter pendant la construction evite toute table a maintenir.
-SOLUTION : automation.cle_bouton / suivre_cles / noter_dialogue / lire_reponses / _repondre ; panel.py : suivre_cles autour de la construction, noter_dialogue dans _arm_dialog ; editeur : _reponses_box.
-RESULTAT : 20 tests OK (faux boutons et fausses fenetres). GTK non lance : cle_bouton sur les vrais rappels et _repondre sur de vrais dialogues a verifier a l'usage.

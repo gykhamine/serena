@@ -1,4 +1,0 @@
-Probleme : en theme clair, les textes (bleu, gris, couleurs d'etat) etaient trop pales sur fond blanc.
-Solution : styles_unifie.vers_clair assombrit les declarations « color: » plus que les fonds (meme teinte, luminosite plafonnee a 0,30 via _clair_texte_css) ; coloration de code plafonnee a LUM_TEXTE_MAX = 0,32 (au lieu de 0,42) ; schema gy-light.xml regenere. Le theme sombre est inchange.
-Probleme : le systeme etait en sombre mais l'appli se croyait en clair (Adw.get_dark() faux quand il n'y a pas de portail / thème GTK dark / KDE) : textes blancs au lieu de bleus.
-Solution : styles_unifie.est_clair() = GY_THEME (dark|light, forcage) > Adw ; si Adw dit clair sans savoir lire le systeme, repli sur GTK_THEME, gtk-theme-name/prefer-dark, gsettings, kdeglobals. installer() aligne libadwaita (FORCE_DARK si repli sombre) et suit les changements de reglages GTK. Une ligne « [theme] … » sur stderr indique ce qui a ete detecte.

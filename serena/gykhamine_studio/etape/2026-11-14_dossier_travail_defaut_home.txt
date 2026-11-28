@@ -1,5 +1,0 @@
-PROBLEME : tout le dossier de travail pointait vers un chemin en lecture seule (media live FAT remonte en ro, ou /usr/share/Gykhamine) : navigateur fragile (session persistante impossible) et beaucoup d'autres ecritures (conf, db, logs, browser).
-ANALYSE : config._compute_gs_root_dir -> GS_ROOT_DIR = cle live ou dossier du code ; _ensure_writable_root retombait sur le meme dossier du code (repli inutile). Les versions v94-v110 empilaient remontage rw, relance sudo, idmap, forcage des chemins enregistres : trop fragile.
-SOLUTION : gy_machine.dossier_travail_defaut() = ~/Gykhamine (utilisateur d'origine sous sudo/pkexec) ; _compute_gs_root_dir le renvoie ; mecanisme cle live supprime (config.py, database.py, app/core.py, gy_machine.py, git_support.py : is_live_system). _start_wd ignore un dernier choix non inscriptible.
-RESULTAT : compileall + verifier_noms_indefinis OK ; non lance (GTK absent du bac a sable). Les donnees deja ecrites sur la cle ne sont pas migrees : a copier vers ~/Gykhamine si besoin.
-Modifie : gy_machine.py, config.py, database.py, app/core.py, git_support.py, CHANGELOG.md, obligation_pour_les_ia_avant_de_commencer.txt.

@@ -1,2 +1,0 @@
-Probleme : cle de licence dans une partition non montee, ecran de licence bloquant.
-Solution : voir experience/0213_2026-11-02_licence_monter_volume.txt.

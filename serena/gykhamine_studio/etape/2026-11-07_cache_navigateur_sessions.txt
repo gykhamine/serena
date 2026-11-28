@@ -1,3 +1,0 @@
-Probleme : aucun moyen de vider le cache du navigateur integre, session par session.
-Solution : bouton corbeille dans le groupe Confidentialite du menu du navigateur ; cases Session normale / Session Tor, option cookies et connexions ; session ouverte -> WebsiteDataManager.clear, sinon dossier vide.
-Reste : seules deux sessions existent (normale, Tor) ; le cache des pages Deeper est celui de la session normale.

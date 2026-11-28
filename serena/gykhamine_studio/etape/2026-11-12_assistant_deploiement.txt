@@ -1,2 +1,0 @@
-PROBLEME : aucun guide de déploiement dans le logiciel ; la catégorie « serveurs » ne faisait qu'ouvrir des sites.
-SOLUTION : voir experience/0289_2026-11-12_assistant_deploiement.txt.

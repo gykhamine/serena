@@ -1,2 +1,0 @@
-Probleme : GS.py plantait au demarrage (ImportError : cannot import name 'show_docker_manager') quand docker_manager_dialog.py de l'installation n'etait pas de la meme version que docker_commands.py.
-Solution : import differe au clic sur le bouton, message clair si indisponible ; voir experience/0230_2026-11-03_import_gestionnaire_docker_differe.txt.

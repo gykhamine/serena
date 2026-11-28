@@ -1,2 +1,0 @@
-PROBLEME : l'assistant de déploiement, placé dans un panneau séparé sous/à côté de la page, était trop petit ; le texte des commandes n'apparaissait pas ; onglets à mettre en i18n.
-SOLUTION : voir experience/0290_2026-11-13_assistant_deploiement_sous_onglets.txt.

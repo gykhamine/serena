@@ -1,2 +1,0 @@
-Probleme : le dashboard HUD du Control Panel affichait 7 services codes en dur, alors que le panneau en gere davantage (Uvicorn, Coturn, client NFS) ; ils etaient absents de la page, de la sante systeme et des boutons MARCHE/ARRET.
-Solution : webkit_dashboard._gy_service_actions complete (3 services) et pousse la liste (service_defs) avec les etats ; la page remplace sa liste SERVICES a la reception ; voir experience/0236_2026-11-03_hud_services_reels.txt.
