@@ -7840,6 +7840,10 @@
   "widgets/git_changes.py:login_token": "Personal access token",
   "widgets/git_changes.py:login_save": "Save",
   "widgets/git_changes.py:login_remove": "Remove this sign-in",
+  "widgets/git_changes.py:login_voir": "Show the active token",
+  "widgets/git_changes.py:login_copier": "Copy the token",
+  "widgets/git_changes.py:login_copie": "Token copied to the clipboard.",
+  "widgets/git_changes.py:login_token_absent": "Token not found in the credentials file.",
   "widgets/git_changes.py:login_invalid": "Host, username and token are required (no spaces).",
   "widgets/git_changes.py:login_saved": "Sign-in saved for {0}: nothing left to retype.",
   "widgets/git_changes.py:acct_nologin": "No account saved: enter your token once with the key button (top right) and your repositories will appear here.",
@@ -8490,6 +8494,7 @@
   "ui_icons.py:nb_up": "Move the cell up",
   "ui_icons.py:nb_down": "Move the cell down",
   "ui_icons.py:nb_run": "Run the cell (Shift+Enter)",
+  "ui_icons.py:nb_cell_run": "Run only this cell (Ctrl+Enter)",
   "ui_icons.py:nb_run_all": "Run all cells",
   "ui_icons.py:nb_interrupt": "Interrupt the kernel",
   "ui_icons.py:nb_restart": "Restart the kernel",
@@ -9092,5 +9097,7 @@
   "widgets/control_panel/git_commands.py:tip:merge_squash": "Merge one or more branches as a single change to commit (run git commit afterwards)",
   "widgets/control_panel/git_commands.py:ask:merge_squash": "Branch(es) to squash into one commit (space-separated):",
   "git_server.py:pr_squash": "Squash and merge",
-  "app/network.py:log:wifi_sans_internet": "⚠️ WiFi '{0}' connected but without Internet access: trying the next saved network"
+  "app/network.py:log:wifi_sans_internet": "⚠️ WiFi '{0}' connected but without Internet access: trying the next saved network",
+  "ui_icons.py:block_expand": "Expand: split this block into sub-blocks (the file's code is not modified)",
+  "ui_icons.py:block_collapse": "Collapse: merge the sub-blocks back into a single block"
 }

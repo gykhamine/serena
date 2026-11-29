@@ -7840,6 +7840,10 @@
   "widgets/git_changes.py:login_token": "Jeton d'accès personnel",
   "widgets/git_changes.py:login_save": "Enregistrer",
   "widgets/git_changes.py:login_remove": "Retirer cette connexion",
+  "widgets/git_changes.py:login_voir": "Afficher le jeton actif",
+  "widgets/git_changes.py:login_copier": "Copier le jeton",
+  "widgets/git_changes.py:login_copie": "Jeton copié dans le presse-papiers.",
+  "widgets/git_changes.py:login_token_absent": "Jeton introuvable dans le fichier d'identifiants.",
   "widgets/git_changes.py:login_invalid": "Hôte, utilisateur et jeton sont obligatoires (sans espace).",
   "widgets/git_changes.py:login_saved": "Connexion enregistrée pour {0} : plus rien à retaper.",
   "widgets/git_changes.py:acct_nologin": "Aucun compte enregistré : saisissez votre jeton une seule fois avec le bouton clé (en haut à droite), vos dépôts apparaîtront ici.",
@@ -8490,6 +8494,7 @@
   "ui_icons.py:nb_up": "Monter la cellule",
   "ui_icons.py:nb_down": "Descendre la cellule",
   "ui_icons.py:nb_run": "Exécuter la cellule (Maj+Entrée)",
+  "ui_icons.py:nb_cell_run": "Exécuter uniquement cette cellule (Ctrl+Entrée)",
   "ui_icons.py:nb_run_all": "Exécuter toutes les cellules",
   "ui_icons.py:nb_interrupt": "Interrompre le noyau",
   "ui_icons.py:nb_restart": "Redémarrer le noyau",
@@ -9092,5 +9097,7 @@
   "widgets/control_panel/git_commands.py:tip:merge_squash": "Fusionner une ou plusieurs branches en un seul changement à valider (git commit ensuite)",
   "widgets/control_panel/git_commands.py:ask:merge_squash": "Branche(s) à écraser dans un seul commit (séparées par un espace) :",
   "git_server.py:pr_squash": "Fusionner en un seul commit",
-  "app/network.py:log:wifi_sans_internet": "⚠️ WiFi '{0}' connecté mais sans accès à Internet : réseau mémorisé suivant essayé"
+  "app/network.py:log:wifi_sans_internet": "⚠️ WiFi '{0}' connecté mais sans accès à Internet : réseau mémorisé suivant essayé",
+  "ui_icons.py:block_expand": "Étendre : découper ce bloc en sous-blocs (le code du fichier n'est pas modifié)",
+  "ui_icons.py:block_collapse": "Compresser : regrouper les sous-blocs en un seul bloc"
 }

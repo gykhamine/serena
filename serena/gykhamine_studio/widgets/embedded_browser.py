@@ -1233,9 +1233,7 @@ class EmbeddedBrowser(BrowserHomeMixin, BrowserTestMixin, BrowserDownloadsMixin,
             return
         self._nb.set_show_tabs(self._nb.get_n_pages() > 1)
         pg = self._nb.get_nth_page(self._nb.get_current_page())
-        for p in map(self._nb.get_nth_page, range(self._nb.get_n_pages())):
-            if p is not pg and getattr(p, "_gs_media", False):
-                p.stop()  # le son d'un onglet qu'on quitte ne continue pas en fond
+        # Un onglet média qu'on quitte continue de jouer en arrière-plan (ordinateur, pas téléphone) : seule la pause ou la fermeture l'arrête.
         uri = getattr(pg, "_gs_uri", None) or wv.get_uri()  # onglet PDF : adresse du fichier local
         self._url_entry.set_text(uri or "")
         self._update_security_icon(uri)

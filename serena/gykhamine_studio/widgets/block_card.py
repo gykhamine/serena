@@ -16,6 +16,7 @@ from ..config import global_log, set_margins, bind_window_close_controls, _insta
 from ..ai_engine import AIModificationDialog, AIExplainDialog
 from ..ui_icons import icon_button, EMOJI_ICON_MAP
 from ..parser import get_gtksource_lang_id
+from ..block_expand import can_expand
 from ..autoclose import installer as _installer_autoclose
 from ..autocomplete import installer as _installer_autocomplete  # popup de suggestions (avant autoclose : Entrée)
 from ..ts_core import parse as _ts_parse
@@ -39,7 +40,7 @@ TYPE_ICONS = {
 }
 
 class BlockCard(Gtk.Box):
-    def __init__(self, block: dict, on_save_cb, on_delete_cb, on_copy_cb, file_ext, ai_engine=None, parent_window=None, on_compile_cb=None, on_select_cb=None, on_multi_toggle_cb=None, on_use_ctx_cb=None):
+    def __init__(self, block: dict, on_save_cb, on_delete_cb, on_copy_cb, file_ext, ai_engine=None, parent_window=None, on_compile_cb=None, on_select_cb=None, on_multi_toggle_cb=None, on_use_ctx_cb=None, on_expand_cb=None, on_collapse_cb=None):
         super().__init__(orientation=Gtk.Orientation.VERTICAL, spacing=0)
         self.block = block
         self.on_save_cb = on_save_cb
@@ -52,6 +53,8 @@ class BlockCard(Gtk.Box):
         self.on_select_cb = on_select_cb  # callback(card) appelé lors du clic de sélection
         self.on_multi_toggle_cb = on_multi_toggle_cb  # callback(card) sur Ctrl+clic (mode multi-bloc, Deeper)
         self.on_use_ctx_cb = on_use_ctx_cb  # callback(label, code) — mode Deeper : carte réduite à « Utiliser comme contexte » + « Voir »
+        self.on_expand_cb = on_expand_cb      # callback(block) : étendre un bloc long en sous-blocs (présentation seule)
+        self.on_collapse_cb = on_collapse_cb  # callback(block) : recompresser le groupe de sous-blocs dont ce bloc est le premier
         self.selected = False
         self.multi_selected = False
         self._actions_hover = False
@@ -795,6 +798,21 @@ class BlockCard(Gtk.Box):
             btn_nocode.add_css_class("btn-nocode")
             btn_nocode.connect("clicked", self._open_nocode_dialog)
             action_btns.append(btn_nocode)
+
+        # Bouton Étendre / Compresser : découpe VISUELLE d'un bloc long en sous-blocs (le code du fichier n'est jamais
+        # modifié, voir block_expand.py). Premier sous-bloc d'un groupe étendu -> « Compresser » ; sinon « Étendre » si le
+        # bloc dépasse la limite et peut être découpé (jamais pour HTML/CSS).
+        if not _dm:
+            if self.on_collapse_cb is not None:
+                btn_expand = icon_button("block_collapse")
+                btn_expand.add_css_class("block-action-btn")
+                btn_expand.connect("clicked", lambda *_: self.on_collapse_cb(self.block))
+                action_btns.append(btn_expand)
+            elif self.on_expand_cb is not None and can_expand(self.block, self.file_ext):
+                btn_expand = icon_button("block_expand")
+                btn_expand.add_css_class("block-action-btn")
+                btn_expand.connect("clicked", lambda *_: self.on_expand_cb(self.block))
+                action_btns.append(btn_expand)
 
         # Boutons Déplacement
         btn_up = Gtk.Button(icon_name="go-up-symbolic")
@@ -1580,10 +1598,12 @@ class BlockCard(Gtk.Box):
         def find_and_swap(blocks_list, target_block, dir):
             for i, b in enumerate(blocks_list):
                 if b is target_block:
-                    if dir == -1 and i > 0:
+                    def _same_group(other):  # sous-blocs d'un groupe étendu : on ne les sort pas de leur groupe
+                        return tuple(other.get("_xpath") or ()) == tuple(b.get("_xpath") or ())
+                    if dir == -1 and i > 0 and _same_group(blocks_list[i-1]):
                         blocks_list[i], blocks_list[i-1] = blocks_list[i-1], blocks_list[i]
                         return True
-                    elif dir == 1 and i < len(blocks_list) - 1:
+                    elif dir == 1 and i < len(blocks_list) - 1 and _same_group(blocks_list[i+1]):
                         blocks_list[i], blocks_list[i+1] = blocks_list[i+1], blocks_list[i]
                         return True
                 if "children" in b and b["children"]:

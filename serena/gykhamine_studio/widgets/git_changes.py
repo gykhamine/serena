@@ -429,10 +429,32 @@ class GitChanges:
                 row = Gtk.Box(spacing=6)
                 row.append(Gtk.Image(icon_name="emblem-ok-symbolic", css_classes=["success"]))
                 row.append(Gtk.Label(label=f"{u} @ {h}", xalign=0, hexpand=True, ellipsize=Pango.EllipsizeMode.END))
+                eye = Gtk.ToggleButton(icon_name="view-reveal-symbolic", css_classes=["flat"], tooltip_text=t(_P + "login_voir"))
+                detail = Gtk.Box(spacing=6, visible=False)
+                lbl = Gtk.Label(xalign=0, hexpand=True, selectable=True, wrap=True, wrap_mode=Pango.WrapMode.CHAR, max_width_chars=44, css_classes=["monospace", "caption"])
+                cp = Gtk.Button(icon_name="edit-copy-symbolic", css_classes=["flat"], tooltip_text=t(_P + "login_copier"))
+                detail.append(lbl)
+                detail.append(cp)
+
+                def voir(b, hh=h, lbl=lbl, detail=detail, cp=cp):   # jeton ACTIF de cet hôte (celui que git utilise), affiché seulement à la demande
+                    if not b.get_active():
+                        lbl.set_text("")
+                        detail.set_visible(False)
+                        return
+                    trouve = gs.token_for(hh)
+                    lbl.set_text(trouve[1] if trouve else t(_P + "login_token_absent"))
+                    cp.set_sensitive(bool(trouve))
+                    detail.set_visible(True)
+                eye.connect("toggled", voir)
+                cp.connect("clicked", lambda b, l=lbl: (b.get_clipboard().set(l.get_text()), res.remove_css_class("error"), res.set_text(t(_P + "login_copie"))))
+                row.append(eye)
                 rm = Gtk.Button(icon_name="user-trash-symbolic", css_classes=["flat"], tooltip_text=t(_P + "login_remove"))
                 rm.connect("clicked", lambda _b, hh=h: (gs.remove_login(hh), show_saved()))
                 row.append(rm)
-                saved.append(row)
+                item = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
+                item.append(row)
+                item.append(detail)
+                saved.append(item)
 
         def save(*_):
             try:
@@ -457,6 +479,7 @@ class GitChanges:
         box.append(Gtk.Label(label=t(_P + "login_url"), xalign=0, selectable=True, css_classes=["caption", "dim-label"]))
         pop.set_child(box)
         pop.connect("show", lambda *_: (res.set_text(""), show_saved()))
+        pop.connect("closed", lambda *_: _clear(saved))   # le jeton affiché n'est pas gardé dans l'interface une fois la fenêtre refermée
         return pop
 
     # colonne de gauche : onglets Modifications / Historique

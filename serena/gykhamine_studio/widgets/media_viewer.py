@@ -481,7 +481,7 @@ class MediaViewer(Gtk.Box):
             return False
         with self._frame_lock:
             fr, self._latest = self._latest, None
-        if fr is not None:
+        if fr is not None and self.get_mapped():   # onglet en arrière-plan : le son et l'horloge continuent, aucune image dessinée
             h, w = fr.shape[:2]
             self._pic.set_paintable(Gdk.MemoryTexture.new(w, h, Gdk.MemoryFormat.R8G8B8, GLib.Bytes.new(fr.tobytes()), w * 3))
         self._sync_ui(self._clock())
@@ -578,8 +578,18 @@ class MediaViewer(Gtk.Box):
         self._pos_clock = (time.monotonic(), self._pos_clock[1])
         if self._engine:
             self._engine.play()
+        self._relancer_minuteur()   # sans minuteur l'image reste figée
         self._wake.set()
         self._set_play_icon(True)
+
+    def _relancer_minuteur(self):
+        """Recrée le minuteur d'images (vidéo) ou de forme d'onde (son) s'il manque."""
+        if self._tick_src:
+            return
+        if self._kind == "video" and self._clip is not None:
+            self._tick_src = GLib.timeout_add(33, self._video_tick)
+        elif self._kind == "audio" and self._engine is not None:
+            self._tick_src = GLib.timeout_add(50, self._audio_tick)
 
     def pause(self):
         if self._playing:

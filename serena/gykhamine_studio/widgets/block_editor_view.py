@@ -1,6 +1,6 @@
 """Module généré automatiquement depuis widgets.py - Classe BlockEditorView"""
 from ..erreurs import signaler_erreur
-import os, sys, re, subprocess, threading, shutil, json, zipfile, csv, tempfile
+import os, sys, re, subprocess, threading, shutil, json, zipfile, csv, tempfile, itertools
 from pathlib import Path
 from datetime import datetime
 import gi
@@ -24,6 +24,7 @@ from .tab_button import TabButton
 from ..autoclose import installer as _installer_autoclose
 from ..autocomplete import installer as _installer_autocomplete  # popup de suggestions (avant autoclose : Entrée)
 from .block_card import BlockCard
+from .. import block_expand
 from .c_compiler_dialog import CCompilerDialog
 from .file_panel import show_open_with_dialog
 from .directory_picker_row import DirectoryPickerRow
@@ -150,6 +151,9 @@ class BlockEditorView(Gtk.Box):
         self.ai_engine = ai_engine
         self.current_file, self.blocks, self._cards, self.css_file, self.file_ext = None, [], [], None, "py"
         self.undo_stack, self.redo_stack, self.max_history = [], [], 20
+        # Extension de blocs longs en sous-blocs (présentation seule, voir block_expand.py) :
+        # origines des groupes étendus {gid: bloc d'origine}, compteur de gid, ids des premiers sous-blocs de chaque groupe.
+        self._xorigins, self._xcount, self._xfirst_ids = {}, itertools.count(1), set()
         self._modified = False
         self._multi_selected = []  # blocs en sélection multiple (Ctrl+clic header, mode multi-bloc Deeper)
         self._mono_mode = False  # mode vue fichier entier (un seul éditeur)
@@ -2322,6 +2326,24 @@ class BlockEditorView(Gtk.Box):
         """Liste à plat [(bloc, niveau)] dans l'ordre d'affichage (parent puis enfants), blocs vides ignorés ;
         attribue aussi `hierarchical_id` (1, 1.1, 1.2, 2…) à TOUS les blocs, affichés ou non."""
         out = []
+        # Sous-blocs d'un bloc étendu (block_expand.py) : ils restent dans self.blocks comme blocs contigus, mais portent
+        # `_xpath` (chemin des groupes). Ils s'affichent donc indentés, numérotés comme des enfants (3 -> 3.1, 3.2 ...) sans
+        # décaler la numérotation des blocs suivants ; le premier de chaque groupe reçoit le bouton « Compresser ».
+        self._xfirst_ids = set()
+        labels, counters, seen_first = {}, {}, set()
+
+        def label_of(path):
+            if path not in labels:
+                parent = path[:-1]
+                prefix = label_of(parent) if parent else ""
+                counters[parent] = counters.get(parent, 0) + 1
+                labels[path] = f"{prefix}.{counters[parent]}" if prefix else str(counters[parent])
+            return labels[path]
+
+        def block_id(path):
+            prefix = label_of(path) if path else ""
+            counters[path] = counters.get(path, 0) + 1
+            return f"{prefix}.{counters[path]}" if prefix else str(counters[path])
 
         def walk(blocks, level, prefix):
             index = 0
@@ -2333,7 +2355,18 @@ class BlockEditorView(Gtk.Box):
                 out.append((block, level))
                 if block.get("children"):
                     walk(block["children"], level + 1, block["hierarchical_id"])
-        walk(self.blocks, 0, "")
+
+        for block in self.blocks:
+            if not block.get("code", "").strip():
+                continue
+            path = tuple(block.get("_xpath") or ())
+            block["hierarchical_id"] = block_id(path)
+            out.append((block, len(path)))
+            if path and path[-1] not in seen_first:
+                seen_first.add(path[-1])
+                self._xfirst_ids.add(id(block))
+            if block.get("children"):
+                walk(block["children"], len(path) + 1, block["hierarchical_id"])
         return out
 
     def _make_card(self, block, level):
@@ -2348,7 +2381,9 @@ class BlockEditorView(Gtk.Box):
             on_compile_cb=self._open_c_compiler_for_block,
             on_select_cb=self._on_block_selected,
             on_multi_toggle_cb=None if self._deeper_ctx_cb else self._on_block_multi_toggle,
-            on_use_ctx_cb=self._deeper_ctx_cb
+            on_use_ctx_cb=self._deeper_ctx_cb,
+            on_expand_cb=None if self._deeper_ctx_cb else self._on_block_expand,
+            on_collapse_cb=self._on_block_collapse if (id(block) in self._xfirst_ids and not self._deeper_ctx_cb) else None
         )
         if level > 0:
             card.set_margin_start(level * 20)
@@ -2571,6 +2606,38 @@ class BlockEditorView(Gtk.Box):
     def _on_block_copy(self, code):
         Gdk.Display.get_default().get_clipboard().set(code)
         self.toast_cb(t("widgets/block_editor_view.py:1876:23"))
+
+    def _on_block_expand(self, block):
+        """Étend un bloc long en sous-blocs contigus. Présentation seule : le texte du fichier reste strictement identique
+        (ni _push_state ni _modified), seule la façon de regrouper les lignes à l'écran change."""
+        self._save_cards_quiet()                     # le code d'un bloc en édition inline est écrit avant la découpe
+        idx = next((i for i, b in enumerate(self.blocks) if b is block), None)
+        if idx is None:
+            return
+        gid = next(self._xcount)
+        pieces = block_expand.split_block(block, self.file_ext, gid)
+        if not pieces:
+            return
+        self._xorigins[gid] = block
+        self.blocks[idx:idx + 1] = pieces
+        self._render_blocks()
+        self._reveal_block(pieces[0])
+
+    def _on_block_collapse(self, block):
+        """Recompresse le groupe de sous-blocs dont `block` est le premier en un seul bloc (code = concaténation actuelle)."""
+        path = block.get("_xpath") or []
+        origin = self._xorigins.get(path[-1]) if path else None
+        if origin is None:
+            return
+        self._save_cards_quiet()                     # les sous-blocs modifiés en ligne sont repris tels quels
+        res = block_expand.collapse_group(self.blocks, path[-1], origin)
+        if res is None:
+            return
+        merged, inner = res
+        for g in (inner | {path[-1]}):
+            self._xorigins.pop(g, None)
+        self._render_blocks()
+        self._reveal_block(merged)
 
     def _expand_all(self, *_):
         self._suppress_save_toast = True

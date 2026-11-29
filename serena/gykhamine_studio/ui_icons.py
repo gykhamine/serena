@@ -32,6 +32,9 @@ ACTION_ICONS: dict[str, tuple[str, str]] = {
     "hdr_panel":           ("open-menu-symbolic", "ui_icons.py:hdr_panel"),
     "panel_expand":        ("pan-down-symbolic", "ui_icons.py:panel_expand"),
     "panel_collapse":      ("pan-up-symbolic", "ui_icons.py:panel_collapse"),
+    # Découpe visuelle d'un bloc long en sous-blocs (block_expand.py) : bouton de la rangée d'actions de chaque bloc
+    "block_expand":        ("format-indent-more-symbolic", "ui_icons.py:block_expand"),
+    "block_collapse":      ("format-indent-less-symbolic", "ui_icons.py:block_collapse"),
     # Édition / gestion de fichiers et d'entités
     "rename":              ("document-edit-symbolic", "Renommer"),
     "zoom_out":            ("zoom-out-symbolic", "ui_icons.py:zoom_out"),
@@ -191,6 +194,7 @@ ACTION_ICONS: dict[str, tuple[str, str]] = {
     "nb_up": ("go-up-symbolic", "ui_icons.py:nb_up"),
     "nb_down": ("go-down-symbolic", "ui_icons.py:nb_down"),
     "nb_run": ("media-playback-start-symbolic", "ui_icons.py:nb_run"),
+    "nb_cell_run": ("media-playback-start-symbolic", "ui_icons.py:nb_cell_run"),
     "nb_run_all": ("media-seek-forward-symbolic", "ui_icons.py:nb_run_all"),
     "nb_interrupt": ("media-playback-stop-symbolic", "ui_icons.py:nb_interrupt"),
     "nb_restart": ("view-refresh-symbolic", "ui_icons.py:nb_restart"),

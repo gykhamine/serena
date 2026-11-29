@@ -150,7 +150,12 @@ class NbCell(Gtk.Box):
         self.add_css_class("nb-cell"); self.set_focusable(True)
         if nbc.NO_EXPORT_TAG in ((data.get("metadata") or {}).get("tags") or []): self.add_css_class("nb-note")  # consigne du modèle : jamais exportée
         self.prompt = Gtk.Label(xalign=1, yalign=0, width_chars=9, valign=Gtk.Align.START); self.prompt.add_css_class("nb-in")
-        self.append(self.prompt)
+        left = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2, valign=Gtk.Align.START)   # invite In [ ] + bouton Exécuter de CETTE cellule
+        left.append(self.prompt)
+        self.btn_run = icon_button("nb_cell_run", css_classes=["flat"])
+        self.btn_run.set_halign(Gtk.Align.END); self.btn_run.set_focus_on_click(False)
+        self.btn_run.connect("clicked", lambda *_: view.run_cell_button(self))
+        left.append(self.btn_run); self.append(left)
         self.buf = GtkSource.Buffer(text=data.get("source", ""))
         self.buf.connect("changed", lambda *_: view._touch())
         self.tv = GtkSource.View(buffer=self.buf, monospace=True, top_margin=4, bottom_margin=4, left_margin=6, right_margin=6, accepts_tab=True,
@@ -198,6 +203,7 @@ class NbCell(Gtk.Box):
         """Apparence selon le type : code (éditeur + sorties), Markdown (rendu tant qu'on n'édite pas), brut."""
         code, md = self.kind == "code", self.kind == "markdown"
         self._source_setup()
+        if getattr(self, "btn_run", None) is not None: self.btn_run.set_visible(self.kind != "raw")   # code : exécute ; Markdown : rend ; brut : rien à exécuter
         n = self.data.get("execution_count")
         self.prompt.set_label(f"In [{n if n is not None else ' '}]:" if code else "")
         self.outs.set_visible(code)
@@ -402,11 +408,6 @@ class NotebookView(Gtk.Box):
             d.open(self.parent_win, None, done)
         self._confirm_discard(go)
 
-    def _out_dir(self):
-        """Dossier proposé à tout enregistrement/export : le projet courant (sinon le dossier de travail, sinon celui du notebook)."""
-        for c in (self._start_dir(), self.path.parent if self.path else None):
-            if c and Path(c).is_dir(): return Path(c)
-
     @staticmethod
     def _filters(d):
         f = Gtk.FileFilter(); f.set_name("Jupyter Notebook (*.ipynb)"); f.add_pattern("*.ipynb")
@@ -436,7 +437,7 @@ class NotebookView(Gtk.Box):
     def save_as(self, *_, then=None):
         d = Gtk.FileDialog(title=t("widgets/notebook_view.py:save_title")); self._filters(d)
         d.set_initial_name(self.path.name if self.path else "notebook.ipynb")
-        if (s := self._out_dir()): d.set_initial_folder(Gio.File.new_for_path(str(s)))
+        d.set_initial_folder(Gio.File.new_for_path(str(work_subdir("downloads"))))  # un notebook enregistré est une sortie : dossier « downloads » du dossier de travail (comme les exports)
         def done(dd, res):
             try: f = dd.save_finish(res)
             except GLib.Error: return
@@ -582,6 +583,7 @@ class NotebookView(Gtk.Box):
         i = self.cells.index(cell); self.select(cell)
         self._focus_new = True   # Maj+Entrée, Ctrl+Entrée, bouton : la nouvelle cellule reçoit le curseur après la réponse
         self._run_cells([cell])
+        if cell.kind == "markdown" and then != "insert" and cell is self.cells[-1]: self._offer_cell(md=True)  # dernière cellule Markdown rendue : nouvelle cellule de code proposée
         if then == "insert": self.insert_cell(1)  # Alt+Entrée : nouvelle cellule tout de suite sous celle exécutée
         elif then == "advance" and i + 1 == len(self.cells): pass  # dernière cellule : la suivante est proposée automatiquement APRÈS la réponse (_offer_cell)
         elif then == "advance":   # la cellule suivante est PRÊTE à recevoir la saisie (curseur dans l'éditeur), sans clic ; Markdown déjà rendu : sélectionnée seulement
@@ -590,7 +592,14 @@ class NotebookView(Gtk.Box):
             else: GLib.idle_add(lambda: n.edit() and False)
         else: cell.grab_focus()
 
-    def run_all(self, *_): self._focus_new = True; self._run_cells(list(self.cells))
+    def run_cell_button(self, cell):
+        """Bouton ▶ d'une cellule : exécute UNIQUEMENT cette cellule, autant de fois qu'on veut (ré-exécution), sans avancer ni insérer."""
+        if cell in self._queue or cell.prompt.get_label().startswith("In [*]"): return   # déjà en file ou en cours : pas de doublon
+        self.run_selected(cell, "stay")
+
+    def run_all(self, *_):
+        self._focus_new = True; self._run_cells(list(self.cells))
+        if not self._running and self.cells and self.cells[-1].kind == "markdown": self._offer_cell(md=True)  # que du Markdown : la file du noyau ne démarre pas
 
     def _run_cells(self, cells):
         for c in cells:
@@ -624,12 +633,13 @@ class NotebookView(Gtk.Box):
         else: self._next()
         return False
 
-    def _offer_cell(self):
+    def _offer_cell(self, md=False):
         """Après la réponse du noyau : si la dernière cellule est du code déjà exécuté, une cellule de code vide est ajoutée dessous
         et le curseur y est placé, sans cliquer sur « + ». Aucune cellule vide en double."""
         if not self.cells or self._queue: return
         last = self.cells[-1]
-        if last.kind != "code" or last.data.get("execution_count") is None or not last.data.get("source", "").strip(): return
+        rendu = md and last.kind == "markdown" and last.data.get("source", "").strip()   # Markdown « exécuté » = rendu : même proposition que le code
+        if not rendu and (last.kind != "code" or last.data.get("execution_count") is None or not last.data.get("source", "").strip()): return
         c = self._add_widget(nbc.new_cell("code")); self._touch()
         if getattr(self, "_focus_new", True):
             self.select(c); GLib.idle_add(lambda: c.edit() and False)
