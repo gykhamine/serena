@@ -8490,6 +8490,7 @@
   "ui_icons.py:nb_save": "Enregistrer le notebook",
   "ui_icons.py:nb_save_as": "Enregistrer sous…",
   "ui_icons.py:nb_add": "Ajouter une cellule en dessous",
+  "ui_icons.py:nb_add_above": "Ajouter une cellule au-dessus",
   "ui_icons.py:nb_delete": "Supprimer la cellule (ou DD en mode commande)",
   "ui_icons.py:nb_up": "Monter la cellule",
   "ui_icons.py:nb_down": "Descendre la cellule",

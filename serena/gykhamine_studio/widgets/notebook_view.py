@@ -145,27 +145,24 @@ class NbCell(Gtk.Box):
     """Une cellule : invite In/Out à gauche, éditeur (code/brut/Markdown en édition), Markdown rendu ou sorties à droite."""
 
     def __init__(self, view, data):
-        super().__init__(spacing=6)
+        super().__init__(orientation=Gtk.Orientation.VERTICAL, spacing=2)
         self.view, self.data, self._stream = view, data, None
         self.add_css_class("nb-cell"); self.set_focusable(True)
         if nbc.NO_EXPORT_TAG in ((data.get("metadata") or {}).get("tags") or []): self.add_css_class("nb-note")  # consigne du modèle : jamais exportée
-        self.prompt = Gtk.Label(xalign=1, yalign=0, width_chars=9, valign=Gtk.Align.START); self.prompt.add_css_class("nb-in")
-        left = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2, valign=Gtk.Align.START)   # invite In [ ] + bouton Exécuter de CETTE cellule
-        left.append(self.prompt)
-        self.btn_run = icon_button("nb_cell_run", css_classes=["flat"])
-        self.btn_run.set_halign(Gtk.Align.END); self.btn_run.set_focus_on_click(False)
+        self.prompt = Gtk.Label(xalign=0, width_chars=9); self.prompt.add_css_class("nb-in")
+        head = Gtk.Box(spacing=2, halign=Gtk.Align.START)   # UNE seule rangée au-dessus de la cellule : invite In [ ] + Deeper + Exécuter + déplacer/insérer
+        self.prompt.set_valign(Gtk.Align.CENTER); head.append(self.prompt)
+        self.btn_run = icon_button("nb_cell_run", css_classes=["flat"]); self.btn_run.set_focus_on_click(False)
         self.btn_run.connect("clicked", lambda *_: view.run_cell_button(self))
-        row = Gtk.Box(halign=Gtk.Align.END)   # Deeper (IA web) + Exécuter, sur la même ligne
         self.btn_deeper = icon_button("nb_cell_deeper", css_classes=["flat"]); self.btn_deeper.set_focus_on_click(False)
         self.btn_deeper.connect("clicked", lambda *_: view.deeper_cell(self))
-        row.append(self.btn_deeper); row.append(self.btn_run); left.append(row)
+        head.append(self.btn_deeper); head.append(self.btn_run)
         # déplacer / insérer depuis la cellule elle-même (au-dessus, en dessous, entre deux cellules déjà exécutées ou non)
-        tools = Gtk.Box(spacing=0, halign=Gtk.Align.END)
         for key, tip, fn in (("nb_up", None, lambda: view.move_cell(-1)), ("nb_down", None, lambda: view.move_cell(1)),
-                             ("nb_add", t("widgets/notebook_view.py:cell_add_above"), lambda: view.insert_cell(0)), ("nb_add", None, lambda: view.insert_cell(1))):
+                             ("nb_add_above", None, lambda: view.insert_cell(0)), ("nb_add", None, lambda: view.insert_cell(1))):
             b = icon_button(key, css_classes=["flat"], **({"tooltip_override": tip} if tip else {})); b.set_focus_on_click(False)
-            b.connect("clicked", lambda _b, fn=fn: (view.select(self), fn())); tools.append(b)
-        left.append(tools); self.append(left)
+            b.connect("clicked", lambda _b, fn=fn: (view.select(self), fn())); head.append(b)
+        self.append(head)
         self.buf = GtkSource.Buffer(text=data.get("source", ""))
         self.buf.connect("changed", lambda *_: view._touch())
         self.tv = GtkSource.View(buffer=self.buf, monospace=True, top_margin=4, bottom_margin=4, left_margin=6, right_margin=6, accepts_tab=True,

@@ -1281,15 +1281,18 @@ def install_global_tooltips():
     """Infobulles gérées par l'application, partout (un seul point, comme install_global_popover_fit) : l'infobulle native de GTK dépend
     de la session (compositeur, pointeur, fenêtre active) et pouvait disparaître d'un coup pour TOUTE l'interface. Ici le texte déjà posé
     par set_tooltip_text() est lu au survol (0,45 s) et affiché dans un petit popover sous le widget ; l'infobulle native de ce widget est
-    alors coupée (set_has_tooltip(False)) pour éviter tout doublon. Les infobulles dynamiques (signal query-tooltip, sans texte) restent natives.
-    Disparaît à la sortie du pointeur, au clic, à la frappe et quand la fenêtre perd le focus ; ne prend jamais le pointeur (can_target=False)."""
+    alors coupée (set_has_tooltip(False)) pour éviter tout doublon, MAIS seulement après qu'une infobulle de l'application s'est réellement
+    affichée au moins une fois : tant que ce n'est pas le cas (ou si elle échoue), l'infobulle native reste active, donc l'interface ne se
+    retrouve jamais sans aucune infobulle. Un échec est écrit dans logs/studio.log. Les infobulles dynamiques (signal query-tooltip, sans
+    texte) restent natives. Disparaît à la sortie du pointeur, au clic, à la frappe et quand la fenêtre perd le focus ; ne prend jamais
+    le pointeur (can_target=False)."""
     from gi.repository import Gtk, GLib
     import weakref
 
     if getattr(Gtk.Window, "_gy_tips_patched", False):
         return
     Gtk.Window._gy_tips_patched = True
-    st = {"target": None, "tid": 0, "pop": None}
+    st = {"target": None, "tid": 0, "pop": None, "ok": False}  # ok : une infobulle de l'appli s'est déjà affichée pour de bon
 
     def text_of(w):
         try:
@@ -1330,8 +1333,15 @@ def install_global_tooltips():
             pop.set_parent(w)
             pop.popup()
             st["pop"] = pop
+            if not pop.get_mapped():
+                raise RuntimeError("popover d'infobulle non affiché (get_mapped() faux après popup())")
+            if not st["ok"]:
+                st["ok"] = True  # l'infobulle de l'appli fonctionne : on peut désormais couper l'infobulle native, widget par widget
+            if w.get_has_tooltip():
+                w.set_has_tooltip(False)  # texte conservé ; évite le doublon avec l'infobulle native de ce widget
         except Exception:
-            journaliser_erreur()  # confort : une infobulle ratée ne doit jamais gêner l'interface
+            journaliser_erreur()  # confort : une infobulle ratée ne doit jamais gêner l'interface ; l'infobulle native reste alors active
+            hide()
         return False
 
     def on_motion(ctrl, x, y):
@@ -1343,8 +1353,8 @@ def install_global_tooltips():
             hide()
             if tgt is None:
                 return
-            if tgt.get_has_tooltip():
-                tgt.set_has_tooltip(False)  # texte conservé ; seule l'infobulle native est coupée
+            if st["ok"] and tgt.get_has_tooltip():
+                tgt.set_has_tooltip(False)  # texte conservé ; seule l'infobulle native est coupée (jamais avant d'avoir vu la nôtre s'afficher)
             st["target"] = weakref.ref(tgt)
             st["tid"] = GLib.timeout_add(450, show, st["target"])
         except Exception:

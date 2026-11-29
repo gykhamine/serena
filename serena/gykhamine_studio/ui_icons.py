@@ -190,6 +190,7 @@ ACTION_ICONS: dict[str, tuple[str, str]] = {
     "nb_save": ("document-save-symbolic", "ui_icons.py:nb_save"),
     "nb_save_as": ("document-save-as-symbolic", "ui_icons.py:nb_save_as"),
     "nb_add": ("list-add-symbolic", "ui_icons.py:nb_add"),
+    "nb_add_above": ("tab-new-symbolic", "ui_icons.py:nb_add_above"),   # insérer AU-DESSUS : icône différente de nb_add (en dessous)
     "nb_delete": ("user-trash-symbolic", "ui_icons.py:nb_delete"),
     "nb_up": ("go-up-symbolic", "ui_icons.py:nb_up"),
     "nb_down": ("go-down-symbolic", "ui_icons.py:nb_down"),

@@ -8490,6 +8490,7 @@
   "ui_icons.py:nb_save": "Save the notebook",
   "ui_icons.py:nb_save_as": "Save as…",
   "ui_icons.py:nb_add": "Add a cell below",
+  "ui_icons.py:nb_add_above": "Add a cell above",
   "ui_icons.py:nb_delete": "Delete the cell (or DD in command mode)",
   "ui_icons.py:nb_up": "Move the cell up",
   "ui_icons.py:nb_down": "Move the cell down",
