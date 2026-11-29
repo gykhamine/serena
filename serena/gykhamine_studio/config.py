@@ -1277,6 +1277,108 @@ def install_global_popover_fit():
     Gtk.Popover.__init__ = _init
 
 
+def install_global_tooltips():
+    """Infobulles gérées par l'application, partout (un seul point, comme install_global_popover_fit) : l'infobulle native de GTK dépend
+    de la session (compositeur, pointeur, fenêtre active) et pouvait disparaître d'un coup pour TOUTE l'interface. Ici le texte déjà posé
+    par set_tooltip_text() est lu au survol (0,45 s) et affiché dans un petit popover sous le widget ; l'infobulle native de ce widget est
+    alors coupée (set_has_tooltip(False)) pour éviter tout doublon. Les infobulles dynamiques (signal query-tooltip, sans texte) restent natives.
+    Disparaît à la sortie du pointeur, au clic, à la frappe et quand la fenêtre perd le focus ; ne prend jamais le pointeur (can_target=False)."""
+    from gi.repository import Gtk, GLib
+    import weakref
+
+    if getattr(Gtk.Window, "_gy_tips_patched", False):
+        return
+    Gtk.Window._gy_tips_patched = True
+    st = {"target": None, "tid": 0, "pop": None}
+
+    def text_of(w):
+        try:
+            return (w.get_tooltip_text() or "") if w.get_tooltip_text() else (w.get_tooltip_markup() or "")
+        except Exception:
+            return ""
+
+    def find(w):
+        while w is not None:
+            if text_of(w).strip():
+                return w
+            w = w.get_parent()
+        return None
+
+    def hide(*_):
+        if st["tid"]:
+            GLib.source_remove(st["tid"])
+            st["tid"] = 0
+        st["target"] = None
+        pop, st["pop"] = st["pop"], None
+        if pop is not None:
+            try:
+                pop.popdown()
+                pop.unparent()
+            except Exception:
+                journaliser_erreur()
+
+    def show(ref):
+        st["tid"] = 0
+        try:
+            w = ref()
+            if w is None or not w.get_mapped() or st["target"] is not ref:
+                return False
+            txt = w.get_tooltip_text()
+            lab = Gtk.Label(label=txt or w.get_tooltip_markup() or "", use_markup=not txt, wrap=True, max_width_chars=48, xalign=0)
+            pop = Gtk.Popover(autohide=False, has_arrow=False, can_target=False, focusable=False, position=Gtk.PositionType.BOTTOM, css_classes=["gs-tip"])
+            pop.set_child(lab)
+            pop.set_parent(w)
+            pop.popup()
+            st["pop"] = pop
+        except Exception:
+            journaliser_erreur()  # confort : une infobulle ratée ne doit jamais gêner l'interface
+        return False
+
+    def on_motion(ctrl, x, y):
+        try:
+            tgt = find(ctrl.get_widget().pick(x, y, Gtk.PickFlags.DEFAULT))
+            cur = st["target"]() if st["target"] else None
+            if tgt is cur:
+                return
+            hide()
+            if tgt is None:
+                return
+            if tgt.get_has_tooltip():
+                tgt.set_has_tooltip(False)  # texte conservé ; seule l'infobulle native est coupée
+            st["target"] = weakref.ref(tgt)
+            st["tid"] = GLib.timeout_add(450, show, st["target"])
+        except Exception:
+            journaliser_erreur()
+
+    def attach(w):
+        m = Gtk.EventControllerMotion()
+        m.set_propagation_phase(Gtk.PropagationPhase.CAPTURE)
+        m.connect("motion", on_motion)
+        m.connect("leave", hide)
+        w.add_controller(m)
+        g = Gtk.GestureClick()
+        g.set_propagation_phase(Gtk.PropagationPhase.CAPTURE)
+        g.connect("pressed", hide)
+        w.add_controller(g)
+
+    win_init, pop_init = Gtk.Window.__init__, Gtk.Popover.__init__
+
+    def _win(self, *a, **k):
+        win_init(self, *a, **k)
+        attach(self)
+        k2 = Gtk.EventControllerKey()
+        k2.set_propagation_phase(Gtk.PropagationPhase.CAPTURE)
+        k2.connect("key-pressed", lambda *_: hide() or False)
+        self.add_controller(k2)
+        self.connect("notify::is-active", hide)
+
+    def _pop(self, *a, **k):
+        pop_init(self, *a, **k)
+        if "gs-tip" not in (k.get("css_classes") or []):
+            attach(self)
+    Gtk.Window.__init__, Gtk.Popover.__init__ = _win, _pop
+
+
 def install_global_window_reflow():
     """Toute fenêtre/dialogue, pas seulement la fenêtre principale et les réglages, se réorganise en portrait ou en
     écran étroit : même Reflow que le contenu de la fenêtre principale (rangées empilées, libellés à la ligne, champs et

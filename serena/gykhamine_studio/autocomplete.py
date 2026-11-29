@@ -1532,9 +1532,10 @@ def _installer_css():
         journaliser_erreur()
 
 
-def installer(view, lang=None, ext=None, root_cb=None):
+def installer(view, lang=None, ext=None, root_cb=None, prefix_cb=None):
     """Branche l'autocomplétion sur un GtkSource.View — À APPELER AVANT autoclose.installer
-    (les deux contrôleurs sont en phase CAPTURE : le premier branché voit Entrée en premier)."""
+    (les deux contrôleurs sont en phase CAPTURE : le premier branché voit Entrée en premier).
+    prefix_cb : texte déjà « vu » avant ce tampon (cellules précédentes d'un notebook) ; il alimente imports, variables et définitions des propositions."""
     lg = _lang(lang, ext)
     if lg is None:
         return None
@@ -1731,11 +1732,16 @@ def installer(view, lang=None, ext=None, root_cb=None):
         dc.backward_chars(min(it.get_offset(), 3000))
         contexte = buf.get_text(dc, it, False)
         texte = buf.get_text(buf.get_start_iter(), buf.get_end_iter(), False)[:300000]
+        try:
+            prefixe = (prefix_cb() or "") if prefix_cb else ""
+        except Exception:
+            prefixe, _ = "", signaler_erreur()
+        texte_prop = (prefixe[-200000:] + "\n" + texte) if prefixe else texte   # propositions : tout le fil ; diagnostics : cellule seule (numéros de ligne)
         racine = str(root_cb() or "") if root_cb else ""
 
         def _travail():
             try:
-                pre, items, diag = ("", [], diagnostiquer(lg, ligne, texte, racine)) if ligne is not None else (*propose(lg, avant, texte, racine, contexte), [])
+                pre, items, diag = ("", [], diagnostiquer(lg, ligne, texte, racine)) if ligne is not None else (*propose(lg, avant, texte_prop, racine, contexte), [])
             except Exception:
                 return
             if force or pre or diag or avant.rstrip()[-1:] in (".", "<", "/", ":", "(", ",", " "):

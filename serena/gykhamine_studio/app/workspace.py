@@ -30,6 +30,9 @@ class WorkspaceMixin:
         """mode : None = demander (fichier .html/.css/.js) ; "main" = éditeur principal ; "preview" = éditeur avec aperçu."""
         if path.suffix.lower() in (".gspres", ".pptx"):  # présentation : studio natif (widgets/presentation_studio.py)
             return self._open_presentations(path)
+        if path.suffix.lower() in (".csv", ".tsv", ".xlsx", ".xlsm") and mode != "main":  # dataset : visionneuse en lecture seule (widgets/dataset_viewer.py)
+            from ..widgets.dataset_viewer import open_dataset
+            return open_dataset(self.win, path)
         if path.suffix.lower() == ".ipynb":  # notebook Jupyter : interface native (widgets/notebook_view.py), jamais le texte JSON brut
             from ..widgets.notebook_launcher import open_native
             return open_native(self, path)
@@ -81,6 +84,9 @@ class WorkspaceMixin:
         _open_file_for_edit), jamais au texte JSON brut de l'éditeur."""
         if path.suffix.lower() in (".gspres", ".pptx"):
             return self._open_presentations(path)
+        if path.suffix.lower() in (".csv", ".tsv", ".xlsx", ".xlsm"):
+            from ..widgets.dataset_viewer import open_dataset
+            return open_dataset(self.win, path)
         if path.suffix.lower() == ".ipynb":
             from ..widgets.notebook_launcher import open_native
             return open_native(self, path)

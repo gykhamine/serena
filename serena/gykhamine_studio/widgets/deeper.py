@@ -1024,6 +1024,7 @@ class DeeperTab(DeeperExtrasMixin, Gtk.Box):
     @staticmethod
     def _restore_return_focus(w):
         if w.get_root() is not None:
+            if isinstance(w.get_root(), Gtk.Window): w.get_root().present()   # source dans sa propre fenêtre (notebook) : elle revient au premier plan
             w.grab_focus()
         return False
 

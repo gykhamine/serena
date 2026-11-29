@@ -1344,6 +1344,10 @@ tooltip {
     font-size: 11px;
 }
 
+/* Infobulle de l'application (config.install_global_tooltips) : même aspect que `tooltip` ci-dessus */
+popover.gs-tip, popover.gs-tip > contents { background-color: #26292d; border: 1px solid #3a3e43; }
+popover.gs-tip label { background-color: #26292d; color: #5b9dd9; padding: 4px 8px; font-size: 11px; }
+
 /* ── Code editor (mono utilitaire) ──────────── */
 .mono {
     font-family: 'Fira Code', 'Consolas', 'Monaco', 'Courier New', monospace;

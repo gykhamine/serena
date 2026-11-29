@@ -155,7 +155,17 @@ class NbCell(Gtk.Box):
         self.btn_run = icon_button("nb_cell_run", css_classes=["flat"])
         self.btn_run.set_halign(Gtk.Align.END); self.btn_run.set_focus_on_click(False)
         self.btn_run.connect("clicked", lambda *_: view.run_cell_button(self))
-        left.append(self.btn_run); self.append(left)
+        row = Gtk.Box(halign=Gtk.Align.END)   # Deeper (IA web) + Exécuter, sur la même ligne
+        self.btn_deeper = icon_button("nb_cell_deeper", css_classes=["flat"]); self.btn_deeper.set_focus_on_click(False)
+        self.btn_deeper.connect("clicked", lambda *_: view.deeper_cell(self))
+        row.append(self.btn_deeper); row.append(self.btn_run); left.append(row)
+        # déplacer / insérer depuis la cellule elle-même (au-dessus, en dessous, entre deux cellules déjà exécutées ou non)
+        tools = Gtk.Box(spacing=0, halign=Gtk.Align.END)
+        for key, tip, fn in (("nb_up", None, lambda: view.move_cell(-1)), ("nb_down", None, lambda: view.move_cell(1)),
+                             ("nb_add", t("widgets/notebook_view.py:cell_add_above"), lambda: view.insert_cell(0)), ("nb_add", None, lambda: view.insert_cell(1))):
+            b = icon_button(key, css_classes=["flat"], **({"tooltip_override": tip} if tip else {})); b.set_focus_on_click(False)
+            b.connect("clicked", lambda _b, fn=fn: (view.select(self), fn())); tools.append(b)
+        left.append(tools); self.append(left)
         self.buf = GtkSource.Buffer(text=data.get("source", ""))
         self.buf.connect("changed", lambda *_: view._touch())
         self.tv = GtkSource.View(buffer=self.buf, monospace=True, top_margin=4, bottom_margin=4, left_margin=6, right_margin=6, accepts_tab=True,
@@ -195,9 +205,28 @@ class NbCell(Gtk.Box):
             for c in self._ac: self.tv.remove_controller(c)
             self._ac, self._ac_kind = [], self.kind
             root = lambda: self.view.base_dir() or self.view._start_dir()   # dossier du notebook (sinon dossier proposé) : imports locaux, chemins de fichiers
-            if code: self._ac.append(_installer_autocomplete(self.tv, "python", "py", root))
+            if code: self._ac.append(_installer_autocomplete(self.tv, "python", "py", root, self._fil_precedent))
             if lid: self._ac.append(_installer_autoclose(self.tv, lid, "py" if code else "md"))   # paires ( ) [ ] { } " ' ` aussi en Markdown ; brut : libre
             self._ac = [c for c in self._ac if c is not None]
+
+    def output_text(self):
+        """Texte des sorties de la cellule (flux, erreur, résultat) : contexte donné à Deeper pour comprendre une erreur."""
+        parts = []
+        for o in self.data.get("outputs") or []:
+            ot = o.get("output_type")
+            if ot == "stream": parts.append(nbc._join(o.get("text")))
+            elif ot == "error": parts.append(f"{o.get('ename', '')}: {o.get('evalue', '')}\n" + re.sub(r"\x1b\[[0-9;]*m", "", "\n".join(o.get("traceback") or [])))
+            else: parts.append(nbc._join((o.get("data") or {}).get("text/plain")))
+        return "".join(parts).strip()[-6000:]
+
+    def _fil_precedent(self):
+        """Code des cellules de code situées AVANT celle-ci : l'autocomplétion suit le fil du notebook (imports, variables, fonctions) sans réimporter."""
+        out = []
+        for c in self.view.cells:
+            if c is self: break
+            if c.kind == "code":
+                out.append("\n".join(l for l in c.text().splitlines() if not l.lstrip().startswith(("%", "!"))))   # magics IPython : pas du Python
+        return "\n".join(out)
 
     def refresh(self):
         """Apparence selon le type : code (éditeur + sorties), Markdown (rendu tant qu'on n'édite pas), brut."""
@@ -251,6 +280,10 @@ class NbCell(Gtk.Box):
         shift, ctrl, alt = (bool(state & m) for m in (Gdk.ModifierType.SHIFT_MASK, Gdk.ModifierType.CONTROL_MASK, Gdk.ModifierType.ALT_MASK))
         if keyval in (Gdk.KEY_Return, Gdk.KEY_KP_Enter) and (shift or ctrl or alt):
             self.view.run_selected(self, "advance" if shift else "stay" if ctrl else "insert"); return True
+        if alt and not (shift or ctrl) and keyval in (Gdk.KEY_Up, Gdk.KEY_Down):   # Alt+Haut / Alt+Bas : monte / descend la cellule sans quitter l'édition
+            self.view.select(self); self.view.move_cell(-1 if keyval == Gdk.KEY_Up else 1); return True
+        if alt and shift and keyval in (Gdk.KEY_Up, Gdk.KEY_Down):   # Alt+Maj+Haut / Bas : nouvelle cellule au-dessus / en dessous
+            self.view.select(self); self.view.insert_cell(0 if keyval == Gdk.KEY_Up else 1); return True
         if keyval == Gdk.KEY_Escape:
             self.grab_focus(); return True  # mode commande
         return False
@@ -298,7 +331,7 @@ class NotebookView(Gtk.Box):
         self.kernel, self._queue, self._running, self._pending_d = None, [], False, False
         self._counter, self._focus_new = 0, True
         bar = Gtk.Box(spacing=2); set_margins(bar, 4); bar.set_layout_manager(WrapLayout(2, grow_min=80))  # portrait : les boutons passent à la ligne, rien ne dépasse de la fenêtre
-        for item in (("nb_new", self.new), ("nb_open", self.open_dialog), ("nb_save", self.save), ("nb_save_as", self.save_as), ("nb_template", self.new_from_template), ("nb_cover", self.edit_cover), ("nb_style", self.edit_style), None,
+        for item in (("nb_new", self.new), ("nb_open", self.open_dialog), ("nb_save", self.save), ("nb_save_as", self.save_as), ("nb_template", self.new_from_template), ("nb_cover", self.edit_cover), ("nb_style", self.edit_style), ("nb_dataset", self.open_dataset), None,
                         ("nb_add", lambda *_: self.insert_cell(1)), ("nb_delete", lambda *_: self.delete_cell()), ("nb_up", lambda *_: self.move_cell(-1)), ("nb_down", lambda *_: self.move_cell(1)), None,
                         ("nb_run", lambda *_: self.run_selected(self.sel, "advance")), ("nb_run_all", self.run_all), ("nb_interrupt", self.interrupt), ("nb_restart", self.restart), None,
                         ("nb_pdf", lambda *_: self.export("pdf")), ("nb_docx", lambda *_: self.export("docx")), ("nb_script", lambda *_: self.export("py"))):
@@ -316,6 +349,40 @@ class NotebookView(Gtk.Box):
         kc = Gtk.EventControllerKey(); kc.connect("key-pressed", self._command_key); self.add_controller(kc)
         self._status(t("widgets/notebook_view.py:st_idle"))
         self.load_nb(nbc.new_notebook()) if not path else self.open_path(Path(path))
+
+    # Deeper -----------------------------------------------------------------------------------------------------------------
+    def deeper_cell(self, cell):
+        """Ouvre Deeper avec le contexte de CETTE cellule (source + sorties) ; « Ramener » dépose le texte dans la cellule et revient ici."""
+        from .deeper import open_deeper, _STACK_HOST
+        self.select(cell); cell.sync()
+        def ctx():
+            cell.sync()
+            n = self.cells.index(cell) + 1 if cell in self.cells else 0
+            items = [(f"{t('widgets/notebook_view.py:deeper_cell')} {n} ({'python' if cell.kind == 'code' else cell.kind})", cell.data["source"])] if cell.data["source"].strip() else []
+            out = cell.output_text() if cell.kind == "code" else ""
+            return items + ([(tf("widgets/notebook_view.py:deeper_out", n), out)] if out else [])
+        win = self.get_root()
+        tab = open_deeper(win, ctx, lambda text: self._deeper_back(cell, text), None, False, single_target=True)
+        tab.bind_owner(win, cell.tv)   # « retour à la source » rend le focus à l'éditeur de CETTE cellule
+        app = _STACK_HOST.get("app")
+        if app is not None and getattr(app, "win", None) is not None:
+            app.win.present(); win.minimize()   # la fenêtre du notebook ne masque pas Deeper ; elle revient au « ramener »
+
+    def _deeper_back(self, cell, text):
+        """Texte ramené par Deeper -> remplace le contenu de la cellule (annulable d'un Ctrl+Z), la fenêtre du notebook revient, prêt à exécuter."""
+        if cell not in self.cells: return
+        if cell.kind == "code":
+            blocs = re.findall(r"```[\w+-]*\n(.*?)```", text, re.S)   # blocs de code Markdown : seul le code est gardé (plusieurs : mis bout à bout)
+            text = "\n\n".join(b.rstrip("\n") for b in blocs) if blocs else text.strip("\n")
+        cell.buf.begin_user_action(); cell.buf.set_text(text); cell.buf.end_user_action()
+        win = self.get_root()
+        if win is not None: win.present()
+        self.select(cell); cell.edit()
+
+    def open_dataset(self, *_):
+        """Visionneuse CSV / Excel en lecture seule (widgets/dataset_viewer.py)."""
+        from .dataset_viewer import pick_dataset
+        pick_dataset(self.parent_win, self.base_dir() or self._start_dir())
 
     # fichier ---------------------------------------------------------------------------------------------------------------
     def _status(self, txt): self.status.set_label(txt)
@@ -501,7 +568,9 @@ class NotebookView(Gtk.Box):
         i, j = self._idx(), self._idx() + d
         if not 0 <= j < len(self.cells): return
         c = self.cells.pop(i); self.cells.insert(j, c)
+        editing = c.tv.has_focus()
         self.box.reorder_child_after(c, self.cells[j - 1] if j else None); self._touch()
+        if editing: GLib.idle_add(lambda: c.tv.grab_focus() and False)   # le déplacement ne fait pas perdre la saisie
 
     def _kind_changed(self, dd, _p):
         if self.sel is None: return

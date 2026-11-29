@@ -25,6 +25,7 @@ from ..autoclose import installer as _installer_autoclose
 from ..autocomplete import installer as _installer_autocomplete  # popup de suggestions (avant autoclose : Entrée)
 from .block_card import BlockCard
 from .. import block_expand
+from .. import code_guard
 from .c_compiler_dialog import CCompilerDialog
 from .file_panel import show_open_with_dialog
 from .directory_picker_row import DirectoryPickerRow
@@ -778,6 +779,8 @@ class BlockEditorView(Gtk.Box):
                 code += '\n'
             safe.append(code)
         new_content = "".join(safe)
+        if not self._garde_ecriture(new_content, dest):
+            return
         try:
             project_root = self.get_project_root_cb() if self.get_project_root_cb else None
             in_project = (
@@ -789,7 +792,7 @@ class BlockEditorView(Gtk.Box):
                 backup_path = dest.with_suffix(f".{timestamp}{dest.suffix}.bak")
                 shutil.copy2(dest, backup_path)
             temp_path = dest.with_suffix(f".{timestamp}.tmp")
-            temp_path.write_text(new_content, encoding="utf-8")
+            self._ecrire_verifie(temp_path, new_content)
             shutil.move(str(temp_path), str(dest))
             self.toast_cb(tf("widgets/block_editor_view.py:g:736:26", added, dest.name))
             if self.refresh_explorer_cb:
@@ -2361,12 +2364,15 @@ class BlockEditorView(Gtk.Box):
                 continue
             path = tuple(block.get("_xpath") or ())
             block["hierarchical_id"] = block_id(path)
-            out.append((block, len(path)))
+            # L'en-tête d'un bloc étendu (la classe / fonction elle-même, avec « Compresser ») reste au niveau de la racine ; seuls ses
+            # sous-blocs sont décalés : on reconnaît d'un coup d'œil ce qui appartient à quelle classe / fonction (présentation seule).
+            level = len(path) - (1 if path and block.get("_xhead") else 0)
+            out.append((block, level))
             if path and path[-1] not in seen_first:
                 seen_first.add(path[-1])
                 self._xfirst_ids.add(id(block))
             if block.get("children"):
-                walk(block["children"], len(path) + 1, block["hierarchical_id"])
+                walk(block["children"], level + 1, block["hierarchical_id"])
         return out
 
     def _make_card(self, block, level):
@@ -2444,6 +2450,8 @@ class BlockEditorView(Gtk.Box):
         return k
 
     def _render_blocks(self):
+        for _b in self.blocks:  # instantané « code connu valide » pour la garde d'édition (_garde_edition)
+            _b["_garde_code"] = _b.get("code", "")
         while child := self.blocks_box.get_first_child():
             self.blocks_box.remove(child)
 
@@ -2583,14 +2591,48 @@ class BlockEditorView(Gtk.Box):
             card.set_selected(True)
             self._selected_card = card
 
+    def _garde_edition(self, block, new_code):
+        """Garde-fou d'une édition de bloc : réaligne l'indentation si cela répare le fichier, sinon signale l'erreur.
+        Renvoie (code_final, message_a_afficher_ou_None). Le fichier n'est jamais réécrit ici, seulement vérifié."""
+        ancien = block.get("_garde_code")
+        idx = next((i for i, b in enumerate(self.blocks) if b is block), None)
+        if ancien is None or idx is None or not self.current_file or new_code == ancien:
+            return new_code, None
+        chemin = str(self.current_file)
+        avant = "".join(b["code"] for b in self.blocks[:idx])
+        apres = "".join(b["code"] for b in self.blocks[idx + 1:])
+        corrige = code_guard.corriger_indentation_python(chemin, avant, ancien, new_code, apres)
+        if corrige is not None:
+            global_log(tf("code_garde:log_realigne", Path(chemin).name, block.get("name", "")))
+            return corrige, t("code_garde:toast_realigne")
+        pb = code_guard.diagnostiquer(avant + new_code + apres, chemin)
+        if pb is None:
+            return new_code, None
+        if pb.fiable or code_guard.diagnostiquer(avant + ancien + apres, chemin) is None:
+            detail = pb.detail or t("code_garde:detail_generique")
+            global_log(tf("code_garde:log_erreur", Path(chemin).name, pb.ligne, detail))
+            return new_code, tf("code_garde:toast_erreur", pb.ligne, detail)
+        return new_code, None
+
     def _on_block_save(self, block, new_code):
         if not new_code.endswith('\n'):
             new_code += '\n'
-        block["code"] = new_code
+        message_garde = None
+        try:
+            code_final, message_garde = self._garde_edition(block, new_code)
+        except Exception:
+            signaler_erreur()
+            code_final = new_code
+        block["code"] = code_final
+        block["_garde_code"] = code_final
+        if code_final != new_code:  # réalignement automatique : la carte relit le code corrigé
+            GLib.idle_add(lambda: (self._render_blocks(), False)[1])
         self._push_state()
         self._refresh_type_breakdown()
         self._modified = True
-        if not getattr(self, "_suppress_save_toast", False):
+        if message_garde:
+            self.toast_cb(message_garde)
+        elif not getattr(self, "_suppress_save_toast", False):
             self.toast_cb(t("widgets/block_editor_view.py:1862:27"))
         
         if self.current_file and self._get_config_cb:
@@ -2618,6 +2660,10 @@ class BlockEditorView(Gtk.Box):
         pieces = block_expand.split_block(block, self.file_ext, gid)
         if not pieces:
             return
+        if not code_guard.concatenation_exacte((p["code"] for p in pieces), block["code"]):
+            global_log(tf("code_garde:log_extension", block.get("name", "")))
+            self.toast_cb(t("code_garde:toast_extension"))
+            return
         self._xorigins[gid] = block
         self.blocks[idx:idx + 1] = pieces
         self._render_blocks()
@@ -2630,8 +2676,15 @@ class BlockEditorView(Gtk.Box):
         if origin is None:
             return
         self._save_cards_quiet()                     # les sous-blocs modifiés en ligne sont repris tels quels
+        avant_liste = list(self.blocks)
+        texte_avant = "".join(b["code"] for b in avant_liste)
         res = block_expand.collapse_group(self.blocks, path[-1], origin)
         if res is None:
+            return
+        if "".join(b["code"] for b in self.blocks) != texte_avant:  # ne devrait jamais arriver : on annule, rien n'est perdu
+            self.blocks[:] = avant_liste
+            global_log(tf("code_garde:log_extension", origin.get("name", "")))
+            self.toast_cb(t("code_garde:toast_extension"))
             return
         merged, inner = res
         for g in (inner | {path[-1]}):
@@ -2689,6 +2742,8 @@ class BlockEditorView(Gtk.Box):
                     code += '\n'
                 safe.append(code)
             content = "".join(safe)
+        if not self._garde_ecriture(content, dest):
+            return
         try:
             dest.write_text(content, encoding="utf-8")
             self.toast_cb(tf("widgets/block_editor_view.py:1928:28", dest.name))
@@ -2697,6 +2752,41 @@ class BlockEditorView(Gtk.Box):
         except Exception as e:
             self.toast_cb(tf("widgets/block_editor_view.py:1932:28", e))
             global_log(tf("widgets/block_editor_view.py:log:2389:23", e))
+
+    def _garde_ecriture(self, nouveau, chemin):
+        """True si l'écriture peut avoir lieu. Une RÉGRESSION (fichier valide sur disque, invalide après) est refusée avec le
+        numéro de ligne ; un deuxième enregistrement identique force l'écriture (la sauvegarde .bak du projet reste faite)."""
+        try:
+            ancien = chemin.read_text(encoding="utf-8") if chemin.exists() else ""
+        except Exception:
+            signaler_erreur()
+            ancien = None
+        pb = code_guard.verifier_ecriture(str(chemin), nouveau, ancien)
+        if pb is None:
+            self._garde_refus = None
+            return True
+        detail = pb.detail or t("code_garde:detail_generique")
+        if not pb.regression:  # déjà invalide avant l'édition : on signale, on n'empêche pas
+            global_log(tf("code_garde:log_erreur", chemin.name, pb.ligne, detail))
+            self.toast_cb(tf("code_garde:toast_erreur", pb.ligne, detail))
+            return True
+        empreinte = hash(nouveau)
+        if getattr(self, "_garde_refus", None) == empreinte:
+            self._garde_refus = None
+            global_log(tf("code_garde:log_force", chemin.name, pb.ligne, detail))
+            return True
+        self._garde_refus = empreinte
+        global_log(tf("code_garde:log_refus", chemin.name, pb.ligne, detail))
+        self.toast_cb(tf("code_garde:toast_refus", pb.ligne, detail))
+        return False
+
+    @staticmethod
+    def _ecrire_verifie(temp_path, contenu):
+        """Écrit puis relit le fichier temporaire : le déplacement final n'a lieu que si le disque contient exactement `contenu`."""
+        temp_path.write_text(contenu, encoding="utf-8")
+        if temp_path.read_text(encoding="utf-8") != contenu:
+            temp_path.unlink()
+            raise IOError(t("code_garde:erreur_relecture"))
 
     def _save_file(self, *_):
         if not self.current_file:
@@ -2714,6 +2804,17 @@ class BlockEditorView(Gtk.Box):
                 self._mono_buf.set_modified(False)
             else:
                 new_content = None
+            if new_content is None:
+                safe_blocks = []
+                for b in self.blocks:
+                    code = b["code"]
+                    if not code.endswith('\n'):
+                        code += '\n'
+                    safe_blocks.append(code)
+                new_content = "".join(safe_blocks)
+            # Garde-fou AVANT toute écriture (et avant la sauvegarde .bak : un refus ne laisse aucun fichier résiduel)
+            if not self._garde_ecriture(new_content, self.current_file):
+                return
             timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
             # Backup uniquement pour les fichiers du projet, pas les fichiers indépendants
             project_root = self.get_project_root_cb() if self.get_project_root_cb else None
@@ -2727,15 +2828,7 @@ class BlockEditorView(Gtk.Box):
             
             temp_path = self.current_file.with_suffix(f".{timestamp}.tmp")
 
-            if new_content is None:
-                safe_blocks = []
-                for b in self.blocks:
-                    code = b["code"]
-                    if not code.endswith('\n'):
-                        code += '\n'
-                    safe_blocks.append(code)
-                new_content = "".join(safe_blocks)
-            temp_path.write_text(new_content, encoding="utf-8")
+            self._ecrire_verifie(temp_path, new_content)
             shutil.move(str(temp_path), str(self.current_file))
             self._signaler_fichier(nb_lignes(new_content))
             
@@ -2762,5 +2855,7 @@ class BlockEditorView(Gtk.Box):
         # Auto-save before running
         if self._modified:
             self._save_file()
+            if self._modified:  # enregistrement refusé par le garde-fou ou échoué : on ne lance pas une ancienne version
+                return
         if self.run_file_cb:
             self.run_file_cb(self.current_file)

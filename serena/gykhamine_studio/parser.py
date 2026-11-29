@@ -7,6 +7,8 @@ gi.require_version("GtkSource", "5")
 from gi.repository import Gtk, Pango, GtkSource
 
 from .async_utils import run_async
+from .code_guard import concatenation_exacte
+from .erreurs import journaliser_texte
 from .ts_core import end_row as _ts_end, parse as _ts_parse  # AST Tree-sitter (fin exacte des blocs) ; None -> heuristiques ci-dessous
 
 #  SYNTAX HIGHLIGHTING ENGINE & PARSER
@@ -2353,7 +2355,18 @@ def _split_classes_on_comments(blocks: list, kind: str, ts_lang=None) -> list:
 
 
 def parse_blocks(code: str, file_path: str = "", strict: bool = False) -> list[dict]:
-    """Point d'entrée du découpage en blocs : parseur du langage, puis découpe des classes par commentaire de section."""
+    """Point d'entrée du découpage en blocs, avec garde-fou : si, pour une raison quelconque, les blocs mis bout à bout ne
+    redonnent pas EXACTEMENT `code`, le fichier entier devient UN SEUL bloc (jamais de contenu perdu, ajouté ou déplacé)."""
+    blocks = _parse_blocks_decoupe(code, file_path, strict)
+    if not concatenation_exacte((b.get("code", "") for b in blocks), code):
+        journaliser_texte(f"parse_blocks : découpe non fidèle pour {file_path or '<sans nom>'}, fichier gardé en un seul bloc")
+        return [{"type": "other", "name": Path(file_path).name if file_path else "Fichier", "code": code,
+                 "start": 0, "end": max(0, code.count("\n")), "children": []}]
+    return blocks
+
+
+def _parse_blocks_decoupe(code: str, file_path: str = "", strict: bool = False) -> list[dict]:
+    """Parseur du langage, puis découpe des classes par commentaire de section."""
     blocks = _parse_blocks_base(code, file_path, strict)
     ext = Path(file_path).suffix.lower() if file_path else ""
     if ext in ('.py', '.pyw', '.pyi'):

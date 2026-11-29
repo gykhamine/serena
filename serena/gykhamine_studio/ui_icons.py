@@ -200,6 +200,8 @@ ACTION_ICONS: dict[str, tuple[str, str]] = {
     "nb_restart": ("view-refresh-symbolic", "ui_icons.py:nb_restart"),
     "nb_pdf": ("document-print-symbolic", "ui_icons.py:nb_pdf"),
     "nb_docx": ("x-office-document-symbolic", "ui_icons.py:nb_docx"),
+    "nb_dataset": ("x-office-spreadsheet-symbolic", "ui_icons.py:nb_dataset"),
+    "nb_cell_deeper": ("web-browser-symbolic", "ui_icons.py:nb_cell_deeper"),
     "nb_script": ("text-x-script-symbolic", "ui_icons.py:nb_script"),
     "nb_cover": ("document-properties-symbolic", "ui_icons.py:nb_cover"),
     "nb_template": ("folder-templates-symbolic", "ui_icons.py:nb_template"),

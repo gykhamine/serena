@@ -27,12 +27,13 @@ Adw.init()
 # qu'il importe plus bas).
 from ..ui_icons import set_icon_label
 from ..config import install_global_maximize_patch, install_global_keyboard_nav, install_global_containment, install_menu_list_style, install_work_dir_dialogs
-from ..config import install_global_popover_fit, install_global_window_reflow
+from ..config import install_global_popover_fit, install_global_window_reflow, install_global_tooltips
 install_global_maximize_patch()
 install_global_keyboard_nav()  # navigation clavier générique (voir config.py)
 install_global_containment()  # widgets confinés à leur conteneur, partout (voir config.py)
 install_menu_list_style()  # popovers des boutons menu en liste (voir config.py, styles.py)
 install_global_popover_fit()  # aucun popover ne déborde de la fenêtre (voir config.py)
+install_global_tooltips()  # infobulles gérées par l'appli, indépendantes de la session (voir config.py)
 install_global_window_reflow()  # tout dialogue se réorganise en portrait / écran étroit (voir config.py)
 install_work_dir_dialogs()  # sélecteurs de fichiers : dossier de départ = dossier de travail (voir config.py)
 from ..text_zoom import install as _install_text_zoom

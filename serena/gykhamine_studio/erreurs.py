@@ -50,6 +50,14 @@ def _traiter(f, bruyant):
         _garde.actif = False
 
 
+def journaliser_texte(texte):
+    """Écrit un message (pas une exception) dans logs/studio.log, sans jamais lever."""
+    try:
+        _ecrire(texte)
+    except Exception:
+        sys.stderr.write("[erreurs.py] journal impossible :\n" + traceback.format_exc())
+
+
 def _ecrire(texte):
     """Ajoute `texte` à logs/studio.log (même fichier et même format que database.log_to_file)."""
     from .config import DEFAULT_CONFIG

@@ -2,7 +2,7 @@
 
 Extrait de `widgets/file_panel.py` (scission par scripts/scinder_module.py, 1000 lignes maximum par fichier)."""
 from ...erreurs import signaler_erreur
-import shutil
+import os, shutil
 from pathlib import Path
 import gi
 from ...i18n import t, tf
@@ -12,6 +12,22 @@ from gi.repository import Gtk, GtkSource
 from ...config import set_margins, enable_window_controls, apply_dark_source_scheme
 from ...async_utils import run_async
 from ...database import load_config
+
+K = "widgets/file_panel/file_operations.py:"
+_IMPORT_IGNORE = {".git", "__pycache__", "node_modules", ".venv", "venv"}
+
+
+def _copy_tree(src: Path, dst: Path, overwrite: bool):
+    """Copie un dossier en le FUSIONNANT avec l'existant -> (copiés, ignorés) ; un fichier déjà présent est gardé sauf `overwrite`."""
+    done = skipped = 0
+    for d, dirs, files in os.walk(src):
+        dirs[:] = [x for x in dirs if x not in _IMPORT_IGNORE]
+        out = dst / Path(d).relative_to(src); out.mkdir(parents=True, exist_ok=True)
+        for f in files:
+            o = out / f
+            if o.exists() and not overwrite: skipped += 1; continue
+            shutil.copy2(Path(d) / f, o); done += 1
+    return done, skipped
 
 
 class FileOperationsMixin:
@@ -74,9 +90,36 @@ class FileOperationsMixin:
             run_async(_work, on_done=_on_done, on_error=_on_error)
         btn_create.connect("clicked", on_create); entry.connect("activate", lambda *_: btn_create.emit("clicked")); btn_cancel.connect("clicked", lambda *_: self._fin(dialog)); dialog.present()
 
-    def _import_file(self, *_):
+    def _import_file(self, btn=None, *_):
+        """Bouton Importer : un petit menu — des fichiers (sélection multiple) ou un / plusieurs dossiers entiers."""
         if not self.project_root: return self._show_error(t("widgets/file_panel/file_operations.py:r:77:58"))
-        self._show_import_dialog(self.project_root)
+        if not isinstance(btn, Gtk.Widget): return self._show_import_dialog(self.project_root)
+        pop = getattr(self, "_imp_pop", None)
+        if pop is None:
+            pop = self._imp_pop = Gtk.Popover(); pop.set_parent(btn)
+            box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2); set_margins(box, 4)
+            for key, icon, fn in (("import_files", "document-open-symbolic", lambda: self._show_import_dialog(self.project_root)),
+                                  ("import_folder", "folder-open-symbolic", lambda: self._show_import_folders(self.project_root))):
+                b = Gtk.Button(css_classes=["flat"], child=Gtk.Box(spacing=8))
+                b.get_child().append(Gtk.Image.new_from_icon_name(icon)); b.get_child().append(Gtk.Label(label=t(K + key), xalign=0))
+                b.connect("clicked", lambda _b, fn=fn: (pop.popdown(), fn())); box.append(b)
+            pop.set_child(box)
+        pop.popup()
+
+    def _show_import_folders(self, target_dir: Path):
+        """Sélecteur de dossier(s) (plusieurs d'un coup si GTK >= 4.12) puis même dialogue de destination que pour les fichiers."""
+        dlg = Gtk.FileDialog(title=t(K + "pick_folders"))
+        multi = hasattr(dlg, "select_multiple_folders")
+        def done(d, r):
+            try:
+                res = d.select_multiple_folders_finish(r) if multi else d.select_folder_finish(r)
+            except Exception:
+                return
+            items = [res.get_item(i) for i in range(res.get_n_items())] if multi and res else [res] if res else []
+            src = [Path(f.get_path()) for f in items if f is not None and f.get_path()]
+            if src: self._show_import_dest_dialog(src, target_dir)
+        cb = self._retracting(done)
+        (dlg.select_multiple_folders if multi else dlg.select_folder)(self.get_root(), None, cb)
 
     def _fin(self, dlg):
         """Fin d'interaction d'un dialogue du panneau : fermeture puis rétractation du File Panel (comme la suppression)."""
@@ -125,7 +168,7 @@ class FileOperationsMixin:
         for p in src_paths:
             row = Gtk.ListBoxRow(); row.set_selectable(False)
             _fb = Gtk.Box(spacing=6, margin_top=2, margin_bottom=2)
-            _fb.append(Gtk.Image.new_from_icon_name("text-x-generic-symbolic"))
+            _fb.append(Gtk.Image.new_from_icon_name("folder-symbolic" if p.is_dir() else "text-x-generic-symbolic"))
             _fb.append(Gtk.Label(label=p.name, xalign=0))
             row.set_child(_fb)
             lb.append(row)
@@ -203,9 +246,14 @@ class FileOperationsMixin:
                 errors, skipped, done = [], [], []
                 for src in src_paths:
                     dst = dst_dir / src.name
-                    if dst.exists() and not overwrite:
-                        skipped.append(src.name); continue
                     try:
+                        if src.is_dir():   # dossier : copié en entier, fusionné avec un dossier du même nom
+                            if dst == src or src in dst.parents:
+                                raise ValueError(t(K + "err_inside"))
+                            n, sk = _copy_tree(src, dst, overwrite)
+                            done.extend([dst] * n); skipped.extend([src.name] * sk); continue
+                        if dst.exists() and not overwrite:
+                            skipped.append(src.name); continue
                         shutil.copy2(src, dst)
                         done.append(dst)
                     except Exception as e:
@@ -215,8 +263,8 @@ class FileOperationsMixin:
             def _on_done(result):
                 errors, skipped, done = result
                 self._fin(dlg)
-                for dst in done:
-                    self.on_file_imported(dst)
+                if len(done) == 1 and len(src_paths) == 1 and not src_paths[0].is_dir():   # un seul fichier : ouvert comme avant ; lot ou dossier : jamais N onglets
+                    self.on_file_imported(done[0])
                 self.load_project(self.project_root, load_config())
                 parts = []
                 if done:    parts.append(tf("widgets/file_panel/file_operations.py:r:214:41", len(done)))
