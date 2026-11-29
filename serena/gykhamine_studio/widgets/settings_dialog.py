@@ -257,8 +257,6 @@ class SettingsDialog(Gtk.Window):
         docker_data_row = DirectoryPickerRow(title=t("widgets/settings_dialog.py:docker:data_root"), subtitle=t("widgets/settings_dialog.py:docker:data_root_sub"), initial_value=config.get("docker_data_root", DEFAULT_CONFIG.get("docker_data_root", "")), filename="")
         self._rows["docker_data_root"] = docker_data_row; grp_docker.add(docker_data_row)
             
-        grp_about = Adw.PreferencesGroup(title=t("widgets/settings_dialog.py:158:48")); page.add(grp_about)
-        version_row = Adw.ActionRow(title=t("widgets/settings_dialog.py:159:43"), subtitle=tf("widgets/settings_dialog.py:160:93", VERSION)); version_row.set_icon_name("dialog-information-symbolic"); grp_about.add(version_row)
 
         # ── 📝 Fichier .env : configurations lues au démarrage (voir env_file.py) ──────────
         grp_env = Adw.PreferencesGroup(title=t("widgets/settings_dialog.py:env:group"), description=t("widgets/settings_dialog.py:env:desc")); page.add(grp_env)

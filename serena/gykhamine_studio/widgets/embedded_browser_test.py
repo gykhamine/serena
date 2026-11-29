@@ -18,10 +18,12 @@ K = "widgets/embedded_browser_test.py:"
 # Injecté AU DÉBUT de chaque page/frame : écoute posée avant les scripts du site.
 _ERR_JS = (
     "(()=>{const H=window.webkit&&webkit.messageHandlers&&webkit.messageHandlers.gserr;if(!H)return;"
-    "const s=(m,f,l,r)=>H.postMessage(JSON.stringify({m:String(m).slice(0,400),f:f||location.pathname,l:l||0,r:r?1:0}));"
-    "addEventListener('error',e=>{const x=e.target;x&&x!==window&&(x.src||x.href)?s(x.src||x.href,'','',1):s(e.message,e.filename,e.lineno)},true);"
-    "addEventListener('unhandledrejection',e=>s('Promise : '+(e.reason&&e.reason.message||e.reason)));"
-    "const c=console.error;console.error=(...a)=>{s(a.join(' '));c.apply(console,a)}})()")
+    "const str=x=>{try{return String(x)}catch(e){return '?'}};"  # Symbol, objet sans toString… : String() peut lever
+    "const s=(m,f,l,r)=>{try{H.postMessage(JSON.stringify({m:str(m).slice(0,400),f:f||location.pathname,l:l||0,r:r?1:0}))}catch(e){}};"
+    "addEventListener('error',e=>{try{const x=e.target;x&&x!==window&&(x.src||x.href)?s(x.src||x.href,'','',1):s(e.message,e.filename,e.lineno)}catch(_){}},true);"
+    "addEventListener('unhandledrejection',e=>{try{s('Promise : '+str(e.reason&&e.reason.message||e.reason))}catch(_){}});"
+    # Ne doit JAMAIS lever dans le code de la page (React/WhatsApp… appellent console.error en plein rendu) : l'original est toujours appelé.
+    "const c=console.error;console.error=function(...a){try{s(a.map(str).join(' '))}catch(_){}return c.apply(console,a)}})()")
 _DEVICES = (("phone-symbolic", 390, 844), ("input-tablet-symbolic", 820, 1180), ("computer-symbolic", 0, 0))  # (icône, largeur, hauteur) ; 0 = pleine
 
 

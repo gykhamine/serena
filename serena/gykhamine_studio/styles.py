@@ -861,6 +861,11 @@ scale trough, scale trough:hover { background-color: #5c6670; min-height: 6px; m
 scale trough highlight { background-color: #5b9dd9; border: none; }
 scale trough slider { background-color: #a8d4ff; border: 1px solid #5b9dd9; min-width: 14px; min-height: 14px; }
 scale trough slider:hover, scale trough slider:active { background-color: #ffffff; }
+/* Barres de progression (chargement des pages, mises à jour, déploiement…) : sans règle dédiée, le reset `*` peignait le rail
+   et le remplissage de la couleur du fond, donc la barre était invisible. */
+progressbar trough { background-color: #2a2e33; border: none; min-height: 3px; }
+progressbar progress { background-color: #5b9dd9; border: none; min-height: 3px; }
+progressbar.osd trough { background-color: transparent; }
 scrollbar button, scrollbar stepper { min-width: 0; min-height: 0; padding: 0; margin: 0; border: none; background: none; box-shadow: none; }
 scrolledwindow > junction,
 scrolledwindow > junction * {

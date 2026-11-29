@@ -278,6 +278,46 @@ def _load_img(src: str, base):
     return None
 
 
+_PT_PAR_UNITE = {"": 0.75, "px": 0.75, "pt": 1.0, "cm": 72 / 2.54, "mm": 72 / 25.4, "in": 72.0}  # sans unité = px CSS (96 dpi = 0,75 pt)
+
+
+def _dim_pt(v):
+    """'300', '300px', '5cm', '50%'… -> ('pt', points) ou ('%', pourcentage) ; None si illisible."""
+    m = re.match(r"\s*([\d.]+)\s*(px|pt|cm|mm|in|%)?\s*$", str(v), re.I)
+    if not m: return None
+    try: n = float(m.group(1))
+    except ValueError: return None
+    u = (m.group(2) or "").lower()
+    return ("%", n) if u == "%" else ("pt", n * _PT_PAR_UNITE[u])
+
+
+def _img_spec(a: dict, meta: dict | None = None) -> dict:
+    """Taille demandée d'une image : attributs width/height de <img>, style="width:…;height:…", ou métadonnées de sortie Jupyter (width/height en px)."""
+    sp = {}
+    for k in ("width", "height"):
+        v = (meta or {}).get(k, (a or {}).get(k))
+        m = re.search(r"(?:^|;)\s*" + k + r"\s*:\s*([^;]+)", (a or {}).get("style") or "", re.I)
+        if m: v = m.group(1)
+        d = _dim_pt(v) if v not in (None, "") else None
+        if d and d[1] > 0: sp[k[0]] = d
+    return sp
+
+
+def img_size_pt(data: bytes, spec: dict | None, max_w: float, max_h: float) -> tuple[float, float]:
+    """Taille finale (points) d'une image dans une page : celle demandée (width/height ; % = part de la largeur utile), sinon sa taille naturelle
+    à 96 dpi. Un seul côté donné : proportions gardées. Jamais plus grande que la zone utile (proportions gardées)."""
+    from PIL import Image as _PIL
+    with _PIL.open(io.BytesIO(data)) as im: nw, nh = im.size
+    sp = spec or {}
+    w = None if "w" not in sp else (sp["w"][1] * max_w / 100 if sp["w"][0] == "%" else sp["w"][1])
+    h = None if "h" not in sp else (sp["h"][1] * nh * 0.75 / 100 if sp["h"][0] == "%" else sp["h"][1])
+    if w is None and h is None: w, h = nw * 0.75, nh * 0.75
+    elif h is None: h = w * nh / nw
+    elif w is None: w = h * nw / nh
+    k = min(1.0, max_w / w, max_h / h)
+    return w * k, h * k
+
+
 # ── noyau Python (ipykernel via jupyter_client) ─────────────────────────────────────────────────────────────────────────
 def kernel_available() -> bool:
     import importlib.util as u
@@ -389,7 +429,7 @@ class _Flat(HTMLParser):
         elif tag in ("td", "th") and s.row is not None: s.cell = []
         elif tag == "img":
             b = _load_img(a.get("src", ""), s.base) if s.cell is None and s.pre is None else None
-            if b: s._flush(); s.out.append(("image", b))
+            if b: s._flush(); s.out.append(("image", b, _img_spec(a)))
             else: s._add("[" + (a.get("alt") or "image") + "]")
 
     def _pop(s, tag):
@@ -453,7 +493,7 @@ def output_blocks(o: dict, rich: bool = False) -> list:
     d = o.get("data") or {}
     for k in ("image/png", "image/jpeg"):
         if k in d:
-            try: return [("image", base64.b64decode(_join(d[k])))]
+            try: return [("image", base64.b64decode(_join(d[k])), _img_spec({}, (o.get("metadata") or {}).get(k)))]
             except Exception: pass
     if "text/markdown" in d: return md_blocks(_join(d["text/markdown"]))
     if "text/html" in d and (rich or "<table" in _join(d["text/html"])):   # tableau pandas (DataFrame) : tableau tracé aussi dans le PDF/DOCX, pas le texte brut
@@ -649,8 +689,8 @@ def export_pdf(nb: dict, path, title: str = "", base=None) -> None:
             story.append(Spacer(1, 6))
         elif k == "image":
             try:
-                w, h = ImageReader(io.BytesIO(b[1])).getSize(); s = min(1.0, W / w, 18 * cm / h)
-                story += [Image(io.BytesIO(b[1]), width=w * s, height=h * s, hAlign="LEFT"), Spacer(1, 6)]
+                w, h = img_size_pt(b[1], b[2] if len(b) > 2 else None, W, 18 * cm)
+                story += [Image(io.BytesIO(b[1]), width=w, height=h, hAlign="LEFT"), Spacer(1, 6)]
             except Exception:
                 pass
 
@@ -802,6 +842,10 @@ def export_docx(nb: dict, path, title: str = "", base=None) -> None:
                     if i == 0: shade(t_.cell(i, j)._tc.get_or_add_tcPr(), ss["table_head_bg"])  # même fond d'en-tête que le PDF
             doc.add_paragraph()
         elif k == "image":
-            try: doc.add_picture(io.BytesIO(b[1]), width=Cm(15))
+            try:
+                sec = doc.sections[0]  # zone utile réelle de la page (et non plus 15 cm fixes)
+                w, h = img_size_pt(b[1], b[2] if len(b) > 2 else None, (sec.page_width - sec.left_margin - sec.right_margin) / 12700,
+                                   (sec.page_height - sec.top_margin - sec.bottom_margin) / 12700 * 0.9)
+                doc.add_picture(io.BytesIO(b[1]), width=Pt(w), height=Pt(h))
             except Exception: pass
     doc.save(str(path))

@@ -100,6 +100,21 @@ def _label(markup="", mono=False, cls=None, align=""):
     return lb
 
 
+class _FitPicture(Gtk.Picture):
+    """Image de sortie : largeur naturelle = sa vraie taille (plafonnée), réduite à la largeur disponible, hauteur calculée depuis la largeur (ratio conservé) : jamais réduite à un point, jamais agrandie."""
+
+    def __init__(self, tex, maxw):
+        super().__init__(paintable=tex, can_shrink=True, halign=Gtk.Align.START, content_fit=Gtk.ContentFit.CONTAIN)
+        self._tw, self._th, self._maxw = max(1, tex.get_width()), max(1, tex.get_height()), max(1, maxw)
+
+    def do_get_request_mode(self): return Gtk.SizeRequestMode.HEIGHT_FOR_WIDTH
+
+    def do_measure(self, orientation, for_size):
+        if orientation == Gtk.Orientation.HORIZONTAL: return (0, self._maxw, -1, -1)
+        w = self._maxw if for_size < 0 else min(for_size, self._maxw); h = max(1, int(self._th * w / self._tw))
+        return (h, h, -1, -1)
+
+
 def render_blocks(blocks, style=None) -> Gtk.Box:
     """Blocs notebook_core -> widgets GTK (titres, paragraphes, listes, code, tableaux, images) : même source que le PDF/DOCX ; `style` : aspect du rapport."""
     box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6, hexpand=True)
@@ -131,9 +146,8 @@ def render_blocks(blocks, style=None) -> Gtk.Box:
         elif k == "image":
             try:
                 tex = Gdk.Texture.new_from_bytes(GLib.Bytes.new(b[1]))
-                s = min(1.0, 900 / max(1, tex.get_width()))
-                w = Gtk.Picture(paintable=tex, can_shrink=True, halign=Gtk.Align.START, content_fit=Gtk.ContentFit.CONTAIN)
-                w.set_hexpand(False)  # pas de taille minimale imposée : l'image se réduit à la largeur disponible
+                wpt, _h = nbc.img_size_pt(b[1], b[2] if len(b) > 2 else None, 900 * 0.75, 10 ** 6)  # même taille que les exports (width/height respectés)
+                w = _FitPicture(tex, max(1, int(wpt / 0.75)))
             except GLib.Error:
                 continue
         else: continue

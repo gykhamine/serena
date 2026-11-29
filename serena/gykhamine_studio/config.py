@@ -1,5 +1,5 @@
 """Module généré automatiquement depuis gy.py"""
-from .erreurs import journaliser_erreur
+from .erreurs import journaliser_erreur, journaliser_texte
 import os, sys, re, shutil, subprocess, json, hashlib, time, sqlite3, requests, threading, io, tempfile
 from collections import deque
 from pathlib import Path
@@ -1293,6 +1293,14 @@ def install_global_tooltips():
         return
     Gtk.Window._gy_tips_patched = True
     st = {"target": None, "tid": 0, "pop": None, "ok": False}  # ok : une infobulle de l'appli s'est déjà affichée pour de bon
+    vus = set()
+
+    def trace(cle, msg):  # diagnostic : chaque étape n'est écrite qu'UNE fois dans logs/studio.log (cherche « infobulle »)
+        if cle not in vus:
+            vus.add(cle)
+            journaliser_texte("infobulle : " + msg)
+
+    trace("install", "système installé")
 
     def text_of(w):
         try:
@@ -1324,6 +1332,7 @@ def install_global_tooltips():
         st["tid"] = 0
         try:
             w = ref()
+            trace("timer", f"minuteur écoulé, widget={type(w).__name__ if w is not None else None} mapped={w.get_mapped() if w is not None else None}")
             if w is None or not w.get_mapped() or st["target"] is not ref:
                 return False
             txt = w.get_tooltip_text()
@@ -1333,6 +1342,7 @@ def install_global_tooltips():
             pop.set_parent(w)
             pop.popup()
             st["pop"] = pop
+            trace("popup", f"popup() appelé sur {type(w).__name__}, popover mapped={pop.get_mapped()}")
             if not pop.get_mapped():
                 raise RuntimeError("popover d'infobulle non affiché (get_mapped() faux après popup())")
             if not st["ok"]:
@@ -1346,7 +1356,9 @@ def install_global_tooltips():
 
     def on_motion(ctrl, x, y):
         try:
+            trace("motion", f"mouvement reçu par {type(ctrl.get_widget()).__name__}")
             tgt = find(ctrl.get_widget().pick(x, y, Gtk.PickFlags.DEFAULT))
+            if tgt is not None: trace("trouve", f"widget avec texte trouvé : {type(tgt).__name__}")
             cur = st["target"]() if st["target"] else None
             if tgt is cur:
                 return
