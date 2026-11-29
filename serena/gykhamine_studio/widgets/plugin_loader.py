@@ -52,7 +52,7 @@ def get_plugins_dir(cfg: dict) -> Path:
     """Retourne le dossier plugins courant (créé au besoin). `cfg` est le
     dictionnaire renvoyé par get_config() du Panneau de contrôle."""
     from .. import config as _config  # import tardif : évite un cycle avec config.py
-    default = str(_config.GS_ROOT_DIR / "plugins")
+    default = str(_config.work_subdir("plugins", create=False))
     plugins_dir = Path((cfg or {}).get("plugins_dir") or default)
     try:
         plugins_dir.mkdir(parents=True, exist_ok=True)

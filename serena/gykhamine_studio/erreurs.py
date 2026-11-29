@@ -62,7 +62,12 @@ def _ecrire(texte):
     """Ajoute `texte` à logs/studio.log (même fichier et même format que database.log_to_file)."""
     from .config import DEFAULT_CONFIG
     chemin = DEFAULT_CONFIG["log_file_path"]
-    os.makedirs(os.path.dirname(chemin), exist_ok=True)
+    try:
+        os.mkdir(os.path.dirname(chemin))   # NON récursif : ne fabrique jamais la racine du dossier de travail
+    except FileExistsError:
+        pass
+    except OSError:
+        return   # dossier de travail absent (disque pas monté…) : pas de journal sur disque, et surtout pas de dossier ~/Gykhamine en mémoire vive
     with open(chemin, "a", encoding="utf-8") as fichier:
         fichier.write(f"[{datetime.now().strftime('%Y-%m-%d %H:%M:%S')}] {texte}\n")
 

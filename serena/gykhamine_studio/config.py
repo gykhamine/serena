@@ -1837,7 +1837,7 @@ WORK_SUBDIRS = (
     "db", "logs", "models", "plugins", "projects", "docker", "automation", "local", "browser", "conf", "env",   # état, données et réglages du logiciel
     "exports", "captures", "archives", "gyboard", "downloads", "backups",                       # fichiers produits pour l'utilisateur
     "redis", "nfs", "nginx", "coturn", "cluster_dns", "cluster_ssh", "servers", "notebook",                                   # sorties des services
-    "temp",                                                                                      # fichiers temporaires (tempfile + TMPDIR)
+    "temp", "updates",                                                                           # fichiers temporaires (tempfile + TMPDIR) ; mises à jour de projet en attente
     "media",                                                                                     # dossier média (réservé)
 )
 
@@ -2427,6 +2427,9 @@ if _start_wd and not _ENV_WORK_DIR and Path(_start_wd).is_dir():
     _, VERROU_DEMARRAGE = lever_verrou(_start_wd)   # disque remis en lecture seule depuis le dernier lancement : verrou relevé tout seul
 if _start_wd and Path(_start_wd).is_dir() and (_ENV_WORK_DIR or os.access(_start_wd, os.W_OK)):
     DEFAULT_CONFIG["work_dir"] = str(_start_wd)   # .conf, .nav et listes sont lus ET écrits sous le dossier de travail
+    # Logs, base, plugins, Docker… suivent le dossier de travail DÈS L'IMPORT (fonction pure, rien n'est créé). Avant : seul work_dir changeait,
+    # le reste restait sous ~/Gykhamine (mémoire vive en live) jusqu'à apply_work_dir : le premier journal y fabriquait le dossier.
+    DEFAULT_CONFIG.update(derive_work_dir_paths(str(_start_wd)))
 
 
 def conf_dir(create: bool = True) -> Path:

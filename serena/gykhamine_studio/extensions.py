@@ -353,7 +353,7 @@ class ExtensionHost:
         base = cfg.get("plugins_dir")
         if not base:
             from . import config
-            base = config.GS_ROOT_DIR / "plugins"
+            base = config.work_subdir("plugins", create=False)
         return Path(base) / "extensions"
 
     def _disabled(self) -> set:

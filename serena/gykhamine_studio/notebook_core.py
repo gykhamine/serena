@@ -552,6 +552,90 @@ def _plain(runs) -> str:
     return "".join(r[0] for r in runs)
 
 
+# ───────────────────────── Tableaux de rapport (PDF, DOCX, exports système) ─────────────────────────
+# Un seul moteur de mise en page : largeurs de colonnes calculées sur le contenu (jamais de mot coupé tant que la page le permet),
+# chiffres alignés à droite, lignes de total repérées, filets fins, en-tête répété à chaque page, lignes jamais coupées en deux.
+_NUM_RE = re.compile(r"^\(?[+\-\u2212\u2013]?\s*[€$£]?\s*(?:\d{1,3}(?:[\s\u00a0\u202f.,']\d{3})+|\d+)(?:[.,]\d+)?\s*"
+                     r"(?:%|pts?|[kKMG]?\s?[€$£]|Md\s?[€$£]?|[kMG]|x|\u00d7|ms|s|h|j|jours?|bn|mn)?\)?$")
+_NEUTRAL = {"", "-", "\u2013", "\u2014", "n/a", "n.a.", "na", "nd", "n/d", "ns", "\u2026", "..."}
+_TOTAL_RE = re.compile(r"^\s*(total|totaux|somme|sous-total|ensemble|grand total|sum)\b", re.I)
+
+
+def table_numeric_cols(rows: list) -> list:
+    """Colonnes numériques (>= 80 % des cellules non vides du corps sont des nombres, pourcentages, montants...) : alignées à droite."""
+    n = max(len(r) for r in rows); out = []
+    for j in range(n):
+        vals = [str(r[j]).strip() for r in rows[1:] if j < len(r) and str(r[j]).strip().lower() not in _NEUTRAL]
+        out.append(bool(vals) and sum(1 for v in vals if _NUM_RE.match(v)) / len(vals) >= 0.8)
+    return out
+
+
+def table_col_widths(rows: list, width: float, font: str, bold_font: str, size: float, pad_x: float = 5.0, floor: float = 0.72, num=None) -> tuple:
+    """(largeurs en points, corps de police). Chaque colonne reçoit au moins la largeur de son mot le plus long (aucun mot coupé) ;
+    le reste de la place va aux colonnes de texte long, au prorata de ce qu'elles ont besoin. Si même les mots les plus longs ne tiennent pas
+    sur la page, la police diminue (jusqu'à `floor` x la taille d'origine) avant de resserrer les colonnes."""
+    from reportlab.pdfbase.pdfmetrics import stringWidth as sw
+    n = max(len(r) for r in rows); sz = size
+    while True:
+        mins, maxs = [0.0] * n, [0.0] * n
+        for i, r in enumerate(rows):
+            f = bold_font if i == 0 else font
+            for j in range(n):
+                c = str(r[j]) if j < len(r) else ""
+                ws = c.split()
+                if not ws: continue
+                mins[j] = max(mins[j], max(sw(w, f, sz) for w in ws))
+                maxs[j] = max(maxs[j], max(sw(" ".join(l.split()), f, sz) for l in c.split("\n")))
+        ex = [2 * pad_x + 1.5 + (6 if num and num[j] else 0) for j in range(n)]   # colonne numérique : marge droite élargie, pour ne pas coller au texte voisin
+        mins = [m + e for m, e in zip(mins, ex)]; maxs = [max(a + e, m) for a, e, m in zip(maxs, ex, mins)]
+        if sum(mins) <= width or sz <= size * floor: break
+        sz = max(size * floor, sz - 0.5)
+    nat = sum(maxs)
+    target = width if nat > 0.7 * width else min(width, max(nat * 1.15, 0.5 * width))   # tableau étroit : pas étiré sur toute la page
+    if nat <= target:
+        ws_ = [m * target / nat for m in maxs]
+    elif sum(mins) >= target:
+        ws_ = [m * target / sum(mins) for m in mins]
+    else:   # partage équitable : les colonnes courtes reçoivent d'abord leur largeur naturelle (pas de retour à la ligne inutile), le reste va aux colonnes de texte long
+        ws_ = mins[:]; free = target - sum(mins); left = n
+        for j in sorted(range(n), key=lambda j: maxs[j] - mins[j]):
+            give = min(maxs[j] - mins[j], free / left); ws_[j] += give; free -= give; left -= 1
+    return ws_, sz
+
+
+def pdf_table(rows: list, width: float, font: str, bold_font: str, size: float = 8.5, text_color: str = "#222222",
+              head_bg: str = "#eeeeee", accent: str = "#303f9f", align_cols=None):
+    """Tableau ReportLab de qualité « rapport de direction » (voir le bloc de commentaires ci-dessus). rows[0] = en-têtes."""
+    from reportlab.lib import colors
+    from reportlab.lib.enums import TA_LEFT, TA_RIGHT
+    from reportlab.lib.styles import ParagraphStyle
+    from reportlab.platypus import Paragraph, Table, TableStyle
+    hx = colors.HexColor
+    n = max(len(r) for r in rows); rows = [[_CTRL.sub("", str(c)) for c in list(r) + [""] * (n - len(r))] for r in rows]
+    num = align_cols if align_cols is not None else table_numeric_cols(rows)
+    widths, sz = table_col_widths(rows, width, font, bold_font, size, num=num)
+    lead = sz * 1.3
+    mk = lambda name, fn, al, col: ParagraphStyle(name, fontName=fn, fontSize=sz, leading=lead, alignment=al, textColor=hx(col), splitLongWords=1)
+    body_l, body_r = mk("tb_l", font, TA_LEFT, text_color), mk("tb_r", font, TA_RIGHT, text_color)
+    head_l, head_r = mk("th_l", bold_font, TA_LEFT, text_color), mk("th_r", bold_font, TA_RIGHT, text_color)
+    tot_l, tot_r = mk("tt_l", bold_font, TA_LEFT, text_color), mk("tt_r", bold_font, TA_RIGHT, text_color)
+    totals = [i for i, r in enumerate(rows) if i and _TOTAL_RE.match(r[0])]
+    data = []
+    for i, r in enumerate(rows):
+        sty = (head_l, head_r) if i == 0 else (tot_l, tot_r) if i in totals else (body_l, body_r)
+        data.append([Paragraph(_esc(c).replace("\n", "<br/>"), sty[1] if num[j] else sty[0]) for j, c in enumerate(r)])
+    ac, hair = hx(accent), hx("#d9dce1")
+    cmds = [("VALIGN", (0, 0), (-1, -1), "MIDDLE"), ("LEFTPADDING", (0, 0), (-1, -1), 5), ("RIGHTPADDING", (0, 0), (-1, -1), 5),
+            ("TOPPADDING", (0, 0), (-1, -1), 4), ("BOTTOMPADDING", (0, 0), (-1, -1), 4)] + [("RIGHTPADDING", (j, 0), (j, -1), 11) for j in range(n) if num[j]] + [
+            ("BACKGROUND", (0, 0), (-1, 0), hx(head_bg)), ("LINEABOVE", (0, 0), (-1, 0), 1.0, ac), ("LINEBELOW", (0, 0), (-1, 0), 1.0, ac),
+            ("LINEBELOW", (0, -1), (-1, -1), 1.0, ac)]
+    if len(rows) > 2:
+        cmds += [("LINEBELOW", (0, 1), (-1, -2), 0.25, hair), ("ROWBACKGROUNDS", (0, 1), (-1, -1), [colors.white, hx("#f6f7f9")]),
+                 ("NOSPLIT", (0, 0), (-1, 1)), ("NOSPLIT", (0, -2), (-1, -1))]   # jamais l'en-tête seul, jamais une seule ligne orpheline en fin de tableau
+    for i in totals: cmds += [("LINEABOVE", (0, i), (-1, i), 0.75, hx(text_color)), ("BACKGROUND", (0, i), (-1, i), hx(head_bg))]
+    return Table(data, colWidths=widths, repeatRows=1, hAlign="CENTER" if sum(widths) < width - 1 else "LEFT", style=TableStyle(cmds))
+
+
 def export_pdf(nb: dict, path, title: str = "", base=None) -> None:
     """PDF ReportLab (A4) : page de garde, sommaire avec numéros de page, listes des figures et tableaux, titres, Markdown (couleurs, polices, tailles,
     alignements, liens, images), sorties texte, images, tableaux, légendes numérotées, pied de page ; sans le code (sauf réglage contraire).
@@ -563,7 +647,7 @@ def export_pdf(nb: dict, path, title: str = "", base=None) -> None:
     from reportlab.lib.utils import ImageReader
     from reportlab.pdfbase import pdfmetrics
     from reportlab.pdfbase.ttfonts import TTFont
-    from reportlab.platypus import Image, PageBreak, Paragraph, Preformatted, SimpleDocTemplate, Spacer, Table, TableStyle
+    from reportlab.platypus import CondPageBreak, Image, PageBreak, Paragraph, Preformatted, SimpleDocTemplate, Spacer, Table, TableStyle
     from reportlab.platypus.tableofcontents import TableOfContents
     sans, mono = "Helvetica", "Courier"
     try:
@@ -602,6 +686,9 @@ def export_pdf(nb: dict, path, title: str = "", base=None) -> None:
     heads = {n: ParagraphStyle(f"nbh{n}", parent=body, fontName=hbold, fontSize=H_PT[n - 1] * kz, leading=(H_PT[n - 1] + 4) * kz, spaceBefore=10, spaceAfter=6, alignment=TA_LEFT,
                                textColor=hx(ss["heading_color"] or ss["body_color"] or "#000000")) for n in range(1, 7)}
     capst = ParagraphStyle("nbcap", parent=body, fontSize=9 * kz, alignment=TA_CENTER, textColor=colors.HexColor("#444444"), spaceAfter=8)
+    tabcap = ParagraphStyle("nbtcap", parent=body, fontSize=9 * kz, leading=12 * kz, alignment=TA_LEFT, textColor=bcol, spaceBefore=10, spaceAfter=5)
+    tab_at = tab_end = land_tail = 0; tab_at = None
+    # tab_at : position du dernier tableau dans le récit (sa légende vient se placer au-dessus)
     cs = lambda n, **kw: ParagraphStyle(n, parent=body, alignment=TA_CENTER, **kw)
     cover_st = {"inst": cs("cv1", fontName=hbold, fontSize=15, leading=19), "inst2": cs("cv2", fontSize=11), "small": cs("cv3", fontSize=10, textColor=colors.HexColor("#555555")),
                 "type": cs("cv4", fontName=hbold, fontSize=12, textColor=hx(acc), spaceBefore=14), "title": cs("cv5", fontName=hbold, fontSize=26, leading=32, spaceBefore=6, spaceAfter=6),
@@ -652,6 +739,7 @@ def export_pdf(nb: dict, path, title: str = "", base=None) -> None:
     for b in blocks:
         k = b[0]
         if k == "h":
+            story.append(CondPageBreak(3.5 * cm))   # un titre n'est jamais seul en bas de page
             p = para(b[2], heads[b[1]])
             story.append(entry(p, "TOCEntry", b[1] - 1, _esc(_plain(b[2]).strip())) if b[1] <= 3 else p)
         elif k == "p": story.append(para(b[1], body))
@@ -666,7 +754,11 @@ def export_pdf(nb: dict, path, title: str = "", base=None) -> None:
         elif k == "pagebreak": story.append(PageBreak())
         elif k == "cap":
             lab = f"{t('notebook_core.py:fig_label' if b[1] == 'fig' else 'notebook_core.py:tab_label')} {b[2]} — {b[3]}"
-            story.append(entry(Paragraph(f"<i>{_esc(lab)}</i>", capst), "LOF" if b[1] == "fig" else "LOT", 0, _esc(lab)))
+            if b[1] == "tab" and tab_at is not None and len(story) == tab_end:   # légende de tableau : AU-DESSUS du tableau, solidaire de lui
+                head = f"{t('notebook_core.py:tab_label')} {b[2]}"
+                story.insert(tab_at, entry(Paragraph(f"<b>{_esc(head)}</b> — {_esc(str(b[3]))}", tabcap), "LOT", 0, _esc(lab))); tab_at = None
+            else:
+                story.append(entry(Paragraph(f"<i>{_esc(lab)}</i>", capst), "LOF" if b[1] == "fig" else "LOT", 0, _esc(lab)))
         elif k == "cover":
             story.append(Spacer(1, 0.5 * cm))
             for ln in b[1]:
@@ -683,10 +775,11 @@ def export_pdf(nb: dict, path, title: str = "", base=None) -> None:
                 if not items: continue
                 story += [Paragraph(_esc(t("notebook_core.py:" + title_key)), ParagraphStyle("nbtt", parent=heads[1], spaceBefore=14 if kind != "TOCEntry" else 0)), listing(kind, lv)]
         elif k == "table":
-            n = max(len(r) for r in b[1]); cs_ = ParagraphStyle("nbt", parent=body, fontSize=8 * kz, leading=10 * kz, alignment=TA_LEFT)
-            story.append(Table([[Paragraph(_esc(_CTRL.sub("", c)), cs_) for c in r + [""] * (n - len(r))] for r in b[1]], repeatRows=1, hAlign="LEFT",
-                               style=TableStyle([("GRID", (0, 0), (-1, -1), 0.25, colors.grey), ("BACKGROUND", (0, 0), (-1, 0), hx(ss["table_head_bg"]))])))
-            story.append(Spacer(1, 6))
+            if not b[1]: continue
+            tb = pdf_table(b[1], W, sans, bold, 8.5 * kz, ss["body_color"] or "#222222", ss["table_head_bg"], acc)
+            story.append(CondPageBreak(min(tb.wrap(W, 10 ** 6)[1] + 30, 20 * cm) if len(b[1]) <= 14 else 5 * cm))   # petit tableau : jamais coupé entre deux pages ; grand : au moins la légende, l'en-tête et quelques lignes
+            tab_at = len(story); story.append(tb); story.append(Spacer(1, 12))
+            tab_end = len(story)
         elif k == "image":
             try:
                 w, h = img_size_pt(b[1], b[2] if len(b) > 2 else None, W, 18 * cm)
@@ -695,7 +788,7 @@ def export_pdf(nb: dict, path, title: str = "", base=None) -> None:
                 pass
 
     def footer(cv, doc):  # numéro de page (pas sur la page de garde)
-        cv.saveState(); cv.setFont(sans, 8); cv.setFillColor(colors.HexColor("#777777")); cv.drawCentredString(pagesizes.A4[0] / 2, 1 * cm, str(doc.page)); cv.restoreState()
+        cv.saveState(); cv.setFont(sans, 8); cv.setFillColor(colors.HexColor("#777777")); cv.drawCentredString(cv._pagesize[0] / 2, 1 * cm, str(doc.page)); cv.restoreState()
     doc = _Doc(str(path), pagesize=pagesizes.A4, leftMargin=2 * cm, rightMargin=2 * cm, topMargin=2 * cm, bottomMargin=2 * cm, title=title or "Notebook")
     first = (lambda *_: None) if has_cover else footer
     doc.multiBuild(story or [Spacer(1, 1)], onFirstPage=first, onLaterPages=footer)

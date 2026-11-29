@@ -604,13 +604,18 @@ def reset_token_usage(config: dict) -> dict:
 
 def _get_log_path(config: dict) -> Path:
     p = Path(config.get("log_file_path", DEFAULT_CONFIG["log_file_path"]))
-    p.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        p.parent.mkdir(exist_ok=True)   # NON récursif : jamais de racine du dossier de travail fabriquée par un journal
+    except OSError:
+        pass
     return p
 
 def log_to_file(config: dict, message: str):
     try:
         with open(_get_log_path(config), "a", encoding="utf-8") as f:
             f.write(f"[{datetime.now().strftime('%Y-%m-%d %H:%M:%S')}] {message}\n")
+    except FileNotFoundError:
+        return   # dossier de travail absent : pas de journal sur disque (et pas de rebond vers global_log)
     except Exception as e: 
         global_log(tf("database.py:log:608:19", e))
 
