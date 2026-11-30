@@ -95,7 +95,7 @@ class ActivityBar(Gtk.Box):
             ("🔗", t("widgets/activity_bar.py:v:94:21"), control_panel.open_middleware_celery),
             ("🌐", t("widgets/activity_bar.py:v:95:21"), control_panel.open_urls_editor),
             ("🛠", t("widgets/activity_bar.py:v:96:21"), control_panel.open_admin_builder),
-            ("🪜", "Migrations Django", control_panel.open_migrations),
+            ("🪜", t("widgets/activity_bar.py:migrations"), control_panel.open_migrations),
             ("🤖", t("widgets/activity_bar.py:v:98:21"), control_panel.open_ia_model_builder),
             ("🔩", t("widgets/activity_bar.py:v:99:21"), control_panel.open_native_builder),
             ("📜", t("widgets/activity_bar.py:v:100:21"), control_panel.open_js_builder),
@@ -110,8 +110,8 @@ class ActivityBar(Gtk.Box):
             # (l'infrastructure partagée derrière — UniversalBuilderDialog,
             # shell_command_analyzer, external_module_inspector — reste en
             # place car réutilisée ailleurs, ex. le bouton "＋ Dépendance").
-            ("🔔", "Signals Builder", control_panel.open_signals_builder),
-            ("🏷️", "Templatetags Builder", control_panel.open_templatetags_builder),
+            ("🔔", t("widgets/activity_bar.py:signals"), control_panel.open_signals_builder),
+            ("🏷️", t("widgets/activity_bar.py:templatetags"), control_panel.open_templatetags_builder),
         ]
         # Bascule ⇄ : au clic, une GRILLE de boutons (Gtk.FlowBox dans un popover, comme l'historique du navigateur) avec tous les
         # constructeurs no-code. Plus de liste défilante dans la colonne étroite (c'était elle qui rognait les boutons et laissait
@@ -162,7 +162,7 @@ class ActivityBar(Gtk.Box):
             self.append(bottom)
             self._add_separator(bottom)
             self._add_button(bottom, "⚙", t("widgets/activity_bar.py:g:143:44"), on_settings)
-            self._add_button(bottom, "🔧", "Configuration Django (settings.py)", control_panel.open_settings_editor)
+            self._add_button(bottom, "🔧", t("widgets/activity_bar.py:settings_py"), control_panel.open_settings_editor)
 
     def _make_button(self, icon, tooltip, handler):
         btn = glyph_button(icon, tooltip)

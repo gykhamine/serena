@@ -306,6 +306,7 @@ class HtmlContentLevel(Gtk.Box):
             val_e = Gtk.Entry(text=attr.value or "", hexpand=True)
             val_e.connect("changed", lambda w, n=node, i=i: self._on_attr_value(n, i, w))
             del_b = Gtk.Button(icon_name="user-trash-symbolic", css_classes=["flat"])
+            del_b.set_tooltip_text(t("widgets/html_content_editor_widget.py:tip_del_attr"))
             del_b.connect("clicked", lambda *_a, n=node, i=i, p=popover: self._del_attr(n, i, p))
             row.append(name_e); row.append(Gtk.Label(label="=")); row.append(val_e); row.append(del_b)
             box.append(row)

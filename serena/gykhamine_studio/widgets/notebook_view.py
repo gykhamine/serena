@@ -164,7 +164,7 @@ class NbCell(Gtk.Box):
         self.add_css_class("nb-cell"); self.set_focusable(True)
         if nbc.NO_EXPORT_TAG in ((data.get("metadata") or {}).get("tags") or []): self.add_css_class("nb-note")  # consigne du modèle : jamais exportée
         self.prompt = Gtk.Label(xalign=0, width_chars=9); self.prompt.add_css_class("nb-in")
-        head = Gtk.Box(spacing=2, halign=Gtk.Align.START)   # UNE seule rangée au-dessus de la cellule : invite In [ ] + Deeper + Exécuter + déplacer/insérer
+        head = Gtk.Box(spacing=2, halign=Gtk.Align.START)   # UNE seule rangée sous la cellule : invite In [ ] + Deeper + Exécuter + déplacer/insérer
         self.prompt.set_valign(Gtk.Align.CENTER); head.append(self.prompt)
         self.btn_run = icon_button("nb_cell_run", css_classes=["flat"]); self.btn_run.set_focus_on_click(False)
         self.btn_run.connect("clicked", lambda *_: view.run_cell_button(self))
@@ -175,8 +175,13 @@ class NbCell(Gtk.Box):
         for key, tip, fn in (("nb_up", None, lambda: view.move_cell(-1)), ("nb_down", None, lambda: view.move_cell(1)),
                              ("nb_add_above", None, lambda: view.insert_cell(0)), ("nb_add", None, lambda: view.insert_cell(1))):
             b = icon_button(key, css_classes=["flat"], **({"tooltip_override": tip} if tip else {})); b.set_focus_on_click(False)
+            if key in ("nb_add_above", "nb_add"):   # même « + » mais flèche vers le haut / le bas : on voit où la cellule sera créée (tab-new et list-add se ressemblent)
+                mini = Gtk.Box(spacing=0, orientation=Gtk.Orientation.VERTICAL)
+                fl = Gtk.Image.new_from_icon_name("pan-up-symbolic" if key == "nb_add_above" else "pan-down-symbolic"); fl.set_pixel_size(10)
+                pl = Gtk.Image.new_from_icon_name("list-add-symbolic")
+                for w_ in ((fl, pl) if key == "nb_add_above" else (pl, fl)): mini.append(w_)
+                b.set_child(mini)
             b.connect("clicked", lambda _b, fn=fn: (view.select(self), fn())); head.append(b)
-        self.append(head)
         self.buf = GtkSource.Buffer(text=data.get("source", ""))
         self.buf.connect("changed", lambda *_: view._touch())
         self.tv = GtkSource.View(buffer=self.buf, monospace=True, top_margin=4, bottom_margin=4, left_margin=6, right_margin=6, accepts_tab=True,
@@ -189,6 +194,7 @@ class NbCell(Gtk.Box):
         self.cap = Gtk.Entry(placeholder_text=t("widgets/notebook_view.py:cap_hint"), text=(data.get("metadata") or {}).get("gs_caption", ""), hexpand=True)
         self.cap.connect("changed", self._cap_changed)
         body.append(self.src); body.append(self.rendered); body.append(self.outs); body.append(self.cap); self.append(body)
+        self.append(head)   # la rangée de boutons est EN DESSOUS de la cellule (éditeur et sorties au-dessus)
         kc = Gtk.EventControllerKey(propagation_phase=Gtk.PropagationPhase.CAPTURE); kc.connect("key-pressed", self._edit_key); self.tv.add_controller(kc)
         fc = Gtk.EventControllerFocus(); fc.connect("enter", lambda *_: self._mode(True)); fc.connect("leave", lambda *_: self._mode(False)); self.tv.add_controller(fc)
         self._ac = []   # branchés par refresh() -> _source_setup(), après le contrôleur Maj+Entrée ci-dessus
@@ -348,7 +354,10 @@ class NotebookView(Gtk.Box):
                         ("nb_pdf", lambda *_: self.export("pdf")), ("nb_docx", lambda *_: self.export("docx")), ("nb_script", lambda *_: self.export("py"))):
             if item is None: bar.append(Gtk.Separator(orientation=Gtk.Orientation.VERTICAL)); continue   # séparateur : jamais dépaqueté en (clé, rappel)
             key, cb = item
-            b = icon_button(key, css_classes=["flat"]); b.connect("clicked", cb); bar.append(b)
+            b = icon_button(key, css_classes=["flat"])
+            if key in ("nb_pdf", "nb_docx"): b.connect("clicked", lambda btn, f=key[3:]: self._choose_export_lang(btn, f))   # PDF / Word : langue d'export au choix
+            else: b.connect("clicked", cb)
+            bar.append(b)
         self.kind_dd = Gtk.DropDown.new_from_strings([t("widgets/notebook_view.py:kind_code"), t("widgets/notebook_view.py:kind_md"), t("widgets/notebook_view.py:kind_raw")])
         self._kind_h = self.kind_dd.connect("notify::selected", self._kind_changed); bar.append(self.kind_dd)
         self.status = Gtk.Label(xalign=1, hexpand=True, css_classes=["dim-label"]); bar.append(self.status)
@@ -531,7 +540,22 @@ class NotebookView(Gtk.Box):
             p = folder / f"{stem}_{n}.{ext}"; n += 1
         return p
 
-    def export(self, fmt):
+    def _choose_export_lang(self, btn, fmt):
+        """Petit menu sous le bouton PDF/Word : langue de l'export (par défaut celle de l'interface). L'interface elle-même n'est pas refaite."""
+        from .. import i18n
+        from .language_dialog import _LANGUAGE_NAMES
+        pop = getattr(btn, "_gy_lang_pop", None)
+        if pop is not None: pop.unparent()
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2); set_margins(box, 6)
+        box.append(Gtk.Label(label=t("widgets/notebook_view.py:export_lang_title"), xalign=0, css_classes=["dim-label"]))
+        pop = Gtk.Popover(child=box); pop.set_parent(btn); btn._gy_lang_pop = pop
+        def go(code): pop.popdown(); self.export(fmt, code)
+        for code, label in [(None, t("widgets/notebook_view.py:export_lang_ui"))] + [(c, _LANGUAGE_NAMES.get(c, c)) for c in i18n.available_languages()]:
+            b = Gtk.Button(label=label, css_classes=["flat"]); b.get_child().set_halign(Gtk.Align.START)
+            b.connect("clicked", lambda _b, c=code: go(c)); box.append(b)
+        pop.popup()
+
+    def export(self, fmt, lang=None):
         """Sortie du notebook (PDF, Word, script .py) : écrite directement dans un fichier du dossier « downloads » du dossier de travail
         (work_subdir, point de passage unique de toute sortie du logiciel), sans boîte de dialogue ; nom libre garanti."""
         stem = self.path.stem if self.path else "notebook"
@@ -540,7 +564,10 @@ class NotebookView(Gtk.Box):
         def work():
             try:
                 if fmt == "py": out.write_text(nbc.export_script(nb), encoding="utf-8")  # notebook -> script
-                else: (nbc.export_pdf if fmt == "pdf" else nbc.export_docx)(nb, str(out), stem, base)
+                else:
+                    from .. import i18n
+                    with i18n.langue_temporaire(lang):   # titres, « Figure »/« Tableau », sommaire… dans la langue choisie, interface inchangée
+                        (nbc.export_pdf if fmt == "pdf" else nbc.export_docx)(nb, str(out), stem, base)
                 GLib.idle_add(self._toast, tf("widgets/notebook_view.py:exported", str(out)))
             except Exception as e:
                 GLib.idle_add(self._toast, tf("widgets/notebook_view.py:export_fail", e))

@@ -689,6 +689,7 @@ class EmbeddedBrowser(BrowserHomeMixin, BrowserTestMixin, BrowserDownloadsMixin,
         btn_retry = Gtk.Button(icon_name="view-refresh-symbolic", tooltip_text=t("widgets/embedded_browser.py:416:80"))
         btn_retry.add_css_class("suggested-action")
         btn_err_close = Gtk.Button(icon_name="window-close-symbolic")
+        btn_err_close.set_tooltip_text(t("widgets/embedded_browser.py:tip_err_close"))
         btn_err_close.add_css_class("flat")
         for w in (err_icon, self._error_label, btn_retry, btn_err_close):
             err_box.append(w)
@@ -717,6 +718,7 @@ class EmbeddedBrowser(BrowserHomeMixin, BrowserTestMixin, BrowserDownloadsMixin,
         btn_bring_yes = Gtk.Button(icon_name="emblem-ok-symbolic", css_classes=["suggested-action"],
                                     tooltip_text=t("widgets/embedded_browser.py:461:50"))
         btn_bring_no = Gtk.Button(icon_name="window-close-symbolic")
+        btn_bring_no.set_tooltip_text(t("widgets/embedded_browser.py:tip_bring_no"))
         btn_bring_yes.connect("clicked", self._on_bring_confirm)
         btn_bring_no.connect("clicked", lambda *_: self._bring_revealer.set_reveal_child(False))
         for w in (self._bring_label, btn_bring_yes, btn_bring_no):
@@ -1175,6 +1177,7 @@ class EmbeddedBrowser(BrowserHomeMixin, BrowserTestMixin, BrowserDownloadsMixin,
         wv._gs_label.set_max_width_chars(18)
         wv._gs_label.set_ellipsize(Pango.EllipsizeMode.END)
         btn_x = Gtk.Button(icon_name="window-close-symbolic", css_classes=["flat"])
+        btn_x.set_tooltip_text(t("widgets/embedded_browser.py:tip_tab_close"))
         btn_x.connect("clicked", lambda *_: self._close_tab(wv))
         head.append(btn_x)
         self._apply_device(wv)  # largeur d'écran choisie dans les outils de test

@@ -455,7 +455,7 @@ class DeeperTab(DeeperExtrasMixin, Gtk.Box):
         col.set_max_width(320)
         col.set_cell_data_func(rend, self._tree_cell)
         tv.append_column(col)
-        tv.set_tooltip_column(1)
+        # infobulle (chemin complet) posée au survol de chaque ligne par _tree_set_hover : lue par le mécanisme d'infobulles de l'application
         tv.connect("row-activated", self._tree_open)
         mc = Gtk.EventControllerMotion()
         mc.connect("motion", self._tree_motion)
@@ -1478,6 +1478,10 @@ class DeeperTab(DeeperExtrasMixin, Gtk.Box):
         self._tree_set_hover((r[1] if r[0] else None) if r and isinstance(r[0], bool) else (r[0] if r else None))
 
     def _tree_set_hover(self, p):
+        try:
+            self._tree_view.set_tooltip_text(self._tree_store[p][1] if p is not None else None)   # chemin complet de la ligne survolée
+        except Exception:
+            pass
         if (p is None) != (self._hover is None) or (p is not None and p.compare(self._hover) != 0):
             self._hover = p
             self._tree_view.queue_draw()

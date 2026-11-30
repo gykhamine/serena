@@ -289,7 +289,8 @@ class FilePanel(FileOperationsMixin, SelectionMenuMixin, FileSearchMixin, Gtk.Bo
             self._retract_files()
             return
         from ..native_build_dialog import NativeBuildDialog
-        NativeBuildDialog(self.get_root(), self.project_root, log_callback=self._log_message).present()
+        from .retract import retracter_a_la_fermeture
+        retracter_a_la_fermeture(NativeBuildDialog(self.get_root(), self.project_root, log_callback=self._log_message)).present()  # fermé = explorateur replié
 
     def _open_livre(self, *_):
         if not self.project_root:
@@ -305,7 +306,8 @@ class FilePanel(FileOperationsMixin, SelectionMenuMixin, FileSearchMixin, Gtk.Bo
             self._retract_files()
             return
         from ..deploy_compile_dialog import DeployCompileDialog
-        DeployCompileDialog(self.get_root(), self.project_root).present()
+        from .retract import retracter_a_la_fermeture
+        retracter_a_la_fermeture(DeployCompileDialog(self.get_root(), self.project_root)).present()  # fermé = explorateur replié
 
     def _clean_bak_files(self, *_):
         """Supprime tous les fichiers .bak du projet (bouton 🧹).
@@ -726,3 +728,13 @@ class FilePanel(FileOperationsMixin, SelectionMenuMixin, FileSearchMixin, Gtk.Bo
         from ...notifications import notifier
         root = self.get_root()
         notifier(msg, root.get_child() if root and hasattr(root.get_child(), "add_toast") else None)
+
+
+# Tout ce que le panneau ouvre (dialogue, sélecteur natif, fiche, livre, build, déploiement…) le désigne comme ORIGINE : à la fin de
+# l'interaction (fermeture ou annulation) l'explorateur se replie — voir retract.py. Un seul endroit, aucune méthode à retoucher.
+from .retract import origine as _origine
+for _nom in ("_create_new_file", "_show_import_folders", "_show_import_dialog", "_on_import_files_selected", "_show_import_dest_dialog",
+             "_bulk_delete", "_bulk_move", "_on_bulk_move_dest", "_create_file_in_dir", "_rename_item", "_delete_item",
+             "_show_open_with_dialog", "_on_fiche_clicked", "_open_deeper_github", "_open_native_build", "_open_livre",
+             "_open_deploy_compile"):
+    setattr(FilePanel, _nom, _origine(getattr(FilePanel, _nom)))

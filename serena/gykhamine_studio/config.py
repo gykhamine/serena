@@ -1280,10 +1280,9 @@ def install_global_popover_fit():
 def install_global_tooltips():
     """Infobulles gérées par l'application, partout (un seul point, comme install_global_popover_fit) : l'infobulle native de GTK dépend
     de la session (compositeur, pointeur, fenêtre active) et pouvait disparaître d'un coup pour TOUTE l'interface. Ici le texte déjà posé
-    par set_tooltip_text() est lu au survol (0,45 s) et affiché dans un petit popover sous le widget ; l'infobulle native de ce widget est
-    alors coupée (set_has_tooltip(False)) pour éviter tout doublon, MAIS seulement après qu'une infobulle de l'application s'est réellement
-    affichée au moins une fois : tant que ce n'est pas le cas (ou si elle échoue), l'infobulle native reste active, donc l'interface ne se
-    retrouve jamais sans aucune infobulle. Un échec est écrit dans logs/studio.log. Les infobulles dynamiques (signal query-tooltip, sans
+    par set_tooltip_text() est lu au survol et affiché aussitôt dans un petit popover sous le widget ; l'infobulle native de ce widget est
+    coupée dès l'entrée du pointeur sur le widget (set_has_tooltip(False), texte conservé) : une seule infobulle, celle de l'application.
+    Seul filet : si l'affichage de la nôtre lève une exception, l'infobulle native est rendue à ce widget. Un échec est écrit dans logs/studio.log. Les infobulles dynamiques (signal query-tooltip, sans
     texte) restent natives. Disparaît à la sortie du pointeur, au clic, à la frappe et quand la fenêtre perd le focus ; ne prend jamais
     le pointeur (can_target=False)."""
     from gi.repository import Gtk, GLib
@@ -1292,7 +1291,7 @@ def install_global_tooltips():
     if getattr(Gtk.Window, "_gy_tips_patched", False):
         return
     Gtk.Window._gy_tips_patched = True
-    st = {"target": None, "tid": 0, "pop": None, "ok": False}  # ok : une infobulle de l'appli s'est déjà affichée pour de bon
+    st = {"target": None, "tid": 0, "pop": None, "ok": False, "ko": False}  # ok : une infobulle de l'appli s'est affichée ; ko : elle a échoué (l'infobulle native GTK reprend alors, seul filet de sécurité)
     vus = set()
 
     def trace(cle, msg):  # diagnostic : chaque étape n'est écrite qu'UNE fois dans logs/studio.log (cherche « infobulle »)
@@ -1302,24 +1301,174 @@ def install_global_tooltips():
 
     trace("install", "système installé")
 
+    try:
+        from gi.repository import Adw
+        _split = getattr(Adw, "SplitButton", None)
+    except Exception:
+        _split = None
+    BOUTONS = tuple(c for c in (Gtk.Button, Gtk.MenuButton, _split) if c is not None)  # Gtk.ToggleButton et Gtk.LinkButton héritent de Gtk.Button
+
     def text_of(w):
         try:
             return (w.get_tooltip_text() or "") if w.get_tooltip_text() else (w.get_tooltip_markup() or "")
         except Exception:
             return ""
 
+    def _textes(w):
+        """Libellés (Gtk.Label) et icônes (Gtk.Image) du contenu d'un bouton, dans l'ordre ; les popovers rattachés (menu d'un MenuButton) sont ignorés."""
+        k = w.get_first_child()
+        while k is not None:
+            if isinstance(k, Gtk.Label):
+                yield "label", k.get_text(), k.get_use_underline()
+            elif isinstance(k, Gtk.Image):
+                yield "icone", k.get_icon_name() or "", False
+            elif not isinstance(k, Gtk.Popover):
+                yield from _textes(k)
+            k = k.get_next_sibling()
+
+    def auto_text(w):
+        """Infobulle d'un bouton qui n'en a pas posé : tout est déjà dans le système i18n, rien n'est écrit à la main bouton par bouton.
+        1) son libellé visible (déjà traduit par t() à la création) ; 2) pour un bouton « icône seule » ou « glyphe seul » : le texte i18n
+        de son icône (clé « ui_icons.py:icon:<nom d'icône> », fr.json/en.json) ; 3) pour un bouton de la barre de statut : son texte complet."""
+        if not isinstance(w, BOUTONS):
+            return ""
+        try:
+            from .i18n import t_ou
+            from .ui_icons import _icon_for_glyph
+            full = getattr(w, "full_text", None)
+            if full:
+                return str(full).strip()
+            items = [(w.get_label(), w.get_use_underline())] if w.get_label() else []  # (texte, accélérateur « _ » ?)
+            icones = [w.get_icon_name()] if w.get_icon_name() else []
+            for genre, val, ul in _textes(w):
+                if genre == "label":
+                    items.append((val, ul))
+                else:
+                    icones.append(val)
+            for val, ul in items:
+                txt = re.sub(r"^[\W_]+", "", val.replace("_", "") if ul else val).strip()  # glyphe/emoji de tête et accélérateur retirés
+                if any(c.isalnum() for c in txt):
+                    return txt
+            for val, _ in items:  # libellé réduit à un glyphe (« 🔍 », « ⇄ ») : l'icône qui lui correspond
+                nom = _icon_for_glyph(val)
+                if nom:
+                    icones.append(nom)
+            for nom in icones:
+                txt = t_ou("ui_icons.py:icon:" + (nom or ""), "")
+                if txt:
+                    return txt
+        except Exception:
+            if "auto_text" not in vus:  # une seule fois : le survol rappelle cette fonction à chaque mouvement
+                vus.add("auto_text")
+                journaliser_erreur()
+        return ""
+
+    def _classes(*noms):
+        """Classes Gtk/Adw présentes dans cette version de la bibliothèque (une classe absente est simplement ignorée)."""
+        out = []
+        for nom in noms:
+            mod, _, cls = nom.partition(".")
+            try:
+                if mod == "Adw":
+                    from gi.repository import Adw
+                    c = getattr(Adw, cls, None)
+                else:
+                    c = getattr(Gtk, cls, None)
+            except Exception:
+                c = None
+            if c is not None:
+                out.append(c)
+        return tuple(out)
+
+    # Widgets de saisie/réglage qui ne sont pas des boutons : même infobulle automatique, tirée du texte déjà traduit par t() à l'écran.
+    AUTRES = _classes("CheckButton", "Switch", "DropDown", "ComboBox", "SpinButton", "Scale", "Expander", "ColorButton", "FontButton",
+                      "ColorDialogButton", "FontDialogButton", "Entry", "SearchEntry", "PasswordEntry", "TextView",
+                      "Adw.EntryRow", "Adw.PasswordEntryRow", "Adw.SwitchRow", "Adw.ComboRow", "Adw.SpinRow")
+
+    def _propre(w):
+        """Texte que le widget porte lui-même (libellé, titre, texte d'invite), sinon ''."""
+        for getter in ("get_label", "get_title", "get_placeholder_text"):
+            f = getattr(w, getter, None)
+            if f is None:
+                continue
+            try:
+                v = f()
+            except Exception:
+                continue
+            if isinstance(v, str) and v.strip():
+                return v
+        d = getattr(w, "get_dialog", None)  # ColorDialogButton / FontDialogButton : le titre est celui de leur dialogue
+        if d is not None:
+            try:
+                v = d().get_title()
+                if v and v.strip():
+                    return v
+            except Exception:
+                pass
+        if isinstance(w, Gtk.CheckButton):  # CheckButton dont le libellé est un widget enfant
+            for genre, val, _ul in _textes(w):
+                if genre == "label" and val.strip():
+                    return val
+        return ""
+
+    def _voisin(w):
+        """Libellé de la rangée : le Gtk.Label qui précède le widget dans son conteneur (sinon celui qui le suit)."""
+        for pas in ("get_prev_sibling", "get_next_sibling"):
+            k = getattr(w, pas)()
+            sauts = 0
+            while k is not None and sauts < 3:
+                if isinstance(k, Gtk.Label) and k.get_text().strip() and len(k.get_text()) <= 120:
+                    return k.get_text()
+                k = getattr(k, pas)()
+                sauts += 1
+        return ""
+
+    def auto_autre(w):
+        """Infobulle automatique d'un widget non-bouton (CheckButton, Switch, liste déroulante, champ…) : son propre libellé/titre/texte
+        d'invite, sinon le libellé de sa rangée. Ces textes passent déjà par t() à la création de l'interface, et l'interface est
+        reconstruite au changement de langue : l'infobulle suit donc le français/anglais sans aucune clé de plus. Un widget dont aucun
+        texte n'est trouvé n'a pas d'infobulle (jamais de texte inventé, jamais la valeur sélectionnée répétée)."""
+        if not AUTRES or not isinstance(w, AUTRES):
+            return ""
+        try:
+            txt = _propre(w) or _voisin(w)
+            txt = re.sub(r"^[\W_]+", "", txt.replace("_", "") if getattr(w, "get_use_underline", lambda: False)() else txt).strip()
+            txt = txt.rstrip(" :：")
+            return txt if any(c.isalnum() for c in txt) else ""
+        except Exception:
+            if "auto_autre" not in vus:
+                vus.add("auto_autre")
+                journaliser_erreur()
+        return ""
+
+    def tip_of(w):
+        """(texte, est_markup) de l'infobulle de `w` : le texte posé par set_tooltip_text/markup, sinon (boutons seulement) auto_text()."""
+        txt = w.get_tooltip_text() or ""
+        if txt.strip():
+            return txt, False
+        mk = w.get_tooltip_markup() or ""
+        if mk.strip():
+            return mk, True
+        return (auto_text(w) or auto_autre(w)), False
+
     def find(w):
+        cand = None  # widget non-bouton à texte automatique : l'infobulle posée d'un ancêtre passe avant
         while w is not None:
             if text_of(w).strip():
                 return w
-            w = w.get_parent()
-        return None
+            par = w.get_parent()
+            if cand is None and not isinstance(par, (Gtk.DropDown, Gtk.ComboBox)) and auto_autre(w):
+                cand = w
+            # bouton sans infobulle posée : la sienne vient de son libellé/icône (le bouton survolé prime sur l'infobulle d'un conteneur) ;
+            # le bouton INTERNE d'un MenuButton / d'une liste déroulante est laissé à son parent
+            if isinstance(w, BOUTONS) and not isinstance(par, (Gtk.MenuButton, Gtk.DropDown, Gtk.ComboBox)) and auto_text(w):
+                return w
+            w = par
+        return cand
 
     def hide(*_):
-        if st["tid"]:
-            GLib.source_remove(st["tid"])
-            st["tid"] = 0
-        st["target"] = None
+        """Le curseur est parti : la bulle est supprimée."""
+        st["target"] = None; st["txt"] = ""
         pop, st["pop"] = st["pop"], None
         if pop is not None:
             try:
@@ -1328,54 +1477,75 @@ def install_global_tooltips():
             except Exception:
                 journaliser_erreur()
 
-    def show(ref):
-        st["tid"] = 0
-        try:
-            w = ref()
-            trace("timer", f"minuteur écoulé, widget={type(w).__name__ if w is not None else None} mapped={w.get_mapped() if w is not None else None}")
-            if w is None or not w.get_mapped() or st["target"] is not ref:
-                return False
-            txt = w.get_tooltip_text()
-            lab = Gtk.Label(label=txt or w.get_tooltip_markup() or "", use_markup=not txt, wrap=True, max_width_chars=48, xalign=0)
-            pop = Gtk.Popover(autohide=False, has_arrow=False, can_target=False, focusable=False, position=Gtk.PositionType.BOTTOM, css_classes=["gs-tip"])
-            pop.set_child(lab)
-            pop.set_parent(w)
-            pop.popup()
-            st["pop"] = pop
-            trace("popup", f"popup() appelé sur {type(w).__name__}, popover mapped={pop.get_mapped()}")
-            if not pop.get_mapped():
-                raise RuntimeError("popover d'infobulle non affiché (get_mapped() faux après popup())")
-            if not st["ok"]:
-                st["ok"] = True  # l'infobulle de l'appli fonctionne : on peut désormais couper l'infobulle native, widget par widget
-            if w.get_has_tooltip():
-                w.set_has_tooltip(False)  # texte conservé ; évite le doublon avec l'infobulle native de ce widget
-        except Exception:
-            journaliser_erreur()  # confort : une infobulle ratée ne doit jamais gêner l'interface ; l'infobulle native reste alors active
-            hide()
-        return False
+    def afficher(w, txt, markup):
+        """Le texte du widget survolé, tout de suite, sous lui (au-dessus s'il est en bas de la fenêtre)."""
+        from gi.repository import Gdk
+        racine = w.get_root()
+        if racine is None:
+            return
+        hide()   # (jamais deux bulles à la fois)
+        lab = Gtk.Label(label=txt, use_markup=markup, wrap=True, max_width_chars=48, xalign=0)
+        pop = Gtk.Popover(autohide=False, has_arrow=False, can_target=False, focusable=False, css_classes=["gs-tip"])
+        pop.set_child(lab)
+        pop.set_parent(racine)   # parentée à la FENÊTRE, pas au bouton : la créer ou la supprimer ne touche jamais au bouton survolé
+        xy = w.translate_coordinates(racine, 0, 0) or (0, 0)
+        zone = Gdk.Rectangle()
+        zone.x, zone.y, zone.width, zone.height = int(xy[0]), int(xy[1]), w.get_width(), w.get_height()
+        pos, decal = Gtk.PositionType.BOTTOM, 10   # un peu écartée : la bulle ne se pose jamais sous le pointeur
+        if racine.get_height() - (zone.y + zone.height) < 90:
+            pos, decal = Gtk.PositionType.TOP, -10
+        pop.set_pointing_to(zone)
+        pop.set_position(pos)
+        pop.set_offset(0, decal)
+        pop.popup()
+        st["pop"] = pop
+        if w.get_has_tooltip():
+            w.set_has_tooltip(False)   # une seule infobulle : celle de l'application
 
-    def on_motion(ctrl, x, y):
+    def montrer(tgt):
+        """Le widget a un texte (posé, ou i18n automatique) : sa bulle s'affiche."""
         try:
-            trace("motion", f"mouvement reçu par {type(ctrl.get_widget()).__name__}")
-            tgt = find(ctrl.get_widget().pick(x, y, Gtk.PickFlags.DEFAULT))
-            if tgt is not None: trace("trouve", f"widget avec texte trouvé : {type(tgt).__name__}")
-            cur = st["target"]() if st["target"] else None
-            if tgt is cur:
+            txt, markup = tip_of(tgt)
+            if not txt.strip():
+                hide()
                 return
-            hide()
-            if tgt is None:
-                return
-            if st["ok"] and tgt.get_has_tooltip():
-                tgt.set_has_tooltip(False)  # texte conservé ; seule l'infobulle native est coupée (jamais avant d'avoir vu la nôtre s'afficher)
             st["target"] = weakref.ref(tgt)
-            st["tid"] = GLib.timeout_add(450, show, st["target"])
+            trace(f"w{id(tgt)}", f"bulle pour {type(tgt).__name__} texte={txt[:50]!r}")
+            afficher(tgt, txt, markup)
+        except Exception:
+            journaliser_erreur()   # l'infobulle native de GTK reprend la main sur ce widget
+            try: tgt.set_has_tooltip(True)
+            except Exception: pass
+
+    def sur_entree(ctrl, *_):
+        """Le curseur entre sur le bouton : sa bulle s'affiche."""
+        try:
+            tgt = find(ctrl.get_widget())
+            if tgt is None:
+                hide()
+            else:
+                montrer(tgt)
         except Exception:
             journaliser_erreur()
+
+    def attach_bouton(b):
+        """Survol propre à chaque bouton (Button, ToggleButton, MenuButton…), posé à sa création : ne dépend ni de la fenêtre qui le contient,
+        ni de pick(). Un bouton a TOUJOURS son infobulle, où qu'il soit (barre d'activité, terminal, navigateur, panneaux…)."""
+        if getattr(b, "_gy_tip_btn", False):
+            return
+        b._gy_tip_btn = True
+        m = Gtk.EventControllerMotion()
+        m.connect("enter", sur_entree)   # entrée du curseur -> la bulle s'affiche
+        m.connect("leave", hide)         # sortie du curseur -> elle disparaît ; le retour sur le bouton la fait réapparaître
+        b.add_controller(m)
+        g = Gtk.GestureClick()
+        g.set_propagation_phase(Gtk.PropagationPhase.CAPTURE)
+        g.connect("pressed", hide)
+        b.add_controller(g)
 
     def attach(w):
         m = Gtk.EventControllerMotion()
         m.set_propagation_phase(Gtk.PropagationPhase.CAPTURE)
-        m.connect("motion", on_motion)
         m.connect("leave", hide)
         w.add_controller(m)
         g = Gtk.GestureClick()
@@ -1392,13 +1562,55 @@ def install_global_tooltips():
         k2.set_propagation_phase(Gtk.PropagationPhase.CAPTURE)
         k2.connect("key-pressed", lambda *_: hide() or False)
         self.add_controller(k2)
-        self.connect("notify::is-active", hide)
+        self.connect("notify::is-active", lambda w, *_: hide() if not w.is_active() else None)   # seulement quand la fenêtre PERD le focus
 
     def _pop(self, *a, **k):
         pop_init(self, *a, **k)
         if "gs-tip" not in (k.get("css_classes") or []):
             attach(self)
     Gtk.Window.__init__, Gtk.Popover.__init__ = _win, _pop
+
+    def _patch_bouton(cls):
+        orig = cls.__init__
+
+        def _init(self, *a, **k):
+            orig(self, *a, **k)
+            try:
+                attach_bouton(self)
+            except Exception:
+                journaliser_erreur()
+        cls.__init__ = _init
+    def _patch_constructeurs(cls):
+        """Gtk.Button.new_with_label(), new_from_icon_name(), SpinButton.new_with_range()… ne passent PAS par __init__ : leur résultat reçoit
+        lui aussi son enter/leave, sinon ces boutons n'auraient que le filet de la fenêtre."""
+        for nom in dir(cls):
+            if not (nom == "new" or nom.startswith("new_")):
+                continue
+            try:
+                orig = getattr(cls, nom)
+                if not callable(orig):
+                    continue
+
+                def _mk(orig):
+                    def _n(*a, **k):
+                        w = orig(*a, **k)
+                        try:
+                            if w is not None:
+                                attach_bouton(w)
+                        except Exception:
+                            journaliser_erreur()
+                        return w
+                    return _n
+                setattr(cls, nom, staticmethod(_mk(orig)))
+            except Exception:
+                journaliser_erreur()
+    for cls in BOUTONS:  # ToggleButton et LinkButton héritent de Gtk.Button
+        _patch_bouton(cls)
+        _patch_constructeurs(cls)
+    for cls in AUTRES:  # même survol propre qu'un bouton : un widget de saisie a lui aussi son infobulle, où qu'il soit
+        if not issubclass(cls, BOUTONS):
+            _patch_bouton(cls)
+            _patch_constructeurs(cls)
 
 
 def install_global_window_reflow():

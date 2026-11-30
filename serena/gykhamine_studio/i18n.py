@@ -41,6 +41,8 @@ from .erreurs import journaliser_erreur, signaler_erreur
 import json
 import os
 import re
+import threading
+from contextlib import contextmanager
 from pathlib import Path
 
 
@@ -66,6 +68,7 @@ _default_catalog: dict[str, str] = {}  # fr.json, toujours chargé comme filet
 _current_language: str = DEFAULT_LANGUAGE
 _missing_keys_warned: set[str] = set()  # évite de spammer les logs pour la même clé manquante
 _show_keys: bool = False  # mode repérage : t()/tf() renvoient la clé au lieu du texte
+_local = threading.local()  # catalogue imposé au fil d'exécution courant seulement (export dans une autre langue) : jamais l'interface
 
 
 _DIAG = False  # repasser à True en cas de nouveau diagnostic nécessaire
@@ -202,8 +205,9 @@ def t(key: str) -> str:
         return key
     if not _catalog and not _default_catalog:  # lancement sans load_language (écran des conditions d'utilisation autonome)
         load_language(AUTO_LANGUAGE)
-    if _catalog.get(key):  # valeur vide = clé non traduite -> repli, comme côté Django
-        return _catalog[key]
+    cat = getattr(_local, "cat", None) or _catalog  # langue imposée à CE fil (export) sinon langue active
+    if cat.get(key):  # valeur vide = clé non traduite -> repli, comme côté Django
+        return cat[key]
     if key in _default_catalog:
         return _default_catalog[key]
     if key not in _missing_keys_warned:
@@ -222,7 +226,7 @@ def t_ou(key: str, defaut: str) -> str:
         return key
     if not _catalog and not _default_catalog:
         load_language(AUTO_LANGUAGE)
-    return t(key) if (_catalog.get(key) or key in _default_catalog) else defaut
+    return t(key) if ((getattr(_local, "cat", None) or _catalog).get(key) or key in _default_catalog) else defaut
 
 
 def t_const(texte: str, portee: str) -> str:
@@ -284,3 +288,19 @@ def t_lang(key: str, code: str) -> str:
         if v:
             return v
     return t(key)
+
+
+@contextmanager
+def langue_temporaire(code: str | None):
+    """Dans ce bloc, t()/tf()/t_ou() du FIL COURANT répondent dans la langue `code` ; les autres fils (l'interface) gardent la langue active.
+    Sert aux exports (PDF, Word) dans une autre langue sans reconstruire l'interface. `code` vide ou déjà active : rien ne change.
+    Clé absente de cette langue : repli sur fr.json, comme t()."""
+    prev = getattr(_local, "cat", None)
+    if code and code != _current_language and code in available_languages():
+        if code not in _catalogues_lang:
+            _catalogues_lang[code] = _load_json(code)
+        _local.cat = _catalogues_lang[code]
+    try:
+        yield
+    finally:
+        _local.cat = prev

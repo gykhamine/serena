@@ -33,7 +33,7 @@ install_global_keyboard_nav()  # navigation clavier générique (voir config.py)
 install_global_containment()  # widgets confinés à leur conteneur, partout (voir config.py)
 install_menu_list_style()  # popovers des boutons menu en liste (voir config.py, styles.py)
 install_global_popover_fit()  # aucun popover ne déborde de la fenêtre (voir config.py)
-install_global_tooltips()  # infobulles de l'appli sur TOUTE l'interface ; l'infobulle native GTK reste active tant que la nôtre ne s'est pas affichée (voir config.py)
+install_global_tooltips()  # infobulles de l'appli sur TOUTE l'interface ; l'infobulle native GTK est coupée dès le survol ; elle ne reprend que si la nôtre échoue (voir config.py)
 install_global_window_reflow()  # tout dialogue se réorganise en portrait / écran étroit (voir config.py)
 install_work_dir_dialogs()  # sélecteurs de fichiers : dossier de départ = dossier de travail (voir config.py)
 from ..text_zoom import install as _install_text_zoom

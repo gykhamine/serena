@@ -36,8 +36,8 @@ def _on_activate(app):
     entry.set_hexpand(True)
     box.append(entry)
     row = Gtk.Box(spacing=6); row.set_halign(Gtk.Align.END)
-    cancel = Gtk.Button(icon_name="window-close-symbolic")
-    ok = Gtk.Button(icon_name="emblem-ok-symbolic", css_classes=["suggested-action"])
+    cancel = Gtk.Button(icon_name="window-close-symbolic", tooltip_text="Annuler" if fr else "Cancel")
+    ok = Gtk.Button(icon_name="emblem-ok-symbolic", css_classes=["suggested-action"], tooltip_text="Valider" if fr else "Confirm")
 
     def _done(*_):
         answer["v"] = entry.get_text()

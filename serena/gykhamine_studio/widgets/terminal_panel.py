@@ -112,6 +112,7 @@ class TerminalPanel(Gtk.Box):
         # Champ de saisie de texte long (plusieurs lignes : on y colle un script bash) ; Entrée exécute, Maj+Entrée = nouvelle ligne
         self.cmd_entry = CommandInput(); self.cmd_entry.set_placeholder_text(t("widgets/terminal_panel.py:78:75")); self.cmd_entry.set_tooltip_text(t("widgets/terminal_panel.py:input_hint")); self.cmd_entry.connect("submit", self._run_custom_command)
         btn_run = Gtk.Button(icon_name="media-playback-start-symbolic"); btn_run.add_css_class("ctrl-btn-start"); btn_run.connect("clicked", self._run_custom_command)
+        btn_run.set_tooltip_text(t("widgets/terminal_panel.py:tip_run"))
         btn_stop = Gtk.Button(icon_name="media-playback-stop-symbolic"); btn_stop.set_tooltip_text(t("widgets/terminal_panel.py:103:100")); btn_stop.add_css_class("ctrl-btn-small"); btn_stop.connect("clicked", self._stop_commands)
         term_box.append(self.cmd_entry); term_box.append(btn_run); term_box.append(btn_stop); self.append(term_box)
         for w in (self.btn_priv_toggle, prompt, btn_run, btn_stop): w.set_valign(Gtk.Align.END)  # le champ grandit : les boutons restent alignés sur sa dernière ligne
@@ -386,6 +387,7 @@ class TerminalPanel(Gtk.Box):
         tab = {"view": view, "scroll": scroll, "n": self._tab_n, "name": tf("widgets/terminal_panel.py:tab_name", self._tab_n), "busy": 0, "awaiting": None, "prompt": "", "secret": False, "unread": False, "procs": [], "fs": False, "emu": None, "tbv": None, "log_buf": None, "fs_q": [], "handle": None, "sh": ShellState()}
         attach_input(view, lambda t=tab: t["tbv"] if t["fs"] and t["emu"] is not None else None, lambda d, t=tab: self._fs_send(t, d))  # clavier/souris/molette/collage -> programme plein écran
         title = Gtk.Label(label=tab["name"]); close = Gtk.Button(icon_name="window-close-symbolic"); close.add_css_class("flat"); close.add_css_class("circular")
+        close.set_tooltip_text(t("widgets/terminal_panel.py:tip_tab_close"))
         close.connect("clicked", lambda *_: self._close_tab(tab))
         head = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=4); head.append(title); head.append(close)
         tab["title"] = title; self._tabs.append(tab)

@@ -252,4 +252,5 @@ class LivreDialog(Gtk.Window):
 
 def show_livre_dialog(parent, root, open_file=None):
     """Ouvre le livre des docstrings du projet `root`. `open_file(Path, ligne)` : ouverture dans l'éditeur de blocs."""
-    LivreDialog(parent, root, open_file).present()
+    from .retract import retracter_a_la_fermeture
+    retracter_a_la_fermeture(LivreDialog(parent, root, open_file)).present()  # fermé = explorateur replié

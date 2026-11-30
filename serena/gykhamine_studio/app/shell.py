@@ -897,8 +897,11 @@ class ShellMixin:
         self._main_stack.add_named(box, name)
         origin, focus, fp = self._main_stack.get_visible_child_name(), self.win.get_focus(), getattr(self, "file_panel", None)
         # Panneau d'origine (rétractation en fin d'interaction) : Control Panel = sa vue ; File Panel = vue IDE + focus dans sa colonne
+        from ..widgets.file_panel.retract import FENETRE_ORIGINE
+        fp_recent = time.monotonic() - getattr(self, "_fp_stamp", -1e9) < FENETRE_ORIGINE  # action de l'explorateur juste avant (le focus ne suffit pas : sélecteur natif, menu contextuel, import lent)
         box._gy_panel = ("controlpanel" if origin == "controlpanel" else
-                         "filepanel" if origin == "ide" and fp is not None and focus is not None and focus.is_ancestor(fp) else None)
+                         "filepanel" if origin == "ide" and fp is not None and ((focus is not None and focus.is_ancestor(fp)) or fp_recent) else None)
+        self._fp_stamp = -1e9  # marque consommée : un autre dialogue ouvert ensuite ailleurs ne s'y rattache pas
         cp = getattr(self, "control_panel", None)
         if cp is not None:
             cp._term_armed = 0.0  # l'ouverture d'un dialogue n'est pas la sortie d'une action : le retour ne s'arme qu'après un clic DANS le dialogue

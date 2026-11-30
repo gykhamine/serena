@@ -159,6 +159,7 @@ class DjangoWebViewDialog(Gtk.Window):
         btn_retry = Gtk.Button(icon_name="view-refresh-symbolic", tooltip_text=t("widgets/django_webview_dialog.py:186:80"))
         btn_retry.add_css_class("suggested-action")
         btn_err_close = Gtk.Button(icon_name="window-close-symbolic")
+        btn_err_close.set_tooltip_text(t("widgets/django_webview_dialog.py:tip_err_close"))
         btn_err_close.add_css_class("flat")
         for w in (err_icon, self._error_label, btn_retry, btn_err_close):
             err_box.append(w)

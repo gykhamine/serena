@@ -642,4 +642,5 @@ class FicheDialog(Gtk.Window):
 
 def show_fiche_dialog(parent, root, path, open_file=None):
     """Ouvre la fiche de `path` (fichier du projet `root`). `open_file(Path)` : ouverture dans l'éditeur (boutons « ouvrir »)."""
-    FicheDialog(parent, root, path, open_file).present()
+    from .retract import retracter_a_la_fermeture
+    retracter_a_la_fermeture(FicheDialog(parent, root, path, open_file)).present()  # fermée = explorateur replié

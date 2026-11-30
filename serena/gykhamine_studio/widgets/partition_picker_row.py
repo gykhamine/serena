@@ -77,6 +77,7 @@ class _DiskScanDialog(Adw.Dialog):
         if stack_route: install_minimize_button(self, actions_row)  # Réduire seul : la fermeture passe par le gestionnaire de contexte
         else:
             btn_close = Gtk.Button(icon_name="window-close-symbolic"); btn_close.add_css_class("flat"); btn_close.connect("clicked", lambda *_: self.close()); actions_row.prepend(btn_close)
+            btn_close.set_tooltip_text(t("widgets/partition_picker_row.py:tip_close"))
         btn_rescan = Gtk.Button(icon_name="view-refresh-symbolic")
         btn_rescan.set_tooltip_text(t("widgets/partition_picker_row.py:74:39"))
         btn_rescan.connect("clicked", lambda b: self._populate())

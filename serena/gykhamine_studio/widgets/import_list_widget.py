@@ -212,6 +212,7 @@ class ImportListWidget(Gtk.Box):
                 chip.append(colorier_element(Gtk.Label(label="as"), "keyword"))
                 chip.append(alias_e)
                 rm = Gtk.Button(icon_name="user-trash-symbolic", css_classes=["flat"])
+                rm.set_tooltip_text(t("widgets/import_list_widget.py:tip_rm_name"))
 
                 def _del(_w, jj=j):
                     if 0 <= jj < len(spec.names):

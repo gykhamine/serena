@@ -477,6 +477,7 @@ class JsEditorLevel(Gtk.Box):
                     else_header = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
                     else_header.append(mot_cle(t("widgets/js_editor_widget.py:459:56"), xalign=0, hexpand=True))
                     rm = Gtk.Button(icon_name="user-trash-symbolic")
+                    rm.set_tooltip_text(t("widgets/js_editor_widget.py:tip_rm_else"))
                     rm.add_css_class("flat")
                     rm.connect("clicked", lambda w, n=node: self._remove_else(n))
                     else_header.append(rm)
