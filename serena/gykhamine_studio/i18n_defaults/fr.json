@@ -9381,5 +9381,13 @@
   "widgets/terminal_panel.py:tip_run": "Exécuter la commande",
   "widgets/update_dialog.py:tip_browse_dst": "Choisir le dossier d'installation",
   "widgets/notebook_view.py:export_lang_title": "Langue de l'export",
-  "widgets/notebook_view.py:export_lang_ui": "Langue de l'interface"
+  "widgets/notebook_view.py:export_lang_ui": "Langue de l'interface",
+  "ui_icons.py:pres_show": "Diaporama plein écran (F5 : depuis le début, Maj+F5 : depuis cette diapositive)",
+  "ui_icons.py:pres_zoom_in": "Zoom avant (Ctrl + molette, Ctrl +)",
+  "ui_icons.py:pres_zoom_out": "Zoom arrière (Ctrl + molette, Ctrl −)",
+  "ui_icons.py:pres_zoom_fit": "Ajuster à la fenêtre (Ctrl 0)",
+  "widgets/presentation_studio.py:show": "Diaporama",
+  "widgets/presentation_show.py:title": "Diaporama",
+  "widgets/presentation_show.py:hint": "Échap : quitter · ← → < > espace clic : naviguer · F11 : plein écran · B : écran noir",
+  "widgets/presentation_show.py:end": "Fin du diaporama — cliquez pour quitter"
 }

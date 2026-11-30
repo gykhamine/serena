@@ -13,8 +13,9 @@ from gi.repository import Gtk, Gdk, GLib, Gio, Pango, Adw
 from .. import presentation_core as pc
 from .. import presentation_edit as pe
 from .presentation_canvas import Canvas, Timeline
+from .presentation_show import SlideShow
 from . import presentation_voice as pv
-from ..config import enable_window_controls, work_subdir, GS_ROOT_DIR
+from ..config import enable_window_controls, work_subdir, GS_ROOT_DIR, journaliser_erreur
 from ..database import load_config
 from ..i18n import t, tf
 from ..ui_icons import icon_button, icon_toggle_button
@@ -73,7 +74,7 @@ class PresentationStudio(Gtk.Window):
         if parent: self.set_transient_for(parent)
         self._toast = toast_cb or (lambda m: None); self._start = get_start_dir or (lambda: None)
         self.deck = pc.new_deck(); self.path = None; self.modified = False
-        self.si = 0; self.sel = []; self._lock = False; self._play = 0; self._idle = False; self._editor = None; self._hist = pe.History(self.deck); self._tg = 0.0; self._closing = False; self._warned = False; self._thumbs = []; self._vm = None; self._vsi = -1
+        self.si = 0; self.sel = []; self._lock = False; self._play = 0; self._idle = False; self._editor = None; self._hist = pe.History(self.deck); self._tg = 0.0; self._closing = False; self._warned = False; self._thumbs = []; self._vm = None; self._vsi = -1; self._hold = None; self._rs = _PREVIEW
         enable_window_controls(self, t(P + "untitled"))
         self._build()
         if not (path and self._load(path)):
@@ -95,6 +96,7 @@ class PresentationStudio(Gtk.Window):
         b = icon_button("delete"); b.connect("clicked", lambda *_: self._set_audio("")); bar.append(b)
         bar.append(Gtk.Box(hexpand=True))
         self._panel_bar = Gtk.Box(spacing=2); bar.append(self._panel_bar)   # boutons masquer/afficher de chaque panneau (remplis en fin de _build)
+        b = icon_button("pres_show", label=t(P + "show"), suggested=True); b.connect("clicked", lambda *_: self._start_show()); bar.append(b)
         for key, kind in (("pres_pptx", "pptx"), ("pres_images", "images"), ("pres_mp4", "mp4")):
             b = icon_button(key, label=t(P + "export_" + kind)); b.connect("clicked", lambda _b, k=kind: self._export(k)); bar.append(b)
         paned = Gtk.Paned(orientation=Gtk.Orientation.HORIZONTAL, vexpand=True, position=210); root.append(paned)
@@ -120,6 +122,10 @@ class PresentationStudio(Gtk.Window):
         ctl = Gtk.Box(spacing=6); _margins(ctl); mid.append(ctl)
         self._btn_play = Gtk.Button(icon_name="media-playback-start-symbolic", tooltip_text=t(P + "play")); self._btn_play.connect("clicked", self._toggle_play); ctl.append(self._btn_play)
         self._scrub = Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL, 0, 4, 0.05); self._scrub.set_hexpand(True); self._scrub.connect("value-changed", self._on_scrub); ctl.append(self._scrub)
+        for key, cb in (("pres_zoom_out", lambda *_: self._canvas.zoom_by(1 / 1.25)), ("pres_zoom_in", lambda *_: self._canvas.zoom_by(1.25))):
+            b = icon_button(key, css_classes=["flat"]); b.connect("clicked", cb); ctl.append(b)
+        self._zoom_lbl = Gtk.Label(label="100 %", width_chars=5); ctl.append(self._zoom_lbl)
+        b = icon_button("pres_zoom_fit", css_classes=["flat"]); b.connect("clicked", lambda *_: self._canvas.fit()); ctl.append(b)
         self._timeline = Timeline(self); self._p_timeline = Gtk.ScrolledWindow(child=self._timeline, min_content_height=110, hscrollbar_policy=Gtk.PolicyType.NEVER); mid.append(self._p_timeline)
         # droite : réglages
         right = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6); _margins(right, 8)
@@ -201,6 +207,21 @@ class PresentationStudio(Gtk.Window):
         if rows: self._refresh_elements()
         elif fields: self._el_fields()
         self._redraw(); self._thumb(self.si); self._timeline.refresh()
+
+    def zoom_changed(self):
+        """Le zoom de l'établi a changé : pourcentage affiché, aperçu re-rendu à la bonne définition."""
+        self._zoom_lbl.set_label(f"{round(self._canvas.zoom * 100)} %"); self.redraw_soon()
+
+    def canvas_resized(self):
+        if abs(self._canvas.render_scale() - self._rs) > 0.1: self.redraw_soon()
+
+    def _start_show(self, current=False):
+        """Diaporama plein écran (F5 depuis le début, Maj+F5 depuis la diapositive courante)."""
+        if self._play: GLib.source_remove(self._play); self._stop_play(pause=True)
+        miss = pc.missing()
+        if miss: return self._toast(tf(P + "missing", ", ".join(miss)))
+        back = lambda i: self._slides.select_row(self._slides.get_row_at_index(i))
+        SlideShow(self, copy.deepcopy(self.deck), self.si if current else 0, back).present()
 
     def redraw_soon(self):
         """Pendant un glisser : un seul rendu par passage de la boucle GTK."""
@@ -413,12 +434,15 @@ class PresentationStudio(Gtk.Window):
             btn = icon_button(key); btn.connect("clicked", lambda _b, f=cb: f()); bar.append(btn)
 
     def _redraw(self):
+        self._hold = None   # tout redessin (édition, autre diapositive, fin de lecture) annule la position de pause
         self._canvas.area.queue_draw()
         if self._play: return
         try:
-            self._pic.set_paintable(_texture(pc.render_frame(self.deck, self.si, self._scrub.get_value(), _PREVIEW)))
+            self._rs = self._canvas.render_scale(); self._canvas.show_image(pc.render_frame(self.deck, self.si, self._scrub.get_value(), self._rs))
         except ImportError:
             self._missing_warn()
+        except Exception:
+            journaliser_erreur()   # jamais d'aperçu vide sans trace : l'erreur est écrite dans logs/studio.log
 
     def _set(self, obj, key, val):
         if self._lock or obj.get(key) == val: return
@@ -521,6 +545,14 @@ class PresentationStudio(Gtk.Window):
         ctrl = bool(mods & Gdk.ModifierType.CONTROL_MASK); shift = bool(mods & Gdk.ModifierType.SHIFT_MASK); k = Gdk.keyval_to_lower(val)
         if ctrl and k == Gdk.KEY_s:
             self._save(); return True
+        if val == Gdk.KEY_F5:   # diaporama plein écran
+            self._start_show(current=shift); return True
+        if val == Gdk.KEY_F11:   # plein écran de la fenêtre du studio
+            self.unfullscreen() if self.is_fullscreen() else self.fullscreen(); return True
+        if ctrl and val in (Gdk.KEY_plus, Gdk.KEY_equal, Gdk.KEY_KP_Add, Gdk.KEY_minus, Gdk.KEY_underscore, Gdk.KEY_KP_Subtract, Gdk.KEY_0, Gdk.KEY_KP_0):   # zoom du canevas
+            if val in (Gdk.KEY_0, Gdk.KEY_KP_0): self._canvas.fit()
+            else: self._canvas.zoom_by(1.25 if val in (Gdk.KEY_plus, Gdk.KEY_equal, Gdk.KEY_KP_Add) else 1 / 1.25)
+            return True
         focus = self.get_focus()
         if self.playing or mods & Gdk.ModifierType.ALT_MASK or isinstance(focus, (Gtk.Text, Gtk.TextView)):
             return False  # pendant une saisie, les raccourcis restent ceux du champ
@@ -540,6 +572,14 @@ class PresentationStudio(Gtk.Window):
         if val in (Gdk.KEY_Page_Up, Gdk.KEY_Page_Down):
             i = self.si + (1 if val == Gdk.KEY_Page_Down else -1)
             if 0 <= i < len(self.deck["slides"]): self._slides.select_row(self._slides.get_row_at_index(i))
+            return True
+        if val in (Gdk.KEY_less, Gdk.KEY_greater):   # < et > : diapositive précédente / suivante, avec ou sans sélection
+            i = self.si + (1 if val == Gdk.KEY_greater else -1)
+            if 0 <= i < len(self.deck["slides"]): self._slides.select_row(self._slides.get_row_at_index(i))
+            return True
+        if not self.sel and not isinstance(focus, (Gtk.Scale, Gtk.ToggleButton)) and val in (Gdk.KEY_Home, Gdk.KEY_End, Gdk.KEY_Left, Gdk.KEY_Right, Gdk.KEY_Up, Gdk.KEY_Down):
+            n = len(self.deck["slides"]); i = {Gdk.KEY_Home: 0, Gdk.KEY_End: n - 1}.get(val, self.si + (1 if val in (Gdk.KEY_Right, Gdk.KEY_Down) else -1))   # sans sélection : les touches parcourent les diapositives
+            if 0 <= i < n: self._slides.select_row(self._slides.get_row_at_index(i))
             return True
         if val in _ARROWS and self.sel and not isinstance(focus, (Gtk.Scale, Gtk.ToggleButton)):
             self._nudge(*_ARROWS[val], 5 if shift else 0.5); return True
@@ -601,8 +641,10 @@ class PresentationStudio(Gtk.Window):
     # ── lecture de l'aperçu ──────────────────────────────────────────────────────────────────────────────────────────────────
     def _toggle_play(self, *_):
         if self._play:
-            GLib.source_remove(self._play); return self._stop_play()
-        self._tg = sum(s["duration"] for s in self.deck["slides"][:self.si]); self._vsi = -1; self._btn_play.set_icon_name("media-playback-pause-symbolic")
+            GLib.source_remove(self._play); return self._stop_play(pause=True)
+        hold, self._hold = self._hold, None   # reprise après une pause : on repart de l'image où l'on s'était arrêté, pas du début de la diapositive
+        self._tg = hold if hold is not None and hold < pc.duration(self.deck) - 0.05 else sum(s["duration"] for s in self.deck["slides"][:self.si])
+        self._vsi = -1; self._btn_play.set_icon_name("media-playback-pause-symbolic")
         self._play = GLib.timeout_add(66, self._tick); self._canvas.area.queue_draw()
 
     def _voice_stop(self):
@@ -630,15 +672,21 @@ class PresentationStudio(Gtk.Window):
         except Exception:
             self._vm = None   # pas de lecteur audio GTK : la lecture reste muette, l'export MP4 n'en dépend pas
 
-    def _stop_play(self):
-        self._voice_stop(); self._play = 0; self._btn_play.set_icon_name("media-playback-start-symbolic"); self._redraw()
+    def _stop_play(self, pause=False):
+        self._voice_stop(); self._play = 0; self._btn_play.set_icon_name("media-playback-start-symbolic")
+        if not pause: return self._redraw()
+        self._canvas.area.queue_draw()
+        try:   # pause : l'image reste celle de l'instant courant (pas de retour à la 1re image)
+            self._canvas.show_image(pc.frame_at(self.deck, self._tg, self._rs)); self._hold = self._tg
+        except ImportError:
+            self._redraw()
 
     def _tick(self):
         self._tg += 0.066; self._voice_sync()
         if self._tg >= pc.duration(self.deck):
             self._stop_play(); return False
         try:
-            self._pic.set_paintable(_texture(pc.frame_at(self.deck, self._tg, _PREVIEW)))
+            self._canvas.show_image(pc.frame_at(self.deck, self._tg, self._rs))
         except ImportError:
             self._stop_play(); self._missing_warn(); return False
         return True

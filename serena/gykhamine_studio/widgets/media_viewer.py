@@ -593,10 +593,13 @@ class MediaViewer(Gtk.Box):
 
     def pause(self):
         if self._playing:
-            self._pos_clock = (time.monotonic(), self._clock())
+            t = self._clock()
+            self._pos_clock = (time.monotonic(), t)
+            self._want_t = t   # le décodeur affiche _want_t à l'arrêt : sans cela il retombait sur la dernière position demandée (la 1re image)
         self._playing = False
         if self._engine:
             self._engine.pause()
+        self._wake.set()
         self._set_play_icon(False)
 
     def toggle(self):
@@ -629,6 +632,8 @@ class MediaViewer(Gtk.Box):
 
     def stop(self):
         """Coupe son et animation (changement d'onglet, fermeture) : plus aucune sortie ni minuteur actifs."""
+        if self._playing:
+            self._want_t = self._clock()   # reprise au même endroit
         self._playing = False
         for attr in ("_anim_src", "_tick_src"):
             if getattr(self, attr):

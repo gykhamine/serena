@@ -263,6 +263,10 @@ ACTION_ICONS: dict[str, tuple[str, str]] = {
     "pres_panel_timeline": ("view-continuous-symbolic", "ui_icons.py:pres_panel_timeline"),
     "pres_panel_tools": ("applications-utilities-symbolic", "ui_icons.py:pres_panel_tools"),
     "pres_panel_all": ("view-fullscreen-symbolic", "ui_icons.py:pres_panel_all"),
+    "pres_show": ("video-display-symbolic", "ui_icons.py:pres_show"),
+    "pres_zoom_in": ("zoom-in-symbolic", "ui_icons.py:pres_zoom_in"),
+    "pres_zoom_out": ("zoom-out-symbolic", "ui_icons.py:pres_zoom_out"),
+    "pres_zoom_fit": ("zoom-fit-best-symbolic", "ui_icons.py:pres_zoom_fit"),
     "sys_automation":      ("emblem-system-symbolic", "ui_icons.py:sys_automation"),  # tooltip traduit par resolve()
     "sys_env_mount":       ("emblem-system-symbolic", "ui_icons.py:sys_env_mount"),  # tooltip traduit par resolve()
     "sys_mount":           ("drive-removable-media-symbolic", "ui_icons.py:sys_mount"),  # tooltip traduit par resolve()

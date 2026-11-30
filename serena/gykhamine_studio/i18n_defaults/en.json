@@ -9381,5 +9381,13 @@
   "widgets/terminal_panel.py:tip_run": "Run the command",
   "widgets/update_dialog.py:tip_browse_dst": "Choose the install folder",
   "widgets/notebook_view.py:export_lang_title": "Export language",
-  "widgets/notebook_view.py:export_lang_ui": "Interface language"
+  "widgets/notebook_view.py:export_lang_ui": "Interface language",
+  "ui_icons.py:pres_show": "Fullscreen slideshow (F5: from the start, Shift+F5: from this slide)",
+  "ui_icons.py:pres_zoom_in": "Zoom in (Ctrl + wheel, Ctrl +)",
+  "ui_icons.py:pres_zoom_out": "Zoom out (Ctrl + wheel, Ctrl −)",
+  "ui_icons.py:pres_zoom_fit": "Fit to window (Ctrl 0)",
+  "widgets/presentation_studio.py:show": "Slideshow",
+  "widgets/presentation_show.py:title": "Slideshow",
+  "widgets/presentation_show.py:hint": "Esc: quit · ← → < > space click: navigate · F11: fullscreen · B: black screen",
+  "widgets/presentation_show.py:end": "End of slideshow — click to exit"
 }

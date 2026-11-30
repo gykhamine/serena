@@ -2,6 +2,7 @@
 des animations. Les calculs sont dans presentation_edit.py ; la fenêtre propriétaire (presentation_studio.py) garde l'état."""
 from __future__ import annotations
 import math
+import cairo
 import gi
 gi.require_version("Gtk", "4.0")
 gi.require_version("Gdk", "4.0")
@@ -12,6 +13,9 @@ _GRIP = 7  # rayon de saisie d'une poignée (px)
 _CURSORS = {"nw": "nw-resize", "n": "n-resize", "ne": "ne-resize", "e": "e-resize", "se": "se-resize", "s": "s-resize", "sw": "sw-resize", "w": "w-resize"}
 _GEO = ("x", "y", "w", "h")
 _KNOB = 26  # distance de la poignée de rotation au-dessus du cadre (px)
+_MARGIN = 20  # marge de l'établi autour de la diapositive (px)
+_ZMIN, _ZMAX = 0.1, 6.0  # bornes du zoom (1 = diapositive ajustée à la fenêtre)
+_BENCH = (0.36, 0.37, 0.40)  # couleur de l'établi : distincte d'une diapositive blanche comme d'une diapositive noire
 
 
 def _gesture(widget, begin, update, end):
@@ -23,16 +27,65 @@ class Canvas(Gtk.Overlay):
 
     def __init__(self, studio):
         super().__init__(vexpand=True, hexpand=True)
-        self.s = studio; self.mode = None; self.guides = []; self.band = None
+        self.s = studio; self.mode = None; self.guides = []; self.band = None; self.zoom = 1.0; self.pan = [0.0, 0.0]; self._ptr = None
         self.picture = Gtk.Picture(can_shrink=True, content_fit=Gtk.ContentFit.CONTAIN); self.set_child(self.picture)
+        self.picture.set_visible(False)   # l'image de la diapositive est peinte par le calque ci-dessous (cairo) : le Gtk.Picture restait vide chez certains utilisateurs
+        self._surf = None; self._surf_buf = None
         self.area = Gtk.DrawingArea(focusable=True); self.area.set_draw_func(self._draw); self.add_overlay(self.area)
         _gesture(self.area, self._begin, self._update, self._end)
         click = Gtk.GestureClick(); click.connect("pressed", self._pressed); self.area.add_controller(click)
         move = Gtk.EventControllerMotion(); move.connect("motion", self._hover); self.area.add_controller(move)
+        scroll = Gtk.EventControllerScroll(flags=Gtk.EventControllerScrollFlags.BOTH_AXES); scroll.connect("scroll", self._scroll); self.area.add_controller(scroll)
+        self.area.connect("resize", lambda *_: self.s.canvas_resized())
+
+    def show_image(self, img):
+        """Image PIL (RGB) de la diapositive : convertie en surface cairo et peinte par _draw, à la place exacte où se dessinent la sélection et les poignées."""
+        from PIL import Image
+        w, h = img.size; r, g, b = img.convert("RGB").split()
+        buf = bytearray(Image.merge("RGBA", (b, g, r, Image.new("L", (w, h), 255))).tobytes())   # cairo ARGB32 little-endian : octets B, G, R, A
+        self._surf_buf = buf; self._surf = cairo.ImageSurface.create_for_data(buf, cairo.FORMAT_ARGB32, w, h, w * 4)
+        self.area.queue_draw()
 
     def _rect(self):
-        """Zone réellement occupée par la diapositive dans le widget."""
-        return pe.fit(self.area.get_width(), self.area.get_height(), *self.s.slide_size())
+        """Zone réellement occupée par la diapositive dans le widget (zoom et décalage compris)."""
+        aw, ah = self.area.get_width(), self.area.get_height()
+        _x, _y, w, h = pe.fit(max(1, aw - 2 * _MARGIN), max(1, ah - 2 * _MARGIN), *self.s.slide_size())
+        w *= self.zoom; h *= self.zoom
+        return ((aw - w) / 2 + self.pan[0], (ah - h) / 2 + self.pan[1], w, h)
+
+    def render_scale(self):
+        """Échelle de rendu de l'aperçu : suit la taille affichée pour rester net quand on zoome."""
+        w = self._rect()[2]; W = self.s.slide_size()[0]
+        return min(1.0, max(0.25, round(w / W * 1.25, 2)))
+
+    def set_zoom(self, z, anchor=None):
+        """Zoom/dézoom ; le point `anchor` (x, y en pixels) reste sous la souris, sinon le centre."""
+        aw, ah = self.area.get_width(), self.area.get_height(); z = max(_ZMIN, min(_ZMAX, z))
+        ox, oy, w, h = self._rect(); ax, ay = anchor if anchor else (aw / 2, ah / 2)
+        fx, fy = (ax - ox) / w, (ay - oy) / h; old = self.zoom; self.zoom = z; nw, nh = w * z / old, h * z / old
+        self.pan = [ax - fx * nw - (aw - nw) / 2, ay - fy * nh - (ah - nh) / 2]
+        if abs(z - 1.0) < 0.02: self.zoom = 1.0; self.pan = [0.0, 0.0]
+        self._clamp(); self.area.queue_draw(); self.s.zoom_changed()
+
+    def zoom_by(self, factor, anchor=None):
+        self.set_zoom(self.zoom * factor, anchor)
+
+    def fit(self):
+        self.zoom = 1.0; self.pan = [0.0, 0.0]; self.area.queue_draw(); self.s.zoom_changed()
+
+    def _clamp(self):
+        """La diapositive ne peut pas sortir entièrement de l'établi."""
+        aw, ah = self.area.get_width(), self.area.get_height(); _x, _y, w, h = self._rect()
+        lx, ly = max(0.0, (w + aw) / 2 - 40), max(0.0, (h + ah) / 2 - 40)
+        self.pan = [max(-lx, min(lx, self.pan[0])), max(-ly, min(ly, self.pan[1]))]
+
+    def _scroll(self, c, dx, dy):
+        mods = c.get_current_event_state()
+        if mods & Gdk.ModifierType.CONTROL_MASK:   # Ctrl + molette : zoom autour du pointeur
+            self.zoom_by(1.1 ** (-dy), self._ptr); return True
+        shift = bool(mods & Gdk.ModifierType.SHIFT_MASK)   # molette : défilement ; Maj + molette : défilement horizontal
+        if shift: dx, dy = dy, dx
+        self.pan[0] -= dx * 40; self.pan[1] -= dy * 40; self._clamp(); self.area.queue_draw(); return True
 
     def _px(self, box):
         ox, oy, w, h = self._rect()
@@ -62,7 +115,7 @@ class Canvas(Gtk.Overlay):
         return pe.hit(self.s.els, *self._pct(x, y), h / w)
 
     def _hover(self, _c, x, y):
-        h = self._handle_at(x, y)
+        self._ptr = (x, y); h = self._handle_at(x, y)
         self.area.set_cursor_from_name(_CURSORS.get(h, "grab") if h else "move" if self._hit(x, y) is not None else "default")
 
     def _pressed(self, _g, n, x, y):
@@ -143,7 +196,17 @@ class Canvas(Gtk.Overlay):
             self.s.select([self.clicked])
         self.area.queue_draw()
 
-    def _draw(self, _a, cr, _w, _h):
+    def _draw(self, _a, cr, aw, ah):
+        cr.set_source_rgb(*_BENCH); cr.paint()   # établi gris : on voit toujours où finit la diapositive, même blanche
+        ox, oy, w, h = self._rect()
+        cr.set_source_rgba(0, 0, 0, 0.35); cr.rectangle(ox + 3, oy + 4, w, h); cr.fill()   # ombre portée
+        if self._surf is not None:
+            cr.save(); cr.translate(ox, oy); cr.scale(w / self._surf.get_width(), h / self._surf.get_height())
+            cr.set_source_surface(self._surf, 0, 0); cr.get_source().set_filter(cairo.FILTER_BILINEAR); cr.paint(); cr.restore()
+        cr.set_line_width(1); cr.set_source_rgba(0.1, 0.1, 0.12, 1); cr.rectangle(ox - 0.5, oy - 0.5, w + 1, h + 1); cr.stroke()   # filet autour de la diapositive
+        W, H = self.s.slide_size(); label = f"{W} × {H} px   {round(w / W * 100)} %"
+        cr.set_font_size(11); ext = cr.text_extents(label); cr.set_source_rgba(0, 0, 0, 0.45); cr.rectangle(6, ah - 22, ext.width + 12, 18); cr.fill()
+        cr.set_source_rgba(1, 1, 1, 0.9); cr.move_to(12, ah - 9); cr.show_text(label)   # taille réelle du canevas et zoom d'affichage
         if self.s.playing:
             return
         els = self.s.els; cr.set_line_width(1)
