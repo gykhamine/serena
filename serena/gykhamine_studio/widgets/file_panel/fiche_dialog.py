@@ -81,55 +81,8 @@ def _group(items, key):
     return out
 
 
-class FicheDialog(Gtk.Window):
-    def __init__(self, parent, root, path, open_file=None):
-        super().__init__()
-        if parent:
-            self.set_transient_for(parent)
-        self.set_default_size(860, 720)
-        enable_window_controls(self, t("widgets/file_panel/fiche_dialog.py:window_title"))
-        self.root, self.open_file = Path(root), open_file
-        self._history: list[str] = []
-        self._cur: str | None = None
-        self._token = 0
-        self._data: dict | None = None
-
-        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
-        set_margins(box, 10)
-        self.set_child(box)
-
-        top = Gtk.Box(spacing=6)
-        self.btn_back = self._icon_btn("go-previous-symbolic", t("widgets/file_panel/fiche_dialog.py:btn_back"), self._back)
-        self.btn_back.set_sensitive(False)
-        self.title_lbl = Gtk.Label(xalign=0, hexpand=True, wrap=True, wrap_mode=Pango.WrapMode.CHAR, selectable=True, css_classes=["title-3"])
-        self.btn_open = self._icon_btn("document-edit-symbolic", t("widgets/file_panel/fiche_dialog.py:btn_open"), lambda *_: self._open(self._cur))
-        self.btn_refresh = self._icon_btn("view-refresh-symbolic", t("widgets/file_panel/fiche_dialog.py:btn_refresh"), lambda *_: self._load(self._cur, True))
-        self.btn_copy = self._icon_btn("edit-copy-symbolic", t("widgets/file_panel/fiche_dialog.py:btn_copy"), self._copy)
-        for w in (self.btn_back, self.title_lbl, self.btn_open, self.btn_refresh, self.btn_copy):
-            top.append(w)
-        self.meta = Gtk.Label(xalign=0, css_classes=["dim-label"])
-        self.summary = Gtk.Label(xalign=0, wrap=True)
-        self.status = Gtk.Label(xalign=0, wrap=True, css_classes=["dim-label"])
-
-        self.stack = Gtk.Stack(vexpand=True, hexpand=True, transition_type=Gtk.StackTransitionType.NONE)
-        self.pages: dict[str, Gtk.Box] = {}
-        for name in ("impact", "tree", "out", "inn", "defs", "mentions", "diag", "modules"):
-            content = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
-            set_margins(content, 4)
-            self.pages[name] = content
-            self.stack.add_titled(Gtk.ScrolledWindow(child=content, vexpand=True, hscrollbar_policy=Gtk.PolicyType.NEVER), name, name)
-        switcher = Gtk.StackSwitcher(stack=self.stack, halign=Gtk.Align.START)
-        for w in (top, self.meta, self.summary, self.status, switcher, self.stack):
-            box.append(w)
-        self._load(self._rel(path))
-
-    # ── utilitaires ────────────────────────────────────────────────────────────────────────────────────────────────────
-    def _rel(self, path) -> str:
-        p = Path(path)
-        try:
-            return p.resolve().relative_to(self.root.resolve()).as_posix() if p.is_absolute() else p.as_posix()
-        except ValueError:
-            return p.as_posix()
+class FicheRendu:
+    """Rendu des onglets de la fiche : tout ce qui construit les pages à partir d'un dict fiche() ; l'hôte fournit pages, stack, root, status, _cur, _goto, _open."""
 
     @staticmethod
     def _icon_btn(icon, tip, cb):
@@ -144,83 +97,6 @@ class FicheDialog(Gtk.Window):
             nxt = c.get_next_sibling()
             box.remove(c)
             c = nxt
-
-    # ── chargement ─────────────────────────────────────────────────────────────────────────────────────────────────────
-    def _load(self, rel, refresh=False):
-        self._token += 1
-        token = self._token
-        self._cur = rel
-        self.title_lbl.set_text(rel)
-        self.status.set_text(t("widgets/file_panel/fiche_dialog.py:analyzing"))
-        self.status.set_visible(True)
-        self.btn_back.set_sensitive(bool(self._history))
-
-        def _done(data):
-            if token == self._token:
-                self._render(data)
-
-        def _err(exc):
-            if token == self._token:
-                self.status.set_text(tf("widgets/file_panel/fiche_dialog.py:error", exc))
-
-        run_async(lambda: analyser_fiche(self.root, rel, refresh), on_done=_done, on_error=_err)
-
-    def _goto(self, rel):
-        if rel == self._cur:
-            return
-        if self._cur:
-            self._history.append(self._cur)
-        self._load(rel)
-
-    def _back(self, *_):
-        if self._history:
-            self._load(self._history.pop())
-
-    def _open(self, rel, line=0):
-        if not rel or self.open_file is None:
-            return
-        try:
-            self.open_file(self.root / rel, line) if line else self.open_file(self.root / rel)
-        except Exception:
-            signaler_erreur()
-        close_routed(self)   # la fiche est une page plein cadre : on la ferme pour laisser voir le fichier ouvert
-
-    # ── rendu ──────────────────────────────────────────────────────────────────────────────────────────────────────────
-    def _render(self, data):
-        self._data = data
-        for p in self.pages.values():
-            self._clear(p)
-        if not data.get("found"):
-            self.status.set_text(tf("widgets/file_panel/fiche_dialog.py:not_found", data.get("rel", "")))
-            self.meta.set_text(""); self.summary.set_text("")
-            return
-        self.status.set_visible(False)
-        out_int = [e for e in data["out"] if e["dst"]]
-        out_ext = [e for e in data["out"] if not e["dst"]]
-        n_uses = len({e["dst"] for e in out_int})
-        n_users = len({e["src"] for e in data["inn"]})
-        impact_total = sum(len(lv) for lv in data["impact"])
-        self.meta.set_text(tf("widgets/file_panel/fiche_dialog.py:meta", _lang_text(data["lang"]), _size_text(data["size"]), data["lines"]))
-        txt = tf("widgets/file_panel/fiche_dialog.py:summary", n_uses, n_users, impact_total)
-        if data.get("error"):
-            txt += "\n" + tf("widgets/file_panel/fiche_dialog.py:syntax_error", data["error"])
-        self.summary.set_text(txt)
-        self._set_title("impact", t("widgets/file_panel/fiche_dialog.py:tab_impact"))
-        self._set_title("tree", t("widgets/file_panel/fiche_dialog.py:tab_tree"))
-        self._set_title("out", tf("widgets/file_panel/fiche_dialog.py:tab_out", n_uses))
-        self._set_title("inn", tf("widgets/file_panel/fiche_dialog.py:tab_in", n_users))
-        self._set_title("defs", tf("widgets/file_panel/fiche_dialog.py:tab_defs", len(data["defs"])))
-        self._set_title("mentions", tf("widgets/file_panel/fiche_dialog.py:tab_mentions", len(data["mentions"])))
-        self._set_title("diag", t("widgets/file_panel/fiche_dialog.py:tab_diag"))
-        self._set_title("modules", tf("widgets/file_panel/fiche_dialog.py:tab_modules", len({i["mod"] for i in data["modules"]["uses"] + data["modules"]["used_by"]})))
-        self._render_impact(data)
-        self._render_tree(data)
-        self._render_diag(data["diag"])
-        self._render_modules(data["modules"])
-        self._render_links(self.pages["out"], out_int, "dst", out_ext, t("widgets/file_panel/fiche_dialog.py:out_empty"))
-        self._render_links(self.pages["inn"], data["inn"], "src", [], t("widgets/file_panel/fiche_dialog.py:in_empty"))
-        self._render_defs(data)
-        self._render_mentions(data)
 
     def _set_title(self, name, text):
         self.stack.get_page(self.stack.get_child_by_name(name)).set_title(text)
@@ -587,13 +463,33 @@ class FicheDialog(Gtk.Window):
             rows.append(self._file_row(m["rel"], sub))
         page.append(self._list(rows))
 
-    # ── export texte ───────────────────────────────────────────────────────────────────────────────────────────────────
-    def _copy(self, *_):
-        d = self._data
-        if not d or not d.get("found"):
-            return
-        L = [f"# {d['rel']}", self.meta.get_text(), self.summary.get_text(), ""]
+    def _render_onglets(self, data):
+        """Titres et contenu des 8 onglets (impact, arbre, utilise, utilisé par, définitions, mentions, diagnostic, modules) à partir d'un dict de type fiche() —
+        partagé avec la fiche d'un bloc (widgets/block_fiche_dialog.py), qui fournit le même dict restreint aux lignes du bloc."""
+        out_int = [e for e in data["out"] if e["dst"]]
+        out_ext = [e for e in data["out"] if not e["dst"]]
+        n_uses = len({e["dst"] for e in out_int})
+        n_users = len({e["src"] for e in data["inn"]})
+        impact_total = sum(len(lv) for lv in data["impact"])
+        self._set_title("impact", t("widgets/file_panel/fiche_dialog.py:tab_impact"))
+        self._set_title("tree", t("widgets/file_panel/fiche_dialog.py:tab_tree"))
+        self._set_title("out", tf("widgets/file_panel/fiche_dialog.py:tab_out", n_uses))
+        self._set_title("inn", tf("widgets/file_panel/fiche_dialog.py:tab_in", n_users))
+        self._set_title("defs", tf("widgets/file_panel/fiche_dialog.py:tab_defs", len(data["defs"])))
+        self._set_title("mentions", tf("widgets/file_panel/fiche_dialog.py:tab_mentions", len(data["mentions"])))
+        self._set_title("diag", t("widgets/file_panel/fiche_dialog.py:tab_diag"))
+        self._set_title("modules", tf("widgets/file_panel/fiche_dialog.py:tab_modules", len({i["mod"] for i in data["modules"]["uses"] + data["modules"]["used_by"]})))
+        self._render_impact(data)
+        self._render_tree(data)
+        self._render_diag(data["diag"])
+        self._render_modules(data["modules"])
+        self._render_links(self.pages["out"], out_int, "dst", out_ext, t("widgets/file_panel/fiche_dialog.py:out_empty"))
+        self._render_links(self.pages["inn"], data["inn"], "src", [], t("widgets/file_panel/fiche_dialog.py:in_empty"))
+        self._render_defs(data)
+        self._render_mentions(data)
 
+    def _export_lignes(self, d, L):
+        """Ajoute à la liste `L` le texte de toutes les sections de la fiche `d` (impact, utilise, utilisé par, définitions, mentions, modules, diagnostic)."""
         def block(title, levels, k1, kn):
             L.append(f"## {title}")
             for i, lv in enumerate(levels, 1):
@@ -636,6 +532,128 @@ class FicheDialog(Gtk.Window):
             if items:
                 L.append("### " + tf(key, len(items)))
                 L.extend(f"- {i[0]} ({i[2]})" if lined else f"- {i}" for i in items)
+
+
+class FicheDialog(FicheRendu, Gtk.Window):
+    def __init__(self, parent, root, path, open_file=None):
+        super().__init__()
+        if parent:
+            self.set_transient_for(parent)
+        self.set_default_size(860, 720)
+        enable_window_controls(self, t("widgets/file_panel/fiche_dialog.py:window_title"))
+        self.root, self.open_file = Path(root), open_file
+        self._history: list[str] = []
+        self._cur: str | None = None
+        self._token = 0
+        self._data: dict | None = None
+
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+        set_margins(box, 10)
+        self.set_child(box)
+
+        top = Gtk.Box(spacing=6)
+        self.btn_back = self._icon_btn("go-previous-symbolic", t("widgets/file_panel/fiche_dialog.py:btn_back"), self._back)
+        self.btn_back.set_sensitive(False)
+        self.title_lbl = Gtk.Label(xalign=0, hexpand=True, wrap=True, wrap_mode=Pango.WrapMode.CHAR, selectable=True, css_classes=["title-3"])
+        self.btn_open = self._icon_btn("document-edit-symbolic", t("widgets/file_panel/fiche_dialog.py:btn_open"), lambda *_: self._open(self._cur))
+        self.btn_refresh = self._icon_btn("view-refresh-symbolic", t("widgets/file_panel/fiche_dialog.py:btn_refresh"), lambda *_: self._load(self._cur, True))
+        self.btn_copy = self._icon_btn("edit-copy-symbolic", t("widgets/file_panel/fiche_dialog.py:btn_copy"), self._copy)
+        for w in (self.btn_back, self.title_lbl, self.btn_open, self.btn_refresh, self.btn_copy):
+            top.append(w)
+        self.meta = Gtk.Label(xalign=0, css_classes=["dim-label"])
+        self.summary = Gtk.Label(xalign=0, wrap=True)
+        self.status = Gtk.Label(xalign=0, wrap=True, css_classes=["dim-label"])
+
+        self.stack = Gtk.Stack(vexpand=True, hexpand=True, transition_type=Gtk.StackTransitionType.NONE)
+        self.pages: dict[str, Gtk.Box] = {}
+        for name in ("impact", "tree", "out", "inn", "defs", "mentions", "diag", "modules"):
+            content = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+            set_margins(content, 4)
+            self.pages[name] = content
+            self.stack.add_titled(Gtk.ScrolledWindow(child=content, vexpand=True, hscrollbar_policy=Gtk.PolicyType.NEVER), name, name)
+        switcher = Gtk.StackSwitcher(stack=self.stack, halign=Gtk.Align.START)
+        for w in (top, self.meta, self.summary, self.status, switcher, self.stack):
+            box.append(w)
+        self._load(self._rel(path))
+
+    # ── utilitaires ────────────────────────────────────────────────────────────────────────────────────────────────────
+    def _rel(self, path) -> str:
+        p = Path(path)
+        try:
+            return p.resolve().relative_to(self.root.resolve()).as_posix() if p.is_absolute() else p.as_posix()
+        except ValueError:
+            return p.as_posix()
+
+    # ── chargement ─────────────────────────────────────────────────────────────────────────────────────────────────────
+    def _load(self, rel, refresh=False):
+        self._token += 1
+        token = self._token
+        self._cur = rel
+        self.title_lbl.set_text(rel)
+        self.status.set_text(t("widgets/file_panel/fiche_dialog.py:analyzing"))
+        self.status.set_visible(True)
+        self.btn_back.set_sensitive(bool(self._history))
+
+        def _done(data):
+            if token == self._token:
+                self._render(data)
+
+        def _err(exc):
+            if token == self._token:
+                self.status.set_text(tf("widgets/file_panel/fiche_dialog.py:error", exc))
+
+        run_async(lambda: analyser_fiche(self.root, rel, refresh), on_done=_done, on_error=_err)
+
+    def _goto(self, rel):
+        if rel == self._cur:
+            return
+        if self._cur:
+            self._history.append(self._cur)
+        self._load(rel)
+
+    def _back(self, *_):
+        if self._history:
+            self._load(self._history.pop())
+
+    def _open(self, rel, line=0):
+        if not rel or self.open_file is None:
+            return
+        try:
+            self.open_file(self.root / rel, line) if line else self.open_file(self.root / rel)
+        except Exception:
+            signaler_erreur()
+        close_routed(self)   # la fiche est une page plein cadre : on la ferme pour laisser voir le fichier ouvert
+
+    # ── rendu ──────────────────────────────────────────────────────────────────────────────────────────────────────────
+    def _render(self, data):
+        self._data = data
+        for p in self.pages.values():
+            self._clear(p)
+        if not data.get("found"):
+            self.status.set_text(tf("widgets/file_panel/fiche_dialog.py:not_found", data.get("rel", "")))
+            self.meta.set_text(""); self.summary.set_text("")
+            return
+        self.status.set_visible(False)
+        out_int = [e for e in data["out"] if e["dst"]]
+        out_ext = [e for e in data["out"] if not e["dst"]]
+        n_uses = len({e["dst"] for e in out_int})
+        n_users = len({e["src"] for e in data["inn"]})
+        impact_total = sum(len(lv) for lv in data["impact"])
+        self.meta.set_text(tf("widgets/file_panel/fiche_dialog.py:meta", _lang_text(data["lang"]), _size_text(data["size"]), data["lines"]))
+        txt = tf("widgets/file_panel/fiche_dialog.py:summary", n_uses, n_users, impact_total)
+        if data.get("error"):
+            txt += "\n" + tf("widgets/file_panel/fiche_dialog.py:syntax_error", data["error"])
+        self.summary.set_text(txt)
+        self._render_onglets(data)
+
+    # ── export texte ───────────────────────────────────────────────────────────────────────────────────────────────────
+    def _copy(self, *_):
+        d = self._data
+        if not d or not d.get("found"):
+            return
+        L = [f"# {d['rel']}", self.meta.get_text(), self.summary.get_text(), ""]
+
+        self._export_lignes(d, L)
         self.get_clipboard().set("\n".join(L))
         self.status.set_text(t("widgets/file_panel/fiche_dialog.py:copied"))
         self.status.set_visible(True)

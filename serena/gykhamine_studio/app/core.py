@@ -109,6 +109,8 @@ class GykhamineStudioApp(ServersMixin, ShellMixin, NetworkMixin, ProjectsMixin, 
         os.system("reboot")
 
     def _on_activate(self, app):
+        from ..ui_icons import register_bundled_icons
+        register_bundled_icons()  # icônes de icon/ en repli du thème système (boutons sans icône)
         # Réactivation (pas premier démarrage) : GApplication rappelle ce
         # handler à chaque nouvelle tentative de lancement du process alors
         # qu'une instance tourne déjà (icône, D-Bus, autostart...). Les

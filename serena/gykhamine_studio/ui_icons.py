@@ -26,6 +26,31 @@ from .i18n import t, t_const
 import gi
 gi.require_version("Gtk", "4.0")
 from gi.repository import Gtk, Pango
+from pathlib import Path
+
+# ── Icônes embarquées (dossier icon/hicolor/…) ───────────────────────────
+# Les noms d'icônes de ce catalogue sont cherchés par GTK dans le thème du SYSTÈME ; selon sa version
+# (Adwaita récent, thème tiers…) certains fichiers manquent et le bouton s'affiche vide. Le dossier
+# icon/ du projet contient donc une copie de chaque icône utilisée (thème « hicolor », le thème de
+# repli de GTK) : le thème du système garde la priorité, la copie embarquée ne sert qu'en l'absence.
+_ICONES_EMBARQUEES = {"fait": False}
+
+
+def register_bundled_icons() -> None:
+    """Déclare icon/ à GTK comme dossier de repli des icônes. Idempotent ; sans effet tant qu'aucun
+    affichage n'existe (rappelé au démarrage de l'application et à chaque resolve())."""
+    if _ICONES_EMBARQUEES["fait"]:
+        return
+    try:
+        from gi.repository import Gdk
+        affichage = Gdk.Display.get_default()
+        dossier = Path(__file__).parent / "icon"
+        if affichage is None or not dossier.is_dir():
+            return
+        Gtk.IconTheme.get_for_display(affichage).add_search_path(str(dossier))
+        _ICONES_EMBARQUEES["fait"] = True
+    except Exception:
+        pass
 
 # ── Catalogue action → (icône symbolique, hoverdoc) ──────────────────────
 ACTION_ICONS: dict[str, tuple[str, str]] = {
@@ -223,6 +248,8 @@ ACTION_ICONS: dict[str, tuple[str, str]] = {
     "pres_pptx": ("x-office-presentation-symbolic", "ui_icons.py:pres_pptx"),
     "pres_images": ("image-x-generic-symbolic", "ui_icons.py:pres_images"),
     "pres_mp4": ("video-x-generic-symbolic", "ui_icons.py:pres_mp4"),
+    "pres_pdf": ("x-office-document-symbolic", "ui_icons.py:pres_pdf"),
+    "pres_presenter": ("view-dual-symbolic", "ui_icons.py:pres_presenter"),
     "pres_voice_import": ("audio-x-generic-symbolic", "ui_icons.py:pres_voice_import"),
     "pres_voice_rec": ("audio-input-microphone-symbolic", "ui_icons.py:pres_voice_rec"),
     "pres_voice_stop": ("media-playback-stop-symbolic", "ui_icons.py:pres_voice_stop"),
@@ -480,6 +507,7 @@ def tab_label_box(icon_name: str, text: str) -> Gtk.Box:
     """Widget titre d'onglet Notebook : icône GTK symbolique + texte.
     Usage : notebook.append_page(page, tab_label_box("folder-symbolic", "Fichiers"))
     Règle : tout onglet DOIT avoir une icône contextuelle (jamais un Gtk.Label brut)."""
+    register_bundled_icons()
     box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=4)
     box.append(Gtk.Image.new_from_icon_name(icon_name))
     box.append(Gtk.Label(label=text))
@@ -490,6 +518,7 @@ def resolve(key: str) -> tuple[str, str]:
     """Retourne (icon_name, tooltip) pour `key`. KeyError explicite si la
     clé n'est pas encore cataloguée : on ne veut jamais d'icône « au
     hasard », mais un rappel qu'il faut l'ajouter à ACTION_ICONS."""
+    register_bundled_icons()
     try:
         icon, tip = ACTION_ICONS[key]
         return icon, (t(tip) if tip.startswith("ui_icons.py:") else t_const(tip, "ui_icons.py"))  # entrée à clé i18n : traduite ici
@@ -644,3 +673,6 @@ def set_icon_label(btn: Gtk.Button, glyphs, text: str, **kw) -> Gtk.Button:
     """`btn.set_child(icon_label_child(...))` en une ligne ; retourne `btn`."""
     btn.set_child(icon_label_child(glyphs, text, **kw))
     return btn
+
+
+register_bundled_icons()  # dès l'import si l'affichage existe déjà

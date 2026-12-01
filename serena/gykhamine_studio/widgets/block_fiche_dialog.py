@@ -7,14 +7,19 @@ import gi
 gi.require_version("Gtk", "4.0")
 from gi.repository import Gtk, Gdk, Pango
 from ..i18n import t, tf, t_const
-from ..config import set_margins, enable_window_controls
+from ..config import set_margins, enable_window_controls, close_routed
 from ..async_utils import run_async
-from ..block_fiche import analyser
-from ..fiche_fichier import usages as chercher_usages
-from .file_panel.fiche_dialog import _lang_text, _hit_how_text
+from ..block_fiche import analyser, contexte
+from ..erreurs import signaler_erreur
+from .file_panel.fiche_dialog import _lang_text, FicheRendu, show_fiche_dialog
 
 K = "widgets/block_fiche_dialog.py:"
-_FX = "widgets/file_panel/fiche_dialog.py:"   # textes déjà traduits de la fiche de fichier (recherche d'utilisations)
+
+
+def _tab_title(name: str) -> str:
+    """Titre provisoire (avant l'analyse) d'un onglet repris de la fiche de fichier : mêmes clés i18n, compteurs à 0 ; _render_onglets les remplace ensuite."""
+    k = "widgets/file_panel/fiche_dialog.py:tab_" + {"inn": "in"}.get(name, name)
+    return t(k) if name in ("impact", "tree", "diag") else tf(k, 0)
 
 
 def _type_text(code: str) -> str:
@@ -26,15 +31,16 @@ def _lines_fmt(a, b) -> str:
     return "—" if a is None else (str(a) if b in (None, a) else tf(K + "lines_fmt", a, b))
 
 
-class BlockFicheDialog(Gtk.Window):
-    def __init__(self, parent, block: dict, file_ext: str = "", root=None, path=None):
+class BlockFicheDialog(FicheRendu, Gtk.Window):
+    def __init__(self, parent, block: dict, file_ext: str = "", root=None, path=None, open_file=None):
         super().__init__()
         if parent:
             self.set_transient_for(parent)
-        self.set_default_size(640, 720)
+        self.set_default_size(860, 720)
         enable_window_controls(self, t(K + "window_title"))
         self.root = Path(root) if root else None
         self.path = Path(path) if path else None
+        self.open_file, self._code, self._data, self._cur = open_file, block.get("code") or "", None, None
         self.d = analyser(block, file_ext)
         self._name = t_const(block.get("name", ""), "parser.py")   # noms de blocs du parseur : traduits à l'affichage
         self._summary: list[str] = []
@@ -51,17 +57,29 @@ class BlockFicheDialog(Gtk.Window):
         self.status = Gtk.Label(xalign=0, wrap=True, css_classes=["dim-label"])
         self.page = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
         set_margins(self.page, 4)
-        for w in (top, Gtk.ScrolledWindow(child=self.page, vexpand=True, hscrollbar_policy=Gtk.PolicyType.NEVER), self.status):
+        # Onglets : « Bloc » (identité, signature, appels, complexité) puis les 8 onglets de la fiche de fichier, restreints à ce bloc.
+        self.stack = Gtk.Stack(vexpand=True, hexpand=True, transition_type=Gtk.StackTransitionType.NONE)
+        self.pages: dict[str, Gtk.Box] = {}
+        self.stack.add_titled(Gtk.ScrolledWindow(child=self.page, vexpand=True, hscrollbar_policy=Gtk.PolicyType.NEVER), "bloc", t(K + "tab_bloc"))
+        for name in ("impact", "tree", "out", "inn", "defs", "mentions", "diag", "modules"):
+            content = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+            set_margins(content, 4)
+            self.pages[name] = content
+            self.stack.add_titled(Gtk.ScrolledWindow(child=content, vexpand=True, hscrollbar_policy=Gtk.PolicyType.NEVER), name, _tab_title(name))
+        self._cur = self._rel() or None
+        switcher = Gtk.StackSwitcher(stack=self.stack, halign=Gtk.Align.START)
+        for w in (top, self.status, switcher, self.stack):
             box.append(w)
         self._render()
+        self._load_tabs()
 
     # ── briques d'affichage ───────────────────────────────────────────────────────────────────────────────────────────────
-    def _heading(self, text):
+    def _bh(self, text):
         self._summary.append("")
         self._summary.append(text.upper())
         self.page.append(Gtk.Label(label=text, xalign=0, wrap=True, css_classes=["heading"]))
 
-    def _note(self, text):
+    def _bn(self, text):
         self._summary.append(text)
         self.page.append(Gtk.Label(label=text, xalign=0, wrap=True, css_classes=["dim-label"]))
 
@@ -95,15 +113,15 @@ class BlockFicheDialog(Gtk.Window):
     # ── contenu ──────────────────────────────────────────────────────────────────────────────────────────────────────────────
     def _render(self):
         d, py = self.d, self.d["py"]
-        self._heading(t(K + "sec_identity"))
+        self._bh(t(K + "sec_identity"))
         self._rows([(t(K + "f_type"), _type_text(d["type"])), (t(K + "f_name"), self._name), (t(K + "f_id"), d["hid"]),
                     (t(K + "f_file"), self.path.name if self.path else ""), (t(K + "f_lang"), _lang_text(d["lang"])),
                     (t(K + "f_lines"), _lines_fmt(d["from"], d["to"])), (t(K + "f_count"), d["n_lines"]), (t(K + "f_chars"), d["n_chars"]),
                     (t(K + "f_blank"), d["n_blank"]), (t(K + "f_comments"), d["n_comments"])])
         if d.get("py_failed"):
-            self._note(t(K + "partial"))
+            self._bn(t(K + "partial"))
         if py and py["kind"] == "module" and py["imports"]:
-            self._heading(tf(K + "sec_imports", len(py["imports"])))
+            self._bh(tf(K + "sec_imports", len(py["imports"])))
             self._lines([(i, "") for i in py["imports"]])
         if py and py["kind"] in ("function", "class"):
             self._render_python(py)
@@ -112,50 +130,49 @@ class BlockFicheDialog(Gtk.Window):
         elif d.get("markup"):
             self._render_markup(d["markup"])
         elif not (py or d.get("css") or d.get("markup")) and d["first_line"]:
-            self._heading(t(K + "sec_first"))
+            self._bh(t(K + "sec_first"))
             self._lines([(d["first_line"], "")])
-        self._render_usage()
 
     def _render_python(self, py):
         d = self.d
         if py["kind"] == "function":
-            self._heading(t(K + "sec_signature"))
+            self._bh(t(K + "sec_signature"))
             self._rows([(t(K + "f_def"), py["ident"]), (t(K + "f_async"), t(K + "yes") if py["async"] else ""), (t(K + "f_returns"), py["returns"]),
                         (t(K + "f_line"), py["line"])])
-            self._heading(tf(K + "sec_params", len(py["params"])))
+            self._bh(tf(K + "sec_params", len(py["params"])))
             if not py["params"]:
-                self._note(t(K + "no_params"))
+                self._bn(t(K + "no_params"))
             else:
                 self._lines([(p["name"] + (f": {p['ann']}" if p["ann"] else "") + (f" = {p['default']}" if p["default"] else ""), t(K + "pk_" + p["kind"])) for p in py["params"]])
         else:
-            self._heading(t(K + "sec_class"))
+            self._bh(t(K + "sec_class"))
             self._rows([(t(K + "f_def"), py["ident"]), (t(K + "f_bases"), ", ".join(py["bases"])), (t(K + "f_line"), py["line"])])
-            self._heading(tf(K + "sec_methods", len(py["methods"])))
+            self._bh(tf(K + "sec_methods", len(py["methods"])))
             if not py["methods"]:
-                self._note(t(K + "no_methods"))
+                self._bn(t(K + "no_methods"))
             else:
                 self._lines([(("async " if m["async"] else "") + m["name"], tf(K + "line_fmt", m["line"])) for m in py["methods"]])
         if py["decorators"]:
-            self._heading(tf(K + "sec_decorators", len(py["decorators"])))
+            self._bh(tf(K + "sec_decorators", len(py["decorators"])))
             self._lines([("@" + x, "") for x in py["decorators"]])
-        self._heading(t(K + "sec_doc"))
-        self._note(py["doc_first"] + (tf(K + "doc_more", py["doc_lines"]) if py["doc_lines"] > 1 else "") if py["doc_first"] else t(K + "no_doc"))
-        self._heading(tf(K + "sec_calls", py["n_calls"]))
+        self._bh(t(K + "sec_doc"))
+        self._bn(py["doc_first"] + (tf(K + "doc_more", py["doc_lines"]) if py["doc_lines"] > 1 else "") if py["doc_first"] else t(K + "no_doc"))
+        self._bh(tf(K + "sec_calls", py["n_calls"]))
         if not py["calls"]:
-            self._note(t(K + "no_calls"))
+            self._bn(t(K + "no_calls"))
         else:
             self._lines([(name, f"×{n}" if n > 1 else "") for name, n in py["calls"]])
-        self._heading(t(K + "sec_complexity"))
+        self._bh(t(K + "sec_complexity"))
         self._rows([(t(K + "f_branches"), py["branches"]), (t(K + "f_depth"), py["depth"]), (t(K + "f_return_n"), py["returns_n"]), (t(K + "f_nested"), py["nested"])])
 
     def _counted(self, key, items):
         """Section « titre (n) » ; items = textes ou paires (texte, occurrences) ; omise si vide."""
         if items:
-            self._heading(tf(K + key, len(items)))
+            self._bh(tf(K + key, len(items)))
             self._lines([(i, "") if isinstance(i, str) else (i[0], f"×{i[1]}" if i[1] > 1 else "") for i in items])
 
     def _render_css(self, c):
-        self._heading(t(K + "sec_style"))
+        self._bh(t(K + "sec_style"))
         self._rows([(t(K + "f_rules"), c["n_rules"]), (t(K + "f_props"), c["n_decl"]), (t(K + "f_important"), c["important"])])
         for key, items in (("sec_selectors", c["selectors"]), ("sec_css_props", c["props"]), ("sec_vars_def", c["vars_def"]), ("sec_vars_used", c["vars_used"]),
                            ("sec_colors", c["colors"]), ("sec_at_rules", c["at_rules"]), ("sec_urls", c["urls"])):
@@ -166,37 +183,40 @@ class BlockFicheDialog(Gtk.Window):
                            ("sec_dj_tags", m["dj_tags"]), ("sec_dj_vars", m["dj_vars"])):
             self._counted(key, items)
 
-    def _render_usage(self):
-        py, rel = self.d["py"], self._rel()
-        if not (py and py["kind"] in ("function", "class") and self.root and rel):
+    # ── onglets de la fiche de fichier, restreints au bloc (rendu partagé : FicheRendu) ─────────────────────────────────────────────
+    def _load_tabs(self):
+        rel = self._cur
+        if not (self.root and rel and isinstance(self.d["from"], int)):
+            self.status.set_text(t(K + "ctx_none"))
             return
-        self._heading(t(K + "sec_usage"))
-        res = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
-        btn = Gtk.Button(label=t(_FX + "explore_btn"), halign=Gtk.Align.START, css_classes=["suggested-action"])
-
-        def _click(*_):
-            btn.set_sensitive(False)
-            res.append(Gtk.Label(label=t(_FX + "explore_busy"), xalign=0, css_classes=["dim-label"]))
-            run_async(lambda: chercher_usages(self.root, rel, py["ident"], "", py["line"]), on_done=_done, on_error=lambda e: self.status.set_text(str(e)))
+        self.status.set_text(t(K + "ctx_busy"))
 
         def _done(data):
-            c = res.get_first_child()
-            while c is not None:
-                nxt = c.get_next_sibling(); res.remove(c); c = nxt
-            res.append(Gtk.Label(label=tf(_FX + "explore_head", data["total"], data["n_files"], data["scanned"]), xalign=0, wrap=True, css_classes=["heading"]))
-            if not data["files"]:
-                res.append(Gtk.Label(label=t(_FX + "explore_none"), xalign=0, css_classes=["dim-label"]))
-            for f in data["files"]:
-                how = t(_FX + "explore_linked") if f["linked"] else t(_FX + "explore_byname")
-                res.append(Gtk.Label(label=f"{f['rel']}  —  {tf(_FX + 'explore_file_sub', len(f['hits']), how)}", xalign=0, wrap=True, css_classes=["caption"]))
-                lb = Gtk.ListBox(selection_mode=Gtk.SelectionMode.NONE, css_classes=["boxed-list"])
-                for h in f["hits"]:
-                    lb.append(Gtk.Label(label=f"{h['line']} · {_hit_how_text(h['how'])} · {h['text']}", xalign=0, wrap=True, wrap_mode=Pango.WrapMode.WORD_CHAR,
-                                        selectable=True, css_classes=["monospace", "caption"]))
-                res.append(lb)
-        btn.connect("clicked", _click)
-        self.page.append(btn)
-        self.page.append(res)
+            if data is None:
+                self.status.set_text(t(K + "ctx_none"))
+                return
+            self._data = data
+            self.status.set_text(t(K + "ctx_disk"))
+            self._render_onglets(data)
+            lines: list[str] = []
+            self._export_lignes(data, lines)
+            self._summary += [""] + lines
+
+        run_async(lambda: contexte(self.root, rel, self.d, self._code), on_done=_done, on_error=lambda e: self.status.set_text(str(e)))
+
+    def _goto(self, rel):
+        """Bouton « fiche » d'un fichier cité : ouvre la fiche COMPLÈTE de ce fichier."""
+        if self.root and rel:
+            show_fiche_dialog(self.get_transient_for() or self, self.root, self.root / rel, self.open_file)
+
+    def _open(self, rel, line=0):
+        if not rel or self.open_file is None or not self.root:
+            return
+        try:
+            self.open_file(self.root / rel, line) if line else self.open_file(self.root / rel)
+        except Exception:
+            signaler_erreur()
+        close_routed(self)
 
     def _rel(self) -> str:
         if not (self.root and self.path):

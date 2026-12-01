@@ -338,9 +338,9 @@ def chart_data(rows):
 
 
 # ── frise de temps ───────────────────────────────────────────────────────────────────────────────────────────────────────────
-def retime(el, mode, delay0, dur0, dt, total):
-    """Glisser une barre : "move" change le délai, "end" la durée de l'animation (au dixième de seconde)."""
+def retime(el, mode, delay0, dur0, dt, total, keys=("delay", "dur")):
+    """Glisser une barre : "move" change le délai, "end" la durée de l'animation (au dixième de seconde) ; keys = champs de l'effet (entrée, accentuation ou sortie)."""
     if mode == "move":
-        el["delay"] = round(min(max(0.0, delay0 + dt), max(0.0, total - 0.1)), 1)
+        el[keys[0]] = round(min(max(0.0, delay0 + dt), max(0.0, total - 0.1)), 1)
     else:
-        el["dur"] = round(min(max(0.1, dur0 + dt), 30.0), 1)
+        el[keys[1]] = round(min(max(0.1, dur0 + dt), 30.0), 1)

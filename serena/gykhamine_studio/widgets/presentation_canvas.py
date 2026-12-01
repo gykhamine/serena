@@ -235,10 +235,12 @@ class Canvas(Gtk.Overlay):
 class Timeline(Gtk.DrawingArea):
     """Une ligne par élément : la barre va du délai à la fin de l'animation ; glisser la barre ou son bord droit ; cliquer ailleurs = tête de lecture."""
     LEFT, ROW = 130, 18
+    BARS = (("delay", "dur", "anim"), ("emph_delay", "emph_dur", "emph"), ("out_delay", "out_dur", "out"))
+    COLORS = ((0.21, 0.52, 0.89, 1), (1.0, 0.47, 0.0, 1), (0.88, 0.11, 0.14, 1))   # bleu : entrée, orange : accentuation, rouge : sortie
 
     def __init__(self, studio):
         super().__init__(hexpand=True)
-        self.s = studio; self.drag = None
+        self.s = studio; self.drag = None; self.keys = ("delay", "dur")
         self.set_draw_func(self._draw); _gesture(self, self._begin, self._update, self._end)
 
     def refresh(self):
@@ -251,9 +253,11 @@ class Timeline(Gtk.DrawingArea):
         self.start = x; i = int(y // self.ROW) - 1; k = self._k()
         if 0 <= i < len(self.s.els):
             self.s.select([i])
-            e = self.s.els[i]; a = self.LEFT + e["delay"] * k; b = a + e["dur"] * k
-            if e["anim"] != "none" and a - 4 <= x <= b + 6:
-                self.drag = (e, "end" if x >= b - 6 else "move", e["delay"], e["dur"]); return
+            e = self.s.els[i]
+            for dk, uk, ak in self.BARS:   # entrée, accentuation, sortie
+                a = self.LEFT + e[dk] * k; b = a + e[uk] * k
+                if e.get(ak, "none") != "none" and a - 4 <= x <= b + 6:
+                    self.keys = (dk, uk); self.drag = (e, "end" if x >= b - 6 else "move", e[dk], e[uk]); return
             if x < self.LEFT:
                 self.drag = None; return
         self.drag = "head"; self._head(x)
@@ -265,7 +269,7 @@ class Timeline(Gtk.DrawingArea):
         if self.drag == "head":
             self._head(self.start + offx)
         elif self.drag:
-            pe.retime(*self.drag, offx / self._k(), self.s.sl["duration"]); self.s.redraw_soon(); self.queue_draw()
+            pe.retime(*self.drag, offx / self._k(), self.s.sl["duration"], self.keys); self.s.redraw_soon(); self.queue_draw()
 
     def _end(self, *_):
         if self.drag and self.drag != "head":
@@ -284,7 +288,9 @@ class Timeline(Gtk.DrawingArea):
             if i in self.s.sel:
                 cr.set_source_rgba(0.21, 0.52, 0.89, 0.25); cr.rectangle(0, y, w, self.ROW); cr.fill()
             text(4, y + 13, self.s.el_label(e)[:20])
-            still = e["anim"] == "none"
-            cr.set_source_rgba(0.5, 0.5, 0.5, 0.3) if still else cr.set_source_rgba(0.21, 0.52, 0.89, 1)
-            cr.rectangle(self.LEFT + (0 if still else e["delay"] * k), y + 3, (total if still else e["dur"]) * k, self.ROW - 6); cr.fill()
+            if all(e.get(ak, "none") == "none" for _d, _u, ak in self.BARS):
+                cr.set_source_rgba(0.5, 0.5, 0.5, 0.3); cr.rectangle(self.LEFT, y + 3, total * k, self.ROW - 6); cr.fill()
+            for (dk, uk, ak), col in zip(self.BARS, self.COLORS):
+                if e.get(ak, "none") != "none":
+                    cr.set_source_rgba(*col); cr.rectangle(self.LEFT + e[dk] * k, y + 3, e[uk] * k, self.ROW - 6); cr.fill()
         cr.set_source_rgba(1, 0.4, 0.2, 1); cr.rectangle(self.LEFT + self.s.time() * k, 0, 2, h); cr.fill()

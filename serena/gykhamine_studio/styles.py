@@ -1885,4 +1885,34 @@ row:selected, row:hover:selected {
 .gy-nocode-cell .activity-bar-btn { min-width: 0; min-height: 0; padding: 0; }
 .gy-fluid-s .activity-bar-btn { font-size: 13px; }
 .gy-fluid-l .activity-bar-btn { font-size: 24px; }
+
+/* ── Sélecteur de couleur SYSTÈME (Gtk.ColorDialog : palette de pastilles) ────────────────────
+   GTK peint la couleur de chaque pastille dans le widget `colorswatch`, puis dessine PAR-DESSUS son
+   nœud enfant `overlay` (coche de la pastille choisie). Le reset global `* { background-color … }` du
+   début de ce fichier donnait à cet `overlay` un fond plein, opaque, qui recouvrait toute la pastille :
+   palette vide (seul le contour restait visible). L'overlay redevient transparent ; on ne touche à rien
+   d'autre (les couleurs, elles, viennent du widget, jamais du CSS). */
+colorswatch overlay,
+colorswatch:hover overlay,
+colorswatch:selected overlay,
+colorswatch:active overlay {
+    background-color: transparent;
+    background-image: none;
+}
+
+/* ── Zone de saisie du texte (éditeur de présentations, panneau de droite) ─────────────────────
+   Le TextView n'avait ni cadre ni fond distinct : le texte semblait flotter dans le panneau et
+   on ne voyait pas où cliquer. Le ScrolledWindow qui le porte reçoit une bordure nette + un fond
+   plus clair que le panneau ; la bordure passe en bleu quand la zone a le focus (:focus-within). */
+.pres-text-input {
+    border: 2px solid #5b6168;
+    background-color: #1a1c1f;
+    margin: 4px 0;
+}
+.pres-text-input:focus-within {
+    border-color: #3498db;
+}
+.pres-text-input textview, .pres-text-input textview text {
+    background-color: #1a1c1f !important;
+}
 """

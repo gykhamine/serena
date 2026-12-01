@@ -3,7 +3,7 @@
 PowerPoint (animé), en images PNG ou en MP4 — au format ordinateur (16:9) ou mobile portrait (9:16, vidéos type TikTok). Tout le fond
 (modèle, rendu, exports) est dans presentation_core.py ; cette fenêtre ne fait qu'appeler ces fonctions."""
 from __future__ import annotations
-import copy, math, shutil, threading
+import copy, math, shutil, threading, time
 from pathlib import Path
 import gi
 gi.require_version("Gtk", "4.0")
@@ -74,7 +74,7 @@ class PresentationStudio(Gtk.Window):
         if parent: self.set_transient_for(parent)
         self._toast = toast_cb or (lambda m: None); self._start = get_start_dir or (lambda: None)
         self.deck = pc.new_deck(); self.path = None; self.modified = False
-        self.si = 0; self.sel = []; self._lock = False; self._play = 0; self._idle = False; self._editor = None; self._hist = pe.History(self.deck); self._tg = 0.0; self._closing = False; self._warned = False; self._thumbs = []; self._vm = None; self._vsi = -1; self._hold = None; self._rs = _PREVIEW
+        self.si = 0; self.sel = []; self._lock = False; self._play = 0; self._idle = False; self._editor = None; self._hist = pe.History(self.deck); self._tg = 0.0; self._tlast = 0.0; self._closing = False; self._warned = False; self._thumbs = []; self._vm = None; self._vsi = -1; self._hold = None; self._seek = None; self._rs = _PREVIEW
         enable_window_controls(self, t(P + "untitled"))
         self._build()
         if not (path and self._load(path)):
@@ -97,7 +97,8 @@ class PresentationStudio(Gtk.Window):
         bar.append(Gtk.Box(hexpand=True))
         self._panel_bar = Gtk.Box(spacing=2); bar.append(self._panel_bar)   # boutons masquer/afficher de chaque panneau (remplis en fin de _build)
         b = icon_button("pres_show", label=t(P + "show"), suggested=True); b.connect("clicked", lambda *_: self._start_show()); bar.append(b)
-        for key, kind in (("pres_pptx", "pptx"), ("pres_images", "images"), ("pres_mp4", "mp4")):
+        b = icon_button("pres_presenter", label=t(P + "presenter")); b.connect("clicked", lambda *_: self._start_show(presenter=True)); bar.append(b)
+        for key, kind in (("pres_pptx", "pptx"), ("pres_pdf", "pdf"), ("pres_images", "images"), ("pres_mp4", "mp4")):
             b = icon_button(key, label=t(P + "export_" + kind)); b.connect("clicked", lambda _b, k=kind: self._export(k)); bar.append(b)
         paned = Gtk.Paned(orientation=Gtk.Orientation.HORIZONTAL, vexpand=True, position=210); root.append(paned)
         # gauche : diapositives
@@ -184,15 +185,40 @@ class PresentationStudio(Gtk.Window):
     def slide_size(self):
         return pc.size(self.deck)
 
+    # La barre de lecture couvre TOUT le diaporama (0 → durée totale) : sa position dit où l'on est (quelle diapositive, quel instant).
+    # time() / set_time() restent l'instant LOCAL dans la diapositive courante (utilisé par la frise et l'aperçu).
+    def _t0(self):
+        """Instant, dans le diaporama, où commence la diapositive courante."""
+        return sum(s["duration"] for s in self.deck["slides"][:self.si])
+
+    def _scrub_sync(self, local=None):
+        """Recale la barre : plage = durée totale, position = début de la diapositive courante + `local` (fin de diapositive si None)."""
+        prev, self._lock = self._lock, True
+        d = self.sl["duration"]
+        self._scrub.set_range(0, max(pc.duration(self.deck), 0.05))
+        self._scrub.set_value(self._t0() + (d if local is None else max(0.0, min(local, d))))
+        self._lock = prev
+
     def time(self):
-        return self._scrub.get_value()
+        return max(0.0, min(self._scrub.get_value() - self._t0(), self.sl["duration"]))
 
     def set_time(self, v):
-        self._scrub.set_value(max(0.0, min(v, self.sl["duration"])))
+        self._scrub.set_value(self._t0() + max(0.0, min(v, self.sl["duration"])))
 
     def _on_scrub(self, *_):
-        if not self._lock:
-            self._redraw(); self._timeline.queue_draw()
+        if self._lock: return
+        v = self._scrub.get_value()
+        if self._play:   # lecture en cours : tirer la barre = sauter à cet instant du diaporama
+            self._tg = v; self._vsi = -1; return
+        t0 = self._t0()
+        if t0 <= v <= t0 + self.sl["duration"] + 1e-9:
+            self._redraw(); self._timeline.queue_draw(); return
+        slides = self.deck["slides"]; acc = 0.0; idx = len(slides) - 1   # hors de la diapositive courante : on passe à celle qui contient cet instant
+        for i, sl in enumerate(slides):
+            if v < acc + sl["duration"] or i == idx: idx = i; break
+            acc += sl["duration"]
+        self._seek = v - acc
+        self._slides.select_row(self._slides.get_row_at_index(idx))
 
     def _title(self):
         self.set_title(("• " if self.modified else "") + (self.path.name if self.path else t(P + "untitled")))
@@ -215,13 +241,15 @@ class PresentationStudio(Gtk.Window):
     def canvas_resized(self):
         if abs(self._canvas.render_scale() - self._rs) > 0.1: self.redraw_soon()
 
-    def _start_show(self, current=False):
+    def _start_show(self, current=False, presenter=False):
         """Diaporama plein écran (F5 depuis le début, Maj+F5 depuis la diapositive courante)."""
         if self._play: GLib.source_remove(self._play); self._stop_play(pause=True)
         miss = pc.missing()
         if miss: return self._toast(tf(P + "missing", ", ".join(miss)))
         back = lambda i: self._slides.select_row(self._slides.get_row_at_index(i))
-        SlideShow(self, copy.deepcopy(self.deck), self.si if current else 0, back).present()
+        keep = [i for i, s in enumerate(self.deck["slides"]) if not s.get("hidden")] or list(range(len(self.deck["slides"])))   # les diapositives masquées ne sont pas jouées
+        deck = pc.visible(self.deck); first = next((n for n, i in enumerate(keep) if i >= (self.si if current else 0)), 0)
+        SlideShow(self, deck, first, lambda n: back(keep[min(n, len(keep) - 1)]), presenter=presenter).present()
 
     def redraw_soon(self):
         """Pendant un glisser : un seul rendu par passage de la boucle GTK."""
@@ -234,6 +262,7 @@ class PresentationStudio(Gtk.Window):
         self._canvas.area.queue_draw()
 
     def _history(self, step):
+        if self._play: GLib.source_remove(self._play); self._stop_play(pause=True)   # pas d'annulation pendant une lecture : le diaporama change sous ses pieds
         deck = self._hist.undo() if step < 0 else self._hist.redo()
         if deck is None: return
         old = self.deck["slides"]; self.deck = deck
@@ -257,7 +286,10 @@ class PresentationStudio(Gtk.Window):
         for i in range(len(self.deck["slides"])):
             row = Gtk.Box(spacing=6); _margins(row, 4); w, h = pc.size(self.deck, _THUMB)
             pic = Gtk.Picture(width_request=w, height_request=h, can_shrink=False); self._thumbs.append(pic)
-            row.append(Gtk.Label(label=str(i + 1), width_chars=2)); row.append(pic); self._slides.append(row)
+            sd = self.deck["slides"][i]; row.append(Gtk.Label(label=str(i + 1), width_chars=2)); row.append(pic)
+            if sd.get("section"): row.append(Gtk.Label(label=sd["section"], css_classes=["caption-heading"], ellipsize=Pango.EllipsizeMode.END, max_width_chars=10))
+            if sd.get("hidden"): row.set_opacity(0.45)
+            self._slides.append(row)
             self._thumb(i)
         self._slides.select_row(self._slides.get_row_at_index(self.si)); self._lock = False
 
@@ -277,19 +309,33 @@ class PresentationStudio(Gtk.Window):
         self._field(self._slide_box, self.sl, "duration", "num", t(P + "slide_duration"), (0.5, 600, 0.5))
         self._field(self._slide_box, self.sl, "transition", "choice", t(P + "transition"), (pc.TRANSITIONS, "tr_"))
         self._field(self._slide_box, self.sl, "bg", "color", t(P + "slide_bg"))
+        self._field(self._slide_box, self.sl, "hidden", "bool", t(P + "slide_hidden"))
+        self._field(self._slide_box, self.sl, "section", "entry", t(P + "section"))
+        lay = Gtk.DropDown.new_from_strings([t(P + "lay_none")] + [t(P + "lay_" + x) for x in pc.LAYOUTS]); lay.connect("notify::selected", self._on_layout)
+        row = Gtk.Box(spacing=8); row.append(Gtk.Label(label=t(P + "layout"), xalign=0, hexpand=True)); row.append(lay); self._slide_box.append(row)
+        self._slide_box.append(Gtk.Label(label=t(P + "footer"), xalign=0, css_classes=["dim-label"]))
+        for key, kind in (("number", "bool"), ("text", "entry"), ("date", "bool"), ("skip_first", "bool")): self._field(self._slide_box, self.deck["footer"], key, kind, t(P + "footer_" + key))
         self._voice_row(self._slide_box)
         notes = Gtk.TextView(wrap_mode=Gtk.WrapMode.WORD_CHAR, top_margin=4, left_margin=4); buf = notes.get_buffer(); buf.set_text(self.sl.get("notes", ""))
         slide = self.sl
         def noted(b):
             slide["notes"] = b.get_text(b.get_start_iter(), b.get_end_iter(), False); self._dirty((id(slide), "notes"))
         buf.connect("changed", noted)
-        self._slide_box.append(Gtk.Label(label=t(P + "notes"), xalign=0)); self._slide_box.append(Gtk.ScrolledWindow(child=notes, min_content_height=70))
-        self._scrub.set_range(0, self.sl["duration"]); self._scrub.set_value(self.sl["duration"])
+        self._slide_box.append(Gtk.Label(label=t(P + "notes"), xalign=0)); self._slide_box.append(Gtk.ScrolledWindow(child=notes, min_content_height=70, css_classes=["pres-text-input"]))
+        local, self._seek = self._seek, None
+        self._scrub_sync(local)   # aperçu en état final (fin de la diapositive) sauf si l'on arrive depuis un saut de la barre
         self._lock = False; self._refresh_elements(); self._redraw()
+
+    def _on_layout(self, dd, _p):
+        """Applique une disposition à la diapositive courante (ajoute ses zones), puis revient à l'invite."""
+        i = dd.get_selected()
+        if self._lock or i == 0: return
+        pc.apply_layout(self.sl, pc.LAYOUTS[i - 1], {"title": t(P + "lay_title_ph"), "body": t(P + "lay_body_ph")})
+        self.commit(rows=True); GLib.idle_add(self._slide_changed)
 
     def el_label(self, e):
         s = e["text"].split("\n")[0][:22] if e["kind"] == "text" else Path(e.get("path", "")).name
-        return t(P + "el_" + e["kind"]) + (": " + s if s else "") + (" [" + t(P + "grouped") + "]" if e.get("group") else "")
+        return t(P + "el_" + e["kind"]) + (": " + s if s else "") + (" [" + t(P + "grouped") + "]" if e.get("group") else "") + (" [" + t(P + "everywhere_tag") + "]" if e.get("everywhere") else "")
 
     def _refresh_elements(self):
         self._lock = True; _clear(self._els)
@@ -323,15 +369,40 @@ class PresentationStudio(Gtk.Window):
                 self._field(b, e, "size", "num", t(P + "size"), (1, 40, 0.5)); self._field(b, e, "color", "color", t(P + "color"))
             if k == "text":
                 for key in ("bold", "italic", "underline"): self._field(b, e, key, "bool", t(P + key))
-                self._field(b, e, "align", "choice", t(P + "align"), (("left", "center", "right"), "al_"))
+                self._field(b, e, "align", "choice", t(P + "align"), (("left", "center", "right", "justify"), "al_"))
+                self._field(b, e, "spacing", "num", t(P + "spacing"), (0.8, 3, 0.05))
                 self._field(b, e, "font", "font", t(P + "font"))
             if k == "table": self._field(b, e, "head", "color", t(P + "head_color")); self._field(b, e, "fill", "color", t(P + "fill_color"))
-            if k == "shape": self._field(b, e, "color", "color", t(P + "color")); self._field(b, e, "radius", "num", t(P + "radius"), (0, 50, 1))
+            if k == "shape":
+                sk = e.get("shape", "rect"); self._field(b, e, "shape", "choice", t(P + "shape"), (pc.SHAPES, "shp_")); self._field(b, e, "color", "color", t(P + "color"))
+                if sk == "rect": self._field(b, e, "radius", "num", t(P + "radius"), (0, 50, 1))
+                if sk not in ("line", "arrow"):
+                    self._grad_row(b, e)
+                    if e.get("color2"): self._field(b, e, "color2", "color", t(P + "color2")); self._field(b, e, "grad", "num", t(P + "grad_angle"), (0, 360, 5))
+                    self._field(b, e, "outline", "color", t(P + "outline"))
+                self._field(b, e, "outline_w", "num", t(P + "outline_w"), (0, 10, 0.1))
+            if k in ("shape", "image", "text"):
+                self._field(b, e, "opacity", "num", t(P + "opacity"), (0, 100, 5)); self._field(b, e, "shadow", "bool", t(P + "shadow"))
+            self._field(b, e, "link", "entry", t(P + "link")); self._field(b, e, "everywhere", "bool", t(P + "everywhere"))
             self._field(b, e, "anim", "choice", t(P + "anim"), (pc.ANIMS, "an_"))
             self._field(b, e, "delay", "num", t(P + "delay"), (0, 600, 0.1)); self._field(b, e, "dur", "num", t(P + "dur"), (0.1, 30, 0.1))
+            self._field(b, e, "emph", "choice", t(P + "emph"), (pc.EMPHS, "em_"))
+            self._field(b, e, "emph_delay", "num", t(P + "emph_delay"), (0, 600, 0.1)); self._field(b, e, "emph_dur", "num", t(P + "emph_dur"), (0.1, 30, 0.1))
+            self._field(b, e, "out", "choice", t(P + "out"), (pc.ANIMS, "out_"))
+            self._field(b, e, "out_delay", "num", t(P + "out_delay"), (0, 600, 0.1)); self._field(b, e, "out_dur", "num", t(P + "out_dur"), (0.1, 30, 0.1))
         elif self.sel:
             self._el_box.append(Gtk.Label(label=tf(P + "selected", len(self.sel)), xalign=0))
         self._lock = False
+
+    def _grad_row(self, box, e):
+        """Interrupteur du dégradé : seconde couleur absente = remplissage uni."""
+        row = Gtk.Box(spacing=8); row.append(Gtk.Label(label=t(P + "gradient"), xalign=0, hexpand=True))
+        sw = Gtk.Switch(valign=Gtk.Align.CENTER, active=bool(e.get("color2")))
+        def toggled(s, _p):
+            if self._lock: return
+            self._set(e, "color2", (e.get("color2") or "#ffffff") if s.get_active() else "")
+            GLib.idle_add(self._el_fields)
+        sw.connect("notify::active", toggled); row.append(sw); box.append(row)
 
     # ── texte riche et grille de données ─────────────────────────────────────────────────────────────────────────────────────
     def _text_editor(self, box, e):
@@ -392,7 +463,7 @@ class PresentationStudio(Gtk.Window):
                 toggle(*act); return True
             return False
         keys.connect("key-pressed", pressed); tv.add_controller(keys)
-        box.append(Gtk.ScrolledWindow(child=tv, min_content_height=110))
+        box.append(Gtk.ScrolledWindow(child=tv, min_content_height=110, css_classes=["pres-text-input"]))
 
     def _grid_editor(self, box, e):
         """Cases d'un tableau ou données d'un graphique (1re ligne : séries, 1re colonne : catégories)."""
@@ -438,7 +509,7 @@ class PresentationStudio(Gtk.Window):
         self._canvas.area.queue_draw()
         if self._play: return
         try:
-            self._rs = self._canvas.render_scale(); self._canvas.show_image(pc.render_frame(self.deck, self.si, self._scrub.get_value(), self._rs))
+            self._rs = self._canvas.render_scale(); self._canvas.show_image(pc.render_frame(self.deck, self.si, self.time(), self._rs))
         except ImportError:
             self._missing_warn()
         except Exception:
@@ -447,8 +518,10 @@ class PresentationStudio(Gtk.Window):
     def _set(self, obj, key, val):
         if self._lock or obj.get(key) == val: return
         obj[key] = val; self._dirty((id(obj), key))
+        if obj is self.sl and key in ("hidden", "section"):
+            GLib.idle_add(self._refresh_slides)
         if obj is self.sl and key == "duration":
-            self._lock = True; self._scrub.set_range(0, val); self._lock = False
+            self._scrub_sync(self.time())
         if key == "path" and self.sel:
             row = self._els.get_row_at_index(self.sel[0])
             if row is not None: row.get_child().set_label(self.el_label(obj))
@@ -458,12 +531,14 @@ class PresentationStudio(Gtk.Window):
         """Une ligne de réglage liée à obj[key] : le widget est choisi selon le type (nombre, couleur, liste, interrupteur, texte, fichier, police)."""
         row = Gtk.Box(spacing=8); v = obj.get(key); lab = Gtk.Label(label=label, xalign=0, hexpand=True)
         if kind == "num":
-            w = Gtk.SpinButton.new_with_range(*arg); w.set_digits(1 if arg[2] < 1 else 0); w.set_value(v or 0); w.connect("value-changed", lambda s: self._set(obj, key, s.get_value()))
+            w = Gtk.SpinButton.new_with_range(*arg); w.set_digits(2 if arg[2] < 0.1 else 1 if arg[2] < 1 else 0); w.set_value(v or 0); w.connect("value-changed", lambda s: self._set(obj, key, s.get_value()))
         elif kind == "color":
             w = _color_button(v or self.deck["bg"], lambda c: self._set(obj, key, c))
         elif kind == "choice":
             vals, pre = arg; w = Gtk.DropDown.new_from_strings([t(P + pre + x) for x in vals]); w.set_selected(vals.index(v) if v in vals else 0)
             w.connect("notify::selected", lambda d, _p: self._set(obj, key, vals[d.get_selected()]))
+        elif kind == "entry":
+            w = Gtk.Entry(text=v or "", placeholder_text="https://…", width_chars=18); w.connect("changed", lambda s: self._set(obj, key, s.get_text().strip()))
         elif kind == "bool":
             w = Gtk.Switch(valign=Gtk.Align.CENTER, active=bool(v)); w.connect("notify::active", lambda s, _p: self._set(obj, key, s.get_active()))
         elif kind == "font":
@@ -492,7 +567,8 @@ class PresentationStudio(Gtk.Window):
         self.deck["slides"].insert(self.si + 1, copy.deepcopy(self.sl)); self.si += 1; self._dirty(); self._refresh_slides(); self._slide_changed()
 
     def _slide_move(self, d):
-        self.si = _move(self.deck["slides"], self.si, d); self._dirty(); self._refresh_slides()
+        local = self.time()
+        self.si = _move(self.deck["slides"], self.si, d); self._dirty(); self._refresh_slides(); self._scrub_sync(local)
 
     def _slide_del(self, *_):
         if len(self.deck["slides"]) > 1:
@@ -635,6 +711,7 @@ class PresentationStudio(Gtk.Window):
             slide["duration"] = math.ceil((secs + 0.3) * 2) / 2; note = tf(P + "voice_longer", f"{slide['duration']:.1f}")
         self._dirty()
         if slide is self.sl: self._slide_changed()
+        else: self._scrub_sync(self.time())   # la durée totale a changé : la barre se recale
         self._timeline.refresh(); self._thumb(self.deck["slides"].index(slide))
         if note: self._toast(note)
 
@@ -644,7 +721,7 @@ class PresentationStudio(Gtk.Window):
             GLib.source_remove(self._play); return self._stop_play(pause=True)
         hold, self._hold = self._hold, None   # reprise après une pause : on repart de l'image où l'on s'était arrêté, pas du début de la diapositive
         self._tg = hold if hold is not None and hold < pc.duration(self.deck) - 0.05 else sum(s["duration"] for s in self.deck["slides"][:self.si])
-        self._vsi = -1; self._btn_play.set_icon_name("media-playback-pause-symbolic")
+        self._vsi = -1; self._btn_play.set_icon_name("media-playback-pause-symbolic"); self._tlast = time.monotonic()
         self._play = GLib.timeout_add(66, self._tick); self._canvas.area.queue_draw()
 
     def _voice_stop(self):
@@ -674,7 +751,7 @@ class PresentationStudio(Gtk.Window):
 
     def _stop_play(self, pause=False):
         self._voice_stop(); self._play = 0; self._btn_play.set_icon_name("media-playback-start-symbolic")
-        if not pause: return self._redraw()
+        if not pause: self._scrub_sync(); return self._redraw()   # fin de lecture : la barre revient à la diapositive sélectionnée
         self._canvas.area.queue_draw()
         try:   # pause : l'image reste celle de l'instant courant (pas de retour à la 1re image)
             self._canvas.show_image(pc.frame_at(self.deck, self._tg, self._rs)); self._hold = self._tg
@@ -682,7 +759,9 @@ class PresentationStudio(Gtk.Window):
             self._redraw()
 
     def _tick(self):
-        self._tg += 0.066; self._voice_sync()
+        now = time.monotonic(); self._tg += min(now - self._tlast, 0.5); self._tlast = now   # horloge réelle : un rendu lent ne ralentit plus la lecture ni ne la décale de la voix
+        self._voice_sync()
+        prev, self._lock = self._lock, True; self._scrub.set_value(min(self._tg, self._scrub.get_adjustment().get_upper())); self._lock = prev   # la barre avance avec la lecture
         if self._tg >= pc.duration(self.deck):
             self._stop_play(); return False
         try:
@@ -790,6 +869,8 @@ class PresentationStudio(Gtk.Window):
             return done
         if kind == "images":
             self._pick("folder", t(P + "export_images"), None, lambda p: self._bg(lambda: pc.export_images(deck, Path(p) / base), finish(Path(p) / base)))
+        elif kind == "pdf":
+            self._pick("save", t(P + "export_pdf"), ("pdf",), lambda p: self._bg(lambda: pc.export_pdf(deck, p), finish(p)), base + ".pdf")
         elif kind == "pptx":
             self._pick("save", t(P + "export_pptx"), ("pptx",), lambda p: self._bg(lambda: pc.export_pptx(deck, p), finish(p)), base + ".pptx")
         else:

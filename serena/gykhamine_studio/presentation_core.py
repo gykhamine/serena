@@ -3,7 +3,7 @@ et transitions comprises), images PNG et MP4 (MoviePy, sinon FFmpeg). Tout est e
 au format ordinateur (16:9) et au format mobile portrait (9:16). L'écran (widgets/presentation_studio.py) et les exports partagent
 les mêmes fonctions de rendu : ce qu'on voit est ce qui est exporté."""
 from __future__ import annotations
-import copy, functools, json, re, shutil, subprocess, tempfile, uuid, wave
+import copy, functools, json, math, re, shutil, subprocess, tempfile, uuid, wave
 from collections import Counter
 from pathlib import Path
 try:
@@ -24,6 +24,15 @@ _EL = {
     "table": dict(kind="table", cells={}, rows=[["A", "B", "C"], ["", "", ""], ["", "", ""]], x=10, y=30, w=80, h=30, size=3.5, color="#101820", fill="#ffffff", head="#3584e4", anim="fade", delay=0.0, dur=0.8, group=""),
     "chart": dict(kind="chart", chart="bar", rows=[["", "2025", "2026"], ["A", "3", "5"], ["B", "4", "6"], ["C", "2", "7"]], x=10, y=25, w=80, h=55, size=3, color="#ffffff", anim="fade", delay=0.0, dur=0.8, group=""),
 }
+SHAPES = ("rect", "ellipse", "triangle", "line", "arrow")
+EMPHS = ("none", "pulse", "spin", "flash")
+STILL = 1e6  # t >= STILL : image fixe (vignette, export), sans sortie ni accentuation
+_COMMON = dict(everywhere=False, opacity=100, shadow=False, link="", out="none", out_delay=3.0, out_dur=0.5, emph="none", emph_delay=1.0, emph_dur=1.0)
+for _k in _EL:
+    _EL[_k] = {**_COMMON, **_EL[_k]}
+_EL["shape"].update(shape="rect", outline="#ffffff", outline_w=0.0, color2="", grad=90)
+_EL["text"].update(spacing=1.25)
+LAYOUTS = ("title", "title_content", "two_columns", "blank")
 CHARTS = ("bar", "line", "pie")
 PALETTE = ("#3584e4", "#ff7800", "#33d17a", "#e5a50a", "#9141ac", "#e01b24", "#2ec2c9", "#986a44")
 
@@ -37,11 +46,11 @@ class Cancelled(Exception):
 
 
 def new_slide() -> dict:
-    return {"duration": 4.0, "notes": "", "voice": "", "bg": None, "transition": "fade", "elements": []}
+    return {"duration": 4.0, "notes": "", "voice": "", "bg": None, "transition": "fade", "hidden": False, "section": "", "elements": []}
 
 
 def new_deck(fmt: str = "desktop") -> dict:
-    return {"format": fmt, "fps": 30, "bg": "#101820", "audio": "", "slides": [new_slide()]}
+    return {"format": fmt, "fps": 30, "bg": "#101820", "audio": "", "footer": {"number": False, "text": "", "date": False, "skip_first": True}, "slides": [new_slide()]}
 
 
 def new_element(kind: str, text: str = "") -> dict:
@@ -54,6 +63,7 @@ def new_element(kind: str, text: str = "") -> dict:
 def load(path) -> dict:
     """Lit un .gspres ; les champs absents reprennent leur valeur par défaut (fichier d'une version antérieure)."""
     d = {**new_deck(), **json.loads(Path(path).read_text(encoding="utf-8"))}
+    d["footer"] = {**new_deck()["footer"], **(d.get("footer") or {})}
     d["slides"] = [{**new_slide(), **s, "elements": [{**copy.deepcopy(_EL[e["kind"]]), **e} for e in s.get("elements", []) if e.get("kind") in _EL]} for s in d["slides"]] or [new_slide()]
     return d
 
@@ -134,7 +144,7 @@ def _rich(d, el: dict, w: int, H: int):
         line = "".join(c for c, _ in chunks); level, kind, cut = pe.list_prefix(line)
         def look(st):
             px = max(1, int(st.get("s", el["size"]) * H / 100)); fl = tuple(bool(st.get(k, el.get(n))) for k, n in (("b", "bold"), ("i", "italic")))
-            return px, _font(px, fl[0], fam, fl[1]), _rgb(st.get("c", el["color"])), bool(st.get("u", el.get("underline")))
+            return px, _font(px, fl[0], fam, fl[1]), _rgb(st.get("c", el["color"])), bool(st.get("u", el.get("underline"))) or bool(el.get("link"))
         words = []; pos = 0
         for chunk, st in chunks:
             part = chunk[max(0, cut - pos):]; pos += len(chunk)
@@ -151,14 +161,15 @@ def _rich(d, el: dict, w: int, H: int):
             if row:
                 wd, lk, _ = row[-1]; row[-1] = (wd.rstrip(), lk, d.textlength(wd.rstrip(), font=lk[1]))
             tw = sum(r[2] for r in row); px = max([r[1][0] for r in row] or [base[0]])
+            gap = (w - indent - hang - tw) / (len(row) - 1) if el.get("align") == "justify" and n < len(rows) - 1 and len(row) > 1 else 0.0
             x = indent + hang + {"center": (w - indent - hang - tw) / 2, "right": w - indent - hang - tw}.get(el.get("align"), 0)
             if kind and n == 0:
                 d.text((x - hang, y + px - base[0]), mark, font=base[1], fill=base[2] + (255,))
             for wd, (p, f, col, ul), wl in row:
                 d.text((x, y + px - p), wd, font=f, fill=col + (255,))
                 if ul: d.line((x, y + px * 1.1, x + wl, y + px * 1.1), fill=col + (255,), width=max(1, p // 14))
-                x += wl
-            y += px * 1.25
+                x += wl + gap
+            y += px * el.get("spacing", 1.25)
 
 
 def _cell(d, box, text, font, fill, align="left"):
@@ -218,11 +229,47 @@ def _chart(d, el, w, h, H):
                 d.rectangle((a, min(Y(v), Y(0)), a + bw * .92, max(Y(v), Y(0))), fill=pal(j))
 
 
+def _gradient(w, h, a, b, angle):
+    """Dégradé linéaire a -> b ; angle en degrés dans le sens horaire (90 = de haut en bas)."""
+    import numpy as np
+    from PIL import Image
+    th = math.radians(angle); ux, uy = math.cos(th), math.sin(th)
+    ys, xs = np.mgrid[0:h, 0:w]; span = (abs(w / 2 * ux) + abs(h / 2 * uy)) or 1.0
+    q = np.clip(((xs - w / 2) * ux + (ys - h / 2) * uy) / (2 * span) + .5, 0, 1)[..., None]
+    arr = np.array(a, dtype=float) * (1 - q) + np.array(b, dtype=float) * q
+    return Image.fromarray(np.dstack([arr, np.full((h, w, 1), 255.0)]).astype("uint8"), "RGBA")
+
+
+def _shape(el: dict, w: int, h: int, H: int):
+    """Rectangle arrondi, ellipse, triangle, ligne ou flèche : remplissage uni ou dégradé, contour."""
+    from PIL import Image, ImageDraw
+    img = Image.new("RGBA", (w, h), (0, 0, 0, 0)); kind = el.get("shape", "rect"); d = ImageDraw.Draw(img)
+    ow = int(el.get("outline_w", 0) * H / 100); col = _rgb(el["color"]) + (255,) if el.get("color") else None
+    if kind in ("line", "arrow"):
+        th = max(1, int((el.get("outline_w") or 0.5) * H / 100)); cy = h / 2; end = w
+        if kind == "arrow":
+            hl = min(max(h, th * 3), w * .5); end = w - hl * .8
+            d.polygon([(w - hl, max(0, cy - max(h, th * 2) / 2)), (w - 1, cy), (w - hl, min(h - 1, cy + max(h, th * 2) / 2))], fill=col or (255, 255, 255, 255))
+        d.line((0, cy, end, cy), fill=col or (255, 255, 255, 255), width=th)
+        return img
+    def path(dr, **kw):
+        if kind == "ellipse": dr.ellipse((0, 0, w - 1, h - 1), **kw)
+        elif kind == "triangle": dr.polygon([(w / 2, 0), (w - 1, h - 1), (0, h - 1)], **kw)
+        else: dr.rounded_rectangle((0, 0, w - 1, h - 1), int(min(w, h) * el.get("radius", 8) / 100), **kw)
+    if col:
+        mask = Image.new("L", (w, h), 0); path(ImageDraw.Draw(mask), fill=255)
+        fill = _gradient(w, h, _rgb(el["color"]), _rgb(el["color2"]), el.get("grad", 90)) if el.get("color2") else Image.new("RGBA", (w, h), col)
+        img.paste(fill, (0, 0), mask)
+    if ow > 0:
+        path(d, outline=_rgb(el.get("outline") or "#ffffff") + (255,), width=ow)
+    return img
+
+
 def _draw(el: dict, w: int, h: int, H: int):
     from PIL import Image, ImageDraw
     img = Image.new("RGBA", (w, h), (0, 0, 0, 0)); d = ImageDraw.Draw(img); k = el["kind"]
     if k == "shape":
-        d.rounded_rectangle((0, 0, w - 1, h - 1), int(min(w, h) * el.get("radius", 8) / 100), fill=_rgb(el["color"]) + (255,))
+        return _shape(el, w, h, H)
     elif k == "text":
         _rich(d, el, w, H)
     elif k == "table":
@@ -241,29 +288,121 @@ def _ease(p: float) -> float:
     return p * p * (3 - 2 * p)
 
 
+def apply_layout(slide: dict, name: str, labels: dict | None = None) -> None:
+    """Ajoute à la diapositive les zones d'une disposition (titre, contenu, deux colonnes) ; labels = textes d'exemple {title, body}."""
+    lb = {"title": "Titre", "body": "• Texte", **(labels or {})}
+    def add(kind="text", text="", **kw):
+        e = new_element(kind, text); e.update(kw); slide["elements"].append(e)
+    if name == "title":
+        add(text=lb["title"], x=10, y=38, w=80, h=24, size=9, align="center", bold=True, anim="slide_up")
+    elif name == "title_content":
+        add(text=lb["title"], x=6, y=5, w=88, h=16, size=7, bold=True)
+        add(text=lb["body"], x=6, y=25, w=88, h=66, size=4.5)
+    elif name == "two_columns":
+        add(text=lb["title"], x=6, y=5, w=88, h=16, size=7, bold=True)
+        add(text=lb["body"], x=6, y=25, w=42, h=66, size=4.5); add(text=lb["body"], x=52, y=25, w=42, h=66, size=4.5)
+
+
+def flatten(deck: dict) -> dict:
+    """Copie de la présentation où les éléments « sur toutes les diapositives » sont recopiés dans chaque diapositive (derrière les autres)."""
+    out = copy.deepcopy(deck)
+    for i, sl in enumerate(out["slides"]):
+        shared = [copy.deepcopy(e) for j, o in enumerate(deck["slides"]) if j != i for e in o["elements"] if e.get("everywhere")]
+        for e in shared + sl["elements"]: e["everywhere"] = False
+        sl["elements"] = shared + sl["elements"]
+    return out
+
+
+def visible(deck: dict) -> dict:
+    """Présentation prête à jouer ou exporter : éléments communs recopiés, diapositives masquées retirées (toutes masquées = aucune retirée)."""
+    out = flatten(deck); keep = [s for s in out["slides"] if not s.get("hidden")]
+    out["slides"] = keep or out["slides"]
+    return out
+
+
+def _footer(canvas, deck: dict, si: int, bg) -> None:
+    """Numéro de diapositive (à droite), pied de page (au centre), date (à gauche)."""
+    from PIL import ImageDraw
+    import datetime
+    f = deck.get("footer") or {}
+    if not (f.get("number") or f.get("text") or f.get("date")) or (f.get("skip_first") and si == 0):
+        return
+    W, H = canvas.size; px = max(10, int(H * 0.025)); font = _font(px, False, ""); d = ImageDraw.Draw(canvas); y = H - px * 1.6
+    ink = (255, 255, 255) if sum(bg) < 380 else (0, 0, 0); ink = tuple((c + b) // 2 for c, b in zip(ink, bg))
+    if f.get("date"): d.text((W * .03, y), datetime.date.today().strftime("%d/%m/%Y"), font=font, fill=ink)
+    if f.get("text"): d.text((W / 2, y), f["text"], font=font, fill=ink, anchor="ma")
+    if f.get("number"): d.text((W * .97, y), str(si + 1), font=font, fill=ink, anchor="ra")
+
+
+def _move(a: str, p: float, W: int, H: int):
+    """(échelle, dx, dy) d'un effet `a` quand l'élément est à l'avancement p (0 = hors champ, 1 = en place)."""
+    if a == "zoom":
+        return 0.6 + 0.4 * p, 0, 0
+    if a.startswith("slide_"):
+        d = 0.3 * (1 - p); dx, dy = {"slide_left": (-d * W, 0), "slide_right": (d * W, 0), "slide_up": (0, -d * H), "slide_down": (0, d * H)}[a]
+        return 1.0, int(dx), int(dy)
+    return 1.0, 0, 0
+
+
+def settled(deck: dict, si: int) -> float:
+    """Instant où toutes les animations de la diapositive (entrée, sortie, accentuation) sont terminées."""
+    ends = [0.0]
+    for e in [e for j, o in enumerate(deck["slides"]) if j != si for e in o["elements"] if e.get("everywhere")] + deck["slides"][si]["elements"]:
+        if e.get("anim", "none") != "none": ends.append(e.get("delay", 0) + e.get("dur", 0.8))
+        if e.get("out", "none") != "none": ends.append(e.get("out_delay", 0) + e.get("out_dur", 0.5))
+        if e.get("emph", "none") != "none": ends.append(e.get("emph_delay", 0) + e.get("emph_dur", 1.0))
+    return max(ends)
+
+
+def rest_time(deck: dict, si: int, cap: bool = False) -> float:
+    """Instant de l'image de fin d'une diapositive : STILL (tout visible) sauf si un élément sort ; cap = plafonné à sa durée (vidéo)."""
+    sl = deck["slides"][si]
+    if not any(e.get("out", "none") != "none" for o in deck["slides"] for e in o["elements"] if o is sl or e.get("everywhere")):
+        return STILL
+    t = settled(deck, si) + 0.01
+    return min(t, max(0.0, sl["duration"] - 0.001)) if cap else t
+
+
 def render_frame(deck: dict, si: int, t: float, scale: float = 1.0):
-    """Image PIL (RGB) de la diapositive `si` à l'instant `t` (s) depuis son début ; t très grand = état final."""
-    from PIL import Image
+    """Image PIL (RGB) de la diapositive `si` à l'instant `t` (s) depuis son début ; t >= STILL = état final, tout visible."""
+    from PIL import Image, ImageFilter
     W, H = size(deck, scale); sl = deck["slides"][si]
-    canvas = Image.new("RGB", (W, H), _rgb(sl.get("bg") or deck["bg"]))
-    for el in sl["elements"]:
-        a = el.get("anim", "none")
+    bgc = _rgb(sl.get("bg") or deck["bg"]); canvas = Image.new("RGB", (W, H), bgc)
+    shared = [e for j, o in enumerate(deck["slides"]) if j != si for e in o["elements"] if e.get("everywhere")]
+    for el in shared + sl["elements"]:
+        a = el.get("anim", "none"); o = el.get("out", "none"); em = el.get("emph", "none")
         p = 1.0 if a == "none" else _ease(min(1.0, max(0.0, (t - el.get("delay", 0)) / max(0.05, el.get("dur", 0.8)))))
         if p <= 0:
             continue
-        w, h = max(1, int(el["w"] * W / 100)), max(1, int(el["h"] * H / 100)); x, y = int(el["x"] * W / 100), int(el["y"] * H / 100)
+        q = 0.0
+        if o != "none" and t < STILL:
+            q = _ease(min(1.0, max(0.0, (t - el.get("out_delay", 0)) / max(0.05, el.get("out_dur", 0.5)))))
+            if q >= 1: continue
+        s1, dx1, dy1 = _move(a, p, W, H) if a != "none" else (1.0, 0, 0)
+        s2, dx2, dy2 = _move(o, 1 - q, W, H) if q > 0 else (1.0, 0, 0)
+        sc = s1 * s2; ang = 0.0; fade = 1.0
+        if em != "none" and t < STILL:
+            u = (t - el.get("emph_delay", 0)) / max(0.05, el.get("emph_dur", 1.0))
+            if 0 < u < 1:
+                if em == "pulse": sc *= 1 + 0.15 * math.sin(math.pi * u)
+                elif em == "spin": ang = 360 * _ease(u)
+                elif em == "flash": fade = 1 - 0.75 * math.sin(math.pi * u)
+        w, h = max(1, int(el["w"] * W / 100)), max(1, int(el["h"] * H / 100)); x, y = int(el["x"] * W / 100) + dx1 + dx2, int(el["y"] * H / 100) + dy1 + dy2
         im = _draw(el, w, h, H)
-        if a == "zoom":
-            s = 0.6 + 0.4 * p; nw, nh = max(1, int(w * s)), max(1, int(h * s)); im = im.resize((nw, nh)); x += (w - nw) // 2; y += (h - nh) // 2
-        elif a.startswith("slide_"):
-            d = 0.3 * (1 - p); dx, dy = {"slide_left": (-d * W, 0), "slide_right": (d * W, 0), "slide_up": (0, -d * H), "slide_down": (0, d * H)}[a]
-            x += int(dx); y += int(dy)
-        if el.get("rot"):
-            ow, oh = im.size; im = im.rotate(-el["rot"], expand=True, resample=Image.BICUBIC); x -= (im.width - ow) // 2; y -= (im.height - oh) // 2
-        al = im.getchannel("A")
-        if p < 1:
-            al = al.point(lambda v: int(v * p))
+        if abs(sc - 1) > 1e-6:
+            nw, nh = max(1, int(w * sc)), max(1, int(h * sc)); im = im.resize((nw, nh)); x += (w - nw) // 2; y += (h - nh) // 2
+        rot = (el.get("rot") or 0) + ang
+        if rot:
+            ow, oh = im.size; im = im.rotate(-rot, expand=True, resample=Image.BICUBIC); x -= (im.width - ow) // 2; y -= (im.height - oh) // 2
+        al = im.getchannel("A"); k = p * (1 - q) * fade * el.get("opacity", 100) / 100
+        if k < 1:
+            al = al.point(lambda v: int(v * k))
+        if el.get("shadow"):
+            blur = max(2, int(0.006 * H)); off = int(0.008 * H); pad = blur * 3
+            sh = Image.new("L", (im.width + 2 * pad, im.height + 2 * pad), 0); sh.paste(al, (pad, pad)); sh = sh.filter(ImageFilter.GaussianBlur(blur)).point(lambda v: int(v * .45))
+            canvas.paste((0, 0, 0), (x + off - pad, y + off - pad), sh)
         canvas.paste(im.convert("RGB"), (x, y), al)
+    _footer(canvas, deck, si, bgc)
     return canvas
 
 
@@ -277,7 +416,7 @@ def frame_at(deck: dict, t: float, scale: float = 1.0):
         acc += sl["duration"]
     lt = t - acc; cur = render_frame(deck, i, lt, scale); tr = sl.get("transition", "none")
     if i and tr != "none" and lt < TRANS:
-        prev = render_frame(deck, i - 1, 1e9, scale); q = _ease(lt / TRANS)
+        prev = render_frame(deck, i - 1, rest_time(deck, i - 1, cap=True), scale); q = _ease(lt / TRANS)
         if tr == "fade":
             return Image.blend(prev, cur, q)
         out = Image.new("RGB", cur.size); out.paste(prev, (-int(cur.width * q), 0)); out.paste(cur, (int(cur.width * (1 - q)), 0)); return out
@@ -391,14 +530,46 @@ def _mp4_audio(deck: dict, tmp) -> str:
 
 def export_images(deck: dict, folder, scale: float = 1.0) -> list[Path]:
     """Une image PNG par diapositive (état final), à la taille du format choisi."""
-    folder = Path(folder); folder.mkdir(parents=True, exist_ok=True); out = []
+    folder = Path(folder); folder.mkdir(parents=True, exist_ok=True); out = []; deck = visible(deck)
     for i in range(len(deck["slides"])):
         out.append(folder / f"slide_{i + 1:02d}.png"); render_frame(deck, i, 1e9, scale).save(out[-1])
     return out
 
 
+def export_pdf(deck: dict, path, scale: float = 1.0) -> None:
+    """PDF : une page par diapositive (état final) au format de la présentation (13,33 po de large en 16:9, 7,5 po en portrait) ;
+    les éléments qui portent un lien y restent cliquables. Écrit sans bibliothèque (images JPEG + annotations de lien)."""
+    from io import BytesIO
+    from urllib.parse import quote
+    deck = visible(deck); FW, FH = FORMATS.get(deck["format"], FORMATS["desktop"]); pw, ph = FW / 2, FH / 2   # 144 points par pouce : 1 px = 0,5 pt
+    objs: list[bytes] = [b"", b""]   # 1 = catalogue, 2 = arbre des pages (remplis à la fin)
+    def add(b: bytes) -> int:
+        objs.append(b); return len(objs)
+    kids = []
+    for i, sl in enumerate(deck["slides"]):
+        im = render_frame(deck, i, STILL, scale); buf = BytesIO(); im.save(buf, "JPEG", quality=92); jpg = buf.getvalue()
+        img = add(f"<< /Type /XObject /Subtype /Image /Width {im.width} /Height {im.height} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length {len(jpg)} >>\nstream\n".encode() + jpg + b"\nendstream")
+        cs = f"q {pw:.2f} 0 0 {ph:.2f} 0 0 cm /Im0 Do Q".encode(); content = add(f"<< /Length {len(cs)} >>\nstream\n".encode() + cs + b"\nendstream")
+        annots = []
+        for e in sl["elements"]:
+            link = (e.get("link") or "").strip()
+            if link and e.get("out", "none") == "none":
+                uri = quote(link, safe=":/?&=#%+@~.-_;,!*$").encode("ascii", "ignore").decode()
+                x0, x1 = e["x"] * pw / 100, (e["x"] + e["w"]) * pw / 100; y1, y0 = ph - e["y"] * ph / 100, ph - (e["y"] + e["h"]) * ph / 100
+                annots.append(add(f"<< /Type /Annot /Subtype /Link /Rect [{x0:.2f} {y0:.2f} {x1:.2f} {y1:.2f}] /Border [0 0 0] /A << /S /URI /URI ({uri}) >> >>".encode()))
+        an = (" /Annots [" + " ".join(f"{n} 0 R" for n in annots) + "]") if annots else ""
+        kids.append(add(f"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 {pw:.2f} {ph:.2f}] /Resources << /XObject << /Im0 {img} 0 R >> >> /Contents {content} 0 R{an} >>".encode()))
+    objs[0] = b"<< /Type /Catalog /Pages 2 0 R >>"; objs[1] = f"<< /Type /Pages /Kids [{' '.join(f'{k} 0 R' for k in kids)}] /Count {len(kids)} >>".encode()
+    out = bytearray(b"%PDF-1.4\n%\xe2\xe3\xcf\xd3\n"); pos = []
+    for n, b in enumerate(objs, 1):
+        pos.append(len(out)); out += f"{n} 0 obj\n".encode() + b + b"\nendobj\n"
+    xref = len(out); out += f"xref\n0 {len(objs) + 1}\n0000000000 65535 f \n".encode() + b"".join(f"{p:010d} 00000 n \n".encode() for p in pos)
+    out += f"trailer\n<< /Size {len(objs) + 1} /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF\n".encode()
+    Path(path).write_bytes(bytes(out))
+
+
 def _timing(items) -> str:
-    """Animations d'entrée PowerPoint lancées d'elles-mêmes à l'ouverture de la diapositive ; items : [(spid, anim, délai ms, durée ms)]."""
+    """Animations d'entrée PowerPoint lancées d'elles-mêmes à l'ouverture de la diapositive ; items : [(spid, classe entr|exit|emph, effet, délai ms, durée ms)]."""
     n = [2]
     def nid():
         n[0] += 1; return n[0]
@@ -407,19 +578,41 @@ def _timing(items) -> str:
         return (f'<p:anim calcmode="lin" valueType="num"><p:cBhvr additive="base"><p:cTn id="{nid()}" dur="{d}" fill="hold"/>{tgt(s)}<p:attrNameLst><p:attrName>{attr}</p:attrName></p:attrNameLst></p:cBhvr>'
                 f'<p:tavLst><p:tav tm="0"><p:val><p:strVal val="{a}"/></p:val></p:tav><p:tav tm="100000"><p:val><p:strVal val="{b}"/></p:val></p:tav></p:tavLst></p:anim>')
     def fade(s, d): return f'<p:animEffect transition="in" filter="fade"><p:cBhvr><p:cTn id="{nid()}" dur="{d}"/>{tgt(s)}</p:cBhvr></p:animEffect>'
+    def hide(s, at): return (f'<p:set><p:cBhvr><p:cTn id="{nid()}" dur="1" fill="hold"><p:stCondLst><p:cond delay="{at}"/></p:stCondLst></p:cTn>{tgt(s)}<p:attrNameLst><p:attrName>style.visibility</p:attrName></p:attrNameLst></p:cBhvr>'
+                             '<p:to><p:strVal val="hidden"/></p:to></p:set>')
+    def fade_out(s, d): return f'<p:animEffect transition="out" filter="fade"><p:cBhvr><p:cTn id="{nid()}" dur="{d}"/>{tgt(s)}</p:cBhvr></p:animEffect>'
     out = ""
-    for s, a, delay, d in items:
-        pid, sub, body = {
-            "fade": lambda: (10, 0, fade(s, d)),
-            "slide_left": lambda: (2, 8, mv(s, "ppt_x", "0-#ppt_w/2", "#ppt_x", d) + mv(s, "ppt_y", "#ppt_y", "#ppt_y", d)),
-            "slide_right": lambda: (2, 2, mv(s, "ppt_x", "1+#ppt_w/2", "#ppt_x", d) + mv(s, "ppt_y", "#ppt_y", "#ppt_y", d)),
-            "slide_up": lambda: (2, 1, mv(s, "ppt_x", "#ppt_x", "#ppt_x", d) + mv(s, "ppt_y", "0-#ppt_h/2", "#ppt_y", d)),
-            "slide_down": lambda: (2, 4, mv(s, "ppt_x", "#ppt_x", "#ppt_x", d) + mv(s, "ppt_y", "1+#ppt_h/2", "#ppt_y", d)),
-            "zoom": lambda: (53, 16, mv(s, "ppt_w", "0", "#ppt_w", d) + mv(s, "ppt_h", "0", "#ppt_h", d) + fade(s, d)),
-        }[a]()
-        out += (f'<p:par><p:cTn id="{nid()}" presetID="{pid}" presetClass="entr" presetSubtype="{sub}" fill="hold" nodeType="withEffect"><p:stCondLst><p:cond delay="{delay}"/></p:stCondLst><p:childTnLst>'
-                f'<p:set><p:cBhvr><p:cTn id="{nid()}" dur="1" fill="hold"><p:stCondLst><p:cond delay="0"/></p:stCondLst></p:cTn>{tgt(s)}<p:attrNameLst><p:attrName>style.visibility</p:attrName></p:attrNameLst></p:cBhvr>'
-                f'<p:to><p:strVal val="visible"/></p:to></p:set>{body}</p:childTnLst></p:cTn></p:par>')
+    for s, cls, a, delay, d in items:
+        if cls == "entr":
+            pid, sub, body = {
+                "fade": lambda: (10, 0, fade(s, d)),
+                "slide_left": lambda: (2, 8, mv(s, "ppt_x", "0-#ppt_w/2", "#ppt_x", d) + mv(s, "ppt_y", "#ppt_y", "#ppt_y", d)),
+                "slide_right": lambda: (2, 2, mv(s, "ppt_x", "1+#ppt_w/2", "#ppt_x", d) + mv(s, "ppt_y", "#ppt_y", "#ppt_y", d)),
+                "slide_up": lambda: (2, 1, mv(s, "ppt_x", "#ppt_x", "#ppt_x", d) + mv(s, "ppt_y", "0-#ppt_h/2", "#ppt_y", d)),
+                "slide_down": lambda: (2, 4, mv(s, "ppt_x", "#ppt_x", "#ppt_x", d) + mv(s, "ppt_y", "1+#ppt_h/2", "#ppt_y", d)),
+                "zoom": lambda: (53, 16, mv(s, "ppt_w", "0", "#ppt_w", d) + mv(s, "ppt_h", "0", "#ppt_h", d) + fade(s, d)),
+            }[a]()
+            body = (f'<p:set><p:cBhvr><p:cTn id="{nid()}" dur="1" fill="hold"><p:stCondLst><p:cond delay="0"/></p:stCondLst></p:cTn>{tgt(s)}<p:attrNameLst><p:attrName>style.visibility</p:attrName></p:attrNameLst></p:cBhvr>'
+                    f'<p:to><p:strVal val="visible"/></p:to></p:set>') + body
+        elif cls == "exit":
+            pid, sub, body = {
+                "fade": lambda: (10, 0, fade_out(s, d)),
+                "slide_left": lambda: (2, 8, mv(s, "ppt_x", "#ppt_x", "0-#ppt_w/2", d) + mv(s, "ppt_y", "#ppt_y", "#ppt_y", d)),
+                "slide_right": lambda: (2, 2, mv(s, "ppt_x", "#ppt_x", "1+#ppt_w/2", d) + mv(s, "ppt_y", "#ppt_y", "#ppt_y", d)),
+                "slide_up": lambda: (2, 1, mv(s, "ppt_x", "#ppt_x", "#ppt_x", d) + mv(s, "ppt_y", "#ppt_y", "0-#ppt_h/2", d)),
+                "slide_down": lambda: (2, 4, mv(s, "ppt_x", "#ppt_x", "#ppt_x", d) + mv(s, "ppt_y", "#ppt_y", "1+#ppt_h/2", d)),
+                "zoom": lambda: (53, 16, mv(s, "ppt_w", "#ppt_w", "0", d) + mv(s, "ppt_h", "#ppt_h", "0", d) + fade_out(s, d)),
+            }[a]()
+            body += hide(s, max(1, d - 1))
+        else:
+            half = max(50, d // 2)
+            pid, sub, body = {
+                "spin": lambda: (8, 0, f'<p:animRot by="21600000"><p:cBhvr><p:cTn id="{nid()}" dur="{d}" fill="hold"/>{tgt(s)}<p:attrNameLst><p:attrName>r</p:attrName></p:attrNameLst></p:cBhvr></p:animRot>'),
+                "pulse": lambda: (6, 0, f'<p:animScale><p:cBhvr><p:cTn id="{nid()}" dur="{half}" autoRev="1" fill="hold"/>{tgt(s)}</p:cBhvr><p:by x="115000" y="115000"/></p:animScale>'),
+                "flash": lambda: (9, 0, f'<p:anim calcmode="lin" valueType="num"><p:cBhvr><p:cTn id="{nid()}" dur="{half}" autoRev="1" fill="hold"/>{tgt(s)}<p:attrNameLst><p:attrName>style.opacity</p:attrName></p:attrNameLst></p:cBhvr>'
+                                  '<p:tavLst><p:tav tm="0"><p:val><p:fltVal val="1"/></p:val></p:tav><p:tav tm="100000"><p:val><p:fltVal val="0.25"/></p:val></p:tav></p:tavLst></p:anim>'),
+            }[a]()
+        out += (f'<p:par><p:cTn id="{nid()}" presetID="{pid}" presetClass="{cls}" presetSubtype="{sub}" fill="hold" nodeType="withEffect"><p:stCondLst><p:cond delay="{delay}"/></p:stCondLst><p:childTnLst>{body}</p:childTnLst></p:cTn></p:par>')
     return ('<p:timing xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"><p:tnLst><p:par><p:cTn id="1" dur="indefinite" restart="never" nodeType="tmRoot"><p:childTnLst>'
             '<p:seq concurrent="1" nextAc="seek"><p:cTn id="2" dur="indefinite" nodeType="mainSeq"><p:childTnLst>'
             f'<p:par><p:cTn id="{nid()}" fill="hold"><p:stCondLst><p:cond delay="indefinite"/><p:cond evt="onBegin" delay="0"><p:tn val="2"/></p:cond></p:stCondLst><p:childTnLst>'
@@ -437,7 +630,8 @@ def _pptx_text(tf, el: dict, H: int) -> None:
     from pptx.oxml.ns import qn
     tf.word_wrap = True; tf.margin_left = tf.margin_right = tf.margin_top = tf.margin_bottom = 0
     for i, chunks in enumerate(pe.runs(el["text"], el.get("spans"))):
-        p = tf.paragraphs[0] if i == 0 else tf.add_paragraph(); p.alignment = {"center": PP_ALIGN.CENTER, "right": PP_ALIGN.RIGHT}.get(el.get("align"), PP_ALIGN.LEFT)
+        p = tf.paragraphs[0] if i == 0 else tf.add_paragraph(); p.alignment = {"center": PP_ALIGN.CENTER, "right": PP_ALIGN.RIGHT, "justify": PP_ALIGN.JUSTIFY}.get(el.get("align"), PP_ALIGN.LEFT)
+        p.line_spacing = max(0.5, el.get("spacing", 1.25) / 1.25)
         level, kind, cut = pe.list_prefix("".join(c for c, _ in chunks)); pos = 0
         if kind:
             p.level = min(level, 8); ind = int(el["size"] * H / 100 * 1.2); pp = p._p.get_or_add_pPr()
@@ -452,6 +646,10 @@ def _pptx_text(tf, el: dict, H: int) -> None:
             if st.get("i", el.get("italic")): f.italic = True
             if st.get("u", el.get("underline")): f.underline = True
             if el.get("font"): f.name = el["font"]
+            if el.get("link"): r.hyperlink.address = el["link"]
+            if el.get("opacity", 100) < 100:
+                sf = r._r.get_or_add_rPr().find(qn("a:solidFill"))
+                if sf is not None and len(sf): sf[0].append(sf[0].makeelement(qn("a:alpha"), {"val": str(int(el["opacity"] * 1000))}))
 
 
 def _pptx_table(s, el, x, y, w, h, H):
@@ -487,6 +685,60 @@ def _pptx_chart(s, el, x, y, w, h, H):
         else:
             item.format.fill.solid(); item.format.fill.fore_color.rgb = color
     return sh
+
+
+def _pptx_shape(s, el, x, y, w, h, H):
+    """Forme native : rectangle arrondi, ellipse, triangle, ligne ou flèche ; dégradé, contour, transparence."""
+    from pptx.util import Emu
+    from pptx.dml.color import RGBColor
+    from pptx.enum.shapes import MSO_SHAPE, MSO_CONNECTOR
+    from pptx.oxml.ns import qn
+    kind = el.get("shape", "rect"); rgb = lambda c: RGBColor(*_rgb(c)); ow = int(el.get("outline_w", 0) * H / 100)
+    if kind in ("line", "arrow"):
+        cy = y + h // 2; sh = s.shapes.add_connector(MSO_CONNECTOR.STRAIGHT, x, cy, x + w, cy)
+        sh.line.color.rgb = rgb(el["color"] or "#ffffff"); sh.line.width = Emu(max(6350, int((el.get("outline_w") or 0.5) * H / 100)))
+        if kind == "arrow":
+            ln = sh.line._get_or_add_ln(); ln.append(ln.makeelement(qn("a:tailEnd"), {"type": "triangle", "w": "lg", "len": "lg"}))
+        return sh
+    sh = s.shapes.add_shape({"ellipse": MSO_SHAPE.OVAL, "triangle": MSO_SHAPE.ISOSCELES_TRIANGLE}.get(kind, MSO_SHAPE.ROUNDED_RECTANGLE), x, y, w, h)
+    if kind == "rect": sh.adjustments[0] = min(0.5, max(0.0, el.get("radius", 8) / 100))
+    if not el.get("color"): sh.fill.background()
+    elif el.get("color2"):
+        sh.fill.gradient(); sh.fill.gradient_angle = (360 - el.get("grad", 90)) % 360; st = sh.fill.gradient_stops
+        st[0].color.rgb = rgb(el["color"]); st[-1].color.rgb = rgb(el["color2"])
+    else:
+        sh.fill.solid(); sh.fill.fore_color.rgb = rgb(el["color"])
+    if ow > 0: sh.line.color.rgb = rgb(el.get("outline") or "#ffffff"); sh.line.width = Emu(ow)
+    else: sh.line.fill.background()
+    if el.get("opacity", 100) < 100:
+        for fill in sh._element.spPr:
+            if fill.tag in (qn("a:solidFill"), qn("a:gradFill")):
+                for clr in fill.iter(qn("a:srgbClr")): clr.append(clr.makeelement(qn("a:alpha"), {"val": str(int(el["opacity"] * 1000))}))
+    return sh
+
+
+def _pptx_fx(sh, el, H) -> None:
+    """Ombre portée, transparence d'image et lien de l'élément."""
+    from pptx.oxml.ns import qn
+    spPr = getattr(sh._element, "spPr", None)
+    if el.get("shadow") and spPr is not None and spPr.find(qn("a:effectLst")) is None:
+        from lxml import etree
+        spPr.append(etree.fromstring(f'<a:effectLst xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:outerShdw blurRad="{int(.006 * H)}" dist="{int(.008 * H * 1.4)}" dir="2700000" algn="tl" rotWithShape="0"><a:srgbClr val="000000"><a:alpha val="45000"/></a:srgbClr></a:outerShdw></a:effectLst>'))
+    if el["kind"] == "image" and el.get("opacity", 100) < 100:
+        blip = sh._element.find(".//" + qn("a:blip"))
+        if blip is not None: blip.append(blip.makeelement(qn("a:alphaModFix"), {"amt": str(int(el["opacity"] * 1000))}))
+    if el.get("link") and el["kind"] != "text":
+        try: sh.click_action.hyperlink.address = el["link"]
+        except Exception: pass
+
+
+def _el_anims(el: dict) -> list:
+    """Effets PowerPoint de l'élément : [(classe, effet, délai ms, durée ms)] pour l'entrée, la sortie et l'accentuation."""
+    out = []
+    for cls, key, dk, uk, du in (("entr", "anim", "delay", "dur", 0.8), ("exit", "out", "out_delay", "out_dur", 0.5), ("emph", "emph", "emph_delay", "emph_dur", 1.0)):
+        if el.get(key, "none") != "none":
+            out.append((cls, el[key], int(el.get(dk, 0) * 1000), max(50, int(el.get(uk, du) * 1000))))
+    return out
 
 
 _GSNS = "urn:gscode:element"
@@ -534,16 +786,67 @@ def _pptx_group(s, members, depth):
     return g
 
 
+def _pptx_footer(s, deck: dict, si: int, W: int, H: int) -> None:
+    """Numéro (champ natif « numéro de diapositive »), pied de page et date en zones de texte."""
+    from lxml import etree
+    from pptx.util import Pt
+    from pptx.dml.color import RGBColor
+    from pptx.enum.text import PP_ALIGN
+    from pptx.oxml.ns import qn
+    import datetime
+    f = deck.get("footer") or {}
+    if not (f.get("number") or f.get("text") or f.get("date")) or (f.get("skip_first") and si == 0):
+        return
+    bg = _rgb(deck["slides"][si].get("bg") or deck["bg"]); ink = (255, 255, 255) if sum(bg) < 380 else (0, 0, 0); ink = tuple((c + b) // 2 for c, b in zip(ink, bg))
+    px = max(10, int(H / 6350 * 0.025)); sz = int(px * 6350 / 12700 * 100); y = int(H - px * 6350 * 1.7)
+    def box(x, w, align):
+        tb = s.shapes.add_textbox(int(x), y, int(w), int(px * 6350 * 1.4)); tf = tb.text_frame; tf.margin_left = tf.margin_right = tf.margin_top = tf.margin_bottom = 0
+        tf.paragraphs[0].alignment = align; return tb, tf.paragraphs[0]
+    def run(p, text, fld=False):
+        if not fld:
+            r = p.add_run(); r.text = text; r.font.size = Pt(sz / 100); r.font.color.rgb = RGBColor(*ink); return
+        node = etree.Element(qn("a:fld"), id="{B6F15528-21DE-4FAA-801E-634DDDAF4B2B}", type="slidenum")
+        rp = etree.SubElement(node, qn("a:rPr"), lang="fr-FR", sz=str(sz)); sf = etree.SubElement(rp, qn("a:solidFill")); etree.SubElement(sf, qn("a:srgbClr"), val="%02x%02x%02x" % ink)
+        etree.SubElement(node, qn("a:t")).text = text
+        end = p._p.find(qn("a:endParaRPr"))
+        end.addprevious(node) if end is not None else p._p.append(node)
+    if f.get("date"): run(box(W * .03, W * .2, PP_ALIGN.LEFT)[1], datetime.date.today().strftime("%d/%m/%Y"))
+    if f.get("text"): run(box(W * .3, W * .4, PP_ALIGN.CENTER)[1], f["text"])
+    if f.get("number"): run(box(W * .77, W * .2, PP_ALIGN.RIGHT)[1], str(si + 1), fld=True)
+
+
+def _pptx_sections(prs, deck: dict) -> None:
+    """Sections PowerPoint : une section commence à chaque diapositive qui porte un nom de section (la 1re en a toujours une)."""
+    import uuid
+    from lxml import etree
+    from pptx.oxml.ns import qn
+    if not any(sl.get("section") for sl in deck["slides"]):
+        return
+    ids = [i.get("id") for i in prs.slides._sldIdLst]; secs = []
+    for i, sl in enumerate(deck["slides"]):
+        if sl.get("section") or i == 0:
+            secs.append([sl.get("section") or "Section", []])
+        secs[-1][1].append(ids[i])
+    P14 = "http://schemas.microsoft.com/office/powerpoint/2010/main"
+    from xml.sax.saxutils import quoteattr
+    lst = "".join(f'<p14:section name={quoteattr(n)} id="{{{str(uuid.uuid4()).upper()}}}"><p14:sldIdLst>' + "".join(f'<p14:sldId id="{i}"/>' for i in sl) + "</p14:sldIdLst></p14:section>" for n, sl in secs)
+    ext = etree.fromstring(f'<p:ext xmlns:p="{_PNS}" uri="{{521415D9-36F7-43E2-AB2F-B90AF26B5E84}}"><p14:sectionLst xmlns:p14="{P14}">{lst}</p14:sectionLst></p:ext>')
+    root = prs.part._element; ext_lst = root.find(qn("p:extLst"))
+    if ext_lst is None:
+        ext_lst = etree.SubElement(root, qn("p:extLst"))
+    ext_lst.append(ext)
+
+
 def export_pptx(deck: dict, path) -> None:
-    """Fichier PowerPoint : même plan que l'écran, animations d'entrée et transitions natives (avance automatique à la durée de la diapositive)."""
+    """Fichier PowerPoint : même plan que l'écran, animations d'entrée, de sortie et d'accentuation et transitions natives (avance automatique à la durée de la diapositive)."""
     from pptx import Presentation
     from pptx.util import Emu
     from pptx.dml.color import RGBColor
     from pptx.enum.shapes import MSO_SHAPE
     from lxml import etree
     W, H = (v * 6350 for v in FORMATS.get(deck["format"], FORMATS["desktop"]))  # 1 px = 6350 EMU : 1920 px = 13,333 po
-    prs = Presentation(); prs.slide_width, prs.slide_height = Emu(W), Emu(H)
-    for sl in deck["slides"]:
+    prs = Presentation(); prs.slide_width, prs.slide_height = Emu(W), Emu(H); deck = flatten(deck)
+    for si, sl in enumerate(deck["slides"]):
         s = prs.slides.add_slide(prs.slide_layouts[6]); f = s.background.fill; f.solid(); f.fore_color.rgb = RGBColor(*_rgb(sl.get("bg") or deck["bg"]))
         anims = []; groups = {}
         if sl.get("notes"):
@@ -551,7 +854,7 @@ def export_pptx(deck: dict, path) -> None:
         for el in sl["elements"]:
             x, y, w, h = (int(el[k] * (W if k in "xw" else H) / 100) for k in "xywh"); sh = None
             if el["kind"] == "shape":
-                sh = s.shapes.add_shape(MSO_SHAPE.ROUNDED_RECTANGLE, x, y, w, h); sh.fill.solid(); sh.fill.fore_color.rgb = RGBColor(*_rgb(el["color"])); sh.line.fill.background(); sh.adjustments[0] = min(0.5, max(0.0, el.get("radius", 8) / 100))
+                sh = _pptx_shape(s, el, x, y, w, h, H)
             elif el["kind"] == "text":
                 sh = s.shapes.add_textbox(x, y, w, h); _pptx_text(sh.text_frame, el, H)
             elif el["kind"] == "table":
@@ -565,11 +868,11 @@ def export_pptx(deck: dict, path) -> None:
                 continue
             if el.get("rot") and el["kind"] in pe.ROTATABLE:
                 sh.rotation = el["rot"]
-            an = (el["anim"], int(el.get("delay", 0) * 1000), max(50, int(el.get("dur", 0.8) * 1000))) if el.get("anim", "none") != "none" else None
+            _pptx_fx(sh, el, H); an = _el_anims(el)
             if el.get("group"):
                 groups.setdefault(pe.outer_group(el), []).append((sh, an, el["group"].split("/")))
-            elif an:
-                anims.append((sh.shape_id, *an))
+            else:
+                anims.extend((sh.shape_id, *a) for a in an)
         for members in groups.values():
             runs = []  # séries consécutives de membres de même animation : chacune devient un groupe natif (PowerPoint n'anime pas les membres d'un groupe à part)
             for m in members:
@@ -578,16 +881,18 @@ def export_pptx(deck: dict, path) -> None:
             for run in runs:
                 if len(run) == 1:
                     sh, an, chain = run[0]; sh.name = f"gsgrp:{'/'.join(chain)}:{sh.shape_id}"
-                    if an: anims.append((sh.shape_id, *an))
+                    anims.extend((sh.shape_id, *a) for a in an)
                     continue
                 g = _pptx_group(s, [(sh, chain) for sh, _, chain in run], 1)
-                if run[0][1]: anims.append((g.shape_id, *run[0][1]))
+                anims.extend((g.shape_id, *a) for a in run[0][1])
+        _pptx_footer(s, deck, si, W, H)
+        if sl.get("hidden"): s._element.set("show", "0")
         tr = {"fade": "<p:fade/>", "push": '<p:push dir="l"/>'}.get(sl.get("transition"), "")
         ns = 'xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"'
         s._element.append(etree.fromstring(f'<p:transition {ns} spd="med" advTm="{int(sl["duration"] * 1000)}">{tr}</p:transition>'))
         if anims:
             s._element.append(etree.fromstring(_timing(anims)))
-    prs.save(str(path))
+    _pptx_sections(prs, deck); prs.save(str(path))
 
 
 # ── lecture d'un PowerPoint ──────────────────────────────────────────────────────────────────────────────────────────────────
@@ -607,6 +912,67 @@ def _read_anims(slide) -> dict:
         durs = [int(x.get("dur")) for x in c.iter(f"{{{_PNS}}}cTn") if x.get("dur", "").isdigit() and int(x.get("dur")) > 1]
         out[int(tg.get("spid"))] = (_PRESET.get((pid, sub)) or _PRESET.get((pid, 0)) or "fade", int(dl) / 1000 if dl.isdigit() else 0.0, (max(durs) if durs else 500) / 1000)
     return out
+
+
+_EXIT_EMPH = {8: "spin", 6: "pulse", 26: "pulse", 9: "flash", 35: "flash"}
+
+
+def _read_fx(slide) -> dict:
+    """Sorties et accentuations existantes : {id de forme: champs du modèle}."""
+    out = {}
+    for c in slide._element.iter(f"{{{_PNS}}}cTn"):
+        tg = c.find(f".//{{{_PNS}}}spTgt"); cls = c.get("presetClass")
+        if cls not in ("exit", "emph") or tg is None:
+            continue
+        pid, sub = int(c.get("presetID", 0)), int(c.get("presetSubtype", 0))
+        cond = c.find(f"{{{_PNS}}}stCondLst/{{{_PNS}}}cond"); dl = cond.get("delay", "0") if cond is not None else "0"
+        cts = list(c.iter(f"{{{_PNS}}}cTn")); durs = [int(x.get("dur")) for x in cts if x.get("dur", "").isdigit() and int(x.get("dur")) > 1]
+        d = (max(durs) if durs else 500) * (2 if any(x.get("autoRev") == "1" for x in cts) else 1) / 1000; dl = int(dl) / 1000 if dl.isdigit() else 0.0
+        e = out.setdefault(int(tg.get("spid")), {})
+        if cls == "exit": e.update(out=_PRESET.get((pid, sub)) or _PRESET.get((pid, 0)) or "fade", out_delay=dl, out_dur=d)
+        else: e.update(emph=_EXIT_EMPH.get(pid, "pulse"), emph_delay=dl, emph_dur=d)
+    return out
+
+
+def _read_look(sh, H: int) -> dict:
+    """Ombre, transparence et lien d'une forme PowerPoint (seulement les champs présents)."""
+    from pptx.oxml.ns import qn
+    out = {}; sp = getattr(sh._element, "spPr", None)
+    if sp is not None and sp.find(qn("a:effectLst")) is not None and sp.find(".//" + qn("a:outerShdw")) is not None:
+        out["shadow"] = True
+    alpha = sh._element.find(".//" + qn("a:alphaModFix"))
+    if alpha is not None and alpha.get("amt", "").isdigit():
+        out["opacity"] = int(alpha.get("amt")) / 1000
+    elif sp is not None:
+        for fill in sp:
+            if fill.tag in (qn("a:solidFill"), qn("a:gradFill")):
+                a = fill.find(".//" + qn("a:alpha"))
+                if a is not None and a.get("val", "").isdigit(): out["opacity"] = int(a.get("val")) / 1000
+    try:
+        if sh.click_action.hyperlink.address: out["link"] = sh.click_action.hyperlink.address
+    except Exception:
+        pass
+    return out
+
+
+def _read_shape(sh, st, H: int) -> dict:
+    """Champs de forme du modèle (type, remplissage uni ou dégradé, contour) ; {} si rien de lisible."""
+    from pptx.enum.shapes import MSO_SHAPE_TYPE
+    out = {"shape": {"OVAL": "ellipse", "ISOSCELES_TRIANGLE": "triangle"}.get(sh.auto_shape_type.name if st == MSO_SHAPE_TYPE.AUTO_SHAPE else "", "rect")}
+    ft = sh.fill.type; filled = False
+    if ft == 1 and _hex(sh.fill.fore_color):
+        out["color"] = _hex(sh.fill.fore_color); filled = True
+    elif ft == 3:
+        stops = list(sh.fill.gradient_stops); c1, c2 = _hex(stops[0].color), _hex(stops[-1].color)
+        if c1: out.update(color=c1, color2=c2 or c1, grad=round((360 - (sh.fill.gradient_angle or 0)) % 360, 1)); filled = True
+    if not filled:
+        out["color"] = ""
+    try:
+        if sh.line.fill.type == 1 and sh.line.width:
+            out.update(outline=_hex(sh.line.color) or "#ffffff", outline_w=round(sh.line.width * 100 / H, 3))
+    except Exception:
+        pass
+    return out if (filled or "outline" in out) else {}
 
 
 def _hex(color):
@@ -639,8 +1005,9 @@ def _read_text(frame, H: int, default: str) -> dict:
         for r in p.runs:
             diff = {k: v for k, v in look(r.font).items() if v != base[k]}
             t = r.text.replace("\v", " ").replace("\n", " "); text += t; styles += [diff for _ in t]
-    al = {PP_ALIGN.CENTER: "center", PP_ALIGN.RIGHT: "right"}.get(paras[0].alignment, "left")
-    return dict(text=text, spans=pe.to_spans(styles), color=base["c"], size=base["s"], bold=base["b"], italic=base["i"], underline=base["u"], align=al,
+    al = {PP_ALIGN.CENTER: "center", PP_ALIGN.RIGHT: "right", PP_ALIGN.JUSTIFY: "justify"}.get(paras[0].alignment, "left")
+    ls = paras[0].line_spacing; link = next((r.hyperlink.address for p in paras for r in p.runs if r.hyperlink.address), "")
+    return dict(spacing=round(ls * 1.25, 2) if isinstance(ls, float) else 1.25, link=link or "", text=text, spans=pe.to_spans(styles), color=base["c"], size=base["s"], bold=base["b"], italic=base["i"], underline=base["u"], align=al,
                 font=(first.font.name or "") if first else "")
 
 
@@ -684,15 +1051,24 @@ def _read_chart(chart, H: int, default: str):
                 color=(_hex(f.color) if f.color and f.color.type is not None else None) or default)
 
 
+def _read_sections(prs) -> dict:
+    """{id de diapositive: nom de section} pour la 1re diapositive de chaque section."""
+    P14 = "{http://schemas.microsoft.com/office/powerpoint/2010/main}"; out = {}
+    for sec in prs.part._element.iter(P14 + "section"):
+        first = next(sec.iter(P14 + "sldId"), None)
+        if first is not None and first.get("id", "").isdigit(): out[int(first.get("id"))] = sec.get("name", "")
+    return out
+
+
 def import_pptx(path, media_dir) -> tuple[dict, int]:
     """Lit un .pptx en présentation du studio : texte riche, images (extraites dans media_dir), formes pleines, tableaux, graphiques, groupes,
     fond, animations d'entrée, transition et avance automatique. Renvoie (présentation, nombre d'éléments non pris en charge)."""
     from pptx import Presentation
     from pptx.enum.shapes import MSO_SHAPE_TYPE
     prs = Presentation(str(path)); W, H = prs.slide_width, prs.slide_height; media = Path(media_dir); lost = 0
-    deck = new_deck("desktop" if W >= H else "mobile"); deck["slides"] = []
+    deck = new_deck("desktop" if W >= H else "mobile"); deck["slides"] = []; sections = _read_sections(prs)
     for n, sd in enumerate(prs.slides):
-        sl = new_slide(); anims = _read_anims(sd)
+        sl = new_slide(); sl["hidden"] = sd._element.get("show") == "0"; sl["section"] = sections.get(sd.slide_id, ""); anims = _read_anims(sd); fxs = _read_fx(sd); look = {}
         try:
             sl["bg"] = _hex(sd.background.fill.fore_color) if sd.background.fill.type == 1 else None
         except Exception:
@@ -706,7 +1082,7 @@ def import_pptx(path, media_dir) -> tuple[dict, int]:
             sl["transition"] = "none"
 
         def add(kind, box, an, **extra):
-            sl["elements"].append({**copy.deepcopy(_EL[kind]), **box, **an, **extra})
+            sl["elements"].append({**copy.deepcopy(_EL[kind]), **box, **an, **extra, **look}); look.clear()
 
         if sd.has_notes_slide and sd.notes_slide.notes_text_frame is not None:
             sl["notes"] = sd.notes_slide.notes_text_frame.text
@@ -721,7 +1097,7 @@ def import_pptx(path, media_dir) -> tuple[dict, int]:
             if sh.left is None or sh.top is None or sh.width is None or sh.height is None:
                 lost += 1; return
             kx, ky, dx, dy = tf; a = anims.get(sh.shape_id)
-            an = dict(anim=a[0], delay=a[1], dur=a[2]) if a else inherited
+            an = {**(dict(anim=a[0], delay=a[1], dur=a[2]) if a else inherited), **fxs.get(sh.shape_id, {})}
             rot = getattr(sh, "rotation", 0.0) or 0.0
             named = sh.name.split(":")[1] if sh.name.startswith("gsgrp:") else ""
             if named and st != MSO_SHAPE_TYPE.GROUP:
@@ -738,14 +1114,28 @@ def import_pptx(path, media_dir) -> tuple[dict, int]:
                     read(child, inner, mine, an, turns + ((center, rot),) if rot else turns)
                 return
             box = dict(x=(dx + kx * sh.left) * 100 / W, y=(dy + ky * sh.top) * 100 / H, w=kx * sh.width * 100 / W, h=ky * sh.height * 100 / H)
+            isline = st == MSO_SHAPE_TYPE.LINE and hasattr(sh, "begin_x")
+            if isline:  # trait ou flèche : segment (début, fin) -> boîte horizontale tournée
+                X1, Y1, X2, Y2 = dx + kx * sh.begin_x, dy + ky * sh.begin_y, dx + kx * sh.end_x, dy + ky * sh.end_y
+                ln = sh._element.spPr.find("{http://schemas.openxmlformats.org/drawingml/2006/main}ln"); ends = {e.tag.split("}")[1]: e.get("type", "none") for e in (ln if ln is not None else []) if e.tag.split("}")[1] in ("headEnd", "tailEnd")}
+                arrow = ends.get("tailEnd", "none") != "none" or ends.get("headEnd", "none") != "none"; back = ends.get("headEnd", "none") != "none" and ends.get("tailEnd", "none") == "none"
+                length = math.hypot(X2 - X1, Y2 - Y1); lh = 2.0 if arrow else 1.0
+                rot += math.degrees(math.atan2(Y2 - Y1, X2 - X1)) + (180 if back else 0)
+                box = dict(x=((X1 + X2) / 2 - length / 2) * 100 / W, y=(Y1 + Y2) / 2 * 100 / H - lh / 2, w=length * 100 / W, h=lh)
             cx, cy = (box["x"] + box["w"] / 2) * W / 100, (box["y"] + box["h"] / 2) * H / 100
             for (gx, gy), deg in reversed(turns):  # groupes tournés : le centre tourne autour du leur, les angles s'ajoutent
                 cx, cy = pe.turn(cx, cy, gx, gy, deg); rot += deg
             if turns:
                 box.update(x=cx * 100 / W - box["w"] / 2, y=cy * 100 / H - box["h"] / 2)
-            extra = {"group": gid}; before = len(sl["elements"])
+            extra = {"group": gid}; before = len(sl["elements"]); look.clear(); look.update(_read_look(sh, H))
             if rot % 360:
                 extra["rot"] = round(rot % 360, 2)
+            if isline:
+                try:
+                    colr = _hex(sh.line.color)
+                except Exception:
+                    colr = None
+                add("shape", box, an, shape="arrow" if arrow else "line", color=colr or ink, outline_w=round(sh.line.width * 100 / H, 3) if sh.line.width else 0.5, **extra); return
             if st == MSO_SHAPE_TYPE.PICTURE:
                 kept = _read_flat(sh)
                 if kept:  # tableau ou graphique tourné exporté en image : on le retrouve modifiable
@@ -765,11 +1155,12 @@ def import_pptx(path, media_dir) -> tuple[dict, int]:
             if st in (MSO_SHAPE_TYPE.EMBEDDED_OLE_OBJECT, MSO_SHAPE_TYPE.MEDIA):
                 lost += 1; return
             try:
-                if sh.fill.type == 1 and _hex(sh.fill.fore_color):
+                style = _read_shape(sh, st, H) if st in (MSO_SHAPE_TYPE.AUTO_SHAPE, None) or hasattr(sh, "fill") else {}
+                if style and not (style.get("color") == "" and sh.has_text_frame and sh.text_frame.text.strip() and "outline" not in style):
                     radius = 0
                     if st == MSO_SHAPE_TYPE.AUTO_SHAPE and sh.auto_shape_type.name == "ROUNDED_RECTANGLE" and len(sh.adjustments):
                         radius = round(sh.adjustments[0] * 100, 1)
-                    add("shape", box, an, color=_hex(sh.fill.fore_color), radius=radius, **extra)
+                    add("shape", box, an, radius=radius, **style, **extra)
             except Exception:
                 pass
             made = len(sl["elements"]) > before
@@ -799,6 +1190,7 @@ def _moviepy():
 def export_mp4(deck: dict, path, progress=None, cancelled=None) -> None:
     """Vidéo MP4 (H.264 + AAC) à la taille du format : MoviePy si présent, sinon FFmpeg directement. progress(fait, total), cancelled() -> bool.
     Le son = voix des diapositives + musique de fond (voir _mp4_audio) ; l'export PowerPoint, lui, ignore les voix."""
+    deck = visible(deck)
     with tempfile.TemporaryDirectory() as tmp:
         _render_mp4(deck, path, progress, cancelled, _mp4_audio(deck, tmp))
 

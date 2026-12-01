@@ -1523,7 +1523,8 @@ class BlockCard(Gtk.Box):
         """Fiche du bloc : analyse pure du bloc (block_fiche), fichier et projet courants pour la recherche d'utilisations."""
         try:
             from .block_fiche_dialog import BlockFicheDialog
-            BlockFicheDialog(self.get_root(), self.block, self.file_ext, self._project_root_cb(), getattr(self.parent_window, "current_file", None)).present()
+            BlockFicheDialog(self.get_root(), self.block, self.file_ext, self._project_root_cb(), getattr(self.parent_window, "current_file", None),
+                            open_file=getattr(self.parent_window, "load_file", None)).present()
         except Exception:
             signaler_erreur()
 

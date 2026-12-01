@@ -9,7 +9,7 @@ import re
 import textwrap
 from collections import Counter
 
-from .fiche_fichier import _LANG, _JS_NU, _JS_BR, _SH_NU, _SH_BR, _brace_depth, _sh_depth
+from .fiche_fichier import _LANG, _JS_NU, _JS_BR, _SH_NU, _SH_BR, _brace_depth, _sh_depth, fiche as _fiche_fichier, get_index as _get_index, _adjacence, _LINK_KINDS
 
 _COMMENT_PREFIX = {"python": ("#",), "shell": ("#",), "data": ("#", ";"), "javascript": ("//", "/*", "*", "*/"), "css": ("/*", "*", "*/"),
                    "html": ("<!--", "{#"), "other": ("//", "#", "/*", "*")}
@@ -256,3 +256,74 @@ def analyser(block: dict, file_ext: str = "") -> dict:
         res["py"] = _python(code, start if start is not None else 0)
         res["py_failed"] = res["py"] is None and bool(code.strip())
     return res
+
+
+def _niveaux(departs, nxt, exclu: str) -> list:
+    """Niveaux de parcours en largeur dont le niveau 1 est `departs` (et non un fichier) : [[rel…], …] ; `exclu` (le fichier du bloc) n'y figure jamais."""
+    seen, niveau, out = set(departs) | {exclu}, sorted(set(departs) - {exclu}), []
+    while niveau:
+        out.append(niveau)
+        suite = []
+        for f in niveau:
+            for n in nxt(f):
+                if n not in seen:
+                    seen.add(n)
+                    suite.append(n)
+        niveau = sorted(suite)
+    return out
+
+
+def _restreint(items: list, gardes: set) -> list:
+    """Modules liés (fiche_fichier._modules) réduits aux seuls fichiers `gardes` ; un module sans fichier gardé disparaît."""
+    res = []
+    for i in items:
+        fs = [f for f in i["files"] if f["rel"] in gardes]
+        if fs:
+            res.append({**i, "files": fs, "n": len(fs)})
+    return res
+
+
+def contexte(root, rel: str, d: dict, code: str = "") -> dict | None:
+    """Fiche COMPLÈTE d'un bloc dans le MÊME format que `fiche_fichier.fiche` (donc affichable par les mêmes onglets : impact, arbre, utilise, utilisé par,
+    définitions, mentions, diagnostic, modules). Aucun second analyseur : on prend la fiche du fichier et on la restreint aux lignes du bloc `d`
+    (résultat de analyser) — imports / références du bloc, définitions du bloc (avec « utilisé par » et appels), fichiers qui l'utilisent, constats
+    de diagnostic situés dans le bloc ; l'impact et les besoins partent des fichiers réellement liés au bloc, pas de tout le fichier.
+    Les lignes sont celles du fichier SUR DISQUE : un bloc modifié mais non enregistré peut être décalé. None si le bloc n'est pas localisable."""
+    a, b = d.get("from"), d.get("to")
+    if not (root and rel and isinstance(a, int)):
+        return None
+    data = _fiche_fichier(root, rel)
+    if not data.get("found"):
+        return None
+    idx = _get_index(root)
+    b = b if isinstance(b, int) and b >= a else a
+    inside = lambda n: isinstance(n, int) and a <= n <= b
+    out = [e for e in data["out"] if inside(e["line"])]
+    defs = [x for x in data["defs"] if inside(x["line"])]
+    names = {x["name"] for x in defs}
+    used = {u["rel"] for x in defs if not x["approx"] for u in x["used_by"]} - {rel}   # les « utilisé par » approximatifs (méthodes, repérées par le nom) restent dans l'onglet Définitions mais ne gonflent pas l'impact
+    inn = [e for e in data["inn"] if e["src"] in used or names & set(e["names"])]
+    needs1 = ({e["dst"] for e in out if e["dst"] and e["kind"] in _LINK_KINDS} | {c["rel"] for x in defs for c in x["calls_other"]}) - {rel}
+    impact1 = (used | {e["src"] for e in inn if e["kind"] in _LINK_KINDS}) - {rel}
+    link_out = lambda r: sorted({e["dst"] for e in idx.out_by.get(r, []) if e["dst"] and e["kind"] in _LINK_KINDS})
+    link_in = lambda r: sorted({e["src"] for e in idx.in_by.get(r, []) if e["kind"] in _LINK_KINDS})
+    impact, needs = _niveaux(impact1, link_in, rel), _niveaux(needs1, link_out, rel)
+    tree = {"needs": {rel: sorted(needs1)}, "impact": {rel: sorted(impact1)}}
+    for key, depart, nxt in (("needs", needs1, link_out), ("impact", impact1, link_in)):
+        for f in depart:
+            for k, v in _adjacence(f, nxt).items():
+                tree[key].setdefault(k, v)
+    g = dict(data["diag"])
+    for k, v in list(g.items()):   # constats situés dans le fichier : on ne garde que ceux du bloc ; cycles / tests (listes de fichiers) restent ceux du fichier
+        if isinstance(v, list) and v and isinstance(v[0], dict) and "line" in v[0]:
+            g[k] = [x for x in v if inside(x["line"])]
+    ls = (code or "").split("\n")
+    blank, com = sum(1 for ln in ls if not ln.strip()), d.get("n_comments", 0)
+    n_imp = sum(len(lv) for lv in impact)
+    g.update({"risk": "none" if not n_imp else "low" if n_imp <= 5 else "medium" if n_imp <= 20 else "high",
+              "ca": len(impact1), "ce": len(needs1), "instab": round(100 * len(needs1) / (len(impact1) + len(needs1))) if impact1 or needs1 else 0,
+              "role": "entry" if g.get("role") == "entry" else "orphan" if not impact1 and not needs1 else "normal",
+              "metrics": {"code": max(0, len(ls) - blank - com), "comment": com, "blank": blank, "ratio": round(100 * com / max(1, len(ls) - blank))}})
+    mp = dict(data["modules"])
+    mp["file_uses"], mp["file_used_by"] = _restreint(mp["file_uses"], needs1), _restreint(mp["file_used_by"], impact1)
+    return {**data, "out": out, "inn": inn, "defs": defs, "impact": impact, "needs": needs, "tree": tree, "diag": g, "modules": mp, "block": True}
