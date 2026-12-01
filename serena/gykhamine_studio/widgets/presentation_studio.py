@@ -92,7 +92,7 @@ class PresentationStudio(Gtk.Window):
         self._fmt = Gtk.DropDown.new_from_strings([t(P + "fmt_desktop"), t(P + "fmt_mobile")]); self._fmt.connect("notify::selected", self._on_format); bar.append(self._fmt)
         bar.append(Gtk.Label(label=t(P + "fps")))
         self._fps = Gtk.SpinButton.new_with_range(10, 60, 1); self._fps.connect("value-changed", self._on_fps); bar.append(self._fps)
-        self._audio = Gtk.Button(); self._audio.connect("clicked", self._pick_audio); bar.append(self._audio)
+        self._audio = icon_button("pres_audio", label=""); self._audio_lbl = self._audio.get_child().get_last_child(); self._audio.connect("clicked", self._pick_audio); bar.append(self._audio)
         b = icon_button("delete"); b.connect("clicked", lambda *_: self._set_audio("")); bar.append(b)
         bar.append(Gtk.Box(hexpand=True))
         self._panel_bar = Gtk.Box(spacing=2); bar.append(self._panel_bar)   # boutons masquer/afficher de chaque panneau (remplis en fin de _build)
@@ -279,7 +279,7 @@ class PresentationStudio(Gtk.Window):
         self.si = 0; self._hist.reset(self.deck); self._title(); self._sync_all()
 
     def _audio_label(self):
-        self._audio.set_label(Path(self.deck["audio"]).name if self.deck.get("audio") else t(P + "audio_none"))
+        self._audio_lbl.set_label(Path(self.deck["audio"]).name if self.deck.get("audio") else t(P + "audio_none"))  # le libellé change, l'icône reste
 
     def _refresh_slides(self):
         self._lock = True; _clear(self._slides); self._thumbs = []
@@ -546,7 +546,8 @@ class PresentationStudio(Gtk.Window):
             if v: w.set_font_desc(Pango.FontDescription.from_string(v))
             w.connect("notify::font-desc", lambda b, _p: self._set(obj, key, (b.get_font_desc().get_family() or "") if b.get_font_desc() else ""))
         else:  # file : image
-            w = Gtk.Button(label=Path(v).name if v else t(P + "choose")); w.connect("clicked", lambda b: self._pick("open", t(P + "image_file"), _IMAGES, lambda p: (b.set_label(Path(p).name), self._set(obj, key, p))))
+            w = icon_button("pres_pick_image", label=Path(v).name if v else t(P + "choose")); _wl = w.get_child().get_last_child()
+            w.connect("clicked", lambda b, _wl=_wl: self._pick("open", t(P + "image_file"), _IMAGES, lambda p: (_wl.set_label(Path(p).name), self._set(obj, key, p))))
         row.append(lab); row.append(w); box.append(row)
 
     # ── diapositives et éléments ─────────────────────────────────────────────────────────────────────────────────────────────
@@ -879,7 +880,7 @@ class PresentationStudio(Gtk.Window):
     def _export_mp4(self, deck, out):
         win = Gtk.Window(modal=True, transient_for=self, title=t(P + "rendering"), default_width=380, resizable=False)
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10); _margins(box, 14); win.set_child(box)
-        bar = Gtk.ProgressBar(show_text=True); stop = Gtk.Button(label=t(P + "stop")); box.append(bar); box.append(stop)
+        bar = Gtk.ProgressBar(show_text=True); stop = icon_button("pres_stop", label=t(P + "stop")); box.append(bar); box.append(stop)
         flag = {"stop": False}; stop.connect("clicked", lambda *_: flag.update(stop=True)); win.connect("close-request", lambda *_: (flag.update(stop=True), True)[1])
         def prog(a, b): GLib.idle_add(bar.set_fraction, a / b)
         def done(_r, err):

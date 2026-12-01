@@ -20,6 +20,7 @@ from ...database import save_config, is_port_in_use
 from ...erreurs import signaler_erreur
 from ...i18n import t, tf, current_language
 from ... import git_server as gsrv
+from ...net_dualstack import http_url
 from ... import git_support as gs
 
 _P = "widgets/control_panel/git_server_panel.py:"
@@ -71,7 +72,7 @@ class GitServerMixin:
 
     def _gsrv_url(self, local=False):
         _root, port, lan, _cfg = self._gsrv_params()
-        return f"http://{'localhost' if local or not lan else gsrv.lan_ip()}:{port}"
+        return http_url('localhost' if local or not lan else gsrv.lan_ip(), port)
 
     def _gsrv_log(self, msg):
         GLib.idle_add(self.terminal._log, msg)

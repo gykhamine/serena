@@ -755,6 +755,10 @@ class EmbeddedBrowser(BrowserHomeMixin, BrowserTestMixin, BrowserDownloadsMixin,
             btn_go.connect("clicked", _navigate)
             btn_new_tab.connect("clicked", self._new_tab)
             self._url_entry.connect("activate", _navigate)
+            self._url_entry.connect("changed", self._on_url_changed)
+            _fc = Gtk.EventControllerFocus()
+            _fc.connect("leave", self._on_url_focus_leave)
+            self._url_entry.add_controller(_fc)
 
             btn_add_bm.connect("clicked", self._on_add_bookmark)
             btn_zoom_in.connect("clicked", lambda *_: self._zoom_step(0.1))
@@ -861,7 +865,10 @@ class EmbeddedBrowser(BrowserHomeMixin, BrowserTestMixin, BrowserDownloadsMixin,
     def _load_query(self, text: str, new_tab: bool = False):
         if not text:
             return
-        url = reprise_site(test_url(text, self._test_base()))  # site nu (« github.com ») : on y reprend là où on s'était arrêté
+        url = test_url(text, self._test_base())
+        if not re.match(r"[a-z][a-z0-9+.-]*://", text, re.I):
+            url = reprise_site(url)  # site nu TAPÉ sans schéma (« github.com ») : on y reprend là où on s'était arrêté ; une adresse complète (saisie, corrigée, cliquée dans le terminal) n'est JAMAIS remplacée par une page mémorisée
+        self._url_user_edit = False
         local = _media_locale(url)
         if local:
             return self._open_media_tab(local)  # image/son/vidéo du disque : MediaViewer natif, nouvel onglet (la page en cours reste)
@@ -926,7 +933,8 @@ class EmbeddedBrowser(BrowserHomeMixin, BrowserTestMixin, BrowserDownloadsMixin,
 
     def navigate_to(self, url: str):
         """Appelé depuis l'extérieur pour charger une URL."""
-        self._url_entry.set_text(url)
+        self._url_user_edit = False
+        self._set_url_text(url)
         self._load_query(url)
 
     # ── WebView ───────────────────────────────────────────────────────
@@ -978,13 +986,36 @@ class EmbeddedBrowser(BrowserHomeMixin, BrowserTestMixin, BrowserDownloadsMixin,
         self._wire_geolocation(wv)
         return wv
 
+    def _set_url_text(self, text):
+        """Écriture PROGRAMMATIQUE de la barre d'adresse (n'est pas une saisie de l'utilisateur)."""
+        self._url_programmatic = True
+        try:
+            self._url_entry.set_text(text or "")
+        finally:
+            self._url_programmatic = False
+
+    def _on_url_changed(self, *_):
+        if not getattr(self, "_url_programmatic", False):
+            self._url_user_edit = True   # l'utilisateur tape / corrige : la page ne doit plus réécrire la barre
+
+    def _on_url_focus_leave(self, *_):
+        """Focus perdu sans valider : la correction est abandonnée, la barre redit l'adresse réelle de la page."""
+        if getattr(self, "_url_user_edit", False):
+            self._url_user_edit = False
+            try:
+                uri = self._webview.get_uri() if self._webview else None
+            except Exception:
+                uri = None
+            if uri:
+                self._set_url_text(uri)
+
     def _sync_url_entry(self, wv, *_):
         try:
             uri = wv.get_uri()
         except Exception:
             uri = None
-        if uri:
-            self._url_entry.set_text(uri)
+        if uri and not getattr(self, "_url_user_edit", False):
+            self._set_url_text(uri)
         self._update_security_icon(uri)
         self._sync_nav_buttons()  # navigation dans une SPA (pushState) : l'URI change sans load-changed
 
@@ -1238,7 +1269,8 @@ class EmbeddedBrowser(BrowserHomeMixin, BrowserTestMixin, BrowserDownloadsMixin,
         pg = self._nb.get_nth_page(self._nb.get_current_page())
         # Un onglet média qu'on quitte continue de jouer en arrière-plan (ordinateur, pas téléphone) : seule la pause ou la fermeture l'arrête.
         uri = getattr(pg, "_gs_uri", None) or wv.get_uri()  # onglet PDF : adresse du fichier local
-        self._url_entry.set_text(uri or "")
+        self._url_user_edit = False
+        self._set_url_text(uri or "")
         self._update_security_icon(uri)
         self._is_loading = wv.is_loading()
         self._zoom_label.set_text(f"{int(wv.get_zoom_level() * 100)} %")

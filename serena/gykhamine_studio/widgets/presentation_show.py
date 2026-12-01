@@ -12,6 +12,7 @@ from .. import presentation_core as pc
 from .. import presentation_edit as pe
 from ..config import journaliser_erreur
 from ..i18n import t
+from ..ui_icons import icon_button
 
 P = "widgets/presentation_show.py:"
 _NEXT = (Gdk.KEY_Right, Gdk.KEY_Down, Gdk.KEY_Page_Down, Gdk.KEY_space, Gdk.KEY_Return, Gdk.KEY_KP_Enter, Gdk.KEY_KP_Right, Gdk.KEY_KP_Down, Gdk.KEY_KP_Page_Down, Gdk.KEY_Tab, Gdk.KEY_n, Gdk.KEY_greater)
@@ -36,8 +37,8 @@ class PresenterView(Gtk.Window):
         left = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8, hexpand=True); root.append(left)
         self._cur = Gtk.Picture(content_fit=Gtk.ContentFit.CONTAIN, hexpand=True, vexpand=True); left.append(self._cur)
         bar = Gtk.Box(spacing=8, halign=Gtk.Align.CENTER); left.append(bar)
-        for label, d in ((t(P + "presenter_prev"), -1), (t(P + "presenter_next"), 1)):
-            b = Gtk.Button(label=label); b.connect("clicked", lambda _b, d=d: self.show._go(d)); bar.append(b)
+        for key, label, d in (("pres_prev", t(P + "presenter_prev"), -1), ("pres_next", t(P + "presenter_next"), 1)):
+            b = icon_button(key, label=label); b.connect("clicked", lambda _b, d=d: self.show._go(d)); bar.append(b)
         self._count = Gtk.Label(); bar.append(self._count)
         side = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8, width_request=320); root.append(side)
         self._clock = Gtk.Label(css_classes=["title-2"], xalign=0); side.append(self._clock)

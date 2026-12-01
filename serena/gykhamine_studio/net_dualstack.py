@@ -18,6 +18,7 @@ from __future__ import annotations
 from .erreurs import signaler_erreur
 import errno
 import ipaddress
+import re
 import select
 import socket
 import threading
@@ -82,6 +83,76 @@ def format_host(host: str) -> str:
 
 def hostport(host: str, port) -> str:
     return f"{format_host(host)}:{port}"
+
+
+def url_host(host) -> str:
+    """Hôte à mettre dans une URL qu'on va CLIQUER : jamais vide ni « toutes les interfaces »
+    (0.0.0.0, ::, [::], *, vide → bouclage joignable), IPv6 entre crochets (zone « %eth0 » → « %25eth0 »)."""
+    h = str(host if host is not None else "").strip()
+    if h in _ALL_V4 or h in _ALL_V6:
+        return "[::1]" if (h in _ALL_V6 and not dual_stack_available()) else "127.0.0.1"
+    h = h.strip("[]")
+    if ":" in h:
+        h = h.replace("%25", "%").replace("%", "%25")
+        return f"[{h}]"
+    return h or "127.0.0.1"
+
+
+def http_url(host, port=None, path: str = "", scheme: str = "http") -> str:
+    """URL fidèle et cliquable : schéma://hôte[:port]/chemin (crochets IPv6, hôte joignable)."""
+    p = f":{port}" if str(port or "").strip() else ""
+    path = str(path or "")
+    if path and not path.startswith("/"):
+        path = "/" + path
+    return f"{scheme}://{url_host(host)}{p}{path}"
+
+
+_FIN_URL = ".,;:!?)]}>"  # ponctuation de fin de phrase : jamais dans l'adresse
+_URL_TXT = re.compile(r"https?://[^\s<>\"'`]+")
+
+
+def clean_url(raw: str) -> str:
+    """Adresse exacte d'un morceau de texte : retire la ponctuation de fin de phrase, mais garde « ] » ou « ) »
+    qui ferment un « [ » / « ( » de l'adresse (http://[::1] , http://[fe80::1]:8000/ , …/page_(2))."""
+    url = raw
+    while url and url[-1] in _FIN_URL:
+        c = url[-1]
+        if c in ")]}" and url.count({")": "(", "]": "[", "}": "{"}[c]) >= url.count(c):
+            break
+        url = url[:-1]
+    return url
+
+
+def reachable_text(line: str) -> str:
+    """Ligne de sortie d'un serveur (Django « Starting development server at http://[::]:8000/ », gunicorn,
+    uvicorn…) dont chaque adresse « toutes interfaces » est remplacée par une adresse réellement joignable :
+    ce qui s'affiche dans le terminal est exactement ce que le clic ouvre."""
+    def _fix(m):
+        raw = m.group(0)
+        url = clean_url(raw)
+        return reachable_url(url) + raw[len(url):]
+    return _URL_TXT.sub(_fix, str(line))
+
+
+def reachable_url(url: str) -> str:
+    """Réécrit une URL lue dans la sortie d'un serveur (« http://[::]:8000/ », « http://0.0.0.0:8000 »)
+    en une URL que le navigateur peut réellement atteindre ; toute autre URL est rendue telle quelle."""
+    m = re.match(r"^(?P<scheme>https?)://(?P<auth>[^/?#]*)(?P<rest>.*)$", str(url), re.S | re.I)
+    if not m:
+        return url
+    auth = m.group("auth")
+    userinfo, at, hostport_ = auth.rpartition("@")
+    if hostport_.startswith("["):
+        end = hostport_.find("]")
+        if end < 0:
+            return url
+        host, port = hostport_[: end + 1], hostport_[end + 1:]
+    else:
+        host, sep, prt = hostport_.partition(":")
+        port = sep + prt
+    if host.strip("[]") not in tuple(x.strip("[]") for x in _ALL_V4 + _ALL_V6):
+        return url
+    return f"{m.group('scheme')}://{userinfo}{at}{url_host(host)}{port}{m.group('rest')}"
 
 
 def to_dual_stack_host(host: str) -> str:
@@ -172,6 +243,44 @@ def local_ipv6_addresses() -> list[str]:
                 out.append(ip)
     except OSError:
         signaler_erreur()
+    return out
+
+
+def lan_ipv4() -> str:
+    """IPv4 de la machine sur le réseau local (celle qu'un autre poste du LAN doit viser), ou \"\" ; aucun paquet envoyé."""
+    try:
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
+            s.connect(("10.255.255.255", 1))
+            ip = s.getsockname()[0]
+        return "" if ip.startswith("127.") else ip
+    except OSError:
+        return ""
+
+
+def lan_addresses() -> list[str]:
+    """Adresses jointes depuis le réseau : IPv4 du LAN puis IPv6 globales."""
+    out = [a for a in [lan_ipv4()] if a]
+    out += [a for a in local_ipv6_addresses() if a not in out]
+    return out
+
+
+def lan_urls(line: str) -> list[str]:
+    """Pour une ligne de sortie de serveur annonçant une adresse « toutes interfaces » (http://[::]:8000/,
+    http://0.0.0.0:8000), les mêmes adresses vues depuis le LAN (IPv4 du LAN, IPv6 entre crochets) ; sinon []."""
+    out: list[str] = []
+    for m in _URL_TXT.finditer(str(line)):
+        url = clean_url(m.group(0))
+        fixed = reachable_url(url)
+        if fixed == url:
+            continue
+        sch, rest = url.split("://", 1)
+        auth = rest.split("/", 1)[0]
+        port = auth[auth.rfind("]") + 1:] if auth.startswith("[") else auth[auth.find(":"):] if ":" in auth else ""
+        path = rest[len(auth):]
+        for ip in lan_addresses():
+            u = f"{sch}://{url_host(ip)}{port}{path}"
+            if u not in out:
+                out.append(u)
     return out
 
 

@@ -7,6 +7,7 @@ from ..ui_icons import tab_label_box
 from pathlib import Path
 from ..i18n import t, tf
 import gi
+from ..net_dualstack import url_host
 gi.require_version("Gtk", "4.0")
 from gi.repository import Gtk, GLib, Gio, Gdk
 from ..ui_icons import set_icon_label
@@ -370,7 +371,7 @@ class NetworkMixin:
         def _compute_url() -> str:
             scheme = scheme_combo.get_active_text() or "https://"
             port = port_entry.get_text().strip() or "443"
-            ip = state["selected_ip"] or "127.0.0.1"
+            ip = url_host(state["selected_ip"] or "127.0.0.1")  # IPv6 entre crochets
             # Masquer le port par défaut (80 pour http, 443 pour https)
             if (scheme == "https://" and port == "443") or (scheme == "http://" and port == "80"):
                 return f"{scheme}{ip}/"

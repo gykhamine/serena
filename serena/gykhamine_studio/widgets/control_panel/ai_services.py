@@ -10,7 +10,7 @@ from ...i18n import t
 from ...async_utils import run_async
 from ...ai_engine import LlamaSetupDialog, WhisperSetupDialog, CrispTTSSetupDialog
 from ...database import is_port_in_use, find_free_port
-from ...net_dualstack import to_dual_stack_host
+from ...net_dualstack import to_dual_stack_host, url_host
 
 
 class AiServicesMixin:
@@ -134,7 +134,7 @@ class AiServicesMixin:
     def _start_llama_sudo(self, server_path, model_path, port):
         self._retour_terminal()
         host = self.get_config().get("llama_host", "127.0.0.1")
-        self.terminal._log(tf("widgets/control_panel/ai_services.py:log:136:27", host, port))
+        self.terminal._log(tf("widgets/control_panel/ai_services.py:log:136:27", url_host(host), port))
         self.terminal._log(tf("widgets/control_panel/ai_services.py:r:137:27", model_path))
         cmd = ["sudo", server_path, "-m", model_path, "--host", to_dual_stack_host(host), "--port", port]
         binary_dir = os.path.dirname(os.path.abspath(server_path))
@@ -174,7 +174,7 @@ class AiServicesMixin:
                 self.show_toast(tf("widgets/control_panel/ai_services.py:178:34", port_int))
                 return
 
-        self.terminal._log(tf("widgets/control_panel/ai_services.py:log:176:27", host, port_int))
+        self.terminal._log(tf("widgets/control_panel/ai_services.py:log:176:27", url_host(host), port_int))
         self.terminal._log(tf("widgets/control_panel/ai_services.py:r:177:27", model_path))
         cmd = ["sudo", server_path, "-m", model_path, "--host", to_dual_stack_host(host), "--port", str(port_int)]
         binary_dir = os.path.dirname(os.path.abspath(server_path))
@@ -211,7 +211,7 @@ class AiServicesMixin:
                 self.show_toast(tf("widgets/control_panel/ai_services.py:214:34", port_int))
                 return
 
-        self.terminal._log(tf("widgets/control_panel/ai_services.py:log:213:27", host, port_int))
+        self.terminal._log(tf("widgets/control_panel/ai_services.py:log:213:27", url_host(host), port_int))
         self.terminal._log(tf("widgets/control_panel/ai_services.py:r:214:27", model_path, backend))
         cmd = ["sudo", server_path, "--server", "-m", model_path, "--backend", backend, "--host", to_dual_stack_host(host), "--port", str(port_int)]
         if codec_path:

@@ -12,6 +12,7 @@ from ..widgets.plugin_connections_dialog import PluginConnectionsMonitorDialog
 from ..widgets.tor_hidden_service_dialog import list_configured_onion_services
 from ..plugin_api_server import TOKEN_HEADER, API_PREFIX, TOR_SERVICE_SLUG, API_MODES
 from ..async_utils import run_async
+from ..net_dualstack import http_url
 
 
 class ServersMixin:
@@ -178,7 +179,7 @@ class ServersMixin:
 
             def _on_net_ip_done(ip):
                 if ip:
-                    net_url = f"https://{ip}:{port}{API_PREFIX}"
+                    net_url = http_url(ip, port, API_PREFIX, "https")
                     qr_path_net = self._generate_qr_code(net_url, fill="#2ecc71")
                     if qr_path_net:
                         pic_net.set_filename(qr_path_net)

@@ -7,6 +7,7 @@ from pathlib import Path
 from ..config import global_log, get_graphical_session_user
 from ..database import is_port_in_use, find_free_port
 from ..i18n import tf
+from ..net_dualstack import url_host
 from ..i18n import t
 
 
@@ -85,7 +86,7 @@ def _ensure_whisper_server(cfg: dict) -> tuple[str, int, str]:
                 return None, None, tf("ai_engine/stt.py:v:83:35", port)
 
         cmd = [bin_path, "-m", model_path, "--host", host, "--port", str(port)]
-        global_log(tf("ai_engine/stt.py:log:87:19", host, port))
+        global_log(tf("ai_engine/stt.py:log:87:19", url_host(host), port))
         try:
             _whisper_proc = subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
         except Exception as e:

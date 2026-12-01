@@ -3,6 +3,7 @@
 Extrait de `ai_engine.py` (scission par scripts/scinder_module.py, 1000 lignes maximum par fichier)."""
 from ..erreurs import signaler_erreur
 import requests, threading, traceback
+from ..net_dualstack import http_url
 import gi
 from ..i18n import t
 from ..i18n import tf
@@ -385,7 +386,7 @@ class _ChatView(Gtk.Box):
             else:
                 try:
                     resp = requests.post(
-                        f"http://{host}:{port}/inference",
+                        http_url(host, port, "/inference"),
                         files={"file": ("audio.wav", wav_bytes, "audio/wav")},
                         data={"response_format": "text", "language": (lang or "fr").split("-")[0]},
                         timeout=30,

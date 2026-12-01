@@ -12,6 +12,7 @@ automatiquement, l'appelant décide quoi faire du texte une fois reçu.
 from ..erreurs import signaler_erreur
 import threading, traceback
 import requests
+from ..net_dualstack import http_url
 import gi
 from ..i18n import t
 from ..i18n import tf
@@ -306,7 +307,7 @@ class MicContextButton(Gtk.MenuButton):
             else:
                 try:
                     resp = requests.post(
-                        f"http://{host}:{port}/inference",
+                        http_url(host, port, "/inference"),
                         files={"file": ("audio.wav", wav_bytes, "audio/wav")},
                         data={"response_format": "text", "language": (lang or "fr").split("-")[0]},
                         timeout=30,

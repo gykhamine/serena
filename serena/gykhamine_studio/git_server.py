@@ -1394,6 +1394,18 @@ def lan_ip():
         return "127.0.0.1"
 
 
+def _ready_url(host, port):
+    """URL cliquable du serveur (module autonome, lancé comme script : aucun import du paquet) :
+    « toutes interfaces » → adresse LAN, IPv6 entre crochets."""
+    h = str(host or "").strip()
+    if h in ("", "0.0.0.0", "::", "[::]", "*"):
+        h = lan_ip()
+    h = h.strip("[]")
+    if ":" in h:
+        h = "[" + h.replace("%25", "%").replace("%", "%25") + "]"
+    return f"http://{h}:{port}"
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description="Serveur Git local (façon GitHub)")
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -1427,7 +1439,7 @@ def main(argv=None):
         srv = make_server(a.root, a.host, a.port, a.lang, not a.no_ssh, a.ssh_port)
         if first:
             print(f"COMPTE: {first[0]} / {first[1]}\nJETON: {first[2]}", flush=True)
-        print(f"=== READY : http://{lan_ip() if a.host in ('0.0.0.0', '') else a.host}:{a.port} ===", flush=True)
+        print(f"=== READY : {_ready_url(a.host, a.port)} ===", flush=True)
         try:
             srv.serve_forever()
         except KeyboardInterrupt:

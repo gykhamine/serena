@@ -1,0 +1,12 @@
+[Icon Theme]
+Name=Hicolor
+Comment=Icônes embarquées de GSCode (repli de GTK quand le thème du système n'a pas l'icône)
+Hidden=true
+Directories=scalable/actions
+
+[scalable/actions]
+Context=Actions
+Size=16
+MinSize=1
+MaxSize=512
+Type=Scalable

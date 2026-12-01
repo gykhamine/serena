@@ -36,6 +36,19 @@ from pathlib import Path
 _ICONES_EMBARQUEES = {"fait": False}
 
 
+def _signaler_icones_introuvables(affichage) -> None:
+    """Une fois au démarrage : écrit dans le journal chaque icône du catalogue que GTK ne trouve NI dans le thème du système
+    NI dans icon/ (bouton qui s'afficherait vide). Ne bloque jamais l'application."""
+    try:
+        theme = Gtk.IconTheme.get_for_display(affichage)
+        absentes = sorted({ic for ic, _tip in ACTION_ICONS.values() if ic and not theme.has_icon(ic)})
+        if absentes:
+            from .config import global_log
+            global_log("⚠️ Icônes introuvables (boutons vides) : " + ", ".join(absentes))
+    except Exception:
+        pass
+
+
 def register_bundled_icons() -> None:
     """Déclare icon/ à GTK comme dossier de repli des icônes. Idempotent ; sans effet tant qu'aucun
     affichage n'existe (rappelé au démarrage de l'application et à chaque resolve())."""
@@ -49,6 +62,7 @@ def register_bundled_icons() -> None:
             return
         Gtk.IconTheme.get_for_display(affichage).add_search_path(str(dossier))
         _ICONES_EMBARQUEES["fait"] = True
+        _signaler_icones_introuvables(affichage)
     except Exception:
         pass
 
@@ -294,6 +308,11 @@ ACTION_ICONS: dict[str, tuple[str, str]] = {
     "pres_zoom_in": ("zoom-in-symbolic", "ui_icons.py:pres_zoom_in"),
     "pres_zoom_out": ("zoom-out-symbolic", "ui_icons.py:pres_zoom_out"),
     "pres_zoom_fit": ("zoom-fit-best-symbolic", "ui_icons.py:pres_zoom_fit"),
+    "pres_prev":       ("go-previous-symbolic", "Diapositive précédente"),
+    "pres_next":       ("go-next-symbolic", "Diapositive suivante"),
+    "pres_stop":       ("process-stop-symbolic", "Arrêter"),
+    "pres_audio":      ("audio-x-generic-symbolic", "Choisir la bande son"),
+    "pres_pick_image": ("insert-image-symbolic", "Choisir une image"),
     "sys_automation":      ("emblem-system-symbolic", "ui_icons.py:sys_automation"),  # tooltip traduit par resolve()
     "sys_env_mount":       ("emblem-system-symbolic", "ui_icons.py:sys_env_mount"),  # tooltip traduit par resolve()
     "sys_mount":           ("drive-removable-media-symbolic", "ui_icons.py:sys_mount"),  # tooltip traduit par resolve()

@@ -3,6 +3,7 @@
 Extrait de `ai_engine.py` (scission par scripts/scinder_module.py, 1000 lignes maximum par fichier)."""
 from ..erreurs import signaler_erreur
 import requests, textwrap
+from ..net_dualstack import http_url
 from ..database import record_token_usage
 
 
@@ -53,8 +54,8 @@ def _moteur_inference_appel(cfg, payload, timeout=12000):
             payload = {**payload, "model": cfg["llama_modele_externe"]}
     else:
         host = cfg.get("llama_host", "127.0.0.1")
-        port = cfg.get("llama_port", 8080)
-        url, headers = f"http://{host}:{port}/v1/chat/completions", {}
+        port = cfg.get("llama_port", 8080) or 8080
+        url, headers = http_url(host, port, "/v1/chat/completions"), {}
     resp = requests.post(url, json=payload, headers=headers, timeout=timeout)
     # Compteur de tokens (headerbar) : les réponses chat/completions non
     # streamées (toujours le cas ici, "stream": False) incluent un objet

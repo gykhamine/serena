@@ -13,6 +13,7 @@ from gi.repository import Gtk, GLib
 from ...config import set_margins, enable_window_controls, get_projects_root
 from ..responsive import buttons_as_list
 from ...terminal_tty import NativeTtyTerminal
+from ...net_dualstack import reachable_text, lan_urls
 from ...process_registry import REGISTRY
 from ...process_registry import REGISTRY
 from ..django_project_generator import copy_base_project, project_already_exists
@@ -56,7 +57,12 @@ class DjangoCommandsMixin:
                         for line in iter(stream.readline, ''):
                             if line:
                                 if sink is not None: sink.append(line)
-                                GLib.idle_add(self.terminal._log, line.rstrip())
+                                GLib.idle_add(self.terminal._log, reachable_text(line.rstrip()))
+                                try:
+                                    _lan = lan_urls(line)  # serveur ouvert au réseau : ses adresses LAN, cliquables aussi
+                                except Exception:
+                                    _lan = []
+                                if _lan: GLib.idle_add(self.terminal._log, "🌐 LAN : " + "   ".join(_lan))
                         stream.close()
                     t_out = threading.Thread(target=_read_stream, args=(proc.stdout,), daemon=True)
                     t_err = threading.Thread(target=_read_stream, args=(proc.stderr, err_lines), daemon=True)

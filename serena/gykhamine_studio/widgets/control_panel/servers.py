@@ -18,7 +18,7 @@ from ..tor_hidden_service_dialog import (
 )
 from ..tor_relay_dialog import start_default_relay, stop_default_relay, relay_status
 from . import nginx_shared
-from ...net_dualstack import any_host, hostport, to_dual_stack_bind, probe_scheme
+from ...net_dualstack import any_host, hostport, http_url, to_dual_stack_bind, probe_scheme
 
 
 class ServersMixin:
@@ -172,7 +172,7 @@ class ServersMixin:
         session.dev_port = free_port; self.dev_port_label.set_text(tf("widgets/control_panel.py:1541:69", free_port))
         self._record_active_server(session.project_root, free_port, kind="Dev Server",
                                     url=f"http://127.0.0.1:{free_port}")
-        self.terminal._log(f"▶ Dev server on port {free_port}")
+        self.terminal._log(f"▶ Dev server on port {free_port} → {http_url('127.0.0.1', free_port, '/')}")
         self._run_cmd([sys.executable, str(mp), "runserver", hostport(any_host(), free_port)], cwd=str(mp.parent), name=f"runserver_{free_port}")  # un process par port : deux projets peuvent tourner ensemble (le voyant lit toujours « runserver »)
 
     def _resolve_ssl_paths(self, cfg):
@@ -680,9 +680,9 @@ class ServersMixin:
             onion_label = "🧅🔒 Tor (.onion, HTTPS)" if self._onion_scheme == "https" else "🧅 Tor (.onion)"
             urls.append((onion_label, f"{self._onion_scheme}://{self._onion_address}"))
         if self.processes.get("llama"):
-            urls.append(("Llama.cpp", f"http://{cfg.get('llama_host', '127.0.0.1')}:{cfg.get('llama_port', '8080')}"))
+            urls.append(("Llama.cpp", http_url(cfg.get('llama_host'), cfg.get('llama_port') or '8080')))
         if self.processes.get("whisper"):
-            urls.append(("Whisper.cpp", f"http://{cfg.get('whisper_host', '127.0.0.1')}:{cfg.get('whisper_port', '8081')}"))
+            urls.append(("Whisper.cpp", http_url(cfg.get('whisper_host'), cfg.get('whisper_port') or '8081')))
         return urls
 
     def _show_open_browser_dialog(self, *_):

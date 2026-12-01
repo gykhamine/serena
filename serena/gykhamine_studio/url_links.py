@@ -9,14 +9,16 @@ gi.require_version("Gtk", "4.0")
 from gi.repository import Gtk, Gdk, Gio, Pango
 
 from .config import _STACK_HOST
+from .net_dualstack import reachable_url, clean_url
 
 _TAG = "gs-url"
 _URL_RE = re.compile(r"https?://[^\s<>\"'`]+")
-_FIN = ".,;:!?)]}>"  # ponctuation de fin de phrase : jamais dans l'adresse
 
 
 def open_url(url: str):
-    """Ouvre `url` dans le navigateur intégré (nouvel onglet) ; sans application hôte : navigateur du système."""
+    """Ouvre `url` dans le navigateur intégré (nouvel onglet) ; sans application hôte : navigateur du système.
+    Une adresse « toutes interfaces » lue dans la sortie d'un serveur (http://[::]:8000/) devient joignable."""
+    url = reachable_url(clean_url(url))
     app = _STACK_HOST.get("app")
     if app is not None and getattr(app, "open_url_in_browser", None):
         app.open_url_in_browser(url)
@@ -41,7 +43,7 @@ def tag_urls(buf, start_offset: int = 0):
     buf.remove_tag(tag, it, end)
     base = it.get_offset()
     for m in _URL_RE.finditer(buf.get_text(it, end, False)):
-        url = m.group(0).rstrip(_FIN)
+        url = clean_url(m.group(0))
         if len(url) > 8:
             buf.apply_tag(tag, buf.get_iter_at_offset(base + m.start()), buf.get_iter_at_offset(base + m.start() + len(url)))
 

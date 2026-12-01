@@ -4,6 +4,7 @@ Extrait de `ai_engine.py` (scission par scripts/scinder_module.py, 1000 lignes m
 from ..erreurs import signaler_erreur
 import re, requests, threading, subprocess, os, traceback
 from ..config import global_log
+from ..net_dualstack import http_url, url_host
 from ..i18n import t, tf
 
 
@@ -69,7 +70,7 @@ def _tts_speak_thread(text: str, cfg: dict):
             if voice:
                 payload["voice"] = voice
             resp = requests.post(
-                f"http://{host}:{port}/v1/audio/speech",
+                http_url(host, port, "/v1/audio/speech"),
                 json=payload,
                 timeout=60,
             )
@@ -88,7 +89,7 @@ def _tts_speak_thread(text: str, cfg: dict):
                 except Exception:
                     signaler_erreur()
         except requests.exceptions.RequestException as e:
-            global_log(tf("ai_engine/tts.py:log:89:23", host, port, e))
+            global_log(tf("ai_engine/tts.py:log:89:23", url_host(host), port, e))
         except Exception as e:
             global_log(tf("ai_engine/tts.py:log:92:23", type(e).__name__, e, traceback.format_exc()))
 

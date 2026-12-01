@@ -62,6 +62,7 @@ from pathlib import Path
 from urllib.parse import quote, unquote
 
 from ..async_utils import run_async
+from ..net_dualstack import http_url
 from ..config import set_margins, enable_window_controls, WEB_AI_LINKS, WEB_SEARCH_LINKS, get_graphical_session_user, global_log, _STACK_HOST, get_projects_root
 from ..navigation_identity import apply_firefox_identity
 from ..reprise_session import reprise_site
@@ -770,7 +771,7 @@ class DeeperTab(DeeperExtrasMixin, Gtk.Box):
         # Serveur local llama.cpp
         llama_host = DEFAULT_CONFIG.get("llama_host", "") or "127.0.0.1"
         llama_port = DEFAULT_CONFIG.get("llama_port", "") or "8080"
-        local_url = f"http://{llama_host}:{llama_port}"
+        local_url = http_url(llama_host, llama_port)
         b_local = Gtk.Button(label=t("widgets/deeper.py:g:560:35"), css_classes=["flat"])
         b_local.connect("clicked", lambda _b: (pop.popdown(), self._open_ai(local_url)))
         lst.append(b_local)
@@ -827,7 +828,7 @@ class DeeperTab(DeeperExtrasMixin, Gtk.Box):
         from ..config import DEFAULT_CONFIG, WEB_AI_LINKS
         from ..database import save_config
         _PRESETS = {
-            "Local":             (f"http://{DEFAULT_CONFIG.get('llama_host', '127.0.0.1') or '127.0.0.1'}:{DEFAULT_CONFIG.get('llama_port', '8080') or '8080'}/v1", DEFAULT_CONFIG.get("llama_model_path", "") or "local"),
+            "Local":             (http_url(DEFAULT_CONFIG.get('llama_host'), DEFAULT_CONFIG.get('llama_port') or '8080', '/v1'), DEFAULT_CONFIG.get("llama_model_path", "") or "local"),
             "OpenAI":            ("https://api.openai.com/v1",                              "gpt-4o-mini"),
             "Claude":            ("https://api.anthropic.com/v1",                           "claude-sonnet-4-6"),
             "DeepSeek":          ("https://api.deepseek.com",                               "deepseek-v4-pro"),
