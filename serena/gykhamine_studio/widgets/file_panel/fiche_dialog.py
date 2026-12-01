@@ -28,6 +28,7 @@ def _lang_text(code: str) -> str:
             "html": t("widgets/file_panel/fiche_dialog.py:lang_html"),
             "css": t("widgets/file_panel/fiche_dialog.py:lang_css"),
             "shell": t("widgets/file_panel/fiche_dialog.py:lang_shell"),
+            "c": t("widgets/file_panel/fiche_dialog.py:lang_c"),
             "text": t("widgets/file_panel/fiche_dialog.py:lang_text"),
             "data": t("widgets/file_panel/fiche_dialog.py:lang_data")}.get(code, t("widgets/file_panel/fiche_dialog.py:lang_other"))
 

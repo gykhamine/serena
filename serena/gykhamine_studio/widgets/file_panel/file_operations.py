@@ -30,6 +30,9 @@ def _copy_tree(src: Path, dst: Path, overwrite: bool):
     return done, skipped
 
 
+from .retract import retracter_a_la_fermeture  # fermeture d'un dialogue (croix, Échap, Annuler) : l'explorateur se replie
+
+
 class FileOperationsMixin:
     """Méthodes de FilePanel : création, import, presse-papier, renommage, suppression, actions groupées."""
 
@@ -81,6 +84,7 @@ class FileOperationsMixin:
                 # même correctif appliqué à tous les dialogues du panneau).
                 self._fin(dialog)
                 self.on_file_created(filepath); self.load_project(self.project_root, load_config())
+                self._retract_after_open()   # le repli attend la fin de l'ouverture du fichier
 
             def _on_error(exc):
                 self._fin(dialog)
@@ -88,7 +92,8 @@ class FileOperationsMixin:
                 self._show_error(tf("widgets/file_panel/file_operations.py:r:71:33", exc))
 
             run_async(_work, on_done=_on_done, on_error=_on_error)
-        btn_create.connect("clicked", on_create); entry.connect("activate", lambda *_: btn_create.emit("clicked")); btn_cancel.connect("clicked", lambda *_: self._fin(dialog)); dialog.present()
+        btn_create.connect("clicked", on_create); entry.connect("activate", lambda *_: btn_create.emit("clicked")); from .retract import retracter_a_la_fermeture; retracter_a_la_fermeture(dialog)  # fermé par la croix, Échap ou Annuler : l'explorateur se replie
+        self._esc_ferme(dialog); btn_cancel.connect("clicked", lambda *_: self._fin(dialog)); dialog.present()
 
     def _import_file(self, btn=None, *_):
         """Bouton Importer : un petit menu — des fichiers (sélection multiple) ou un / plusieurs dossiers entiers."""
@@ -122,11 +127,54 @@ class FileOperationsMixin:
         (dlg.select_multiple_folders if multi else dlg.select_folder)(self.get_root(), None, cb)
 
     def _fin(self, dlg):
-        """Fin d'interaction d'un dialogue du panneau : fermeture puis rétractation du File Panel (comme la suppression)."""
+        """Fin d'interaction d'un dialogue du panneau : fermeture puis rétractation du File Panel (comme la suppression).
+
+        La fermeture est VÉRIFIÉE : si la page du dialogue est encore dans la vue principale après close_routed (fermeture refusée, ignorée ou
+        interrompue), elle est retirée de force — un dialogue de l'explorateur ne peut plus rester affiché."""
         from gi.repository import GLib
         from ...config import _STACK_HOST, close_routed
         try: close_routed(dlg)
-        finally: GLib.idle_add(lambda: _STACK_HOST["app"]._retract_origin("filepanel") and False if _STACK_HOST.get("app") else False)  # planifiée même si destroy() échoue
+        finally:
+            GLib.idle_add(lambda: _STACK_HOST["app"]._retract_origin("filepanel") and False if _STACK_HOST.get("app") else False)  # planifiée même si destroy() échoue
+            GLib.idle_add(lambda: self._verifier_fermeture(dlg) and False)
+
+    def _verifier_fermeture(self, dlg):
+        """Filet de sécurité de _fin : retire la page du dialogue et détruit la fenêtre s'ils existent encore."""
+        from ...config import _STACK_HOST, _log_swallowed
+        try:
+            slot = getattr(dlg, "_gy_stack_slot", None)
+            if slot is not None and slot.get_parent() is not None and _STACK_HOST.get("close_slot"):
+                _STACK_HOST["close_slot"](slot)
+            if dlg.get_visible():   # fenêtre native non routée encore affichée
+                dlg.destroy()
+        except Exception:
+            _log_swallowed("vérification de la fermeture d'un dialogue de l'explorateur")
+
+    def _esc_ferme(self, dlg):
+        """Échap ferme le dialogue (annulation) : le contenu d'un dialogue routé vit dans la vue principale, la fenêtre native cachée ne reçoit plus les touches."""
+        from gi.repository import Gdk
+        ctrl = Gtk.EventControllerKey(propagation_phase=Gtk.PropagationPhase.CAPTURE)
+        ctrl.connect("key-pressed", lambda _c, val, *_a: (self._fin(dlg), True)[1] if val == Gdk.KEY_Escape else False)
+        dlg.get_content_area().add_controller(ctrl)
+
+    def _retract_after_open(self, tries=8):
+        """Replie l'explorateur UNE FOIS la création terminée (fichier ouvert dans l'éditeur, arbre rechargé).
+
+        Pour une création, le repli planifié par _fin() part pendant que le dialogue se ferme : la garde de _retract_origin le refuse tant que la
+        vue affichée n'est pas revenue sur l'IDE, et rien ne le relance ensuite. On réessaie donc à courts intervalles jusqu'au retour sur l'IDE."""
+        from gi.repository import GLib
+        from ...config import _STACK_HOST
+        app = _STACK_HOST.get("app")
+        if app is None: return
+        left = {"n": tries}
+
+        def _try():
+            if not getattr(app, "left_visible", False): return False   # déjà replié
+            if app._main_stack.get_visible_child_name() == "ide":
+                app._retract_origin("filepanel"); return False
+            left["n"] -= 1
+            return left["n"] > 0
+        GLib.timeout_add(150, _try)
 
     def _retracting(self, callback):
         """Rappel d'un sélecteur natif (Gtk.FileDialog) suivi de la rétractation du File Panel, annulation comprise."""
@@ -283,6 +331,7 @@ class FileOperationsMixin:
         btn_browse_dest.connect("clicked", on_browse_dest)
         btn_ok.connect("clicked", on_import)
         btn_cancel.connect("clicked", lambda *_: self._fin(dlg))
+        self._esc_ferme(dlg); retracter_a_la_fermeture(dlg)
         dlg.present()
 
     def _bulk_delete(self, *_):
@@ -333,7 +382,8 @@ class FileOperationsMixin:
                 self._fin(dialog)
 
             run_async(_work, on_done=_on_done, on_error=_on_error)
-        btn_delete.connect("clicked", on_delete); btn_cancel.connect("clicked", lambda *_: self._fin(dialog)); dialog.present()
+        btn_delete.connect("clicked", on_delete); btn_cancel.connect("clicked", lambda *_: self._fin(dialog))
+        self._esc_ferme(dialog); retracter_a_la_fermeture(dialog); dialog.present()
 
     def _bulk_move(self, *_):
         items = self._get_selected_paths()
@@ -456,19 +506,21 @@ class FileOperationsMixin:
             def _on_done(_result):
                 self._fin(dialog)
                 self.on_file_created(filepath); self.load_project(self.project_root, load_config())
+                self._retract_after_open()   # le repli attend la fin de l'ouverture du fichier
 
             def _on_error(exc):
                 self._fin(dialog)
                 self._show_error(tf("widgets/file_panel/file_operations.py:r:406:33", exc))
 
             run_async(_work, on_done=_on_done, on_error=_on_error)
-        btn_create.connect("clicked", on_create); entry.connect("activate", lambda *_: btn_create.emit("clicked")); btn_cancel.connect("clicked", lambda *_: self._fin(dialog)); dialog.present()
+        btn_create.connect("clicked", on_create); entry.connect("activate", lambda *_: btn_create.emit("clicked")); from .retract import retracter_a_la_fermeture; retracter_a_la_fermeture(dialog)  # fermé par la croix, Échap ou Annuler : l'explorateur se replie
+        self._esc_ferme(dialog); btn_cancel.connect("clicked", lambda *_: self._fin(dialog)); dialog.present()
 
     def _rename_item(self, full_path, old_name, is_folder, popover):
         if popover is not None:
             popover.popdown()
         dialog = Gtk.Dialog(title=t("widgets/file_panel.py:1116:35"), transient_for=self.get_root()); dialog.add_css_class("rounded-dialog"); dialog.set_default_size(350, 150)
-        enable_window_controls(dialog, "Renommer")
+        enable_window_controls(dialog, t("widgets/file_panel/file_operations.py:rename_title"))
         content = dialog.get_content_area(); content.set_spacing(8); set_margins(content, 12)
         content.append(Gtk.Label(label=tf("widgets/file_panel.py:1120:41", old_name), xalign=0))
         entry = Gtk.Entry(); entry.set_text(old_name); entry.set_activates_default(True); content.append(entry)
@@ -493,7 +545,8 @@ class FileOperationsMixin:
                 self._log_message(tf("widgets/file_panel/file_operations.py:g:437:34", e))
                 self._show_error(tf("widgets/file_panel/file_operations.py:r:438:33", e))
             self._fin(dialog)
-        btn_rename.connect("clicked", on_rename); entry.connect("activate", lambda *_: btn_rename.emit("clicked")); btn_cancel.connect("clicked", lambda *_: self._fin(dialog)); dialog.present()
+        btn_rename.connect("clicked", on_rename); entry.connect("activate", lambda *_: btn_rename.emit("clicked")); btn_cancel.connect("clicked", lambda *_: self._fin(dialog))
+        self._esc_ferme(dialog); retracter_a_la_fermeture(dialog); dialog.present()
 
     def _delete_item(self, full_path, name, is_folder, popover):
         if popover is not None:
@@ -533,4 +586,5 @@ class FileOperationsMixin:
                 self._fin(dialog)
 
             run_async(_work, on_done=_on_done, on_error=_on_error)
-        btn_delete.connect("clicked", on_delete); btn_cancel.connect("clicked", lambda *_: self._fin(dialog)); dialog.present()
+        btn_delete.connect("clicked", on_delete); btn_cancel.connect("clicked", lambda *_: self._fin(dialog))
+        self._esc_ferme(dialog); retracter_a_la_fermeture(dialog); dialog.present()

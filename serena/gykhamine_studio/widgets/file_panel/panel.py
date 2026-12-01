@@ -160,6 +160,8 @@ class FilePanel(FileOperationsMixin, SelectionMenuMixin, FileSearchMixin, Gtk.Bo
         self.btn_refresh = Gtk.Button(icon_name="view-refresh-symbolic"); self.btn_refresh.set_tooltip_text(t("widgets/file_panel.py:320:85")); self.btn_refresh.add_css_class("flat"); self.btn_refresh.add_css_class("nav-icon-btn"); self.btn_refresh.connect("clicked", self._on_refresh_clicked)
         self.btn_select_mode = Gtk.ToggleButton(icon_name="checkbox-checked-symbolic"); self.btn_select_mode.set_tooltip_text(t("widgets/file_panel.py:321:100")); self.btn_select_mode.add_css_class("flat"); self.btn_select_mode.add_css_class("nav-icon-btn"); self.btn_select_mode.connect("toggled", self._on_select_mode_toggled)
         btn_clean = Gtk.Button(icon_name="edit-clear-symbolic"); btn_clean.set_tooltip_text(t("widgets/file_panel/panel.py:138:93")); btn_clean.add_css_class("flat"); btn_clean.add_css_class("nav-icon-btn"); btn_clean.connect("clicked", self._clean_bak_files)
+        # 🐍 Supprime tous les dossiers __pycache__ du projet en un clic (voir _clean_pycache)
+        btn_pycache = Gtk.Button(icon_name="edit-delete-symbolic"); btn_pycache.set_tooltip_text(t("widgets/file_panel/panel.py:pycache_tip")); btn_pycache.add_css_class("flat"); btn_pycache.add_css_class("nav-icon-btn"); btn_pycache.connect("clicked", self._clean_pycache)
         # 🌳 Exporte l'arborescence du projet dans filetree.txt (racine du projet)
         btn_export_tree = Gtk.Button(icon_name="document-export-symbolic"); btn_export_tree.set_tooltip_text(t("widgets/file_panel/panel.py:141:99")); btn_export_tree.add_css_class("flat"); btn_export_tree.add_css_class("nav-icon-btn"); btn_export_tree.connect("clicked", self._export_file_tree)
         # ⏏️ « Oublier le projet » : décharge la vue (arbre, onglets, titre de
@@ -184,7 +186,7 @@ class FilePanel(FileOperationsMixin, SelectionMenuMixin, FileSearchMixin, Gtk.Bo
         btn_deploy = Gtk.Button(icon_name="package-x-generic-symbolic"); btn_deploy.set_tooltip_text(t("widgets/file_panel/panel.py:168:40")); btn_deploy.add_css_class("flat"); btn_deploy.add_css_class("nav-icon-btn"); btn_deploy.connect("clicked", self._open_deploy_compile)
         # 📖 Livre de docstrings : les docstrings du projet en forme de livre, un clic ouvre le fichier dans l'éditeur (widgets/file_panel/livre_dialog.py)
         btn_livre = Gtk.Button(icon_name="accessories-dictionary-symbolic"); btn_livre.set_tooltip_text(t("widgets/file_panel/panel.py:livre_docstrings")); btn_livre.add_css_class("flat"); btn_livre.add_css_class("nav-icon-btn"); btn_livre.connect("clicked", self._open_livre)
-        for i, b in enumerate((btn_files, btn_recent, btn_workdir, btn_new, btn_import, self.btn_hidden, self.btn_refresh, self.btn_select_mode, btn_clean, btn_export_tree, btn_forget, btn_github, btn_build, btn_deploy, btn_livre)):
+        for i, b in enumerate((btn_files, btn_recent, btn_workdir, btn_new, btn_import, self.btn_hidden, self.btn_refresh, self.btn_select_mode, btn_clean, btn_pycache, btn_export_tree, btn_forget, btn_github, btn_build, btn_deploy, btn_livre)):
             nav_bar.attach(b, i % 5, i // 5, 1, 1)
         _arrow = collapse_toggle(nav_bar); _arrow.set_hexpand(True)  # boutons du panneau masqués au démarrage
         self.append(_arrow)
@@ -281,7 +283,10 @@ class FilePanel(FileOperationsMixin, SelectionMenuMixin, FileSearchMixin, Gtk.Bo
 
     def _open_deeper_github(self, *_):
         from ..deeper import open_deeper_github
-        open_deeper_github(self.get_root(), lambda: self.project_root)
+        from .retract import retracter_a_la_fermeture
+        win = open_deeper_github(self.get_root(), lambda: self.project_root)
+        if win is not None and not getattr(win, "_gy_fp_retract", False):   # fermé = explorateur replié (une seule fois par fenêtre)
+            win._gy_fp_retract = True; retracter_a_la_fermeture(win)
 
     def _open_native_build(self, *_):
         if not self.project_root:
@@ -308,6 +313,43 @@ class FilePanel(FileOperationsMixin, SelectionMenuMixin, FileSearchMixin, Gtk.Bo
         from ..deploy_compile_dialog import DeployCompileDialog
         from .retract import retracter_a_la_fermeture
         retracter_a_la_fermeture(DeployCompileDialog(self.get_root(), self.project_root)).present()  # fermé = explorateur replié
+
+    def _clean_pycache(self, *_):
+        """Supprime tous les dossiers __pycache__ du projet (bouton 🐍), à tous les niveaux.
+
+        Parcours et suppressions sur un thread d'arrière-plan (run_async), comme _clean_bak_files ; on ne descend pas dans .git, node_modules
+        ni les environnements virtuels (.venv, venv), qui ne font pas partie du code du projet."""
+        if not self.project_root:
+            self._show_toast(t("widgets/file_panel/panel.py:232:30"))
+            self._retract_files()
+            return
+        root = self.project_root
+
+        def _work():
+            import os, shutil
+            found = []
+            for cur, dirs, _files in os.walk(root):
+                dirs[:] = [d for d in dirs if d not in (".git", "node_modules", ".venv", "venv")]
+                if "__pycache__" in dirs:
+                    found.append(os.path.join(cur, "__pycache__")); dirs.remove("__pycache__")
+            errors = 0
+            for d in found:
+                try:
+                    shutil.rmtree(d)
+                except Exception:
+                    errors += 1
+            return found, errors
+
+        def _on_done(result):
+            found, errors = result
+            if not found:
+                self._show_toast(t("widgets/file_panel/panel.py:pycache_none"))
+            else:
+                self._show_toast(tf("widgets/file_panel/panel.py:pycache_done", len(found) - errors, len(found)))
+                self._refresh_tree()
+            self._retract_files()
+
+        run_async(_work, on_done=_on_done)  # une erreur inattendue est journalisée par run_async
 
     def _clean_bak_files(self, *_):
         """Supprime tous les fichiers .bak du projet (bouton 🧹).

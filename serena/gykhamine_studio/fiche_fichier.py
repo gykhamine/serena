@@ -25,6 +25,7 @@ _IGNORED_DIRS = {".git", ".hg", ".svn", "__pycache__", "node_modules", ".mypy_ca
 _LANG = {".py": "python", ".pyw": "python",
          ".js": "javascript", ".mjs": "javascript", ".cjs": "javascript", ".ts": "javascript", ".tsx": "javascript", ".jsx": "javascript",
          ".html": "html", ".htm": "html", ".css": "css", ".scss": "css", ".sh": "shell", ".bash": "shell",
+         ".c": "c", ".h": "c", ".cc": "c", ".cpp": "c", ".cxx": "c", ".hpp": "c", ".hxx": "c",
          ".md": "text", ".txt": "text", ".rst": "text",
          ".json": "data", ".yaml": "data", ".yml": "data", ".toml": "data", ".ini": "data", ".cfg": "data", ".conf": "data", ".env": "data"}
 _DOC_EXT = {".md", ".txt", ".rst"}
@@ -47,6 +48,7 @@ _TPL_RE = re.compile(r"""\{%\s*(extends|include|static)\s+["']([^"']+)["']""")
 _CSS_RE = (re.compile(r"""@import\s+(?:url\()?\s*["']?([^"')\s;]+)"""), re.compile(r"""url\(\s*["']?([^"')\s]+)"""))
 _SH_RE = (re.compile(r"""^\s*(?:source|\.)\s+["']?([^\s"';|&]+)""", re.M),
           re.compile(r"""\b(?:bash|sh|python3?)\s+["']?([^\s"';|&]+\.(?:sh|py))""", re.M))
+_C_INC = re.compile(r"""^[ \t]*#[ \t]*include[ \t]*"([^"\n]+)\"""", re.M)
 _EXTERNAL_URL = re.compile(r"^(?:[a-z][a-z0-9+.-]*:|//)", re.I)
 
 
@@ -244,6 +246,8 @@ class ProjectIndex:
                 self._link_css(fi)
             elif fi.lang == "shell":
                 self._link_shell(fi)
+            elif fi.lang == "c":
+                self._link_c(fi)
         for e in self.edges:
             self.out_by.setdefault(e["src"], []).append(e)
             if e["dst"]:
@@ -462,6 +466,12 @@ class ProjectIndex:
                 if dst:
                     self._edge(fi.rel, dst, "include" if i == 0 else "asset", _line_of(fi.text, m.start()), v)
 
+    def _link_c(self, fi: FileInfo):
+        for m in _C_INC.finditer(fi.text):
+            dst = self._resolve_file(fi.rel, m.group(1))
+            if dst:
+                self._edge(fi.rel, dst, "include", _line_of(fi.text, m.start()), m.group(1))
+
     def _link_shell(self, fi: FileInfo):
         for rx in _SH_RE:
             for m in rx.finditer(fi.text):
@@ -523,7 +533,7 @@ def _bfs(start: str, nxt):
 _JS_VAR = re.compile(r"^(?:export\s+)?(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*=", re.M)   # premier niveau seulement (colonne 0) : après les fonctions
 
 
-def _js_end(text: str, pos: int) -> int:
+def _js_end(text: str, pos: int, lang: str = "javascript") -> int:
     """Offset de l'accolade fermante qui équilibre la première « { » après `pos` (chaînes et commentaires ignorés) ; `pos` si aucune."""
     i, depth, n, quote = text.find("{", pos), 0, len(text), ""
     a = text.find("=>", pos, i if i >= 0 else n)
@@ -536,9 +546,11 @@ def _js_end(text: str, pos: int) -> int:
                 i += 1
             elif c == quote:
                 quote = ""
+        elif lang == "shell" and c == "#" and (i == 0 or text[i - 1] in " \t\n"):
+            i = text.find("\n", i) if "\n" in text[i:] else n
         elif c in "\"'`":
             quote = c
-        elif text.startswith("//", i):
+        elif text.startswith("//", i) and lang != "shell":
             i = text.find("\n", i) if "\n" in text[i:] else n
         elif text.startswith("/*", i):
             i = text.find("*/", i) + 1 or n
@@ -552,21 +564,35 @@ def _js_end(text: str, pos: int) -> int:
     return pos
 
 
-def _js_defs(fi: FileInfo):
+# Définitions par langage : (nature, motif dont le groupe 1 = le nom, corps entre accolades ?) — UNE table, un seul extracteur (_defs_regex).
+_C_FN = re.compile(r"^(?!\s*(?:if|for|while|switch|else|return|do|typedef)\b)[A-Za-z_][\w \t*&:<>,~]*?[ \t*&]([A-Za-z_~][\w:~]*)[ \t]*\([^;{}]*\)\s*(?:const\s*)?\{", re.M)
+_DEFS = {"javascript": [("function", _JS_DEF[0], True), ("class", _JS_DEF[1], True), ("function", _JS_DEF[2], True), ("function", _JS_DEF[3], True), ("var", _JS_VAR, False)],
+         "c": [("function", _C_FN, True), ("class", re.compile(r"^[ \t]*(?:typedef[ \t]+)?(?:class|struct|enum|union)[ \t]+([A-Za-z_]\w*)[^;{}]*\{", re.M), True),
+               ("const", re.compile(r"^[ \t]*#[ \t]*define[ \t]+([A-Za-z_]\w*)", re.M), False)],
+         "shell": [("function", re.compile(r"^[ \t]*function[ \t]+([\w.:-]+)", re.M), True), ("function", re.compile(r"^[ \t]*([\w.:-]+)[ \t]*\([ \t]*\)", re.M), True),
+                   ("const", re.compile(r"^(?:export[ \t]+)?([A-Z][A-Z0-9_]*)=", re.M), False)],
+         "css": [("function", re.compile(r"@keyframes[ \t]+([\w-]+)"), True), ("const", re.compile(r"(--[\w-]+)[ \t]*:"), False),
+                 ("class", re.compile(r"(?<![\w)\d-])\.(-?[A-Za-z_][\w-]*)(?=[^{};]*\{)"), True)],
+         "html": [("var", re.compile(r"\bid[ \t]*=[ \t]*[\"']([\w-]+)[\"']"), False), ("function", re.compile(r"\{%-?[ \t]*block[ \t]+(\w+)"), False)]}
+_NOT_DEF = frozenset("if for while switch else return do sizeof".split())
+
+
+def _defs_regex(fi: FileInfo):
+    """Définitions de premier niveau d'un fichier non Python (JS, C/C++, shell, CSS, HTML/gabarit) : nom, nature, ligne, fin, commentaire de tête."""
     defs, seen, text = [], set(), fi.text
     lines = text.split("\n")
-    for rx in _JS_DEF + (_JS_VAR,):
+    for kind, rx, braces in _DEFS.get(fi.lang, ()):
         for m in rx.finditer(text):
             n = m.group(1)
-            if n in seen:
+            if n in seen or n in _NOT_DEF:
                 continue
             seen.add(n)
-            line = _line_of(text, m.start())
-            var = rx is _JS_VAR
+            pos = m.start(1)
+            line = _line_of(text, pos)
             prev = lines[line - 2].strip() if line > 1 else ""
-            defs.append({"name": n, "kind": ("const" if n.isupper() else "var") if var else "class" if "class" in m.group(0).split(n)[0] else "function",
-                         "line": line, "parent": "", "key": n, "doc": var or prev.endswith("*/") or prev.startswith("//"),
-                         "end": line if var else _line_of(text, _js_end(text, m.start()))})
+            defs.append({"name": n, "kind": ("const" if n.isupper() else "var") if kind == "var" and fi.lang == "javascript" else kind, "line": line, "parent": "", "key": n,
+                         "doc": not braces or prev.endswith(("*/", "-->")) or prev.startswith(("//", "#", "<!--")),
+                         "end": _line_of(text, _js_end(text, pos, fi.lang)) if braces else line})
     return sorted(defs, key=lambda d: d["line"])
 
 
@@ -654,7 +680,7 @@ def _py_defs(idx: ProjectIndex, fi: FileInfo, importers: list):
 # ── Qualité du code : 10 constats d'analyse statique du fichier (ast pour Python, métriques pour tous) — codes seulement ──────────
 _FN, _NEST = (ast.FunctionDef, ast.AsyncFunctionDef), (ast.If, ast.For, ast.AsyncFor, ast.While, ast.Try, ast.With, ast.AsyncWith)
 _BRANCH = (ast.If, ast.For, ast.AsyncFor, ast.While, ast.ExceptHandler, ast.IfExp, ast.Assert, ast.comprehension)
-_CMT = {"python": "#", "shell": "#", "javascript": "//", "css": "/*", "html": "<!--"}
+_CMT = {"python": "#", "shell": "#", "javascript": "//", "c": "//", "css": "/*", "html": "<!--"}
 _SEUIL = {"cx": 0, "deep": 0, "params": 0}   # aucun seuil : toute fonction est listée (complexité, niveaux d'imbrication, paramètres hors self/cls)
 
 
@@ -670,6 +696,8 @@ def _depth(n, d=0):
 
 
 _JS_NU = re.compile(r"""//[^\n]*|/\*.*?\*/|"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'|`(?:\\.|[^`\\])*`""", re.S)   # commentaires et chaînes JS
+_SH_NU = re.compile(r"\"(?:\\.|[^\"\\])*\"|'[^']*'|(?<![\w${])#[^\n]*")   # chaînes et commentaires shell
+_SH_BR = re.compile(r"\b(?:if|elif|for|while|until|case)\b|&&|\|\|")
 _JS_BR = re.compile(r"\b(?:if|for|while|case|catch)\b|&&|\|\||\?(?![.?])")
 _JS_IMP = re.compile(r"""import\s+([\w$]+)?\s*,?\s*(?:\{([^}]*)\}|\*\s*as\s+([\w$]+))?\s*from\s*['"]|(?:const|let|var)\s+(?:([\w$]+)|\{([^}]*)\})\s*=\s*require\(""")
 _JS_FIN = re.compile(r"^\s*(?:return\b|throw\b|break\s*;|continue\s*;)[^\n]*;\s*$")
@@ -685,21 +713,36 @@ def _own(f):
         pile += [c for c in ast.iter_child_nodes(n) if not isinstance(c, (*_FN, ast.ClassDef, ast.Lambda))]
 
 
+def _brace_depth(text: str) -> int:
+    d = best = 0
+    for ch in text:
+        d += (ch == "{") - (ch == "}")
+        best = max(best, d)
+    return best
+
+
+def _sh_depth(text: str) -> int:
+    d = best = 0
+    for w in re.findall(r"\b(?:if|for|while|until|case|fi|done|esac)\b", text):
+        d += -1 if w in ("fi", "done", "esac") else 1
+        best = max(best, d)
+    return best
+
+
 def _js_qualite(fi: FileInfo, ls: list) -> dict:
-    """Mêmes constats que Python pour un fichier JavaScript : estimation par regex sur le texte sans chaînes ni commentaires (lignes conservées)."""
+    """Mêmes constats que Python pour un fichier JavaScript, C/C++ ou shell : estimation par regex sur le texte sans chaînes ni commentaires (lignes conservées)."""
+    sh, js = fi.lang == "shell", fi.lang == "javascript"
+    NU, BR = (_SH_NU, _SH_BR) if sh else (_JS_NU, _JS_BR)
     sub = lambda m: (" ".join(x.replace("\n", " ") for x in re.findall(r"\$\{([^}]*)\}", m.group(0))) if m.group(0)[0] == "`" else "") + "\n" * m.group(0).count("\n")
-    nu = _JS_NU.sub(sub, fi.text)
+    nu = NU.sub(sub, fi.text)
     nl, out, seen = nu.split("\n"), {}, {}
     rows, out["dupfn"] = {"cx": [], "deep": [], "params": []}, []
-    for d in (d for d in _js_defs(fi) if d["kind"] == "function" and d["end"] > d["line"]):
+    for d in (d for d in _defs_regex(fi) if d["kind"] == "function" and d["end"] > d["line"]):
         body = "\n".join(nl[d["line"] - 1:d["end"]])
         head = body[:body.find("{")] if "{" in body else body
-        args = head[head.find("(") + 1:head.rfind(")")] if "(" in head else ""
-        prof = cur = 0
-        for c in body:
-            cur += (c == "{") - (c == "}")
-            prof = max(prof, cur)
-        rows["cx"].append((d, 1 + len(_JS_BR.findall(body))))
+        args = head[head.find("(") + 1:head.rfind(")")] if "(" in head and not sh else ""
+        prof = _sh_depth(body) + 1 if sh else _brace_depth(body)
+        rows["cx"].append((d, 1 + len(BR.findall(body))))
         rows["deep"].append((d, prof - 1))
         rows["params"].append((d, len([a for a in re.split(r",(?![^(\[{]*[)\]}])", args) if a.strip()])))
         k = re.sub(r"\s+", "", body[body.find("{"):])
@@ -709,17 +752,17 @@ def _js_qualite(fi: FileInfo, ls: list) -> dict:
     for k, r in rows.items():
         out[k] = sorted(({"name": d["name"], "line": d["line"], "n": n} for d, n in r if n > _SEUIL[k]), key=lambda x: -x["n"])
     imp = []
-    for m in _JS_IMP.finditer(fi.text):
+    for m in (_JS_IMP.finditer(fi.text) if js else ()):
         noms = [m.group(g) for g in (1, 3, 4) if m.group(g)] + [x.split(" as ")[-1].strip() for g in (2, 5) if m.group(g) for x in m.group(g).split(",")]
         imp += [{"name": n, "line": _line_of(fi.text, m.start())} for n in noms if n and len(re.findall(r"(?<![\w$])" + re.escape(n) + r"(?![\w$])", nu)) <= 1]
     out["unused"], cnt = imp, {}
-    for m in _JS_NU.finditer(fi.text):
+    for m in NU.finditer(fi.text):
         if m.group(0)[0] in "\"'" and len(m.group(0)) >= 3:
             cnt.setdefault(m.group(0)[1:-1], []).append(_line_of(fi.text, m.start()))
     out["dupstr"] = sorted(({"name": s, "line": min(l), "n": len(l)} for s, l in cnt.items() if len(l) >= 2), key=lambda x: -x["n"])
-    out["swallow"] = [{"name": "catch", "line": _line_of(nu, m.start()), "tag": "pass"} for m in _JS_CATCH.finditer(nu)]
+    out["swallow"] = [{"name": "catch", "line": _line_of(nu, m.start()), "tag": "pass"} for m in _JS_CATCH.finditer(nu)] if js else []
     out["unreach"] = []
-    for i, l in enumerate(nl[:-1]):
+    for i, l in enumerate(nl[:-1] if not sh else ()):
         if _JS_FIN.match(l):
             j = next((j for j in range(i + 1, len(nl)) if nl[j].strip()), None)
             if j is not None and not nl[j].strip().startswith(("}", ")", "]", "case ", "case\t", "default", "else", "function", "async function", "class ")):
@@ -731,7 +774,7 @@ def _qualite(fi: FileInfo) -> dict:
     ls = fi.text.split("\n")
     blank, com = sum(not l.strip() for l in ls), sum(bool(_CMT.get(fi.lang)) and l.strip().startswith(_CMT[fi.lang]) for l in ls)
     out = {"metrics": {"code": len(ls) - blank - com, "comment": com, "blank": blank, "ratio": round(100 * com / max(1, len(ls) - blank))}}
-    if fi.lang == "javascript":
+    if fi.lang in ("javascript", "c", "shell"):
         out.update(_js_qualite(fi, ls))
     if fi.py is None:
         return out
@@ -801,8 +844,10 @@ def _dead(idx: ProjectIndex, defs: list, entry: bool, rel: str, importers: list)
     (.json, .conf, .yaml…), ou construit par préfixe / suffixe (f"on_{x}", "on_" + x, "%s_done" % x…) n'est pas mort. Reste le cas d'un nom
     vraiment calculé à l'exécution : il ne peut pas être décidé à froid, donc toute définition encore candidate dont un appel
     dynamique (getattr / globals()[…] / import_module à variable) peut atteindre le module est marquée « doubt » au lieu d'être affirmée."""
+    if idx.files[rel].lang in ("css", "html"):   # classes / ids / blocs : usage par le nom seulement, jamais affirmé « mort »
+        return []
     cand = [d for d in defs if d["kind"] in ("function", "class") and not d["parent"] and not d["used_total"] and not d["internal"]
-            and not d["name"].startswith("_") and not entry]
+            and not d["name"].startswith("_") and not entry and not (d["name"] == "main" and idx.files[rel].lang == "c")]
     if not cand:
         return []
     pre, suf = set(), set()
@@ -852,7 +897,7 @@ def _diagnostic(idx: ProjectIndex, fi: FileInfo, defs: list, importers: list, li
         "long": sorted(({"name": (d["parent"] + "." if d["parent"] else "") + d["name"], "line": d["line"], "n": d["end"] - d["line"] + 1}
                         for d in big), key=lambda x: -x["n"]),
         "nodoc": [{"name": (d["parent"] + "." if d["parent"] else "") + d["name"], "line": d["line"]} for d in defs
-                  if d["kind"] in ("function", "class", "method") and "doc" in d and not d["doc"] and not d["name"].startswith("_")],
+                  if d["kind"] in ("function", "class", "method") and "doc" in d and not d["doc"] and not d["name"].startswith("_") and fi.lang not in ("css", "html")],
         "marks": marks, "risky": risky,
         **_qualite(fi),
         "tests": [r for r, f in idx.files.items() if r != rel and _TESTISH.search(r) and (r in importers or (len(stem) > 3 and stem in f.text))],
@@ -954,15 +999,14 @@ def fiche(root, target, refresh: bool = False) -> dict:
     importers = sorted({e["src"] for e in in_edges if e["kind"] in _LINK_KINDS})
     link_out = lambda r: sorted({e["dst"] for e in idx.out_by.get(r, []) if e["dst"] and e["kind"] in _LINK_KINDS})
     link_in = lambda r: sorted({e["src"] for e in idx.in_by.get(r, []) if e["kind"] in _LINK_KINDS})
-    defs = _py_defs(idx, fi, importers) if fi.py is not None else (_js_defs(fi) if fi.lang == "javascript" else [])
-    if fi.lang == "javascript":   # JS : usage approximatif par le nom, dans les fichiers qui importent celui-ci
+    defs = _py_defs(idx, fi, importers) if fi.py is not None else _defs_regex(fi)
+    if fi.py is None:   # hors Python : usage approximatif par le nom, dans les fichiers liés (un id HTML est utilisé par les CSS / JS que la page charge)
+        users = sorted({*importers, *(link_out(rel) if fi.lang == "html" else ())})
         for d in defs:
-            used = []
-            for src in importers:
-                for i, ln in enumerate(idx.files[src].text.split("\n"), 1):
-                    if re.search(r"(?<![\w$])" + re.escape(d["name"]) + r"(?![\w$])", ln):
-                        used.append({"rel": src, "line": i, "how": "name"})
-            d.update({"approx": True, "internal": max(0, len(re.findall(r"(?<![\w$])" + re.escape(d["name"]) + r"(?![\w$])", fi.text)) - 1), "used_by": used, "used_total": len(used), "calls_same": [], "calls_other": []})
+            word = _word(d["name"], fi.lang)
+            used = [{"rel": src, "line": i, "how": "name"} for src in users if d["name"] in idx.files[src].text
+                    for i, ln in enumerate(idx.files[src].text.split("\n"), 1) if word.search(ln)]
+            d.update({"approx": True, "internal": max(0, len(word.findall(fi.text)) - 1), "used_by": used, "used_total": len(used), "calls_same": [], "calls_other": []})
     already = {e["src"] for e in in_edges}
     mentions = _mentions(idx, rel, already)
     return {
@@ -980,10 +1024,16 @@ def fiche(root, target, refresh: bool = False) -> dict:
 
 
 # ── Exploration à la demande : toutes les utilisations d'UN symbole dans TOUS les fichiers du projet ─────────────────────────
+def _word(name: str, lang: str):
+    """Le nom comme mot entier ; en CSS / HTML le tiret fait partie du mot (« btn » n'est pas « btn-primary »)."""
+    w = r"[\w$-]" if lang in ("css", "html") else r"[\w$]"
+    return re.compile(r"(?<!" + w + ")" + re.escape(name) + "(?!" + w + ")")
+
+
 def _symbol_regexes(name: str, parent: str, lang: str):
     """(motif d'utilisation, motif de chaîne littérale « "nom" » : appel dynamique, getattr, clé d'événement…)."""
     n = re.escape(name)
-    word = r"(?<![\w$])" + n + r"(?![\w$])"
+    word = _word(name, lang).pattern
     use = re.compile((r"\." + n + r"(?![\w$])|\bdef\s+" + n + r"(?![\w$])") if parent and lang != "javascript" else word)
     return use, re.compile(r"""["']""" + n + r"""["']""")
 

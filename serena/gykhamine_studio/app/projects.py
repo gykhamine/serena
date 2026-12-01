@@ -418,6 +418,7 @@ class ProjectsMixin:
         jamais touché : seule la copie l'est, jamais la source."""
         if not self.project_root:
             self._show_toast(t("app/projects.py:157:30"))
+            GLib.idle_add(lambda: self._retract_origin("filepanel") and False)   # pas de projet : le bouton se termine quand même, explorateur replié
             return
         root = self.project_root
         is_work_copy = (root / self._ORIGIN_MARKER).exists()
@@ -438,7 +439,7 @@ class ProjectsMixin:
         btn_cancel = Gtk.Button(icon_name="window-close-symbolic")
         btn_cancel.set_tooltip_text(t("app/projects.py:176:37"))
         btn_confirm = Gtk.Button( icon_name="user-trash-symbolic")
-        btn_confirm.set_tooltip_text(t("app/projects.py:178:38") if is_work_copy else "⏏️ Oublier")
+        btn_confirm.set_tooltip_text(t("app/projects.py:178:38") if is_work_copy else t("app/projects.py:forget_tip"))
         if is_work_copy:
             btn_confirm.add_css_class("destructive-action")
         btn_box.append(btn_cancel); btn_box.append(btn_confirm); content.append(btn_box)
@@ -467,6 +468,8 @@ class ProjectsMixin:
 
         btn_confirm.connect("clicked", _on_confirm)
         btn_cancel.connect("clicked", lambda *_: self._fin(dialog, retract_files=True))
+        from ..widgets.file_panel.retract import retracter_a_la_fermeture
+        retracter_a_la_fermeture(dialog)   # fermé par la croix ou Échap : l'explorateur se replie aussi
         dialog.present()
 
     def _maybe_autorun_capsule(self, path: Path):

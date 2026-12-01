@@ -799,6 +799,14 @@ class BlockCard(Gtk.Box):
             btn_nocode.connect("clicked", self._open_nocode_dialog)
             action_btns.append(btn_nocode)
 
+        # Bouton Fiche (ℹ) : informations de CE bloc uniquement (identité, position, signature, paramètres, appels, complexité, utilisation).
+        if not _dm:
+            btn_fiche = Gtk.Button(icon_name="dialog-information-symbolic")
+            btn_fiche.set_tooltip_text(t("widgets/block_card.py:tip:fiche"))
+            btn_fiche.add_css_class("block-action-btn")
+            btn_fiche.connect("clicked", self._open_fiche)
+            action_btns.append(btn_fiche)
+
         # Bouton Étendre / Compresser : découpe VISUELLE d'un bloc long en sous-blocs (le code du fichier n'est jamais
         # modifié, voir block_expand.py). Premier sous-bloc d'un groupe étendu -> « Compresser » ; sinon « Étendre » si le
         # bloc dépasse la limite et peut être découpé (jamais pour HTML/CSS).
@@ -1510,6 +1518,14 @@ class BlockCard(Gtk.Box):
         # façon self.block["code"] (déjà à jour ci-dessus) à la demande.
         if self._editor_ui_built:
             self.textview.get_buffer().set_text(self.block["code"])
+
+    def _open_fiche(self, *_):
+        """Fiche du bloc : analyse pure du bloc (block_fiche), fichier et projet courants pour la recherche d'utilisations."""
+        try:
+            from .block_fiche_dialog import BlockFicheDialog
+            BlockFicheDialog(self.get_root(), self.block, self.file_ext, self._project_root_cb(), getattr(self.parent_window, "current_file", None)).present()
+        except Exception:
+            signaler_erreur()
 
     def _do_save(self, *_):
         self._ensure_editor_ui()
