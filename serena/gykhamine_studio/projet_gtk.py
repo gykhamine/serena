@@ -104,7 +104,7 @@ def ecrire(racine, entree, auto=False, plein_ecran=True):
     entree = str(entree or "").strip()
     if entree and entree_valide(racine, entree) is None:
         return "entree_invalide"
-    conf = {"entree": entree, "auto": bool(auto and entree), "plein_ecran": bool(plein_ecran)}
+    conf = {"entree": entree, "auto": bool(auto), "plein_ecran": bool(plein_ecran)}   # la case reste telle que choisie ; le lancement exige de toute façon un point d'entrée
     cible = Path(racine) / FICHIER
     tmp = cible.with_name(FICHIER + ".tmp")
     try:

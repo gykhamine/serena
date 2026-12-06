@@ -563,11 +563,14 @@ def _demarrer(base: str, attente: int) -> bool:
 
 
 _PORT_SERVEUR = {"runserver": "dev_port", "gunicorn": "gunicorn_port", "uvicorn": "uvicorn_port"}
+_NAV_OUVERT: set = set()   # serveurs dont le navigateur a déjà été ouvert pendant cette session : une chaîne répétée ne reprend jamais l'écran
 
 
 def _ouvrir_navigateur(base: str, attente: int) -> None:
     """Quand le serveur web `base` répond : navigateur intégré affiché sur lui, puis plein écran (celui du navigateur).
     Une erreur ici ne touche pas au serveur déjà lancé : l'étape échoue seulement (journalisée, retentée)."""
+    if base in _NAV_OUVERT:
+        return
     session = call_method(_APP, *_SRV, "_get_or_create_session", {})
     fin, port = time.time() + max(5, int(attente)), None
     while True:
@@ -578,6 +581,7 @@ def _ouvrir_navigateur(base: str, attente: int) -> None:
             raise RuntimeError(tf("automation.py:err:navigateur", base, attente))
         time.sleep(1)
     _sur_gtk(lambda: _APP.open_url_in_browser_fullscreen(f"http://127.0.0.1:{port}/"))
+    _NAV_OUVERT.add(base)
 
 
 def demarrer_dev_server(attente: int = 30, ouvrir_navigateur: bool = False) -> bool:

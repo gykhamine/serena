@@ -771,6 +771,8 @@ class GykhamineStudioApp(ServersMixin, ShellMixin, NetworkMixin, ProjectsMixin, 
             if not opened and len(sys.argv) > 1 and Path(sys.argv[1]).exists():
                 self._open_project_path(Path(sys.argv[1]), silent=True)
 
+            self._projet_gtk_verifier_demarrage()   # projet GTK à lancement automatique : vérifié aussi au démarrage
+
             GLib.idle_add(self.file_panel._load_recent_projects, self.config)
 
         GLib.idle_add(_load_startup_project)

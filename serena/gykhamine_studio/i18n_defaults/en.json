@@ -8484,6 +8484,7 @@
   "app/shell.py:projet_gtk:fs_enter": "Full screen",
   "app/shell.py:projet_gtk:fs_exit": "Exit full screen",
   "app/projects.py:projet_gtk:no_project": "Open a project first.",
+  "app/projects.py:projet_gtk:auto_demarrage": "GTK project “{0}”: automatic launch at startup.",
   "app/projects.py:projet_gtk:err": "Project interface \"{0}\" failed: {1} — {2}",
   "widgets/projet_gtk_dialog.py:title": "Project GTK interface",
   "widgets/projet_gtk_dialog.py:intro": "The entry point is a project .py file. “Save and start” embeds it in the main window (it defines a GTK window, built in the same GTK loop); “Save and start separately” runs it as a normal program in its own process: useful for a complete application, or if embedding crashes. Permanent setting, specific to this project.",

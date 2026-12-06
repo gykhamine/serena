@@ -32,6 +32,9 @@ class ProjetGtkDialog(Gtk.Window):
         self.auto = Gtk.CheckButton(label=t(K + "auto"), active=conf["auto"])
         self.plein = Gtk.CheckButton(label=t(K + "plein"), active=conf["plein_ecran"])
         box.append(self.auto); box.append(self.plein)
+        for case in (self.auto, self.plein):
+            case.connect("toggled", lambda *_: self._enregistrer())   # le choix est gardé tout de suite, sans devoir cliquer « Enregistrer »
+        self.connect("close-request", self._a_la_fermeture)
         self.etat = Gtk.Label(xalign=0, wrap=True)
         box.append(self.etat)
         rangee = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8); box.append(rangee)
@@ -62,6 +65,11 @@ class ProjetGtkDialog(Gtk.Window):
         if not err:
             self.enregistre()
         return err is None
+
+    def _a_la_fermeture(self, *_) -> bool:
+        """Fermer la fenêtre garde aussi le réglage (point d'entrée compris) ; un point d'entrée invalide n'écrit rien et le dit."""
+        self._enregistrer()
+        return False
 
     def _lancer(self, *_):
         if self._enregistrer():

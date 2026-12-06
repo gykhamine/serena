@@ -236,6 +236,24 @@ class ProjectsMixin:
             GLib.timeout_add(300, _essai)
         run_async(lambda: projet_gtk.lire(path), _suite)
 
+    def _projet_gtk_verifier_demarrage(self, essais=20):
+        """Au DÉMARRAGE de l'interface : si le projet rouvert est un projet GTK à lancement automatique et que son interface n'est
+        pas là, elle est lancée (même règle que l'ouverture manuelle ; filet de sécurité, jamais un second lancement)."""
+        from .. import projet_gtk
+        def _verifier():
+            nonlocal essais
+            racine = self.project_root
+            if not racine:
+                essais -= 1
+                return essais > 0   # projet pas encore rouvert : on réessaie un moment
+            def _suite(conf):
+                if conf["auto"] and conf["entree"] and self.project_root == racine and getattr(self, "_projet_gtk_win", None) is None:
+                    global_log(tf("app/projects.py:projet_gtk:auto_demarrage", racine.name))
+                    self._projet_gtk_lancer()
+            run_async(lambda: projet_gtk.lire(racine), _suite)
+            return False
+        GLib.timeout_add(1500, _verifier)
+
     # ── RÈGLE : un projet hors du dossier de travail s'ouvre sur place OU par copie (choix) ─
     # (work_dir/projects/<nom>, voir config.get_projects_root). Ouvert depuis un autre
     # emplacement du disque, il est copié SEULEMENT si la personne le choisit (_ask_open_mode) —

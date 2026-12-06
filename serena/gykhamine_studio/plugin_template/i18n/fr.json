@@ -16,7 +16,6 @@
   "tip.export": "Exporter la télémétrie en CSV (E)",
   "tip.docs": "Documentation de l'API des plugins (F1)",
   "tip.controls": "Touches du simulateur",
-  "tip.fullscreen": "Plein écran (F11)",
   "tip.close": "Fermer (Échap)",
   "hud.kmh": "km/h",
   "hud.lap": "Tour {0}/{1}",

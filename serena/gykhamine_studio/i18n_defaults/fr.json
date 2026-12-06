@@ -8484,6 +8484,7 @@
   "app/shell.py:projet_gtk:fs_enter": "Plein écran",
   "app/shell.py:projet_gtk:fs_exit": "Quitter le plein écran",
   "app/projects.py:projet_gtk:no_project": "Ouvrez d'abord un projet.",
+  "app/projects.py:projet_gtk:auto_demarrage": "Projet GTK « {0} » : lancement automatique au démarrage.",
   "app/projects.py:projet_gtk:err": "Interface du projet « {0} » impossible : {1} — {2}",
   "widgets/projet_gtk_dialog.py:title": "Interface GTK du projet",
   "widgets/projet_gtk_dialog.py:intro": "Le point d'entrée est un fichier .py du projet. « Enregistrer et lancer » l'intègre à la fenêtre principale (il définit une fenêtre GTK, construite dans la même boucle GTK) ; « Enregistrer et lancer à part » l'exécute comme un programme normal, dans son propre processus : utile pour une application complète, ou si l'intégration plante. Réglage permanent, propre à ce projet.",
