@@ -35,6 +35,7 @@ import shutil
 import subprocess
 import importlib
 import re
+import reprlib
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -198,6 +199,9 @@ class CallableOperation:
         sont omis (pour les optionnels) ou remplacés par leur nom en
         placeholder (pour les obligatoires).
         """
+        if (self.extra or {}).get("_is_attribute"):
+            # Attribut spécial (__doc__, __name__, __dict__…) : une valeur, pas un appel — nom qualifié seul, sans « () ».
+            return self._resolve_callable_expr()
         if (self.extra or {}).get("_is_module_node"):
             # §nouveau : une opération « module » sélectionnée directement
             # (sans être explorée plus loin) ne s'appelle pas — elle
@@ -725,6 +729,34 @@ def _ops_gnome(module_name: str, class_name: str = ""):
     return ops
 
 
+def _est_dunder(name: str) -> bool:
+    return len(name) > 4 and name.startswith("__") and name.endswith("__")
+
+
+def _est_prive(name: str) -> bool:
+    """Nom « _privé » à UN SEUL underscore initial (_cache, _lock, _initialized…) : ni dunder, ni nom mangé (__x)."""
+    return len(name) > 1 and name[0] == "_" and name[1] != "_"
+
+
+_REPR_BORNE = reprlib.Repr()      # repr plafonné : une valeur privée peut être un énorme cache/dict
+_REPR_BORNE.maxstring = _REPR_BORNE.maxother = 200
+_REPR_BORNE.maxlevel, _REPR_BORNE.maxdict, _REPR_BORNE.maxlist = 2, 8, 8
+
+
+def _attribute_op(module_name: str, name: str, obj, src_file: str, parent: str = "") -> CallableOperation:
+    """Opération « attribut » pour un nom spécial (__doc__, __name__, __file__…) ou _privé (_lock, _cache…) NON appelable : proposé et
+    explorable comme les autres membres, mais s'écrit sans parenthèses (extra['_is_attribute'])."""
+    try:
+        valeur = obj if (name == "__doc__" and isinstance(obj, str)) else f"{type(obj).__name__} = {_REPR_BORNE.repr(obj)}"
+    except Exception:
+        valeur = type(obj).__name__
+    return CallableOperation(
+        id=_uid("py", f"{module_name}.{parent + '.' if parent else ''}{name}", src_file),
+        language=LANG_PYTHON, symbol=name, source_file=src_file, module=module_name, parent=parent,
+        signature=name, documentation=(valeur or "")[:600],
+        required_imports=[module_name.split(".")[0]], extra={"_is_attribute": True})
+
+
 def inspect_python_module(module_name: str) -> list[CallableOperation]:
     """Charge un module Python réellement, utilise dir() + inspect.signature()
     — jamais de liste statique (§§ 2/5.1).  Retourne uniquement les symboles
@@ -739,12 +771,25 @@ def inspect_python_module(module_name: str) -> list[CallableOperation]:
 
     ops: list[CallableOperation] = []
     for name in sorted(dir(mod), key=lambda n: (n.startswith("_"), n)):  # publics d'abord, puis les « _privés »
-        if name.startswith("__") and name.endswith("__"):
-            continue
+        dunder = _est_dunder(name)              # __doc__, __name__, __file__… : toujours listés (même None / non appelables)
         try:
             obj = getattr(mod, name, None)
         except Exception:
             continue  # attribut paresseux/déprécié dont l'accès plante : on l'ignore
+        if dunder and (obj is None or not callable(obj) or inspect.ismodule(obj)):
+            try:
+                src_attr = getattr(mod, "__file__", None) or "builtin"
+            except Exception:
+                src_attr = "builtin"
+            ops.append(_attribute_op(module_name, name, obj, str(src_attr)))
+            continue
+        if _est_prive(name) and not callable(obj) and not inspect.ismodule(obj):   # _variable à un seul underscore (même None)
+            try:
+                src_attr = getattr(mod, "__file__", None) or "builtin"
+            except Exception:
+                src_attr = "builtin"
+            ops.append(_attribute_op(module_name, name, obj, str(src_attr)))
+            continue
         if obj is None:
             continue
         # Tout objet APPELABLE est listé (fonctions Python, builtins, classes, mais aussi
@@ -823,11 +868,24 @@ def inspect_python_class(module_name: str, class_name: str) -> list[CallableOper
     except TypeError:
         code_params = {}
     for name in sorted(dir(cls), key=lambda n: (n.startswith("_"), n)):
-        if name.startswith("__") and name.endswith("__") and name not in ("__init__", "__call__"):
-            continue
+        dunder = _est_dunder(name)              # __doc__, __dict__, __module__, __repr__, __eq__… : tous listés
         try:
             obj = getattr(cls, name, None)
         except Exception:
+            continue
+        if dunder and (obj is None or not callable(obj)):
+            try:
+                src_attr = inspect.getfile(cls)
+            except TypeError:
+                src_attr = "builtin"
+            ops.append(_attribute_op(module_name, name, obj, src_attr, class_name))
+            continue
+        if _est_prive(name) and not callable(obj):                # _attribut à un seul underscore (même None)
+            try:
+                src_attr = inspect.getfile(cls)
+            except TypeError:
+                src_attr = "builtin"
+            ops.append(_attribute_op(module_name, name, obj, src_attr, class_name))
             continue
         if obj is None or not callable(obj):
             continue

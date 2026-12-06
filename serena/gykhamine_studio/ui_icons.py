@@ -93,6 +93,7 @@ ACTION_ICONS: dict[str, tuple[str, str]] = {
 
     # Explication / documentation
     "explain":             ("help-about-symbolic", "Expliquer cet élément"),
+    "translate_ai":        ("preferences-desktop-locale-symbolic", "Traduire ce bloc par IA"),
     "explore":             ("system-search-symbolic",
                              "Explorer (sous-modules/dossiers, fonctions, classes, méthodes)"),
     "documentation":       ("help-contents-symbolic", "Ouvrir la documentation associée"),
@@ -333,6 +334,7 @@ ACTION_ICONS: dict[str, tuple[str, str]] = {
                              "sans quitter Deeper"),
     "deeper_github":       ("folder-remote-symbolic",
                              "Deeper GitHub — envoyer des fichiers sur GitHub (glisser-déposer, boutons)"),
+    "deeper_mail":         ("mail-unread-symbolic", "ui_icons.py:deeper_mail"),
     "deeper_repos":        ("view-list-symbolic", "ui_icons.py:deeper_repos"),
     "gh_repo_local":       ("emblem-ok-symbolic", "ui_icons.py:gh_repo_local"),
     "gh_repo_remote":      ("folder-download-symbolic", "ui_icons.py:gh_repo_remote"),

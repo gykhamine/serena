@@ -1,17 +1,20 @@
 """gnome_extension_creator — « Créer une extension » : squelette d'une extension GNOME Shell (GJS, modules ESM, GNOME 45+).
 
 Structure écrite : metadata.json, extension.js (indicateur dans la barre du haut), prefs.js (fenêtre de préférences Adw),
-stylesheet.css. Le dossier porte l'uuid : `gnome-extensions pack` et le lien de développement (Control Panel › GNOME Shell)
-le reconnaissent tels quels. Logique pure, sans GTK.
+stylesheet.css, plus le dictionnaire GNOME Shell : tous les extension_template/*.md (GNOME_SHELL.md, et GNOME_SHELL.en.md s'il existe)
+sont copiés automatiquement, comme GTK.md dans un plugin. Le dossier porte l'uuid : `gnome-extensions pack` et le lien de
+développement (Control Panel › GNOME Shell) le reconnaissent tels quels. Logique pure, sans GTK.
 """
 import json
 import re
+import shutil
 from pathlib import Path
 
 from ..i18n import t
 from .. import gjs_support
 
 K = "widgets/gnome_extension_creator.py:"
+TEMPLATE = Path(__file__).resolve().parent.parent / "extension_template"
 UUID = re.compile(r"[\w+-][\w.+-]*@[\w.+-]+")
 
 _EXT = """import GObject from 'gi://GObject';
@@ -72,4 +75,6 @@ def creer(racine, uuid: str, nom: str, description: str = "") -> Path:
     (dest / "extension.js").write_text(_EXT.replace("@CLASSE@", classe).replace("@NOM@", js_nom), encoding="utf-8")
     (dest / "prefs.js").write_text(_PREFS.replace("@CLASSE@", classe[:-len("Extension")]).replace("@NOM@", js_nom), encoding="utf-8")
     (dest / "stylesheet.css").write_text("/* " + t(K + "css") + " */\n", encoding="utf-8")
+    for doc in sorted(TEMPLATE.glob("*.md")):   # dictionnaire(s) GNOME Shell : copiés tels quels dans chaque extension créée
+        shutil.copyfile(doc, dest / doc.name)
     return dest

@@ -1,0 +1,5 @@
+[
+  {"id": "compact", "name_key": "vehicle.compact", "mass": 1050, "engine_force": 7000, "brake_force": 11000, "drag": 0.38, "wheelbase": 2.5, "max_steer": 0.6, "grip": 1.0, "length": 3.9, "width": 1.75, "color": "#2f7fd6"},
+  {"id": "sport", "name_key": "vehicle.sport", "mass": 1250, "engine_force": 10500, "brake_force": 16000, "drag": 0.42, "wheelbase": 2.7, "max_steer": 0.55, "grip": 1.25, "length": 4.5, "width": 1.9, "color": "#d62f2f"},
+  {"id": "truck", "name_key": "vehicle.truck", "mass": 3200, "engine_force": 9000, "brake_force": 18000, "drag": 0.8, "wheelbase": 3.8, "max_steer": 0.45, "grip": 0.8, "length": 6.2, "width": 2.2, "color": "#e0a31a"}
+]

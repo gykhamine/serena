@@ -33,7 +33,8 @@ class SystemDnsHostsMixin:
         
         status_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
         self.lbl_dnsmasq_status = Gtk.Label(label=t("widgets/control_panel.py:2537:51"), xalign=0, css_classes=["dim-label"])
-        status_box.append(self.lbl_dnsmasq_status)
+        self.dnsmasq_lamp = Gtk.Label(label="⬤"); self.dnsmasq_lamp.add_css_class("status-dot-off"); self._register_dot("dnsmasq", self.dnsmasq_lamp)   # même point que les serveurs Django
+        status_box.append(self.dnsmasq_lamp); status_box.append(self.lbl_dnsmasq_status)
         
         # Boutons de contrôle du service
         btn_start = Gtk.Button( css_classes=["ctrl-btn-start"], icon_name="media-playback-start-symbolic")
@@ -378,10 +379,10 @@ class SystemDnsHostsMixin:
         def _ui(status):
             if status == "active":
                 self.lbl_dnsmasq_status.set_text(t("widgets/control_panel.py:2665:50"))
-                self.lbl_dnsmasq_status.remove_css_class("dim-label")
+                self.lbl_dnsmasq_status.remove_css_class("dim-label"); self._set_dot("dnsmasq", True)
             else:
                 self.lbl_dnsmasq_status.set_text(t("widgets/control_panel.py:2668:50"))
-                self.lbl_dnsmasq_status.add_css_class("dim-label")
+                self.lbl_dnsmasq_status.add_css_class("dim-label"); self._set_dot("dnsmasq", False)
         run_async(_work, on_done=_ui, on_error=lambda e: global_log(tf("widgets/control_panel/system_dns_hosts.py:log:384:68", type(e).__name__, e)))
 
 

@@ -16,7 +16,7 @@ from ..async_utils import run_async
 from ..config import set_margins, enable_window_controls
 
 K = "widgets/automation_editor.py:"
-_GROUPS = {"reseau": "group_reseau", "django": "group_django", "services": "group_services"}
+_GROUPS = {"reseau": "group_reseau", "django": "group_django", "services": "group_services", "ia": "group_ia"}
 
 
 class AutomationEditorDialog(Gtk.Window):

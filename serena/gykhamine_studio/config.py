@@ -2349,6 +2349,19 @@ WEB_SEARCH_LINKS = {
     "Bing":       "https://www.bing.com",
 }
 
+# Deeper Mail (widgets/deeper.py, open_deeper_mail) : boîtes mail web proposées dans le menu. Une entrée de plus = un choix de plus ;
+# la connexion se fait une fois dans la session web persistante, la dernière page de chaque boîte est reprise.
+WEB_MAIL_LINKS = {
+    "Gmail":       "https://mail.google.com",
+    "Outlook":     "https://outlook.live.com/mail/",
+    "Yahoo Mail":  "https://mail.yahoo.com",
+    "Proton Mail": "https://mail.proton.me",
+    "iCloud Mail": "https://www.icloud.com/mail",
+    "Zoho Mail":   "https://mail.zoho.com",
+    "GMX":         "https://www.gmx.com",
+    "Orange":      "https://messagerie.orange.fr",
+}
+
 DEFAULT_CONFIG = {
     # Dossier de travail — PREMIER champ de la configuration : tant qu'il
     # n'a jamais été configuré (voir database.get_last_work_dir()),

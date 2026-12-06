@@ -490,6 +490,8 @@ class EmbeddedBrowser(BrowserHomeMixin, BrowserTestMixin, BrowserDownloadsMixin,
         self._links_btn = build_links_button(self.navigate_to, lambda: self._guide_open())  # panneau de liens (données, communication, marché, Google, SEO, forums, serveurs)
         btn_deeper = icon_button("deeper", css_classes=["flat"])
         btn_deeper.connect("clicked", self._open_deeper_here)
+        btn_mail = icon_button("deeper_mail", css_classes=["flat"])   # Deeper Mail : une boîte mail au choix, session gardée
+        btn_mail.connect("clicked", self._open_deeper_mail_here)
 
         # Comptes e-mail (remplir / gérer)
         self._em_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
@@ -587,9 +589,9 @@ class EmbeddedBrowser(BrowserHomeMixin, BrowserTestMixin, BrowserDownloadsMixin,
         self._tools_btn = build_tools_button([
             ("grp_page", [btn_new_tab, btn_open_file, btn_home, btn_find, btn_zoom_out, self._zoom_label, btn_zoom_in, btn_fs, btn_hide]),
             ("grp_saved", [self._bookmarks_btn, btn_add_bm, self._history_btn, self._downloads_btn]),
-            ("grp_tools", [self._links_btn, btn_guide, btn_deeper, self._emails_btn, self._test_btn]),
+            ("grp_tools", [self._links_btn, btn_guide, btn_deeper, btn_mail, self._emails_btn, self._test_btn]),
             ("grp_privacy", [self._btn_tor, self._btn_loc, self._clear_cache_btn]),
-        ], close_on=(btn_new_tab, btn_open_file, btn_find, btn_fs, btn_hide, btn_deeper, btn_add_bm, btn_guide))
+        ], close_on=(btn_new_tab, btn_open_file, btn_find, btn_fs, btn_hide, btn_deeper, btn_mail, btn_add_bm, btn_guide))
         for w in (btn_back, btn_forward, self._btn_reload,
                   self._security_icon, self._tor_badge, self._url_entry, btn_go, self._tools_btn):
             self._navbar.append(w)
@@ -1546,6 +1548,14 @@ class EmbeddedBrowser(BrowserHomeMixin, BrowserTestMixin, BrowserDownloadsMixin,
             open_deeper(btn.get_root())
         except Exception as exc:
             global_log(tf("widgets/embedded_browser.py:log:1342:23", type(exc).__name__, exc))
+
+    def _open_deeper_mail_here(self, btn):
+        """Bouton Deeper Mail de la barre : ouvre (ou ramène) la fenêtre de la boîte mail (choix dans son menu, session gardée)."""
+        from .deeper import open_deeper_mail
+        try:
+            open_deeper_mail(btn.get_root())
+        except Exception as exc:
+            global_log(tf("widgets/embedded_browser.py:log:deeper_mail", type(exc).__name__, exc))
 
     # ── Historique ────────────────────────────────────────────────────
 

@@ -38,7 +38,7 @@ class ActivityBar(Gtk.Box):
     existants plutôt que d'introduire un second système de visibilité."""
 
     def __init__(self, control_panel, on_toggle_explorer=None, on_toggle_panel=None,
-                 on_toggle_terminal=None, on_settings=None, on_notebook=None, on_presentations=None, on_autonomy=None):
+                 on_toggle_terminal=None, on_settings=None, on_notebook=None, on_presentations=None, on_autonomy=None, on_manuel=None):
         super().__init__(orientation=Gtk.Orientation.VERTICAL, spacing=2)
         self.add_css_class("activity-bar")
         self.set_hexpand(False)
@@ -58,7 +58,8 @@ class ActivityBar(Gtk.Box):
                                      (on_toggle_terminal, "🖥", "widgets/activity_bar.py:r:62:42", "gy-band-term"),
                                      (on_notebook, "📓", "widgets/activity_bar.py:notebook", "gy-band-nb"),
                                      (on_presentations, "🎬", "widgets/activity_bar.py:presentations", "gy-band-nb"),
-                                     (on_autonomy, "🦾", "widgets/activity_bar.py:autonomy", "gy-band-nb")):   # notebook natif, après le terminal, bordure rose, distincte du orange du Control Panel
+                                     (on_autonomy, "🦾", "widgets/activity_bar.py:autonomy", "gy-band-nb"),
+                                     (on_manuel, "📖", "widgets/activity_bar.py:manuel", "gy-band-nb")):   # notebook natif, après le terminal, bordure rose, distincte du orange du Control Panel ; 📖 = manuel système, même bordure que les autres
             if _cb is not None:
                 _cell = Gtk.Box(orientation=Gtk.Orientation.VERTICAL); _cell.add_css_class("gy-band-cell"); _cell.add_css_class(_cls)
                 self._add_button(_cell, _ic, t(_key), _cb); top.append(_cell)
@@ -242,37 +243,34 @@ class PluginActivityBar(Gtk.Box):
         self.set_size_request(48, -1)
         self.set_overflow(Gtk.Overflow.HIDDEN)
 
-        self._plugins_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
-        # Scrollable verticalement (jamais horizontalement) — même raison
-        # que le ScrolledWindow des constructeurs no-code dans ActivityBar :
-        # le nombre de plugins installés n'est pas borné.
-        scroller = Gtk.ScrolledWindow()
-        scroller.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
-        scroller.set_vexpand(True)
-        scroller.set_hexpand(False)
-        scroller.set_min_content_width(48)
-        scroller.set_propagate_natural_width(True)
-        scroller.set_child(self._plugins_box)
-        self._arrow = None  # posée après la construction de `bottom` (voir plus bas)
-        self.append(scroller)
+        # Plugins : GRILLE de boutons (Gtk.FlowBox dans un popover), exactement comme la matrice des constructeurs no-code de
+        # ActivityBar (bouton ⇄) — plus de ScrolledWindow dans la colonne étroite : quel que soit le nombre de plugins installés,
+        # aucune barre de défilement ne vient se superposer aux boutons. Les cellules sont recalculées à chaque ouverture.
+        self._plugins_box = Gtk.FlowBox(selection_mode=Gtk.SelectionMode.NONE, homogeneous=True, min_children_per_line=3,
+                                        max_children_per_line=4, column_spacing=4, row_spacing=4)
+        self._plugins_box.add_css_class("gy-band")
+        for _side in ("top", "bottom", "start", "end"):
+            getattr(self._plugins_box, "set_margin_" + _side)(6)
+        self._grid_scroll = Gtk.ScrolledWindow(child=self._plugins_box, hscrollbar_policy=Gtk.PolicyType.NEVER,
+                                               vscrollbar_policy=Gtk.PolicyType.AUTOMATIC)   # filet de sécurité (très petit écran) seulement
+        self._grid_scroll.set_propagate_natural_width(True); self._grid_scroll.set_propagate_natural_height(True)
+        self._grid_scroll.set_min_content_height(60)
+        self._plugin_pop = Gtk.Popover(); self._plugin_pop.set_child(self._grid_scroll)
+        self._plugin_cells = []
+        self._plugin_pop.connect("show", self._fit_plugin_grid)
+
+        self._arrow = Gtk.MenuButton(label="⇄", direction=Gtk.ArrowType.LEFT); self._arrow.set_popover(self._plugin_pop)   # la grille s'ouvre à gauche de la colonne
+        for _w in (self._arrow, self._arrow.get_first_child()):
+            if _w is not None: _w.add_css_class("flat"); _w.add_css_class("gy-collapse-btn")
+        self._arrow.set_tooltip_text(t("widgets/activity_bar.py:show_plugins"))
+        self.append(self._arrow)
+        _spacer = Gtk.Box(); _spacer.set_vexpand(True); self.append(_spacer)   # le bas de barre (🔄 ➕ + serveurs) reste en bas
 
         bottom = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
         self.append(bottom)
         self._add_separator(bottom)
         self._add_button(bottom, "🔄", t("widgets/activity_bar.py:g:240:41"), self.control_panel._rescan_plugins)
         self._add_button(bottom, "➕", t("widgets/activity_bar.py:v:242:40"), self.control_panel._install_plugin)
-
-        self._arrow = collapse_toggle(scroller, bottom)  # plugins masqués au démarrage
-        self.prepend(self._arrow)
-
-        def _sync_collapsed(*_):
-            """Replié : la barre ne garde que la flèche (ni 48 px de large, ni colonne pleine hauteur) et libère l'espace."""
-            shown = scroller.get_visible()
-            self.set_size_request(48 if shown else -1, -1)
-            self.set_vexpand(shown)
-            self.set_valign(Gtk.Align.FILL if shown else Gtk.Align.START)
-        self._arrow.connect("clicked", _sync_collapsed)   # après le gestionnaire de collapse_toggle (connecté avant)
-        _sync_collapsed()
         self._api_switch, self._api_config_btn = self._build_toggle_group(
             bottom, on_toggle_api_enabled, on_open_api_config, "⚙️")
         self._update_switch, self._update_config_btn = self._build_toggle_group(
@@ -359,14 +357,12 @@ class PluginActivityBar(Gtk.Box):
     def refresh(self) -> None:
         from .plugin_loader import get_plugins_dir, list_plugin_files, load_plugin, plugin_id
 
-        child = self._plugins_box.get_first_child()
-        while child is not None:
-            nxt = child.get_next_sibling()
-            self._plugins_box.remove(child)
-            child = nxt
+        self._plugins_box.remove_all()
+        self._plugin_cells = []
 
         plugins_dir = get_plugins_dir(self.control_panel.get_config())
         files = list_plugin_files(plugins_dir)
+        self._arrow.set_visible(bool(files))   # aucun plugin : pas de bouton de grille
         if not files:
             return
         for idx, path in enumerate(files, start=1):
@@ -376,18 +372,38 @@ class PluginActivityBar(Gtk.Box):
                 btn.set_label(str(idx))
             btn.add_css_class("activity-bar-btn")
             btn.add_css_class("flat")
+            btn.set_vexpand(True)
             btn.set_tooltip_text(error or display_name or plugin_id(path))
             if error:
                 btn.set_sensitive(False)
             else:
-                btn.connect("clicked", lambda *_a, p=path: self.control_panel._open_plugin_dialog(p))
+                btn.connect("clicked", lambda *_a, p=path: (self._plugin_pop.popdown(), self.control_panel._open_plugin_dialog(p)))
             # Clic droit → popover Désinstaller (même action que le 🗑 de l'ancienne
-            # liste du control panel, adapté à la barre verticale 48px).
+            # liste du control panel, adapté à la grille).
             gesture = Gtk.GestureClick.new()
             gesture.set_button(3)
             gesture.connect("pressed", self._on_plugin_btn_right_click, btn, path)
             btn.add_controller(gesture)
-            self._plugins_box.append(btn)
+            cell = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)   # cellule à bordure, comme les constructeurs no-code
+            cell.add_css_class("gy-band-cell"); cell.add_css_class("gy-band-ctrl"); cell.add_css_class("gy-nocode-cell")
+            cell.append(btn)
+            self._plugins_box.append(cell); self._plugin_cells.append(cell)
+
+    def _fit_plugin_grid(self, *_):
+        """Même calcul que la grille no-code (ActivityBar._fit) : aucune taille fixe, colonnes et taille de cellule recalculées
+        à chaque ouverture sur l'espace réel de la fenêtre (portrait, petite fenêtre, nombre de plugins quelconque)."""
+        cells = self._plugin_cells; n = len(cells); root = self.get_root()
+        if root is None or not n: return
+        W = (root.get_width() or root.get_default_size()[0]) - self.get_width() - 48
+        H = (root.get_height() or root.get_default_size()[1]) - 60
+        def taille(c): return max(24, int(min(72, (W - 4 * (c - 1)) / c, (H - 8 * (-(-n // c) - 1)) / -(-n // c))))
+        c = max(range(1, n + 1), key=lambda k: (taille(k), -abs(k - 4)))
+        sz = taille(c)
+        for cl in cells: cl.set_size_request(sz, sz)
+        for k in ("s", "m", "l"): self._plugins_box.remove_css_class("gy-fluid-" + k)
+        self._plugins_box.add_css_class("gy-fluid-" + ("s" if sz < 40 else "l" if sz >= 60 else "m"))
+        self._plugins_box.set_max_children_per_line(c); self._plugins_box.set_min_children_per_line(c)
+        self._grid_scroll.set_max_content_width(max(60, int(W))); self._grid_scroll.set_max_content_height(max(60, int(H)))
 
     def _on_plugin_btn_right_click(self, gesture, n_press, x, y, btn, path):
         popover = Gtk.Popover()

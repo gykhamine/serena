@@ -202,9 +202,18 @@ def _appel(nom, params, detail=""):
     return (nom, nom + "(" + a + ")", len(nom) + 1, len(a), detail[:70])
 
 
+# Noms spéciaux toujours proposés (même sans module importé) : seulement visibles une fois « _ » tapé (voir _montrer)
+_DUNDERS_OBJET = sorted({n for n in dir(object) if n.startswith("__")} | {"__dict__", "__module__", "__weakref__", "__annotations__",
+                         "__name__", "__qualname__", "__mro__", "__bases__", "__slots__"})
+_DUNDERS_MODULE = ("__name__", "__doc__", "__file__", "__package__", "__spec__", "__loader__", "__builtins__", "__all__",
+                   "__path__", "__import__", "__debug__", "__annotations__", "__dict__")
+
+
 def _item_op(o):
     if o.extra.get("_is_module_node"):
         return (o.symbol, o.symbol, len(o.symbol), 0, "")
+    if o.extra.get("_is_attribute"):                          # __doc__, __name__… : une valeur, jamais de « () »
+        return (o.symbol, o.symbol, len(o.symbol), 0, (o.documentation or "").split("\n")[0][:70])
     return _appel(o.symbol, o.parameters, o.signature)
 
 
@@ -411,12 +420,12 @@ def _membres_py(chemin, racine=""):
     from . import python_environment_analyzer as pyenv
     from .callable_operation import inspect_python_class, inspect_python_module
     ops = inspect_python_module(chemin)
-    subs = pyenv.list_submodules(chemin, private=False)
+    subs = pyenv.list_submodules(chemin, private=True)       # _sous-modules privés aussi (visibles une fois « _ » tapé)
     if not ops and not subs and "." in chemin:
         mod, cls = chemin.rsplit(".", 1)
         ops = inspect_python_class(mod, cls)
     mod = sys.modules.get(chemin)       # sous-modules déjà chargés (ex. os.path), sans réimporter
-    attrs = [n for n, v in vars(mod).items() if inspect.ismodule(v) and not n.startswith("_")] if mod else []
+    attrs = [n for n, v in vars(mod).items() if inspect.ismodule(v) and not (n.startswith("__") and n.endswith("__"))] if mod else []
     r = [_item_op(o) for o in ops] + [_simple(s.name.rsplit(".", 1)[-1]) for s in subs] + [_simple(n) for n in attrs]
     _CACHE[chemin] = r
     _CACHE["ops:" + chemin] = {o.symbol: o for o in ops}
@@ -430,10 +439,10 @@ def _racines_py(racine=""):
 def _racines_installees():
     if "py_racines" not in _CACHE:
         from . import python_environment_analyzer as pyenv
-        noms = set(pyenv.list_stdlib_module_names(private=False))
+        noms = set(pyenv.list_stdlib_module_names(private=True))
         for p in pyenv.list_pip_packages():
             noms.update(n for n in (p.top_level_modules or [p.distribution_name]) if n)
-        _CACHE["py_racines"] = [_simple(n) for n in sorted(noms) if not n.startswith("_")]
+        _CACHE["py_racines"] = [_simple(n) for n in sorted(noms) if not n.startswith("__")]   # _modules privés inclus (_thread, _io…)
     return _CACHE["py_racines"]
 
 
@@ -899,8 +908,8 @@ def _propose_python(avant, texte, racine="", contexte=""):
         if full:
             return m.group(2), _membres_py(full, racine)
         if m.group(1) == "self":                       # méthodes et attributs écrits dans le fichier
-            return m.group(2), _methodes(texte) + _apres_point(texte, "self")
-        return m.group(2), _apres_point(texte, m.group(1))
+            return m.group(2), _methodes(texte) + _apres_point(texte, "self") + [_simple(n) for n in _DUNDERS_OBJET]
+        return m.group(2), _apres_point(texte, m.group(1)) + [_simple(n) for n in _DUNDERS_OBJET]
     pre = (re.search(r"(\w*)$", avant) or [None, ""])[1]
     items = []
     appel = _scan_appel(contexte or avant)                     # paramètres de la fonction en cours
@@ -912,6 +921,7 @@ def _propose_python(avant, texte, racine="", contexte=""):
     for mod in re.findall(r"^\s*from\s+([\w.]+)\s+import\s+\*", texte, re.M):   # from x import *
         items += _membres_py(mod, racine)
     items += [_simple(n) for n in dir(builtins) if not n.startswith("_")]
+    items += [_simple(n) for n in _DUNDERS_MODULE]
     items += _mots(texte, pre, {i[0] for i in items})
     return pre, args + items
 
@@ -1139,7 +1149,7 @@ def indent_apres(lg, avant, apres):
     return s[-1:] in ("{", "(", "[") and apres.strip()[:1] not in ("}", ")", "]")
 
 # ── Erreurs de définition : la ligne validée est contrôlée ; la conséquence dépend du langage (textes i18n « diag_* ») ──
-def _diag_appels(lg, ligne, texte, racine):
+def _diag_appels(lg, ligne, texte, racine, prefixe=""):
     # appels `f(…)` : nom jamais défini (Python), arguments manquants ou en trop (fonction écrite dans le fichier)
     res, c = [], lg in ("c", "cpp")
     for m in re.finditer(r"(?<![\w.$>:])([A-Za-z_$][\w$]*)\s*\(", ligne):
@@ -1149,7 +1159,7 @@ def _diag_appels(lg, ligne, texte, racine):
         args = [a for a in _decouper(brut, c) if a.strip() not in ("", "void")]
         n, k = len(args), {x.group(1) for a in args for x in [re.match(r"\s*(\w+)\s*=(?!=)", a)] if x}
         if lg == "python":
-            sig = _sig_fichier(texte, nom)
+            sig = _sig_fichier((prefixe + "\n" + texte) if prefixe else texte, nom)
             if sig is None or any(a.strip()[:1] == "*" for a in args):
                 continue
             n, pos = n - len(k), [x[0] for x in sig if x[3] != "kw"]
@@ -1224,10 +1234,12 @@ def _declare(nom, chaine, lies):
     return False
 
 
-def _diag_ast(texte, ligne, racine=""):
+def _diag_ast(texte, ligne, racine="", prefixe=""):
     # Python : syntaxe, indentation, noms non déclarés (portée réelle ; `import *` lu dans le module), sémantique, algorithmique, calculs impossibles (analyse `ast`)
-    lignes = texte.split("\n")
-    ok = {i + 1 for i, l in enumerate(lignes) if l == ligne}
+    # prefixe : code des cellules précédentes d'un notebook (noms déjà importés/définis) ; seule la ligne de la cellule courante est contrôlée
+    pre = prefixe.split("\n") if prefixe.strip() else []
+    lignes = pre + texte.split("\n")
+    ok = {i + 1 for i, l in enumerate(lignes) if i >= len(pre) and l == ligne}
     for _ in range(30):                                     # une ligne fautive ailleurs devient `pass` (puis vide) : la ligne validée reste contrôlée
         try:
             arbre = ast.parse("\n".join(lignes))
@@ -1471,7 +1483,7 @@ def _diag_json(ligne, texte):
         return []
 
 
-def diagnostiquer(lg, ligne, texte, racine=""):
+def diagnostiquer(lg, ligne, texte, racine="", prefixe=""):
     # erreurs probables de la ligne validée (textes traduits, conséquence propre au langage) ; [] si rien de sûr
     s = ligne.strip()
     if lg == "json":
@@ -1485,7 +1497,7 @@ def diagnostiquer(lg, ligne, texte, racine=""):
         from .widgets import css_catalog as c
         m = re.match(r"([a-z][\w-]*)\s*:[^;{}]+;\s*$", s)
         return [tf("autocomplete.py:keys:diag_propriete_css", m.group(1))] if m and not c.get_property(m.group(1)) else []
-    res, m = [tf("autocomplete.py:keys:diag_%s_python" % k[0], *k[1:]) for k in (_diag_ast(texte, ligne, racine) if lg == "python" else [])] + _diag_appels(lg, ligne, texte, racine) + (
+    res, m = [tf("autocomplete.py:keys:diag_%s_python" % k[0], *k[1:]) for k in (_diag_ast(texte, ligne, racine, prefixe) if lg == "python" else [])] + _diag_appels(lg, ligne, texte, racine, prefixe) + (
         _diag_c_js(lg, ligne, texte) if lg in ("javascript", "c", "cpp") else []), re.match(r"(?:from|import)\s+([A-Za-z]\w*)", s)
     if lg == "python" and m and m.group(1) not in sys.modules and m.group(1) not in {i[0] for i in _racines_py(racine)}:
         res.append(tf("autocomplete.py:keys:diag_module_python", m.group(1)))
@@ -1736,12 +1748,12 @@ def installer(view, lang=None, ext=None, root_cb=None, prefix_cb=None):
             prefixe = (prefix_cb() or "") if prefix_cb else ""
         except Exception:
             prefixe, _ = "", signaler_erreur()
-        texte_prop = (prefixe[-200000:] + "\n" + texte) if prefixe else texte   # propositions : tout le fil ; diagnostics : cellule seule (numéros de ligne)
+        texte_prop = (prefixe[-200000:] + "\n" + texte) if prefixe else texte   # propositions et diagnostics : tout le fil (les diagnostics ne contrôlent que la ligne de la cellule)
         racine = str(root_cb() or "") if root_cb else ""
 
         def _travail():
             try:
-                pre, items, diag = ("", [], diagnostiquer(lg, ligne, texte, racine)) if ligne is not None else (*propose(lg, avant, texte_prop, racine, contexte), [])
+                pre, items, diag = ("", [], diagnostiquer(lg, ligne, texte, racine, prefixe[-200000:] if lg == "python" else "")) if ligne is not None else (*propose(lg, avant, texte_prop, racine, contexte), [])
             except Exception:
                 return
             if force or pre or diag or avant.rstrip()[-1:] in (".", "<", "/", ":", "(", ",", " "):

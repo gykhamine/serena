@@ -89,7 +89,8 @@ class SystemNetworkMixin:
         btn_refresh_fw = Gtk.Button(icon_name="view-refresh-symbolic")
         btn_refresh_fw.set_tooltip_text(t("widgets/control_panel.py:1988:43"))
         btn_refresh_fw.connect("clicked", lambda *_: self._refresh_ufw_status())
-        status_box.append(self.lbl_ufw_status)
+        self.ufw_lamp = Gtk.Label(label="⬤"); self.ufw_lamp.add_css_class("status-dot-off"); self._register_dot("ufw", self.ufw_lamp)   # même point que les serveurs Django
+        status_box.append(self.ufw_lamp); status_box.append(self.lbl_ufw_status)
         status_box.append(btn_refresh_fw)
         box.append(status_box)
         action_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
@@ -156,10 +157,10 @@ class SystemNetworkMixin:
                 GLib.idle_add(lambda: self.txt_fw_rules.get_buffer().set_text(output))
                 if is_running:
                     GLib.idle_add(lambda: self.lbl_ufw_status.set_text(t("widgets/control_panel.py:2051:72")))
-                    GLib.idle_add(lambda: self.lbl_ufw_status.remove_css_class("dim-label"))
+                    GLib.idle_add(lambda: self.lbl_ufw_status.remove_css_class("dim-label")); GLib.idle_add(self._set_dot, "ufw", True)
                 else:
                     GLib.idle_add(lambda: self.lbl_ufw_status.set_text(t("widgets/control_panel.py:2054:72")))
-                    GLib.idle_add(lambda: self.lbl_ufw_status.add_css_class("dim-label"))
+                    GLib.idle_add(lambda: self.lbl_ufw_status.add_css_class("dim-label")); GLib.idle_add(self._set_dot, "ufw", False)
             except Exception as e:
                 import gi
                 gi.require_version("GLib", "2.0")

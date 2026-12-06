@@ -275,6 +275,7 @@ class GykhamineStudioApp(ServersMixin, ShellMixin, NetworkMixin, ProjectsMixin, 
             ("document-new-symbolic", "app/core.py:423:42", self._open_new_project_dialog, None),
             ("folder-new-symbolic", "app/core.py:creer_dossier", self._open_new_folder_project_dialog, None),
             ("application-x-addon-symbolic", "app/core.py:creer_extension", self._open_new_extension_dialog, None),
+            ("applications-engineering-symbolic", "app/core.py:creer_plugin", self._open_new_plugin_dialog, None),
             ("edit-copy-symbolic", "app.py:172:36", self._open_clone_dialog, None),
             ("folder-open-symbolic", "app.py:107:47", self._open_gyboard_dialog, None),
             ("document-save-symbolic", "app.py:113:47", self._save_to_gyboard, None),
@@ -547,6 +548,7 @@ class GykhamineStudioApp(ServersMixin, ShellMixin, NetworkMixin, ProjectsMixin, 
             on_notebook=self._open_native_notebook,
             on_presentations=self._open_presentations,
             on_autonomy=self._open_autonomy,
+            on_manuel=self._open_manuel,
         )
 
         # ── editor_row : éditeur de blocs + panneau de contrôle/IA +

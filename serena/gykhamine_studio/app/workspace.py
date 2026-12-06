@@ -331,6 +331,11 @@ class WorkspaceMixin:
         from ..widgets.autonomy_window import open_autonomy
         open_autonomy(self)
 
+    def _open_manuel(self, *_):
+        """Barre d'activité : manuel système — docstrings Python (`__doc__`) et pages man/help, traduction IA par bloc (widgets/manuel_systeme.py)."""
+        from ..widgets.manuel_systeme import open_manuel_systeme
+        open_manuel_systeme(self.win, self.project_root, log_callback=global_log, ai_engine=self.ai_engine)
+
     def _open_env_mount(self, *_):
         """Barre système : éditeur du dossier de travail et de la partition du .env de démarrage (widgets/env_mount_dialog.py)."""
         from ..widgets.env_mount_dialog import EnvMountDialog

@@ -27,14 +27,14 @@ class AiServicesMixin:
 
     def _update_llama_status(self, is_running):
         if is_running:
-            self.llama_lamp.set_text("🟢")
+            self._set_dot("llama", True)
             self.llama_lamp.set_tooltip_text(t("widgets/control_panel.py:972:46"))
             self.llama_status_text.set_text(t("widgets/control_panel.py:973:45"))
             self.llama_status_text.remove_css_class("dim-label")
             self.btn_stop_llama.set_sensitive(True)
             self.btn_setup_llama.set_tooltip_text(t("widgets/control_panel.py:976:44"))
         else:
-            self.llama_lamp.set_text("🔴")
+            self._set_dot("llama", False)
             self.llama_lamp.set_tooltip_text(t("widgets/control_panel.py:979:46"))
             self.llama_status_text.set_text(t("widgets/control_panel.py:980:45"))
             self.llama_status_text.add_css_class("dim-label")
@@ -91,14 +91,14 @@ class AiServicesMixin:
 
     def _update_whisper_status(self, is_running):
         if is_running:
-            self.whisper_lamp.set_text("🟢")
+            self._set_dot("whisper", True)
             self.whisper_lamp.set_tooltip_text(t("widgets/control_panel.py:1000:48"))
             self.whisper_status_text.set_text(t("widgets/control_panel.py:1001:47"))
             self.whisper_status_text.remove_css_class("dim-label")
             self.btn_stop_whisper.set_sensitive(True)
             self.btn_setup_whisper.set_tooltip_text(t("widgets/control_panel.py:1004:46"))
         else:
-            self.whisper_lamp.set_text("🔴")
+            self._set_dot("whisper", False)
             self.whisper_lamp.set_tooltip_text(t("widgets/control_panel.py:1007:48"))
             self.whisper_status_text.set_text(t("widgets/control_panel.py:1008:47"))
             self.whisper_status_text.add_css_class("dim-label")
@@ -110,14 +110,14 @@ class AiServicesMixin:
 
     def _update_crispasr_status(self, is_running):
         if is_running:
-            self.crispasr_lamp.set_text("🟢")
+            self._set_dot("crispasr", True)
             self.crispasr_lamp.set_tooltip_text(t("widgets/control_panel.py:1028:49"))
             self.crispasr_status_text.set_text(t("widgets/control_panel.py:1029:48"))
             self.crispasr_status_text.remove_css_class("dim-label")
             self.btn_stop_crispasr.set_sensitive(True)
             self.btn_setup_crispasr.set_tooltip_text(t("widgets/control_panel.py:1032:47"))
         else:
-            self.crispasr_lamp.set_text("🔴")
+            self._set_dot("crispasr", False)
             self.crispasr_lamp.set_tooltip_text(t("widgets/control_panel.py:1035:49"))
             self.crispasr_status_text.set_text(t("widgets/control_panel.py:1036:48"))
             self.crispasr_status_text.add_css_class("dim-label")

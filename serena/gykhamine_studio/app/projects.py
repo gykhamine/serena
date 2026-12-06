@@ -646,7 +646,7 @@ class ProjectsMixin:
 
     def _open_new_extension_dialog(self, *_):
         """Dialog « Nouvelle extension GNOME Shell » : crée <projets>/<uuid>/ (metadata.json, extension.js, prefs.js,
-        stylesheet.css) puis l'ouvre comme projet. Voir widgets/gnome_extension_creator.py."""
+        stylesheet.css + GNOME_SHELL.md, le dictionnaire copié depuis extension_template/) puis l'ouvre comme projet. Voir widgets/gnome_extension_creator.py."""
         from ..widgets import gnome_extension_creator as gec
         P = "app/projects.py:ext_"
         dlg = Gtk.Dialog(title=t(P + "titre"), transient_for=self.win)
@@ -684,6 +684,11 @@ class ProjectsMixin:
         btn_ok.connect("clicked", _do_create)
         fields["desc"].connect("activate", _do_create)
         dlg.present()
+
+    def _open_new_plugin_dialog(self, *_):
+        """Dialog « Créer un plugin » (assisté) : plugin complet prêt à exécuter + README de l'API ; voir widgets/plugin_creator.py."""
+        from ..widgets import plugin_creator
+        plugin_creator.open_dialog(self)
 
     def _open_clone_dialog(self, *_):
         """Dialog de clonage — à défaut d'un dépôt git (GitHub ou une autre

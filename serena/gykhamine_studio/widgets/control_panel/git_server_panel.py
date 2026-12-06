@@ -36,9 +36,10 @@ class GitServerMixin:
     # ── construction ──
     def _build_git_server_row(self):
         lbl = Gtk.Label(label=t(_P + "titre")); lbl.add_css_class("dim-label"); lbl.set_xalign(0); lbl.set_margin_top(6); self.append(lbl)
-        self._gsrv_status = Gtk.Label(xalign=0, wrap=True, selectable=True)
+        self._gsrv_status = Gtk.Label(xalign=0, wrap=True, selectable=True, hexpand=True)
         self._gsrv_status.add_css_class("dim-label")
-        self.append(self._gsrv_status)
+        self._gsrv_lamp = Gtk.Label(label="⬤"); self._gsrv_lamp.add_css_class("status-dot-off"); self._register_dot("git_server", self._gsrv_lamp)   # même point que les serveurs Django
+        st_row = Gtk.Box(spacing=6); st_row.append(self._gsrv_lamp); st_row.append(self._gsrv_status); self.append(st_row)
         grid = Gtk.Grid(); grid.set_column_spacing(6); grid.set_row_spacing(6)
         actions = {"toggle": self._gsrv_toggle, "open": self._gsrv_open, "copy": self._gsrv_copy, "users": self._gsrv_users,
                    "repos": self._gsrv_repos, "publish": self._gsrv_publish, "settings": self._gsrv_settings}
@@ -83,6 +84,7 @@ class GitServerMixin:
             self._gsrv_btn.set_icon_name(_ICONS["toggle_stop" if alive else "toggle"])
             self._gsrv_btn.set_tooltip_text(t(_P + ("tip:toggle_stop" if alive else "tip:toggle")))
             self._gsrv_status.set_text(tf(_P + "etat_actif", self._gsrv_url()) if alive else t(_P + "etat_arrete"))
+            self._set_dot("git_server", bool(alive))
         except Exception:
             signaler_erreur()
         return True

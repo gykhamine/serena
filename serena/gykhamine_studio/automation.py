@@ -429,16 +429,37 @@ def connecter_wifi() -> str:
     raise RuntimeError(" | ".join(erreurs))
 
 
+def _tor_actif() -> bool:
+    return subprocess.run(["systemctl", "is-active", "tor"], capture_output=True, text=True, timeout=5).stdout.strip() == "active"
+
+
+def _preparer_tor() -> None:
+    """Prépare le système pour Tor comme le bouton « environnement Tor » du panneau (scripts/prepare_tor_env.py, root via sudo -n) :
+    installe tor s'il manque, crée /var/log/tor, /run/tor, /var/lib/tor avec le bon propriétaire (sinon systemd échoue en 226/NAMESPACE),
+    corrige les HiddenServiceDir, vérifie torrc, active et redémarre tor.service. Erreur claire si le script manque ou échoue."""
+    script = Path(__file__).resolve().parent / "scripts" / "prepare_tor_env.py"
+    if not script.is_file():
+        raise RuntimeError(tf("automation.py:err:tor_script", script))
+    r = importlib.import_module(f"{PKG}.widgets.control_panel.nginx_shared").run_privileged([sys.executable, str(script)], timeout=900)
+    sortie = re.sub(r"\x1b\[[0-9;]*m", "", (r.stdout or "") + (r.stderr or ""))
+    for ligne in [x for x in sortie.splitlines() if x.strip()][-15:]:
+        _log("  " + ligne)
+    if r.returncode != 0:
+        raise RuntimeError(tf("automation.py:err:tor_prepare", (sortie.strip().splitlines() or [f"code {r.returncode}"])[-1][-200:]))
+
+
 def demarrer_tor(attente: int = 90) -> str:
-    """Démarre le démon Tor (root : sudo -n sans mot de passe, jamais de fenêtre pkexec) et attend qu'il marche VRAIMENT : port SOCKS ouvert, puis
-    sortie confirmée par le réseau Tor ; renvoie l'adresse de sortie (« $N »)."""
-    fin = time.time() + max(1, int(attente))
-    if subprocess.run(["systemctl", "is-active", "tor"], capture_output=True, text=True, timeout=5).stdout.strip() != "active":
+    """Prépare le système pour Tor puis démarre le démon Tor (root : sudo -n sans mot de passe, jamais de fenêtre pkexec) et attend qu'il marche VRAIMENT :
+    port SOCKS ouvert, puis sortie confirmée par le réseau Tor ; renvoie l'adresse de sortie (« $N »)."""
+    if not _tor_actif():
         if subprocess.run(["sudo", "-n", "true"], capture_output=True, timeout=10).returncode != 0:
             raise RuntimeError(tf("automation.py:err:tor_sudo"))   # automatisation : personne pour valider pkexec, échec net plutôt que 120 s d'attente
-        r = importlib.import_module(f"{PKG}.widgets.control_panel.nginx_shared").run_privileged(["systemctl", "start", "tor"], timeout=60)
-        if r.returncode != 0:
-            raise RuntimeError((r.stderr or r.stdout or "").strip()[-200:])
+        _preparer_tor()                                            # seulement si Tor ne tourne pas : jamais de redémarrage à chaque passage de la chaîne
+        if not _tor_actif():
+            r = importlib.import_module(f"{PKG}.widgets.control_panel.nginx_shared").run_privileged(["systemctl", "start", "tor"], timeout=60)
+            if r.returncode != 0:
+                raise RuntimeError((r.stderr or r.stdout or "").strip()[-200:])
+    fin = time.time() + max(1, int(attente))                       # le délai d'attente ne court qu'après la préparation (installation éventuelle)
     while time.time() < fin:
         if _joignable("127.0.0.1:9050"):
             try:
@@ -460,7 +481,13 @@ _SERVICES = {"runserver": (_SRV, "_start_devserver"), "gunicorn": (_SRV, "_start
              "postgresql": (("widgets.control_panel.postgres", "PostgresMixin"), "_run_pg_rundb"),
              "redis": (("widgets.control_panel.redis_service", "RedisServiceMixin"), "_run_redis_start"),
              "coturn": (("widgets.control_panel.coturn_service", "CoturnServiceMixin"), "_run_coturn_start"),
-             "nfs_server": (("widgets.control_panel.nfs_server", "NfsServerMixin"), "_run_nfs_server_start")}
+             "nfs_server": (("widgets.control_panel.nfs_server", "NfsServerMixin"), "_run_nfs_server_start"),
+             "nginx": (("widgets.control_panel.nginx_ssh", "NginxSshMixin"), "_run_nginx_start")}
+_IA = ("widgets.control_panel.ai_services", "AiServicesMixin")
+# Serveurs de modèles : nom du process -> (clés de la configuration : binaire, modèle, hôte, port ; port par défaut ; page qui répond 200 quand le modèle est prêt, ou "")
+_MODELES = {"llama": ("llama_server_path", "llama_model_path", "llama_host", "llama_port", "8080", "/health"),
+            "whisper": ("whisper_server_path", "whisper_model_path", "whisper_host", "whisper_port", "8081", ""),
+            "crispasr_tts": ("crispasr_server_path", "crispasr_model_path", "crispasr_host", "crispasr_port", "8082", "")}
 
 
 def _django(args: list, applications: str = "", migration: str = "", attente: int = 300) -> str:
@@ -570,6 +597,79 @@ def demarrer_serveur_nfs(attente: int = 30) -> bool:
     return _demarrer("nfs_server", attente)
 
 
+def demarrer_nginx(attente: int = 30) -> bool:
+    """Démarre Nginx (load balancer : configuration régénérée et validée par `nginx -t` avant le démarrage) s'il ne tourne pas."""
+    return _demarrer("nginx", attente)
+
+
+def _pret_http(url: str, delai: int = 3) -> bool:
+    """La page répond-elle 200 ? Contrairement à _repond, un 503 (« modèle en cours de chargement ») n'est PAS une réponse prête."""
+    try:
+        with _OPENER.open(url, timeout=delai) as rep:
+            return rep.status == 200
+    except Exception:
+        return False
+
+
+def _exiger_sudo() -> None:
+    """Les serveurs de modèles se lancent via `sudo` : en automatisation personne ne valide la fenêtre pkexec, donc sudo sans mot de passe ou échec net."""
+    if subprocess.run(["sudo", "-n", "true"], capture_output=True, timeout=10).returncode != 0:
+        raise RuntimeError(tf("automation.py:err:ia_sudo"))
+
+
+def _demarrer_modele(nom: str, attente: int) -> bool:
+    """Lance le serveur de modèle `nom` comme son dialogue du Control Panel (binaire, modèle, hôte, port de la configuration), puis attend qu'il soit
+    VRAIMENT prêt : process vivant et port ouvert (Llama : /health à 200, donc modèle chargé). Déjà lancé = on attend seulement qu'il soit prêt."""
+    ia = _instance(_APP, *_IA)
+    cle_bin, cle_mod, cle_hote, cle_port, port0, sonde = _MODELES[nom]
+    cfg = ia.get_config()
+    deja = ia._ai_service_alive(nom)
+    if deja:
+        _log(tf("automation.py:log:deja_actif", nom))
+    else:
+        binaire, modele = str(cfg.get(cle_bin) or ""), str(cfg.get(cle_mod) or "")
+        executable = bool(binaire) and bool(shutil.which(binaire) or (Path(binaire).is_file() and os.access(binaire, os.X_OK)))
+        if not executable:
+            raise RuntimeError(tf("automation.py:err:ia_binaire", nom, binaire or "-"))
+        if not (modele and Path(modele).is_file()):
+            raise RuntimeError(tf("automation.py:err:ia_modele", nom, modele or "-"))
+        _exiger_sudo()
+        hote, port = str(cfg.get(cle_hote) or "127.0.0.1"), str(cfg.get(cle_port) or port0)
+        if nom == "llama":
+            call_method(_APP, *_IA, "_start_llama_sudo", {"server_path": binaire, "model_path": modele, "port": port})
+        elif nom == "whisper":
+            call_method(_APP, *_IA, "_start_whisper_sudo", {"server_path": binaire, "model_path": modele, "host": hote, "port": port})
+        else:
+            call_method(_APP, *_IA, "_start_crispasr_sudo", {
+                "server_path": binaire, "model_path": modele, "codec_path": str(cfg.get("crispasr_codec_model_path") or ""),
+                "voice_dir": str(cfg.get("crispasr_voice_dir") or ""), "backend": str(cfg.get("crispasr_backend") or "kokoro"),
+                "voice": str(cfg.get("crispasr_voice") or ""), "host": hote, "port": port})
+    hote, port = str(cfg.get(cle_hote) or ""), str(cfg.get(cle_port) or port0)   # relus APRÈS le lancement : un port occupé bascule sur un port libre voisin (réglage mis à jour)
+    cible = hote if hote and ":" not in hote and hote != "0.0.0.0" else "127.0.0.1"
+    fin = time.time() + max(1, int(attente))
+    while True:
+        if ia._ai_service_alive(nom) and (_pret_http(f"http://{cible}:{port}{sonde}") if sonde else _joignable(f"{cible}:{port}")):
+            return not deja
+        if time.time() >= fin:
+            raise RuntimeError(tf("automation.py:err:ia_attente", nom, f"{cible}:{port}", attente))
+        time.sleep(2)
+
+
+def demarrer_llama(attente: int = 300) -> bool:
+    """Démarre le serveur Llama (llama-server) avec le binaire, le modèle, l'hôte et le port de la configuration, et attend que le modèle soit chargé."""
+    return _demarrer_modele("llama", attente)
+
+
+def demarrer_whisper(attente: int = 120) -> bool:
+    """Démarre le serveur Whisper (whisper-server, reconnaissance vocale) avec les réglages de la configuration et attend que son port réponde."""
+    return _demarrer_modele("whisper", attente)
+
+
+def demarrer_crispasr(attente: int = 180) -> bool:
+    """Démarre le serveur CrispASR (synthèse vocale) avec les réglages de la configuration (moteur, voix, port) et attend que son port réponde."""
+    return _demarrer_modele("crispasr_tts", attente)
+
+
 def attendre(secondes: int = 10) -> bool:
     """Fait une pause (laisser un service finir de démarrer avant l'étape suivante)."""
     time.sleep(max(0, min(3600, int(secondes))))
@@ -590,7 +690,8 @@ def attendre_port(adresse: str = "127.0.0.1:5432", attente: int = 60) -> bool:
 _DEMARRAGE = (("reseau", ("connecter_wifi", "attendre_reseau", "attendre_port", "attendre")),
               ("django", ("verifier_projet", "creer_migrations", "appliquer_migrations", "collecter_statiques", "creer_table_cache", "purger_sessions")),
               ("services", ("demarrer_postgresql", "demarrer_redis", "demarrer_dev_server", "demarrer_gunicorn", "demarrer_uvicorn",
-                            "demarrer_coturn", "demarrer_serveur_nfs", "demarrer_tor", "redemarrer_dev_server", "arreter_dev_server")))
+                            "demarrer_nginx", "demarrer_coturn", "demarrer_serveur_nfs", "demarrer_tor", "redemarrer_dev_server", "arreter_dev_server")),
+              ("ia", ("demarrer_llama", "demarrer_whisper", "demarrer_crispasr")))
 
 
 def catalogue() -> list[dict]:

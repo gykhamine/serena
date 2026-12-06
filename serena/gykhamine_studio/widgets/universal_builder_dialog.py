@@ -226,6 +226,7 @@ class UniversalBuilderDialog(Adw.Dialog):
         opts_scroll.set_child(opts)
         for _box in (left, right, opts):
             set_margins(_box, 8)
+        self._main_nb, self._right_page = main_nb, right   # pages remplaçables par un dialogue dérivé (widgets/manuel_systeme.py)
         main_nb.append_page(left, tab_label_box("view-list-symbolic", "Liste"))
         main_nb.append_page(right, tab_label_box("view-grid-symbolic", t("widgets/universal_builder_dialog.py:g:227:71")))
         main_nb.append_page(opts_scroll, tab_label_box("preferences-system-symbolic", "Options d'exploration"))
@@ -1715,6 +1716,11 @@ class UniversalBuilderDialog(Adw.Dialog):
             from .external_module_inspector import get_real_code_for_op
             code = get_real_code_for_op(op)
         code = code or op.documentation or op.signature
+        if op.language == LANG_COMMAND and code and code == op.documentation:
+            # man / help : un bloc par section ou par option (widgets/doc_blocs.py), pour n'envoyer à l'IA que le morceau voulu
+            from .doc_blocs import blocs_commande
+            blocs = blocs_commande(code)
+            return kind, code, [(titre, texte, 0) for titre, texte in blocs] if len(blocs) > 1 else []
         parts = split_code_parts(code, op.language, op.source_file) if code.count("\n") + 1 > EXPLAIN_MAX_LINES else []
         return kind, code, parts
 

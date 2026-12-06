@@ -1071,6 +1071,7 @@ class _Handler(BaseHTTPRequestHandler):
             "/ui/open_ip_qr":           lambda: a._show_ip_qr_dialog(),
             "/ui/open_new_project":     lambda: a._open_new_project_dialog(),
             "/ui/open_new_extension":   lambda: a._open_new_extension_dialog(),
+            "/ui/open_new_plugin":      lambda: a._open_new_plugin_dialog(),
             "/ui/open_clone":           lambda: a._open_clone_dialog(),
             "/ui/open_rpm":             lambda: a._open_rpm_dialog(),
             "/ui/open_rpm_maintenance": lambda: a._open_rpm_maintenance(),

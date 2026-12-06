@@ -47,6 +47,10 @@ l'onglet — fichiers, envois et mises à jour passent par le File Panel et l'é
 l'IA web a son propre bouton « joindre ». Seul Deeper GitHub garde une vraie fenêtre à part
 (DeeperDialog, upload seulement) avec son propre arbre du projet (fichiers à mettre en attente
 d'envoi + actualiser — pas d'édition ni de zip/copie depuis cet arbre).
+
+Deeper Mail (open_deeper_mail, bouton de la barre du navigateur) : même principe, autre fenêtre à part — la page de la boîte mail
+seule. Un menu propose les boîtes (config.WEB_MAIL_LINKS) + un champ « autre webmail » ; on se connecte UNE fois (session web
+persistante partagée) et la dernière page est reprise à la réouverture (reprise_session, clé « deeper_mail »).
 """
 from __future__ import annotations
 from ..erreurs import journaliser_erreur, signaler_erreur
@@ -65,7 +69,7 @@ from ..async_utils import run_async
 from ..net_dualstack import http_url
 from ..config import set_margins, enable_window_controls, WEB_AI_LINKS, WEB_SEARCH_LINKS, get_graphical_session_user, global_log, _STACK_HOST, get_projects_root
 from ..navigation_identity import apply_firefox_identity
-from ..reprise_session import reprise_site
+from ..reprise_session import reprise_site, derniere_page
 from ..ui_icons import icon_button, icon_toggle_button, resolve
 from .responsive import RigidPane, free_paned
 from .embedded_browser import _WEBKIT, _get_persistent_session, _get_tor_session, make_tor_toggle_widgets
@@ -168,7 +172,7 @@ _GH_SCRAPE_JS = ("JSON.stringify({r:[...document.querySelectorAll('#user-reposit
                  ".map(a=>a.getAttribute('href')),n:!!document.querySelector('a.next_page,a[rel=next]')})")
 
 
-_S = {"win": None, "gh": None, "last": None}  # l'unique fenêtre Deeper ; dernière IA web choisie (les nouveaux onglets s'y ouvrent)
+_S = {"win": None, "gh": None, "mail": None, "last": None}  # l'unique fenêtre Deeper (+ GitHub, + Mail) ; dernière IA web choisie (les nouveaux onglets s'y ouvrent)
 
 # Clé unique de la session IA persistante (un seul onglet pour tous les contextes).
 # Changer de contexte (fichier, bloc) injecte le nouveau contexte dans cet onglet
@@ -324,9 +328,10 @@ class DeeperTab(DeeperExtrasMixin, Gtk.Box):
 
     def __init__(self, context=(), on_bring_back=None, ai_engine=None, multi=False,
                  project_root=None, get_project_files=None, on_download_project=None, on_open_file=None,
-                 github=False, single_target=False, key_override=None):
+                 github=False, single_target=False, key_override=None, mail=False):
         super().__init__(orientation=Gtk.Orientation.VERTICAL)
         self._github = github  # Deeper GitHub : clone épuré, seule connexion = github.com, uniquement l'upload de fichiers
+        self._mail = mail  # Deeper Mail : clone épuré, une boîte mail au choix (menu), connexion faite une fois, session gardée
         project_root = project_root() if callable(project_root) else project_root  # Mode Projet : dossier de destination courant
         self._on_open_file = on_open_file  # (repli, non utilisé par l'arbre Deeper GitHub actuel — gardé pour compatibilité d'appel)
         self.set_hexpand(True)
@@ -351,6 +356,8 @@ class DeeperTab(DeeperExtrasMixin, Gtk.Box):
             (items[0][0] if items else "Deeper") + (f" +{len(items) - 1}" if len(items) > 1 else "")
         if github:
             self._key, self.title = ("github",), "GitHub"
+        if mail:
+            self._key, self.title = ("mail",), "Mail"
 
         # ── Barre d'outils : montée dans l'en-tête de la fenêtre (avec Réduire / Fermer) ──
         bar = self._bar = Gtk.Box(spacing=6)
@@ -549,7 +556,7 @@ class DeeperTab(DeeperExtrasMixin, Gtk.Box):
                     wv = _WEBKIT.WebView(user_content_manager=self._deeper_ucm, **kw)
                 except Exception:
                     wv = _WEBKIT.WebView(user_content_manager=self._deeper_ucm)
-                apply_firefox_identity(wv, _WEBKIT, "deeper")
+                apply_firefox_identity(wv, _WEBKIT, "deeper_mail" if mail else "deeper")   # Mail : sa propre « dernière page » (la boîte où l'on était)
                 try:   # téléchargements d'un onglet IA : sans câblage de la session, aucune boîte « Enregistrer »
                     from .embedded_browser_downloads import cabler_session
                     cabler_session(wv.get_network_session())
@@ -581,14 +588,19 @@ class DeeperTab(DeeperExtrasMixin, Gtk.Box):
             web_page.append(self._wv)
             if github:
                 self._wv.load_uri(reprise_site("https://github.com"))   # GitHub : la dernière page où l'on était, déjà connecté
+            elif mail:
+                self._mail_restore()   # Mail : la dernière boîte utilisée, à sa dernière page, déjà connectée
             elif _S["last"]:  # nouvel onglet : la dernière IA choisie, à sa dernière page
                 self._wv.load_uri(reprise_site(_S["last"]))
 
-        if github:  # épuré : ni contexte, ni ramener, ni captures, ni moteurs de recherche, ni dictée
+        if github or mail:  # épuré : ni contexte, ni ramener, ni captures, ni moteurs de recherche, ni dictée
             for w in (self._t_ctx, self._t_back, self._chip_back, self._chip_cap, self._btn_send, self._btn_search_menu,
                      self._btn_mic_ctx):
                 w.set_visible(False)
             self._t_ctx.set_active(False)
+        if mail:  # Deeper Mail : la page seule, sans panneau gauche (ni contexte, ni dépôts)
+            self._t_side.set_visible(False)
+            self._t_side.set_active(False)
 
         # Toute copie faite dans la fenêtre (le presse-papiers change) déclenche aussi la demande
         clip = Gdk.Display.get_default().get_clipboard()
@@ -765,6 +777,8 @@ class DeeperTab(DeeperExtrasMixin, Gtk.Box):
         """Les IA web : UN seul bouton menu (popover), toujours visible ; le choix ouvre l'IA dans cet onglet."""
         if self._github:
             return self._gh_entry()
+        if self._mail:
+            return self._mail_menu()
         from ..config import DEFAULT_CONFIG, WEB_SEARCH_LINKS
         pop, lst = Gtk.Popover(), Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
         set_margins(lst, 4)
@@ -790,6 +804,42 @@ class DeeperTab(DeeperExtrasMixin, Gtk.Box):
         pop.set_child(lst)
         return Gtk.MenuButton(icon_name="applications-science-symbolic", tooltip_text=t("widgets/deeper.py:560:87"),
                               popover=pop, css_classes=["flat", "nav-icon-btn"])
+
+    def _mail_menu(self):
+        """Deeper Mail (à la place du menu des IA) : UN bouton menu (popover) listant les boîtes mail (config.WEB_MAIL_LINKS) +
+        un champ pour un autre webmail. Le choix ouvre la boîte dans cet onglet ; la connexion se fait une seule fois (session
+        persistante partagée, comme les autres sites) et la dernière page de chaque boîte est reprise (reprise_site)."""
+        from ..config import WEB_MAIL_LINKS
+        pop, lst = Gtk.Popover(), Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
+        set_margins(lst, 4)
+        for name, url in WEB_MAIL_LINKS.items():
+            b = Gtk.Button(label=name, css_classes=["flat"])
+            b.connect("clicked", lambda _b, u=url: (pop.popdown(), self._mail_open(u)))
+            lst.append(b)
+        lst.append(Gtk.Separator())
+        autre = Gtk.Entry(placeholder_text=t("widgets/deeper.py:mail:other"), width_chars=30)
+        autre.connect("activate", lambda e: (pop.popdown(), self._mail_open(e.get_text())))
+        lst.append(autre)
+        pop.set_child(lst)
+        return Gtk.MenuButton(icon_name="mail-unread-symbolic", tooltip_text=t("widgets/deeper.py:mail:menu"),
+                              popover=pop, css_classes=["flat", "nav-icon-btn"])
+
+    def _mail_open(self, url):
+        """Ouvre la boîte mail `url` (adresse sans schéma acceptée) à sa dernière page, connexion déjà active."""
+        url = (url or "").strip()
+        if not url or self._wv is None:
+            return
+        self._status.set_text("")
+        self._wv.load_uri(reprise_site(url if "://" in url else "https://" + url))
+
+    def _mail_restore(self):
+        """Ouverture de la fenêtre : la dernière page vue dans Deeper Mail (donc la dernière boîte utilisée, déjà connectée) ;
+        si aucune boîte n'a encore été choisie, invite à en choisir une dans le menu."""
+        url = derniere_page("deeper_mail")
+        if url and self._wv is not None:
+            self._wv.load_uri(url)
+        else:
+            self._status.set_text(t("widgets/deeper.py:mail:choose"))
 
     def _search_menu(self):
         """Moteurs de recherche web (DuckDuckGo/Google/Bing) — même mécanisme que
@@ -1536,9 +1586,9 @@ class DeeperDialog(Gtk.Window):
     """L'UNIQUE interface Deeper : une fenêtre, un onglet par sujet (contexte). Chaque onglet garde sa conversation web,
     sa barre d'outils et ses indicateurs ; la barre de l'onglet actif, Réduire et Fermer sont dans l'en-tête."""
 
-    def __init__(self, parent, github=False):
+    def __init__(self, parent, github=False, mail=False):
         super().__init__()
-        if not (_S["win"] or _S["gh"]):
+        if not (_S["win"] or _S["gh"] or _S["mail"]):
             DeeperDialog._purge_session_trash()  # nettoyer les restes d'un éventuel crash précédent
         if parent is not None:
             self.set_transient_for(parent)
@@ -1553,8 +1603,8 @@ class DeeperDialog(Gtk.Window):
         self._view.connect("notify::selected-page", self._on_page)
         self._view.connect("close-page", self._on_close_page)
         self.set_child(self._root)
-        self.set_title(t("widgets/deeper.py:1549:24") if github else "Deeper")
-        self._header = enable_window_controls(self, "Deeper GitHub" if github else "Deeper", keep_header=True)
+        self.set_title(t("widgets/deeper.py:1549:24") if github else "Deeper Mail" if mail else "Deeper")
+        self._header = enable_window_controls(self, "Deeper GitHub" if github else "Deeper Mail" if mail else "Deeper", keep_header=True)
         self._header.set_title_widget(self._bars)  # navigation dans l'en-tête : tout le corps est laissé au WebKit
         self.connect("realize", self._merge_bar)
         self.connect("close-request", self._on_close)
@@ -1583,7 +1633,7 @@ class DeeperDialog(Gtk.Window):
         tab._win = self
         self._bars.add_child(tab._bar)
         tab._page = self._view.append(tab)
-        tab._page.set_icon(Gio.ThemedIcon.new(resolve("deeper_github" if tab._github else
+        tab._page.set_icon(Gio.ThemedIcon.new(resolve("deeper_github" if tab._github else "deeper_mail" if tab._mail else
                                                        "deeper_project" if tab._project_root else "deeper_ais")[0]))
         self.select(tab)
         tab._refresh_ind()
@@ -1613,7 +1663,7 @@ class DeeperDialog(Gtk.Window):
     def _on_close(self, *_):
         for t in self._tabs():
             t.close()
-        for k in ("win", "gh"):
+        for k in ("win", "gh", "mail"):
             if _S[k] is self:
                 _S[k] = None
         from ..dialog_manager import forget_window
@@ -1689,7 +1739,22 @@ def open_deeper_github(parent, project_root=None):
     return win
 
 
-def deeper_button(context=(), on_bring_back=None, ai_engine=None, multi=False, 
+def open_deeper_mail(parent):
+    """Deeper Mail : fenêtre à part (clone épuré de Deeper, mêmes propriétés : session persistante partagée, identité Firefox).
+    On choisit la boîte mail dans le menu, on se connecte UNE fois ; la session et la dernière page sont gardées."""
+    win = _S["mail"]
+    if win is None:
+        win = _S["mail"] = DeeperDialog(parent, mail=True)
+        win.open_tab(DeeperTab(mail=True))
+    elif parent is not None:
+        win.set_transient_for(parent)
+    from ..dialog_manager import forget_window
+    forget_window(win)
+    _show_window(win)
+    return win
+
+
+def deeper_button(context=(), on_bring_back=None, ai_engine=None, multi=False,
                   project_root=None, get_project_files=None, on_download_project=None, on_open_file=None,
                   single_target=True) -> Gtk.Button:
     """Bouton Deeper prêt à poser à côté de toute édition par IA (voir le contrat en tête).

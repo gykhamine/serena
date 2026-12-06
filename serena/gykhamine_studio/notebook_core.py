@@ -499,7 +499,22 @@ def output_blocks(o: dict, rich: bool = False) -> list:
     if "text/html" in d and (rich or "<table" in _join(d["text/html"])):   # tableau pandas (DataFrame) : tableau tracé aussi dans le PDF/DOCX, pas le texte brut
         b = html_blocks(_join(d["text/html"]))
         if b: return b
-    return [("out", clean(_join(d["text/plain"])))] if "text/plain" in d else []
+    if "text/plain" in d:
+        txt = _join(d["text/plain"])
+        return [("out", clean(_chaine_multiligne(txt) if ot == "execute_result" else txt))]
+    return []
+
+
+def _chaine_multiligne(txt: str) -> str:
+    """Résultat `Out[n]` qui est la représentation (repr) d'une chaîne contenant des retours à la ligne : on affiche la chaîne elle-même,
+    avec ses vrais retours à la ligne (comme print). Chaîne d'une seule ligne, ou autre résultat : texte inchangé (guillemets gardés, comme Jupyter)."""
+    t_ = txt.strip()
+    if len(t_) < 2 or t_[0] not in "'\"" or t_[-1] != t_[0] or "\\n" not in t_: return txt
+    try:
+        import ast
+        v = ast.literal_eval(t_)
+    except Exception: return txt   # pas une chaîne littérale valide : on ne touche à rien
+    return v if isinstance(v, str) and "\n" in v else txt
 
 
 def notebook_blocks(nb: dict, with_code: bool = True, base=None) -> list:
