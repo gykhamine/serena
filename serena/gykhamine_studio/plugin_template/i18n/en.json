@@ -33,6 +33,7 @@
   "toast.docs": "Documentation: {0}",
   "log.lap": "Lap {0}: {1}",
   "log.addon_error": "Addon error: {0}",
+  "log.fullscreen_error": "Full screen failed: {0}",
   "help.title": "Simulator keys",
   "help.keys": "↑ / W / Z: accelerate\n↓ / S: brake (then reverse)\n← / Q / A: left      → / D: right\nSpace: brake\nT: autopilot (any driving key takes control back)\nP: pause      R: back to start      C: camera\nE: export telemetry      F1: documentation\nF11: full screen      Esc: close",
   "help.ok": "Close",

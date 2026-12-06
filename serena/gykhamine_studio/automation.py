@@ -562,19 +562,46 @@ def _demarrer(base: str, attente: int) -> bool:
     return True
 
 
-def demarrer_dev_server(attente: int = 30) -> bool:
+_PORT_SERVEUR = {"runserver": "dev_port", "gunicorn": "gunicorn_port", "uvicorn": "uvicorn_port"}
+
+
+def _ouvrir_navigateur(base: str, attente: int) -> None:
+    """Quand le serveur web `base` répond : navigateur intégré affiché sur lui, puis plein écran (celui du navigateur).
+    Une erreur ici ne touche pas au serveur déjà lancé : l'étape échoue seulement (journalisée, retentée)."""
+    session = call_method(_APP, *_SRV, "_get_or_create_session", {})
+    fin, port = time.time() + max(5, int(attente)), None
+    while True:
+        port = getattr(session, _PORT_SERVEUR[base], None)
+        if isinstance(port, int) and _repond(port):
+            break
+        if time.time() >= fin:
+            raise RuntimeError(tf("automation.py:err:navigateur", base, attente))
+        time.sleep(1)
+    _sur_gtk(lambda: _APP.open_url_in_browser_fullscreen(f"http://127.0.0.1:{port}/"))
+
+
+def demarrer_dev_server(attente: int = 30, ouvrir_navigateur: bool = False) -> bool:
     """Démarre le Dev Server (runserver) du projet ouvert s'il ne tourne pas."""
-    return _demarrer("runserver", attente)
+    demarre = _demarrer("runserver", attente)
+    if ouvrir_navigateur:
+        _ouvrir_navigateur("runserver", attente)
+    return demarre
 
 
-def demarrer_gunicorn(attente: int = 30) -> bool:
+def demarrer_gunicorn(attente: int = 30, ouvrir_navigateur: bool = False) -> bool:
     """Démarre Gunicorn (serveur de production WSGI) du projet ouvert s'il ne tourne pas."""
-    return _demarrer("gunicorn", attente)
+    demarre = _demarrer("gunicorn", attente)
+    if ouvrir_navigateur:
+        _ouvrir_navigateur("gunicorn", attente)
+    return demarre
 
 
-def demarrer_uvicorn(attente: int = 30) -> bool:
+def demarrer_uvicorn(attente: int = 30, ouvrir_navigateur: bool = False) -> bool:
     """Démarre Uvicorn (serveur ASGI) du projet ouvert s'il ne tourne pas."""
-    return _demarrer("uvicorn", attente)
+    demarre = _demarrer("uvicorn", attente)
+    if ouvrir_navigateur:
+        _ouvrir_navigateur("uvicorn", attente)
+    return demarre
 
 
 def demarrer_postgresql(attente: int = 120) -> bool:

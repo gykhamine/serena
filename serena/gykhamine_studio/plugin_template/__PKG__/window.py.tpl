@@ -1,7 +1,7 @@
 """Fenêtre du plugin : barre d'outils, vue, tableau de bord, clavier, boucle de simulation.
 
 Contrat de l'application : SimWindow(parent=None, log_callback=None, on_open_in_editor=None) hérite de Gtk.Window.
-S'ouvre maximisée ; F11 bascule le plein écran, Échap ferme. Tous les textes viennent de i18n/*.json.
+S'ouvre en plein écran (comme le navigateur intégré), Échap ferme. Tous les textes viennent de i18n/*.json.
 """
 from __future__ import annotations
 
@@ -86,11 +86,15 @@ class SimWindow(Gtk.Window):
         k.set_propagation_phase(Gtk.PropagationPhase.CAPTURE)   # le clavier de jeu passe avant les listes déroulantes
         k.connect("key-pressed", self._key_down)
         k.connect("key-released", self._key_up)
-        self.add_controller(k)
+        root.add_controller(k)   # la fenêtre native est routée dans la page principale : le clavier se capte sur le contenu
+        self.view.set_focusable(True)
         self.connect("close-request", self._fermeture)
+        self.connect("destroy", lambda *_: self._regler_plein_ecran(False))
         self._demarrer()
         self.view.add_tick_callback(self._tick)
         self.maximize()
+        self._fs_essais = 0
+        GLib.timeout_add(150, self._entrer_plein_ecran)
 
     # ── construction ────────────────────────────────────────────────────────
     def _bouton(self, icon: str, tip_key: str, cb, toggle: bool = False):
@@ -125,7 +129,6 @@ class SimWindow(Gtk.Window):
         for b in self.api.toolbar_buttons:                         # boutons ajoutés par les addons
             bar.append(self._bouton(b["icon"], b["label_key"], lambda _w, fn=b["fn"]: self._appel(fn)))
         bar.append(Gtk.Box(hexpand=True))
-        bar.append(self._bouton("view-fullscreen-symbolic", "tip.fullscreen", lambda *_: self._plein_ecran()))
         bar.append(self._bouton("window-close-symbolic", "tip.close", lambda *_: self.close()))
         return bar
 
@@ -169,8 +172,27 @@ class SimWindow(Gtk.Window):
     def _camera(self) -> None:
         self.view.camera = "map" if self.view.camera == "follow" else "follow"
 
-    def _plein_ecran(self) -> None:
-        self.unfullscreen() if self.is_fullscreen() else self.fullscreen()
+    def _entrer_plein_ecran(self) -> bool:
+        """Réessaie (max 40 x 150 ms) jusqu'à ce que la page du plugin soit au premier plan, puis plein écran."""
+        self._fs_essais += 1
+        if self._regler_plein_ecran(True) or self._fs_essais >= 40:
+            self.view.grab_focus()
+            return False
+        return True
+
+    def _regler_plein_ecran(self, on: bool) -> bool:
+        """Plein écran obligatoire, comme le navigateur : masque en-tête, bandeau et barre de statut de l'application."""
+        app = self.host.app
+        if app is None or on == getattr(self, "_fs", False):
+            return True
+        try:
+            ok = app._plugin_plein_ecran(self, on)   # même mécanisme que l'interface GTK du projet
+        except Exception as e:   # noqa: BLE001
+            self.host.log(T("log.fullscreen_error", f"{type(e).__name__}: {e}"))
+            return True
+        if ok:
+            self._fs = on
+        return ok
 
     def _appel(self, fn) -> None:
         try:
@@ -186,9 +208,6 @@ class SimWindow(Gtk.Window):
         nom = (Gdk.keyval_name(keyval) or "").lower()
         if nom == "escape":
             self.close()
-            return True
-        if nom == "f11":
-            self._plein_ecran()
             return True
         if nom == "f1":
             self._docs()

@@ -154,6 +154,14 @@ class AutomationEditorDialog(Gtk.Window):
         card.append(opts)
         for p in s["params"]:
             line = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
+            brut = str(s["args"].get(p["name"], "")).strip()
+            if p["default"] in ("True", "False") and brut in ("", "True", "False"):   # booléen : case à cocher (vide = valeur par défaut)
+                defaut = p["default"] == "True"
+                chk = Gtk.CheckButton(label=automation.nom_param(p["name"]), active=(brut == "True") if brut else defaut)
+                chk.connect("toggled", lambda w, n=p["name"], d=defaut: s["args"].__setitem__(n, "" if w.get_active() == d else str(w.get_active())))
+                line.append(chk)
+                card.append(line)
+                continue
             line.append(Gtk.Label(label=automation.nom_param(p["name"]), xalign=0, width_chars=16))
             entry = Gtk.Entry(hexpand=True, text=s["args"].get(p["name"], ""),
                               placeholder_text=t(K + "required") if p["default"] is None else tf(K + "default", p["default"]))

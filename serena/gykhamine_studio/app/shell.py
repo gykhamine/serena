@@ -1023,9 +1023,35 @@ class ShellMixin:
         self.status_bar.set_visible(not on)
 
     # ── Interface GTK du projet (projet_gtk.py) : page du stack principal, plein écran comme le navigateur ──
+    def _plugin_fs_vivante(self):
+        """Fenêtre du plugin en plein écran si sa page existe encore dans le stack (sinon None)."""
+        win = getattr(self, "_plugin_fs_win", None)
+        slot = getattr(win, "_gy_stack_slot", None) if win is not None else None
+        if slot is None:
+            return None  # pas (encore) routée dans le stack
+        if slot.get_parent() is not self._main_stack:
+            self._plugin_fs_win = None  # page fermée
+            return None
+        return win
+
+    def _fs_fenetre(self):
+        """Fenêtre routée candidate au plein écran : le plugin s'il est au premier plan, sinon l'interface GTK du projet."""
+        plug = self._plugin_fs_vivante()
+        if plug is not None and self._main_stack.get_visible_child_name() == self._main_stack.get_page(plug._gy_stack_slot).get_name():
+            return plug
+        return self._projet_gtk_vivante() or plug
+
+    def _plugin_plein_ecran(self, win, on: bool) -> bool:
+        """Plein écran d'un plugin : EXACTEMENT celui de l'interface GTK du projet (en-tête, bandeau et barre de statut masqués,
+        bouton flottant bas-droite pour en sortir). Renvoie True quand l'état demandé est appliqué (faux tant que la page n'est pas au premier plan)."""
+        if on:
+            self._plugin_fs_win = win
+        self._projet_gtk_plein_ecran(on)
+        return bool(on) == bool(getattr(self, "_gtk_fs", False))
+
     def _projet_gtk_page(self):
-        """Nom de la page du stack qui porte l'interface du projet (None si elle n'existe plus)."""
-        win = self._projet_gtk_vivante()
+        """Nom de la page du stack qui porte l'interface du projet ou le plugin plein écran (None si elle n'existe plus)."""
+        win = self._fs_fenetre()
         return None if win is None else self._main_stack.get_page(win._gy_stack_slot).get_name()
 
     def _projet_gtk_plein_ecran(self, on: bool):
@@ -1036,7 +1062,8 @@ class ShellMixin:
         if on != getattr(self, "_gtk_fs", False):
             self._gtk_fs = on
             self._on_browser_fullscreen(on)
-            bar = getattr(self._projet_gtk_vivante(), "_gy_close_bar", None)
+            bar = getattr(self._fs_fenetre(), "_gy_close_bar", None) if on else getattr(self, "_gtk_fs_bar", None)
+            self._gtk_fs_bar = bar if on else None
             if bar is not None:
                 bar.set_visible(not on)
         self._projet_gtk_sync()
@@ -1087,6 +1114,13 @@ class ShellMixin:
         if self._main_stack.get_visible_child_name() != "browser":
             self._switch_main("browser")
         (br.open_in_new_tab if new_tab else br.navigate_to)(url)
+        return True
+
+    def open_url_in_browser_fullscreen(self, url):
+        """Navigateur intégré sur `url`, puis plein écran de la page (même mécanisme que son bouton plein écran) : Échap ou le bouton en sort."""
+        if not self.open_url_in_browser(url):
+            return False
+        self.embedded_browser.set_page_fullscreen(True)
         return True
 
     def _open_settings(self, *_):

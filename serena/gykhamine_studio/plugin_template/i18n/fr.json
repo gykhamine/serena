@@ -33,6 +33,7 @@
   "toast.docs": "Documentation : {0}",
   "log.lap": "Tour {0} : {1}",
   "log.addon_error": "Erreur d'addon : {0}",
+  "log.fullscreen_error": "Plein écran impossible : {0}",
   "help.title": "Touches du simulateur",
   "help.keys": "↑ / W / Z : accélérer\n↓ / S : freiner (puis marche arrière)\n← / Q / A : gauche      → / D : droite\nEspace : frein\nT : pilote automatique (toute touche de conduite reprend le contrôle)\nP : pause      R : retour au départ      C : caméra\nE : exporter la télémétrie      F1 : documentation\nF11 : plein écran      Échap : fermer",
   "help.ok": "Fermer",
