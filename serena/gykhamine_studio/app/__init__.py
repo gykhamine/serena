@@ -21,8 +21,8 @@ disable_recent_files_tracking()
 try:
     if not sys.stderr.isatty():
         import faulthandler
-        from ..config import GS_ROOT_DIR
-        _crash_log = Path(GS_ROOT_DIR) / "logs" / "crash_stderr.log"
+        from ..config import GS_ROOT_DIR, DEFAULT_CONFIG
+        _crash_log = Path(DEFAULT_CONFIG['work_dir']) / "logs" / "crash_stderr.log"
         _crash_log.parent.mkdir(parents=True, exist_ok=True)
         _f = open(_crash_log, "a", buffering=1, encoding="utf-8")
         _f.write("\n===== lancement %s =====\n" % datetime.now().isoformat(timespec="seconds"))
