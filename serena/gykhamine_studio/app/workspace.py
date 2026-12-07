@@ -9,7 +9,7 @@ import gi
 gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
 from gi.repository import Gtk, Adw, GLib, Gio
-from ..config import as_session_user, global_log, apply_work_dir, GS_ROOT_DIR, sync_env_file
+from ..config import as_session_user, env_graphique_sans_vulkan, global_log, apply_work_dir, GS_ROOT_DIR, sync_env_file
 from ..async_utils import run_async
 from ..process_registry import REGISTRY
 from ..process_registry import REGISTRY
@@ -115,7 +115,8 @@ class WorkspaceMixin:
         if os.geteuid() != 0:
             # Toujours en ROOT (demande explicite) : sudo (mot de passe saisi dans la barre du terminal si besoin). sudo nettoie
             # l'environnement : l'affichage et le marqueur d'instance gscode (pas de reboot d'une instance imbriquée) sont transmis.
-            transmis = " ".join(f"{k}={shlex.quote(os.environ[k])}" for k in ("GSC_INSTANCE_PID", "DISPLAY", "WAYLAND_DISPLAY", "XAUTHORITY", "XDG_RUNTIME_DIR", "DBUS_SESSION_BUS_ADDRESS", "GDK_BACKEND") if os.environ.get(k))
+            transmis = " ".join(f"{k}={shlex.quote(os.environ[k])}" for k in ("GSC_INSTANCE_PID", "WAYLAND_DISPLAY", "XDG_RUNTIME_DIR", "DBUS_SESSION_BUS_ADDRESS", "GDK_BACKEND", "WEBKIT_DISABLE_DMABUF_RENDERER", "WEBKIT_DISABLE_COMPOSITING_MODE") if os.environ.get(k))
+            transmis += " " + " ".join(shlex.quote(x) for x in env_graphique_sans_vulkan())   # sudo efface l'environnement : Vulkan reste interdit
             lancement = f"sudo env {transmis} {lancement}"
         cmd = f"( cd -- {shlex.quote(str(path.parent))} && exec {lancement} )"
         self._show_ide()  # le script peut être lancé depuis un dialogue/une autre vue : retour à l'IDE
@@ -125,7 +126,19 @@ class WorkspaceMixin:
     def _ask_tool_mode(self, cmd):
         """Boutons « système » de la barre d'outils (à côté de ceux de maintenance) : demande d'abord le mode d'ouverture,
         UTILISATEUR (session de l'utilisateur) ou SUDO (administrateur), puis lance `cmd` dans ce mode. Valable pour tous ces boutons."""
-        dlg = Adw.MessageDialog(transient_for=self.win, heading=tf("app/workspace.py:toolmode:title", cmd), body=t("app/workspace.py:toolmode:body"))
+        # Adw.AlertDialog (libadwaita ≥ 1.5) : surcouche DANS la fenêtre principale, donc centrée par construction. Un Adw.MessageDialog est une
+        # fenêtre native à part : sous Wayland une appli ne choisit pas sa position, c'est le compositeur qui la place (ici : coin haut-gauche).
+        alerte = getattr(Adw, "AlertDialog", None)
+        titre, corps = tf("app/workspace.py:toolmode:title", cmd), t("app/workspace.py:toolmode:body")
+        if alerte is not None:
+            dlg = alerte(heading=titre, body=corps)
+            try:   # le patch global d'Adw.Dialog (config.py) force 100000×100000 pour les dialogues plein cadre : pas pour une simple question
+                dlg.set_content_width(-1); dlg.set_content_height(-1); dlg.set_follows_content_size(True)
+            except Exception:
+                from ..erreurs import signaler_erreur
+                signaler_erreur()
+        else:   # libadwaita plus ancienne : ancienne fenêtre transitoire
+            dlg = Adw.MessageDialog(transient_for=self.win, heading=titre, body=corps)
         dlg.add_response("cancel", t("app/workspace.py:toolmode:cancel"))
         dlg.add_response("user", t("app/workspace.py:toolmode:user"))
         dlg.add_response("sudo", t("app/workspace.py:toolmode:sudo"))
@@ -134,11 +147,12 @@ class WorkspaceMixin:
         dlg.set_close_response("cancel")
 
         def _reponse(d, r):
-            d.close()
+            if alerte is None:
+                d.close()   # (l'Adw.AlertDialog se ferme tout seul après la réponse)
             if r in ("user", "sudo"):
                 self._run_system_tool(cmd, r)
         dlg.connect("response", _reponse)
-        dlg.present()
+        dlg.present(self.win) if alerte is not None else dlg.present()
 
     @staticmethod
     def _commande_root_graphique(cmd):
@@ -146,7 +160,8 @@ class WorkspaceMixin:
         existe, sinon `pkexec` (fenêtre d'authentification) ; l'affichage et le bus de session sont transmis (sudo/pkexec nettoient l'environnement)."""
         if os.geteuid() == 0:
             return [cmd]
-        env = [f"{k}={os.environ[k]}" for k in ("DISPLAY", "WAYLAND_DISPLAY", "XAUTHORITY", "XDG_RUNTIME_DIR", "DBUS_SESSION_BUS_ADDRESS", "GDK_BACKEND") if os.environ.get(k)]
+        env = [f"{k}={os.environ[k]}" for k in ("WAYLAND_DISPLAY", "XDG_RUNTIME_DIR", "DBUS_SESSION_BUS_ADDRESS", "GDK_BACKEND", "WEBKIT_DISABLE_DMABUF_RENDERER", "WEBKIT_DISABLE_COMPOSITING_MODE") if os.environ.get(k)]
+        env += env_graphique_sans_vulkan()   # sudo/pkexec effacent l'environnement : Vulkan reste interdit dans l'outil lancé
         try:
             sans_mdp = subprocess.run(["sudo", "-n", "true"], capture_output=True, timeout=3).returncode == 0
         except Exception:  # noqa: BLE001

@@ -5,14 +5,31 @@ from datetime import datetime
 
 # Doit tourner AVANT tout import gi/GTK/GIO : voir config.ensure_root_session_env
 # et config.disable_recent_files_tracking
-from ..config import ensure_root_session_env, disable_recent_files_tracking, force_software_renderer_workaround, force_x11_backend, force_in_process_dialogs
+from ..config import ensure_root_session_env, disable_recent_files_tracking, force_software_renderer_workaround, force_no_vulkan, force_wayland_backend, force_in_process_dialogs, force_webkit_sans_gel
 from .. import i18n
 from ..i18n import t, tf
 force_software_renderer_workaround()
-force_x11_backend()
+force_no_vulkan()   # Vulkan interdit partout (voir config.force_no_vulkan)
+force_wayland_backend()
+force_webkit_sans_gel()   # X11 gardé, mais plus de gel de l'interface au défilement d'une page WebKit (voir config.force_webkit_sans_gel)
 force_in_process_dialogs()
 ensure_root_session_env()
 disable_recent_files_tracking()
+
+# Diagnostic de fermeture brutale : lancée sans terminal (icône, menu), l'appli perd les messages de GTK/Wayland (« Protocol error »,
+# Gtk-CRITICAL…) qui disent pourquoi elle s'est fermée. Ils sont donc gardés dans logs/crash_stderr.log (avant toute init GTK).
+try:
+    if not sys.stderr.isatty():
+        import faulthandler
+        from ..config import GS_ROOT_DIR
+        _crash_log = Path(GS_ROOT_DIR) / "logs" / "crash_stderr.log"
+        _crash_log.parent.mkdir(parents=True, exist_ok=True)
+        _f = open(_crash_log, "a", buffering=1, encoding="utf-8")
+        _f.write("\n===== lancement %s =====\n" % datetime.now().isoformat(timespec="seconds"))
+        os.dup2(_f.fileno(), 2)
+        faulthandler.enable(file=_f, all_threads=True)
+except Exception:
+    pass
 
 import gi
 gi.require_version("Gtk", "4.0")

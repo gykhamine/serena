@@ -210,9 +210,8 @@ class BrowserDownloadsMixin:
                                 min_content_width=380, min_content_height=60, max_content_height=480)
         outer.append(head)
         outer.append(sw)
-        menu = Gtk.Popover(child=outer)
-        menu.connect("show", lambda *_: self._refresh_downloads_menu())
-        self._downloads_btn.set_popover(menu)
+        self._downloads_btn.panneau.definir_contenu(outer)
+        self._downloads_btn.panneau.a_louverture(lambda: self._refresh_downloads_menu())   # relu à chaque ouverture
         GLib.idle_add(self._refresh_downloads_menu)
 
     def _refresh_downloads_menu(self):

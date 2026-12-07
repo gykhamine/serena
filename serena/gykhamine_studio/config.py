@@ -1235,12 +1235,20 @@ def install_global_popover_fit():
         return
     Gtk.Popover._gy_fit_patched = True
     HZ, VT = Gtk.Orientation.HORIZONTAL, Gtk.Orientation.VERTICAL
+
+    def _wayland():  # Wayland natif : un popup est une surface xdg_popup dont la taille ne doit plus changer pendant son affichage
+        try:
+            from gi.repository import Gdk
+            d = Gdk.Display.get_default()
+            return bool(d is not None and "Wayland" in d.__gtype__.name)
+        except Exception:
+            return False
     MARGE = 24
 
     def fit(pop, *_):
         try:
-            if isinstance(pop, Gtk.PopoverMenu):
-                return  # menus modèles : GTK les fait déjà défiler
+            if isinstance(pop, Gtk.PopoverMenu) or _wayland():
+                return  # menus modèles : GTK les fait déjà défiler ; Wayland : le compositeur borne lui-même le popup à l'écran
             root, child = pop.get_root(), pop.get_child()
             if root is None or child is None:
                 return
@@ -1285,8 +1293,20 @@ def install_global_tooltips():
     Seul filet : si l'affichage de la nôtre lève une exception, l'infobulle native est rendue à ce widget. Un échec est écrit dans logs/studio.log. Les infobulles dynamiques (signal query-tooltip, sans
     texte) restent natives. Disparaît à la sortie du pointeur, au clic, à la frappe et quand la fenêtre perd le focus ; ne prend jamais
     le pointeur (can_target=False)."""
-    from gi.repository import Gtk, GLib
+    from gi.repository import Gtk, GLib, Gdk
     import weakref
+
+    # Wayland natif : ces bulles sont des popups xdg_popup ; en ouvrir/fermer une au moment où un menu s'ouvre viole l'ordre
+    # imposé par le compositeur (erreur de protocole : l'application est fermée d'office). On laisse alors GTK afficher ses
+    # infobulles natives. GS_INFOBULLES_POPOVER=1 force l'ancien système.
+    try:
+        _d = Gdk.Display.get_default()
+        # __gtype__.name : « GdkWaylandDisplay » même quand le typelib GdkWayland n'est pas chargé (type() renverrait alors Gdk.Display)
+        _wl = (_d is not None and "Wayland" in _d.__gtype__.name) or os.environ.get("GDK_BACKEND", "").startswith("wayland")
+        if _wl and not os.environ.get("GS_INFOBULLES_POPOVER"):
+            return
+    except Exception:
+        journaliser_erreur()
 
     if getattr(Gtk.Window, "_gy_tips_patched", False):
         return
@@ -1760,7 +1780,7 @@ def get_graphical_session_user():
             session_id, uid, uname = parts[0], parts[1], parts[2]
             info = subprocess.run(["loginctl", "show-session", session_id, "-p", "Type", "-p", "Active"],
                                    capture_output=True, text=True, timeout=5).stdout
-            if "Active=yes" in info and ("Type=wayland" in info or "Type=x11" in info):
+            if "Active=yes" in info and "Type=wayland" in info:
                 return int(uid), uname
     except Exception:
         journaliser_erreur()
@@ -1769,7 +1789,7 @@ def get_graphical_session_user():
 
 def ensure_root_session_env():
     """Si l'app tourne en root, propage DBUS_SESSION_BUS_ADDRESS/XDG_RUNTIME_DIR/
-    DISPLAY vers la vraie session graphique AVANT toute init GTK/GIO (à
+    WAYLAND_DISPLAY vers la vraie session graphique AVANT toute init GTK/GIO (à
     appeler tout en tête de app.py, avant `import gi`). Sans ça, en root,
     GIO ne peut pas joindre le bus de session de l'utilisateur réel : le
     GVolumeMonitor ne voit plus les disques/volumes montés (« les disques
@@ -1785,7 +1805,7 @@ def ensure_root_session_env():
         return
     os.environ["XDG_RUNTIME_DIR"] = f"/run/user/{uid}"
     os.environ["DBUS_SESSION_BUS_ADDRESS"] = f"unix:path=/run/user/{uid}/bus"
-    os.environ.setdefault("DISPLAY", ":0")
+    os.environ.setdefault("WAYLAND_DISPLAY", "wayland-0")
 
 
 def force_software_renderer_workaround():
@@ -1802,27 +1822,123 @@ def force_software_renderer_workaround():
     os.environ.setdefault("GSK_RENDERER", "cairo")
 
 
-def force_x11_backend():
-    """Force GTK4 à se connecter en backend X11 plutôt qu'en Wayland natif.
+def webkit_acceleration_voulue() -> bool:
+    """True si l'accélération matérielle de WebKit est explicitement demandée (GSC_WEBKIT_ACCEL=1), pour comparer avec le réglage
+    par défaut (rendu logiciel, sans gel). Un seul endroit lit cette variable."""
+    return os.environ.get("GSC_WEBKIT_ACCEL", "") == "1"
 
-    Par défaut, GDK essaie Wayland en premier et ne retombe sur X11 que si
-    Wayland est indisponible. Sur une session GNOME Wayland (ex. GNOME 50,
-    où la session X11 native n'existe plus au login), forcer X11 fait donc
-    passer l'app par XWayland — utile en attendant que le backend Wayland
-    natif de GTK soit stable (glitches/artefacts visuels constatés).
 
-    Conséquence : réactive au passage les fonctionnalités qui dépendent de
-    GdkX11.X11Surface (toujours-au-premier-plan,
-    injection clavier via python-xlib), désactivées en Wayland natif.
+def force_webkit_sans_gel():
+    """Garde X11 (GDK_BACKEND=x11, voir force_wayland_backend) MAIS supprime la lenteur / le blocage du défilement DANS les pages WebKit
+    (le reste de l'interface GTK n'est pas concerné).
 
-    À appeler tout en tête de app.py, avant `import gi` (comme
-    force_software_renderer_workaround), sinon GDK a déjà choisi son
-    backend."""
-    os.environ["GDK_BACKEND"] = "x11"
-    # Saisie : sous XWayland, un module de méthode de saisie absent ou en panne (ibus/fcitx) laisse le curseur clignoter
-    # sans qu'aucune touche n'écrive, dans TOUTE l'interface. Module simple de GTK (accents, touches mortes, AltGr : OK).
-    os.environ["GTK_IM_MODULE"] = "gtk-im-context-simple"
-    os.environ.pop("QT_IM_MODULE", None)
+    Cause : la machine n'a pas de GPU. WebKitGTK compose pourtant ses pages en accéléré (compositing GL + tampons DMABuf) ; sans GPU, ce GL
+    est émulé par le processeur (llvmpipe) et chaque image du défilement coûte très cher, puis GTK (moteur GSK forcé sur Cairo, voir
+    force_software_renderer_workaround) doit encore recopier le résultat. Le défilement « charge » donc à chaque mouvement. On coupe, côté
+    WebKit seulement, tout ce qui suppose un GPU :
+    - WEBKIT_DISABLE_DMABUF_RENDERER=1 : plus de tampons DMABuf entre le processus web et GTK (mémoire partagée à la place) ;
+    - WEBKIT_DISABLE_COMPOSITING_MODE=1 : plus de compositing GL dans le processus web (rendu logiciel direct, le plus léger sans GPU).
+    Ces variables sont héritées par les processus enfants de WebKit (WebProcess, NetworkProcess), donc valables pour TOUTES les WebViews de
+    l'app, même celles que le constructeur ne règle pas (voir appliquer_rendu_webkit_sans_gel pour la couche « réglages »).
+    setdefault : une valeur déjà posée en ligne de commande garde la main ; GSC_WEBKIT_ACCEL=1 laisse WebKit accélérer (pour comparer).
+    À appeler tout en tête de app.py, avant `import gi`, comme force_wayland_backend."""
+    if webkit_acceleration_voulue():
+        return
+    os.environ.setdefault("WEBKIT_DISABLE_DMABUF_RENDERER", "1")
+    os.environ.setdefault("WEBKIT_DISABLE_COMPOSITING_MODE", "1")
+
+
+def appliquer_rendu_webkit_sans_gel(webview, webkit=None) -> None:
+    """Deuxième couche, par vue : politique d'accélération NEVER (rendu logiciel) et défilement fluide animé coupé (sans GPU, l'animation
+    de défilement repeint la page des dizaines de fois par geste, à la main du processeur ; la molette avance alors directement).
+    Posé sur les réglages de la WebView, au cas où les variables d'environnement de force_webkit_sans_gel() n'auraient pas été prises en
+    compte par cette version de WebKitGTK. Sans effet si GSC_WEBKIT_ACCEL=1 ou si cette version n'expose pas un réglage. Ne lève jamais :
+    une page doit toujours pouvoir s'ouvrir."""
+    if webkit_acceleration_voulue():
+        return
+    try:
+        if webkit is None:
+            import sys
+            webkit = sys.modules.get("gi.repository.WebKit") or sys.modules.get("gi.repository.WebKit2")
+        if webkit is None:
+            return
+        st = webview.get_settings()
+        st.set_hardware_acceleration_policy(webkit.HardwareAccelerationPolicy.NEVER)
+        st.set_enable_smooth_scrolling(False)
+    except Exception:  # noqa: BLE001
+        journaliser_erreur()
+
+
+def brancher_recuperation_webkit(webview) -> None:
+    """Filet de sécurité : si le processus web d'une WebView s'arrête (plantage, mémoire, blocage tué par WebKit), la page est rechargée
+    toute seule au lieu de rester vide/figée jusqu'à un rechargement manuel. Au plus 3 rechargements par minute et par vue : pas de boucle
+    si la page replante aussitôt. Branché une seule fois par vue ; ne lève jamais."""
+    try:
+        if getattr(webview, "_gy_recup", False):
+            return
+        webview._gy_recup = True
+        import time
+        from gi.repository import GLib
+        essais = []
+
+        def _termine(wv, *_a):
+            maintenant = time.monotonic()
+            essais[:] = [x for x in essais if maintenant - x < 60]
+            if len(essais) >= 3:
+                return
+            essais.append(maintenant)
+            GLib.idle_add(lambda: (wv.reload(), False)[1])
+
+        webview.connect("web-process-terminated", _termine)
+    except Exception:  # noqa: BLE001
+        journaliser_erreur()
+
+
+def webkit_vue_sans_gel(webview, webkit=None) -> None:
+    """Point d'entrée UNIQUE pour toute WebView : rendu sans gel au défilement + rechargement automatique si le processus web s'arrête.
+    À appeler juste après la création d'une WebView (idempotent : sans danger si une vue passe par plusieurs chemins)."""
+    appliquer_rendu_webkit_sans_gel(webview, webkit)
+    brancher_recuperation_webkit(webview)
+
+
+def force_no_vulkan():
+    """Vulkan est INTERDIT dans toute l'appli : jamais utilisé, jamais initialisé, par aucune bibliothèque (GTK/GDK, WebKit et ses
+    processus enfants, qui héritent de cet environnement). Sur les anciens GPU Intel (ex. Haswell) le pilote Vulkan « anv » est incomplet et
+    son seul chargement peut faire planter le process (Segmentation fault). On coupe donc à la source :
+    - GDK_DISABLE=vulkan (GTK ≥ 4.14) et GDK_DEBUG=vulkan-disable (GTK plus ancien) : GDK n'ouvre aucun contexte Vulkan ;
+    - le chargeur Vulkan lui-même ne trouve plus aucun pilote (variables lues par TOUTE bibliothèque qui tenterait de le sonder).
+    Affectation directe (pas setdefault) : une valeur héritée de l'environnement ne doit jamais ré-autoriser Vulkan.
+    À appeler tout en tête de app.py, avant `import gi`, comme force_software_renderer_workaround."""
+    def _ajoute(var, valeur):
+        morceaux = [m for m in os.environ.get(var, "").replace(",", " ").split() if m]
+        if valeur not in morceaux:
+            morceaux.append(valeur)
+        os.environ[var] = ",".join(morceaux)
+    _ajoute("GDK_DISABLE", "vulkan")
+    _ajoute("GDK_DEBUG", "vulkan-disable")
+    os.environ["VK_LOADER_DRIVERS_DISABLE"] = "*"      # chargeur Vulkan récent : aucun pilote chargé
+    os.environ["VK_DRIVER_FILES"] = "/nonexistent"     # chargeur récent (nom actuel de la variable)
+    os.environ["VK_ICD_FILENAMES"] = "/nonexistent"    # ancien nom de la même variable
+
+
+def env_graphique_sans_vulkan() -> list:
+    """Variables « NOM=valeur » à transmettre à tout programme graphique lancé par sudo / pkexec / `sudo -u` : ces commandes EFFACENT l'environnement,
+    donc le blocage de force_no_vulkan() (posé dans CE process) n'arrive pas jusqu'à l'outil lancé. Sans elles, l'outil sonde Vulkan tout seul
+    (« MESA-INTEL: Haswell Vulkan support is incomplete ») et peut planter ; sans XDG_SESSION_TYPE il affiche
+    « Unsupported or missing session type '' ». Même liste pour tous les lanceurs : un seul endroit."""
+    return ["GDK_DISABLE=vulkan", "GDK_DEBUG=vulkan-disable", "VK_LOADER_DRIVERS_DISABLE=*",
+            "VK_DRIVER_FILES=/nonexistent", "VK_ICD_FILENAMES=/nonexistent",
+            "XDG_SESSION_TYPE=" + (os.environ.get("XDG_SESSION_TYPE") or "wayland")]
+
+
+def force_wayland_backend():
+    """Force GTK4 en Wayland natif, sans XWayland (plus aucun passage par X11).
+
+    À appeler tout en tête de app.py, avant `import gi` : GDK choisit son backend à l'init.
+    Aucune variable GTK_IM_MODULE n'est imposée : en Wayland natif, la saisie passe par le protocole
+    text-input du bureau (ibus/fcitx compris)."""
+    os.environ.setdefault("GDK_BACKEND", "x11")   # setdefault : GDK_BACKEND=wayland en ligne de commande permet de comparer
+    os.environ.pop("GTK_IM_MODULE", None)
 
 
 def force_in_process_dialogs():
@@ -1831,7 +1947,7 @@ def force_in_process_dialogs():
     bureau : un dialogue de portail est dessiné par le bureau, hors de
     portée du CSS de styles.py (coins arrondis, ombre, thème du système).
     En processus, il subit le reset global `*` (interface carrée). À appeler
-    en tête de app.py, avant `import gi`, comme force_x11_backend."""
+    en tête de app.py, avant `import gi`, comme force_wayland_backend."""
     os.environ["GTK_USE_PORTAL"] = "0"
 
 
@@ -1890,7 +2006,8 @@ def as_session_user(cmd: list) -> list:
         "env",
         f"DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/{uid}/bus",
         f"XDG_RUNTIME_DIR=/run/user/{uid}",
-        f"DISPLAY={os.environ.get('DISPLAY', ':0')}",
+        f"WAYLAND_DISPLAY={os.environ.get('WAYLAND_DISPLAY', 'wayland-0')}",
+        *env_graphique_sans_vulkan(),   # sudo a effacé l'environnement : sans Vulkan + type de session transmis explicitement
     ] + cmd
 
 # ═══════════════════════════════════════════════════════════════════════

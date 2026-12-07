@@ -328,6 +328,7 @@ class MarkdownPreviewView(Gtk.Box):
 
         if self._webkit is not None:
             self._webview = self._webkit.WebView()
+            from ..config import webkit_vue_sans_gel; webkit_vue_sans_gel(self._webview, self._webkit)  # pas de gel au défilement
             from ..text_zoom import bind_webview; bind_webview(self._webview)  # l'aperçu suit la taille du texte
             self._webview.set_vexpand(True)
             self._webview.set_hexpand(True)

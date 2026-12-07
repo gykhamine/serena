@@ -71,6 +71,8 @@ class DjangoCommandsMixin:
                         GLib.idle_add(self.terminal._log, t("widgets/control_panel/django_commands.py:r:61:58"))
                         if name: self.processes.pop(name, None)
                         gui_env = [f"{k}={os.environ[k]}" for k in ("DISPLAY", "WAYLAND_DISPLAY", "XAUTHORITY", "XDG_RUNTIME_DIR") if os.environ.get(k)]
+                        from ...config import env_graphique_sans_vulkan
+                        gui_env += env_graphique_sans_vulkan()   # pkexec efface l'environnement : Vulkan reste interdit
                         run_cmd = ["pkexec", "--keep-cwd"] + (["env"] + gui_env if gui_env else []) + run_cmd[2:]
                         continue
                     break

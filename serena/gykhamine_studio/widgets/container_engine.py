@@ -205,6 +205,7 @@ class _Mirror:
             self.wv = _WEBKIT.WebView(user_content_manager=ucm, **kw)
         except Exception:
             self.wv = _WEBKIT.WebView(user_content_manager=ucm)
+        from ..config import webkit_vue_sans_gel; webkit_vue_sans_gel(self.wv, _WEBKIT)   # pas de gel au défilement
         self.wv.set_hexpand(True)
         self.wv.set_vexpand(True)
         self.wv.connect("load-changed", _weak(self, "_on_loaded"))

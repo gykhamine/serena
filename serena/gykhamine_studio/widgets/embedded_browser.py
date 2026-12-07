@@ -39,7 +39,7 @@ gi.require_version("Gtk", "4.0")
 from gi.repository import Gtk, GLib, Gdk, Gio, Pango, GObject
 
 from ..config import set_margins, GS_ROOT_DIR, global_log, _STACK_HOST, DEFAULT_CONFIG
-from .links_panel import build_links_button, build_tools_button
+from .links_panel import BoutonSousPanneau, build_links_button, build_tools_sidebar
 from .deploy_guide import BrowserGuideMixin  # assistant de déploiement (à côté de la page, deux onglets internes)
 from .embedded_browser_cache import build_clear_cache_button  # effacer le cache, sessions au choix
 from ..navigation_identity import apply_firefox_identity
@@ -468,10 +468,7 @@ class EmbeddedBrowser(BrowserHomeMixin, BrowserTestMixin, BrowserDownloadsMixin,
         btn_go.add_css_class("suggested-action")
 
         # Favoris / serveurs
-        self._bookmarks_btn = Gtk.MenuButton()
-        self._bookmarks_btn.set_icon_name("user-bookmarks-symbolic")
-        self._bookmarks_btn.set_tooltip_text(t("widgets/embedded_browser.py:255:46"))
-        self._bookmarks_btn.add_css_class("flat")
+        self._bookmarks_btn = BoutonSousPanneau(icon_name="user-bookmarks-symbolic", tooltip_text=t("widgets/embedded_browser.py:255:46"))
         self._build_bookmarks_menu()
 
         # Enregistrer favori
@@ -480,10 +477,7 @@ class EmbeddedBrowser(BrowserHomeMixin, BrowserTestMixin, BrowserDownloadsMixin,
         btn_add_bm.add_css_class("flat")
 
         # Historique
-        self._history_btn = Gtk.MenuButton()
-        self._history_btn.set_icon_name("document-open-recent-symbolic")
-        self._history_btn.set_tooltip_text(t("widgets/embedded_browser.py:267:44"))
-        self._history_btn.add_css_class("flat")
+        self._history_btn = BoutonSousPanneau(icon_name="document-open-recent-symbolic", tooltip_text=t("widgets/embedded_browser.py:267:44"))
         self._build_history_menu()
 
         # Deeper : ouverture directe depuis le navigateur (session IA unique, sans passer par un contexte)
@@ -496,19 +490,12 @@ class EmbeddedBrowser(BrowserHomeMixin, BrowserTestMixin, BrowserDownloadsMixin,
         # Comptes e-mail (remplir / gérer)
         self._em_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
         set_margins(self._em_box, 6)
-        # Popover à contenu variable : ScrolledWindow (règle « POPOVERS GTK », jamais de carré vide)
-        em_scroll = Gtk.ScrolledWindow()
-        em_scroll.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
-        em_scroll.set_propagate_natural_width(True)
-        em_scroll.set_propagate_natural_height(True)
-        em_scroll.set_min_content_width(200)
-        em_scroll.set_min_content_height(60)
-        em_scroll.set_max_content_height(480)
+        # Sous-panneau à contenu variable : ScrolledWindow qui prend toute la place du panneau latéral
+        em_scroll = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER, vexpand=True, hexpand=True)
         em_scroll.set_child(self._em_box)
-        pop = Gtk.Popover(child=em_scroll)
-        pop.connect("show", lambda *_: self._refresh_emails_menu())
-        self._emails_btn = Gtk.MenuButton(icon_name="avatar-default-symbolic", css_classes=["flat"], popover=pop,
-                                          tooltip_text=t("widgets/embedded_browser.py:277:56"))
+        self._emails_btn = BoutonSousPanneau(icon_name="avatar-default-symbolic", tooltip_text=t("widgets/embedded_browser.py:277:56"))
+        self._emails_btn.panneau.definir_contenu(em_scroll)
+        self._emails_btn.panneau.a_louverture(lambda: self._refresh_emails_menu())
 
         # Recherche dans la page
         btn_find = Gtk.Button(icon_name="system-search-symbolic")
@@ -516,10 +503,7 @@ class EmbeddedBrowser(BrowserHomeMixin, BrowserTestMixin, BrowserDownloadsMixin,
         btn_find.add_css_class("flat")
 
         # Téléchargements
-        self._downloads_btn = Gtk.MenuButton()
-        self._downloads_btn.set_icon_name("folder-download-symbolic")
-        self._downloads_btn.set_tooltip_text(t("widgets/embedded_browser.py:287:46"))
-        self._downloads_btn.add_css_class("flat")
+        self._downloads_btn = BoutonSousPanneau(icon_name="folder-download-symbolic", tooltip_text=t("widgets/embedded_browser.py:287:46"))
         self._build_downloads_menu()
 
         # Zoom
@@ -586,12 +570,13 @@ class EmbeddedBrowser(BrowserHomeMixin, BrowserTestMixin, BrowserDownloadsMixin,
         self._build_test_tools()
         self._clear_cache_btn = build_clear_cache_button(self._bm_toast)
         # Sur la barre : 4 boutons pour naviguer (précédent, suivant, recharger, aller) + l'adresse ; tout le reste est regroupé dans un seul menu.
-        self._tools_btn = build_tools_button([
+        self._tools_btn, self._tools_panel = build_tools_sidebar([
             ("grp_page", [btn_new_tab, btn_open_file, btn_home, btn_find, btn_zoom_out, self._zoom_label, btn_zoom_in, btn_fs, btn_hide]),
             ("grp_saved", [self._bookmarks_btn, btn_add_bm, self._history_btn, self._downloads_btn]),
             ("grp_tools", [self._links_btn, btn_guide, btn_deeper, btn_mail, self._emails_btn, self._test_btn]),
             ("grp_privacy", [self._btn_tor, self._btn_loc, self._clear_cache_btn]),
-        ], close_on=(btn_new_tab, btn_open_file, btn_find, btn_fs, btn_hide, btn_deeper, btn_mail, btn_add_bm, btn_guide))
+        ], close_on=(btn_new_tab, btn_open_file, btn_find, btn_fs, btn_hide, btn_deeper, btn_mail, btn_add_bm, btn_guide),
+            )   # chaque BoutonSousPanneau relit son contenu à l'ouverture (panneau.a_louverture), plus de popover
         for w in (btn_back, btn_forward, self._btn_reload,
                   self._security_icon, self._tor_badge, self._url_entry, btn_go, self._tools_btn):
             self._navbar.append(w)
@@ -665,7 +650,7 @@ class EmbeddedBrowser(BrowserHomeMixin, BrowserTestMixin, BrowserDownloadsMixin,
         free_paned(self._split)
         adaptive_paned(self._split)  # empilé en portrait / petit écran
         self._split.set_start_child(self._show_bar_overlay)  # page web ; l'assistant (second enfant) vient à la demande
-        self.append(self._split)
+        self.append(self._split)  # le panneau des outils est la bulle du bouton (MenuButton) : plus de Paned qui bouge
 
         # ── Slot WebView ──────────────────────────────────────────────
         self._view_slot = _ZoneSansHauteur(orientation=Gtk.Orientation.VERTICAL)
@@ -742,6 +727,7 @@ class EmbeddedBrowser(BrowserHomeMixin, BrowserTestMixin, BrowserDownloadsMixin,
             self._ucm.register_script_message_handler("gsemail", None)
             self._ucm.connect("script-message-received::gsemail", self._on_email_message)
             self._wire_test_tools(self._ucm, _WEBKIT)
+            self._wire_console_bridge(self._ucm, _WEBKIT)  # WebKitGTK 6 : plus de signal « console-message »
             self._ucm.add_style_sheet(_WEBKIT.UserStyleSheet.new(_SCROLLBAR_CSS, _WEBKIT.UserContentInjectedFrames.ALL_FRAMES,
                                                                  _WEBKIT.UserStyleLevel.AUTHOR, None, None))
             self._view_slot.append(self._nb)
@@ -980,10 +966,6 @@ class EmbeddedBrowser(BrowserHomeMixin, BrowserTestMixin, BrowserDownloadsMixin,
             signaler_erreur()
         self._enable_media_permissions(wv)
         self._enable_devtools(wv)
-        try:
-            wv.connect("console-message", self._on_console_message)
-        except Exception:
-            signaler_erreur()
         self._wire_downloads(wv, session)
         self._wire_geolocation(wv)
         return wv
@@ -1159,22 +1141,38 @@ class EmbeddedBrowser(BrowserHomeMixin, BrowserTestMixin, BrowserDownloadsMixin,
         except Exception:
             signaler_erreur()
 
-    def _on_console_message(self, wv, message):
-        """Relaie chaque console.log/warn/error JS vers global_log (donc
-        visible dans le Terminal Log ET dans la Console applicative,
-        widgets/console_log_dialog.py) — pas besoin d'ouvrir l'inspecteur
-        pour voir passer une erreur JS."""
+    _CONSOLE_JS = """(function(){if(window.__gsConsole)return;window.__gsConsole=1;
+var h=window.webkit&&window.webkit.messageHandlers&&window.webkit.messageHandlers.gsconsole;if(!h)return;
+function f(a){try{if(a instanceof Error)return a.stack||a.message;if(typeof a==='object')return JSON.stringify(a);return String(a)}catch(e){return String(a)}}
+['log','info','warn','error','debug'].forEach(function(n){var o=console[n];
+console[n]=function(){try{h.postMessage(JSON.stringify({l:n,t:Array.prototype.map.call(arguments,f).join(' '),u:location.href}))}catch(e){}
+return o.apply(console,arguments)}});
+window.addEventListener('error',function(e){try{h.postMessage(JSON.stringify({l:'error',t:e.message,u:(e.filename||'')+':'+(e.lineno||0)}))}catch(x){}});
+})();"""
+
+    def _wire_console_bridge(self, ucm, webkit):
+        """Remplace l'ancien signal WebView « console-message » (supprimé de WebKitGTK 6 : TypeError « unknown signal name »)
+        par un script injecté qui relaie console.* et window.onerror vers Python via le gestionnaire « gsconsole »."""
         try:
-            niveau = message.get_level()
-            texte = message.get_text()
-            ligne = message.get_line()
-            source = message.get_source_id() or ""
+            ucm.add_script(webkit.UserScript.new(self._CONSOLE_JS, webkit.UserContentInjectedFrames.ALL_FRAMES,
+                                                 webkit.UserScriptInjectionTime.START, None, None))
+            ucm.register_script_message_handler("gsconsole", None)
+            ucm.connect("script-message-received::gsconsole", self._on_console_message)
         except Exception:
-            return True
-        nom_niveau = getattr(niveau, "value_nick", str(niveau))
-        icone = "❌" if "error" in nom_niveau else ("⚠️" if "warning" in nom_niveau else "🛈")
-        global_log(tf("widgets/embedded_browser.py:log:974:19", icone, source, ligne, texte))
-        return True
+            signaler_erreur()
+
+    def _on_console_message(self, _ucm, value):
+        """Relaie chaque console.log/warn/error JS vers global_log (donc visible dans le Terminal Log ET dans la
+        Console applicative, widgets/console_log_dialog.py) — pas besoin d'ouvrir l'inspecteur."""
+        try:
+            d = json.loads(value.to_string())
+            nom_niveau = d.get("l", "log")
+            texte = str(d.get("t", ""))[:2000]
+            source = d.get("u", "")
+        except Exception:
+            return
+        icone = "❌" if nom_niveau == "error" else ("⚠️" if nom_niveau == "warn" else "🛈")
+        global_log(tf("widgets/embedded_browser.py:log:974:19", icone, source, 0, texte))
 
     def _enable_media_permissions(self, wv):
         from .embedded_browser_permissions import enable_all_web_apis
@@ -1434,21 +1432,13 @@ class EmbeddedBrowser(BrowserHomeMixin, BrowserTestMixin, BrowserDownloadsMixin,
     # ── Favoris ───────────────────────────────────────────────────────
 
     def _build_bookmarks_menu(self):
-        menu = Gtk.Popover()
-        scroll = Gtk.ScrolledWindow()
-        scroll.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
-        scroll.set_propagate_natural_width(True)  # règle « POPOVERS GTK » : jamais de carré vide
-        scroll.set_propagate_natural_height(True)
-        scroll.set_min_content_width(260)
-        scroll.set_min_content_height(60)
-        scroll.set_max_content_height(320)
+        scroll = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER, vexpand=True, hexpand=True)
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
         set_margins(box, 6)
         scroll.set_child(box)
-        menu.set_child(scroll)
-        self._bookmarks_btn.set_popover(menu)
+        self._bookmarks_btn.panneau.definir_contenu(scroll)
         self._bm_box = box
-        menu.connect("show", lambda *_: self._refresh_bookmarks_menu())  # serveurs actifs et favoris relus à chaque ouverture
+        self._bookmarks_btn.panneau.a_louverture(lambda: self._refresh_bookmarks_menu())  # serveurs actifs et favoris relus à chaque ouverture
 
     def _refresh_bookmarks_menu(self):
         box = self._bm_box
@@ -1487,7 +1477,7 @@ class EmbeddedBrowser(BrowserHomeMixin, BrowserTestMixin, BrowserDownloadsMixin,
         btn = self._menu_entry_button(title, url)
         btn.connect("clicked", lambda *_: (
             self.navigate_to(url),
-            self._bookmarks_btn.get_popover().popdown()
+            self._bookmarks_btn.fermer()
         ))
         row.append(btn)
         if bookmark_id is not None:
@@ -1560,30 +1550,12 @@ class EmbeddedBrowser(BrowserHomeMixin, BrowserTestMixin, BrowserDownloadsMixin,
     # ── Historique ────────────────────────────────────────────────────
 
     def _build_history_menu(self):
-        menu = Gtk.Popover()
-        scroll = Gtk.ScrolledWindow()
-        scroll.set_policy(Gtk.PolicyType.AUTOMATIC, Gtk.PolicyType.AUTOMATIC)
-        scroll.set_min_content_width(360)
-        scroll.set_max_content_height(320)
-        scroll.set_propagate_natural_height(True)
-        scroll.set_propagate_natural_width(True)
+        scroll = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.AUTOMATIC, vexpand=True, hexpand=True)
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
         set_margins(box, 6)
         scroll.set_child(box)
-        menu.set_child(scroll)
-
-        def _fit_to_window(*_):
-            """Popover à la taille de l'entrée la plus longue, plafonnée à l'écran."""
-            root = self._history_btn.get_root()
-            surf = root.get_surface() if root else None
-            mon = Gdk.Display.get_default().get_monitor_at_surface(surf) if surf else None
-            if mon:
-                g = mon.get_geometry()
-                cw = max(360, g.width - 80)
-                scroll.set_max_content_width(cw)
-                scroll.set_max_content_height(max(320, g.height - 160))
-        menu.connect("show", lambda *_: (_fit_to_window(), GLib.idle_add(self._refresh_history_menu)))
-        self._history_btn.set_popover(menu)
+        self._history_btn.panneau.definir_contenu(scroll)
+        self._history_btn.panneau.a_louverture(lambda: GLib.idle_add(self._refresh_history_menu))   # relu à chaque ouverture
         self._hist_box = box
         GLib.idle_add(self._refresh_history_menu)
 
@@ -1607,7 +1579,7 @@ class EmbeddedBrowser(BrowserHomeMixin, BrowserTestMixin, BrowserDownloadsMixin,
             url = entry["url"]
             btn.connect("clicked", lambda *_, u=url: (
                 self.navigate_to(u),
-                self._history_btn.get_popover().popdown()
+                self._history_btn.fermer()
             ))
             row.append(btn)
             box.append(row)
@@ -1692,7 +1664,7 @@ class EmbeddedBrowser(BrowserHomeMixin, BrowserTestMixin, BrowserDownloadsMixin,
             if d == dom:
                 btn.add_css_class("suggested-action")
             btn.connect("clicked", lambda *_, v=e: (self._webview.evaluate_javascript(
-                _FILL_JS % json.dumps(v), -1, None, None, None, None), self._emails_btn.popdown()))
+                _FILL_JS % json.dumps(v), -1, None, None, None, None), self._emails_btn.fermer()))
             btn_del = Gtk.Button(icon_name="user-trash-symbolic", tooltip_text=t("widgets/embedded_browser.py:1148:80"), css_classes=["flat"])
             btn_del.connect("clicked", lambda *_, d=d, e=e: self._delete_email(d, e))
             for w in (btn, btn_del):
@@ -1747,7 +1719,7 @@ class EmbeddedBrowser(BrowserHomeMixin, BrowserTestMixin, BrowserDownloadsMixin,
     def _copy_to_clipboard(self, text):
         if text:
             Gdk.Display.get_default().get_clipboard().set(text)
-        self._emails_btn.popdown()
+        self._emails_btn.fermer()
 
     def _copy_credential_password(self, idx):
         self._copy_to_clipboard(self._credential_password(idx))
@@ -1792,6 +1764,8 @@ class EmbeddedBrowser(BrowserHomeMixin, BrowserTestMixin, BrowserDownloadsMixin,
             return
         self._page_fs = on
         self._guide_fullscreen(on)
+        if on:
+            self._tools_btn.popdown()
         if on:
             self._navbar_was_visible = self._navbar.get_visible()
             self._navbar.set_visible(False)

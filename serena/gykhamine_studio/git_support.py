@@ -494,7 +494,7 @@ def env(git="git", cwd=None, cred_mode=None):
     for i, (k, v) in enumerate(cfg):
         e[f"GIT_CONFIG_KEY_{i}"], e[f"GIT_CONFIG_VALUE_{i}"] = k, v
     e["GIT_CONFIG_COUNT"] = str(len(cfg))
-    have_gui = bool(os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY"))
+    have_gui = bool(os.environ.get("WAYLAND_DISPLAY"))
     if have_gui and _ASKPASS.is_file():  # identifiants / phrase secrète : une fenêtre, jamais d'invite sur un terminal absent
         lanceur = str(_askpass_launcher())
         if not os.environ.get("GIT_ASKPASS"):

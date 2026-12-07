@@ -97,7 +97,8 @@ def perm_allowed(cfg: dict, host: str, kind: str) -> bool:
 # Réglages « enable-* » volontairement laissés tels quels : faux périphériques, changements d'ergonomie,
 # pistage (hyperlink auditing) et sortie console brute (déjà relayée vers global_log).
 _NON_ACTIVES = {"enable-mock-capture-devices", "enable-spatial-navigation", "enable-caret-browsing",
-                "enable-hyperlink-auditing", "enable-write-console-messages-to-stdout", "enable-developer-extras"}
+                "enable-hyperlink-auditing", "enable-write-console-messages-to-stdout", "enable-developer-extras",
+                "enable-smooth-scrolling"}   # défilement animé : coupé sans GPU (config.appliquer_rendu_webkit_sans_gel), ne pas le rallumer ici
 # Réglages hors préfixe « enable- » : (nom, valeur) — presse-papiers, fenêtres, lecture média sans geste.
 _AUTRES = (("javascript-can-access-clipboard", True), ("javascript-can-open-windows-automatically", True),
            ("allow-modal-dialogs", True), ("media-playback-allows-inline", True),
@@ -115,6 +116,9 @@ def enable_all_web_apis(wv):
         st = wv.get_settings()
     except Exception:
         return
+    from ..config import appliquer_rendu_webkit_sans_gel, brancher_recuperation_webkit
+    brancher_recuperation_webkit(wv)   # page rechargée seule si son processus web s'arrête
+    appliquer_rendu_webkit_sans_gel(wv)   # rendu sans gel au défilement (X11 + Cairo), même si le constructeur n'a pas été branché
     actives, absentes = [], []
     for prop in st.list_properties():
         if prop.name.startswith("enable-") and prop.value_type.name == "gboolean" and prop.name not in _NON_ACTIVES:

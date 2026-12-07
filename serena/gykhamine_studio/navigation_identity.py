@@ -45,7 +45,13 @@ def creer_webview(webkit_module, **kw):
 def apply_firefox_identity(webview, webkit_module, cle=None):
     """Donne l'identité Firefox à `webview` (chaque étape protégée : une API
     absente dans cette version de WebKitGTK ne doit jamais empêcher la page).
-    Retient aussi la dernière page vue sur chaque site (reprise_session.py) ; `cle` = repère du composant (ex. « navigateur »)."""
+    Retient aussi la dernière page vue sur chaque site (reprise_session.py) ; `cle` = repère du composant (ex. « navigateur »).
+    Règle aussi le rendu sans gel au défilement (config.webkit_vue_sans_gel) : tous les appelants en profitent, sans y penser."""
+    try:
+        from .config import webkit_vue_sans_gel
+        webkit_vue_sans_gel(webview, webkit_module)
+    except Exception:
+        signaler_erreur()
     try:
         from .reprise_session import retenir_page
         webview.connect("load-changed", lambda wv, ev: ev == webkit_module.LoadEvent.FINISHED and retenir_page(wv.get_uri(), cle))

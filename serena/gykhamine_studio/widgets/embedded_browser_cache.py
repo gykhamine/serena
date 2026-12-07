@@ -11,6 +11,7 @@ gi.require_version("Gtk", "4.0")
 from gi.repository import Gtk, GLib
 
 from ..i18n import t
+from .links_panel import BoutonSousPanneau
 from ..config import set_margins, global_log
 
 K = "widgets/embedded_browser.py:"
@@ -60,9 +61,10 @@ def clear_session(key: str, with_data: bool, done) -> None:
         done(False)
 
 
-def build_clear_cache_button(toast) -> Gtk.MenuButton:
-    """Bouton → popover : cases des sessions à vider, option cookies/connexions, bouton Effacer. `toast(clé_i18n)` affiche le résultat."""
-    pop, box = Gtk.Popover(), Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+def build_clear_cache_button(toast) -> BoutonSousPanneau:
+    """Bouton → sous-panneau : cases des sessions à vider, option cookies/connexions, bouton Effacer. `toast(clé_i18n)` affiche le résultat."""
+    bouton = BoutonSousPanneau(icon_name="user-trash-symbolic", tooltip_text=t(K + "cache_tip"))
+    box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
     set_margins(box, 10)
     box.append(Gtk.Label(label=t(K + "cache_title"), xalign=0, css_classes=["heading"]))
     checks = {k: Gtk.CheckButton(label=t(K + v[0]), active=(k == "normal")) for k, v in _SESSIONS.items()}
@@ -77,7 +79,7 @@ def build_clear_cache_button(toast) -> Gtk.MenuButton:
         chosen = [k for k, c in checks.items() if c.get_active()]
         if not chosen:
             return
-        pop.popdown()
+        bouton.fermer()
         st = {"left": len(chosen), "bad": 0}
 
         def _one(ok):
@@ -89,6 +91,5 @@ def build_clear_cache_button(toast) -> Gtk.MenuButton:
         for k in chosen:
             clear_session(k, data.get_active(), lambda ok: GLib.idle_add(_one, ok))
     go.connect("clicked", _go)
-    pop.set_child(Gtk.ScrolledWindow(child=box, hscrollbar_policy=Gtk.PolicyType.NEVER, propagate_natural_width=True,
-                                     propagate_natural_height=True, max_content_height=480))   # règle « POPOVERS GTK » : jamais de carré vide
-    return Gtk.MenuButton(icon_name="user-trash-symbolic", popover=pop, css_classes=["flat"], tooltip_text=t(K + "cache_tip"))
+    bouton.panneau.definir_contenu(Gtk.ScrolledWindow(child=box, hscrollbar_policy=Gtk.PolicyType.NEVER, vexpand=True, hexpand=True))
+    return bouton

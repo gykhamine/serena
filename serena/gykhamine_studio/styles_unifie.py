@@ -307,6 +307,13 @@ def brancher_webkit() -> bool:
         def __init__(self, *a, **k):
             orig(self, *a, **k)
             try:
+                from .config import appliquer_rendu_webkit_sans_gel
+                appliquer_rendu_webkit_sans_gel(self, wk)   # pas de gel de l'interface au défilement (voir config.force_webkit_sans_gel)
+                from .config import brancher_recuperation_webkit
+                brancher_recuperation_webkit(self)   # page rechargée seule si son processus web s'arrête
+            except Exception:  # noqa: BLE001
+                signaler_erreur()
+            try:
                 ucm = self.get_user_content_manager()
                 if not getattr(ucm, "_gy_sel_css", False):
                     ucm.add_style_sheet(wk.UserStyleSheet.new(WEB_CSS_CLAIR if est_clair() else WEB_CSS, wk.UserContentInjectedFrames.ALL_FRAMES,

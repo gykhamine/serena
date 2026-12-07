@@ -15,6 +15,7 @@ gi.require_version("Gtk", "4.0")
 from gi.repository import Gtk, Gio, GLib
 
 from ..i18n import t
+from .links_panel import BoutonSousPanneau
 from ..config import set_margins
 
 K = "widgets/embedded_browser.py:"
@@ -63,7 +64,8 @@ class BrowserHomeMixin:
         from .embedded_browser import _gci_home_url
         return url_en_texte(_gci_home_url())
 
-    def _build_home_button(self) -> Gtk.MenuButton:
+    def _build_home_button(self) -> BoutonSousPanneau:
+        bouton = BoutonSousPanneau(icon_name="go-home-symbolic", tooltip_text=t(K + "home_btn_tip"))
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
         set_margins(box, 10)
         box.append(Gtk.Label(label=t(K + "home_title"), xalign=0, css_classes=["heading"]))
@@ -82,12 +84,9 @@ class BrowserHomeMixin:
         actions.append(btn_ok)
         box.append(actions)
 
-        pop = Gtk.Popover()
-        sc = Gtk.ScrolledWindow(child=box, hscrollbar_policy=Gtk.PolicyType.NEVER, propagate_natural_width=True,
-                                propagate_natural_height=True, max_content_height=360)   # règle « POPOVERS GTK » : jamais de carré vide
-        pop.set_child(sc)
+        bouton.panneau.definir_contenu(Gtk.ScrolledWindow(child=box, hscrollbar_policy=Gtk.PolicyType.NEVER, vexpand=True, hexpand=True))
         # le champ montre toujours l'état réel à l'ouverture (chemin du fichier par défaut ou page déjà choisie)
-        pop.connect("show", lambda *_: self._home_entry.set_text(self._home_texte_actuel()))
+        bouton.panneau.a_louverture(lambda: self._home_entry.set_text(self._home_texte_actuel()))
 
         def _enregistrer(*_):
             from .embedded_browser import test_url, _gci_home_url
@@ -96,12 +95,12 @@ class BrowserHomeMixin:
             if url == _gci_home_url():
                 url = ""   # c'est déjà la page d'origine : on ne la fige pas (elle suit la langue de l'appli)
             self._home_sauver(url)
-            pop.popdown()
+            bouton.fermer()
             self._bm_toast(K + ("home_saved" if url else "home_reset_done"))
 
         def _par_defaut(*_):
             self._home_sauver("")
-            pop.popdown()
+            bouton.fermer()
             self._bm_toast(K + "home_reset_done")
 
         def _choisir(*_):
@@ -129,7 +128,7 @@ class BrowserHomeMixin:
         btn_ok.connect("clicked", _enregistrer)
         btn_defaut.connect("clicked", _par_defaut)
         btn_choisir.connect("clicked", _choisir)
-        return Gtk.MenuButton(icon_name="go-home-symbolic", popover=pop, css_classes=["flat"], tooltip_text=t(K + "home_btn_tip"))
+        return bouton
 
     def _home_sauver(self, url: str) -> None:
         from ..database import save_config

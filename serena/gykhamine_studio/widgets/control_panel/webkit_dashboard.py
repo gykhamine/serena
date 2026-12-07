@@ -95,6 +95,7 @@ class WebkitDashboardMixin:
             ucm.register_script_message_handler("gy_bridge", None)
             ucm.connect("script-message-received::gy_bridge", self._on_gy_bridge_message)
             webview = _WEBKIT.WebView(user_content_manager=ucm)
+            from ...config import webkit_vue_sans_gel; webkit_vue_sans_gel(webview, _WEBKIT)   # pas de gel au défilement
             webview.set_hexpand(True); webview.set_vexpand(True); webview.set_size_request(-1, 480)  # plancher : jamais une bande écrasée
             self._gy_webview = webview
             webview.load_uri(f"file://{_ASSET_HTML}")

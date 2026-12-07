@@ -11,6 +11,7 @@ import gi
 gi.require_version("Gtk", "4.0")
 from gi.repository import Gtk, GLib
 from ..i18n import t, tf
+from .links_panel import BoutonSousPanneau
 from ..config import set_margins, _STACK_HOST
 from ..watcher import FileWatcher
 
@@ -64,10 +65,9 @@ class BrowserTestMixin:
         self._build_perm_section(box)  # appareils, géolocalisation, sites bloqués (embedded_browser_permissions)
         sw = Gtk.ScrolledWindow(child=box, propagate_natural_width=True, propagate_natural_height=True,
                                 min_content_width=280, min_content_height=60, max_content_height=480)
-        pop = Gtk.Popover(child=sw)
-        pop.connect("show", lambda *_: self._refresh_errors())
-        self._test_btn = Gtk.MenuButton(icon_name="applications-engineering-symbolic", css_classes=["flat"],
-                                        popover=pop, tooltip_text=t(K + "bouton"))
+        self._test_btn = BoutonSousPanneau(icon_name="applications-engineering-symbolic", tooltip_text=t(K + "bouton"))
+        self._test_btn.panneau.definir_contenu(sw)
+        self._test_btn.panneau.a_louverture(lambda: self._refresh_errors())
         return self._test_btn
 
     def _wire_test_tools(self, ucm, webkit):
@@ -90,7 +90,7 @@ class BrowserTestMixin:
         n = len(self._page_errors)
         (self._test_btn.add_css_class if n else self._test_btn.remove_css_class)("error")
         self._test_btn.set_tooltip_text(tf(K + "n", n) if n else t(K + "bouton"))
-        if self._test_btn.get_popover().get_visible():
+        if self._test_btn.panneau.est_ouvert():
             self._refresh_errors()
 
     def _refresh_errors(self):
