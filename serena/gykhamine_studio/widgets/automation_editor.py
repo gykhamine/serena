@@ -16,7 +16,8 @@ from ..async_utils import run_async
 from ..config import set_margins, enable_window_controls
 
 K = "widgets/automation_editor.py:"
-_GROUPS = {"reseau": "group_reseau", "django": "group_django", "services": "group_services", "ia": "group_ia"}
+_GROUPS = {"reseau": "group_reseau", "systeme": "group_systeme", "securite": "group_securite", "django": "group_django",
+           "services": "group_services", "controles": "group_controles", "ia": "group_ia"}
 
 
 class AutomationEditorDialog(Gtk.Window):
@@ -84,7 +85,7 @@ class AutomationEditorDialog(Gtk.Window):
 
     @staticmethod
     def _label(e):
-        return automation.titre_action(e["name"]) if e["mod"] == "automation" else f"{e['mod']}.{e['cls'] + '.' if e['cls'] else ''}{e['name']}"   # action de démarrage : son nom seul
+        return automation.titre_action(e["name"]) if e["mod"] in automation.MODULES_ACTIONS else f"{e['mod']}.{e['cls'] + '.' if e['cls'] else ''}{e['name']}"   # action de démarrage : son nom seul
 
     def _fill_results(self):
         words = self._search.get_text().lower().split()

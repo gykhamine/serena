@@ -1,15 +1,12 @@
-"""Textes légaux embarqués (CGU + guide de revente), multilingues.
+"""Textes légaux embarqués (CGU du premier démarrage), multilingues.
 
 Contrairement aux chaînes d'interface (widgets/*.py), ces textes sont des
 documents longs, pas des libellés de bouton — ils ne passent donc pas par
 le système de clés t()/tf() (fichier.py:ligne:colonne / i18n_defaults/*.json)
-mais sont stockés tels quels, un fichier JSON par document, avec une entrée
-par code langue. Le dialogue widgets/terms_of_use_dialog.py les affiche
-avec son propre sélecteur de langue, indépendant de la langue active de
-l'application.
+mais sont stockés tels quels, un fichier Markdown par langue
+(terms_screen.<langue>.md), affichés par gy_terms_screen.py.
 """
 from __future__ import annotations
-import json
 from pathlib import Path
 
 _DIR = Path(__file__).resolve().parent
@@ -48,15 +45,6 @@ _LANG_LABELS = {
     "en": "🇬🇧 English",
     "ln": "🇨🇩 Lingála",
 }
-
-
-def load_doc(name: str) -> dict[str, str]:
-    """Charge legal/<name>.json -> {code_langue: texte}."""
-    path = _DIR / f"{name}.json"
-    try:
-        return json.loads(path.read_text(encoding="utf-8"))
-    except Exception:
-        return {}
 
 
 def lang_label(code: str) -> str:

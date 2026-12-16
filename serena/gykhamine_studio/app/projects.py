@@ -193,7 +193,6 @@ class ProjectsMixin:
     def _projet_gtk_fermer(self):
         """Projet quitté : son interface est fermée (page retirée), son code sort de sys.path / sys.modules."""
         win = self._projet_gtk_vivante()
-        self._projet_gtk_plein_ecran(False)
         if win is not None:
             from ..config import close_routed
             close_routed(win)
@@ -675,6 +674,12 @@ class ProjectsMixin:
         for key, hold in (("nom", t(P + "ex_nom")), ("uuid", "mon-extension@exemple.org"), ("desc", "")):
             box.append(Gtk.Label(label=t(P + key), xalign=0))
             fields[key] = Gtk.Entry(placeholder_text=hold, hexpand=True); box.append(fields[key])
+        # Projet déjà ouvert sans metadata.json (ex. dépôt Git vide cloné) : l'extension peut y être créée directement, à la racine.
+        open_root = self.project_root if self.project_root and Path(self.project_root).is_dir() and not (Path(self.project_root) / "metadata.json").exists() else None
+        chk_here = None
+        if open_root:
+            chk_here = Gtk.CheckButton(label=tf("app/projects.py:dans_ouvert", Path(open_root).name), active=(Path(open_root) / ".git").exists())  # dépôt : tout à la racine, à côté de .git ; sinon nouveau dossier
+            box.append(chk_here)
         status_lbl = Gtk.Label(label="", xalign=0, wrap=True); box.append(status_lbl)
         btn_row = Gtk.Box(spacing=8); btn_row.set_halign(Gtk.Align.END)
         btn_cancel = Gtk.Button(icon_name="window-close-symbolic"); btn_cancel.set_tooltip_text(t("app/projects.py:298:37"))
@@ -689,7 +694,8 @@ class ProjectsMixin:
             if not gec.uuid_valide(uuid):
                 return status_lbl.set_text(t(P + "err_uuid"))
             try:
-                path = gec.creer(get_projects_root(self.config.get("work_dir")), uuid, nom, fields["desc"].get_text().strip())
+                here = bool(chk_here and chk_here.get_active())
+                path = gec.creer(Path(open_root) if here else get_projects_root(self.config.get("work_dir")), uuid, nom, fields["desc"].get_text().strip(), ici=here)
             except FileExistsError as e:
                 return status_lbl.set_text(tf(P + "err_existe", e))
             except OSError as e:

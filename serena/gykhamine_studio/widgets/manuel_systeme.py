@@ -30,6 +30,7 @@ from ..async_utils import run_async
 from ..callable_operation import LANG_COMMAND
 from ..config import set_margins
 from ..i18n import t, tf, current_language
+from ..traduction import langue_cible, memoriser
 from ..ui_icons import icon_button, tab_label_box
 from .doc_blocs import blocs_commande, blocs_docstring
 from .external_module_inspector import resolve_dotted_path
@@ -39,11 +40,6 @@ from .shell_command_analyzer import get_command_man_text, get_command_builtin_he
 from .universal_builder_dialog import UniversalBuilderDialog
 
 PAGE = 60   # blocs affichés d'un coup (une page man géante compte des milliers de blocs)
-_NOMS = {"fr": "français", "en": "English", "es": "español", "de": "Deutsch", "it": "italiano", "pt": "português"}
-_ROLE = ("Tu es un traducteur technique. Traduis fidèlement en {langue} le texte de la DEMANDE (extrait d'un manuel ou d'une docstring). "
-         "Conserve tels quels les noms de commandes, d'options, de paramètres, de fonctions, les chemins et le code ; garde la structure et "
-         "les retours à la ligne. Réponds UNIQUEMENT par la traduction, sans commentaire ni explication.")
-_derniere_langue = ""   # langue cible choisie, gardée d'une ouverture à l'autre
 
 
 def chemin_pointe(op) -> str:
@@ -71,7 +67,7 @@ class ManuelSystemeDialog(UniversalBuilderDialog):
         self._info = Gtk.Label(xalign=0, wrap=True, css_classes=["dim-label"])
         self._doc_source_row.get_parent().remove(self._doc_source_row)   # help / man : la ligne de choix de l'explorateur, déplacée ici
         self._langue = Gtk.Entry(hexpand=True, placeholder_text=t("widgets/manuel_systeme.py:lang_ph"),
-                                 text=_derniere_langue or _NOMS.get(current_language(), current_language()))
+                                 text=langue_cible(current_language()))
         tout = Gtk.Button(label=t("widgets/manuel_systeme.py:translate_all"), tooltip_text=t("widgets/manuel_systeme.py:translate_all_tip"),
                           css_classes=["suggested-action"])
         tout.connect("clicked", lambda *_: self._traduire(list(self._cartes)))
@@ -204,13 +200,13 @@ class ManuelSystemeDialog(UniversalBuilderDialog):
 
     def _traduire(self, cartes):
         """Envoie à l'IA, un par un, les blocs donnés (jamais la page entière) ; chaque traduction apparaît dès qu'elle arrive."""
-        global _derniere_langue
         langue = self._langue.get_text().strip()
         if not self.ai_engine:
             return self._info.set_label(t("widgets/manuel_systeme.py:no_ai"))
         if not langue:
             return self._langue.grab_focus()
-        _derniere_langue, gen = langue, self._gen
+        gen = self._gen
+        memoriser(current_language(), langue)
         for _corps, trad, btn in cartes:
             btn.set_sensitive(False)
             trad.set_visible(True)
@@ -222,7 +218,7 @@ class ManuelSystemeDialog(UniversalBuilderDialog):
                     return
                 try:
                     if (langue.lower(), corps) not in self._cache:
-                        rep = self.ai_engine.process_modification("other", "", corps, mode="business_process", custom_role=_ROLE.format(langue=langue))
+                        rep = self.ai_engine.traduire(corps, langue)
                         if not rep:
                             raise RuntimeError(t("widgets/manuel_systeme.py:failed"))
                         self._cache[(langue.lower(), corps)] = rep.strip()   # même bloc, même langue : jamais redemandé

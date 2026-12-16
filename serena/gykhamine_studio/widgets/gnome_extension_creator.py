@@ -60,21 +60,34 @@ def uuid_valide(uuid: str) -> bool:
     return bool(UUID.fullmatch(uuid or ""))
 
 
-def creer(racine, uuid: str, nom: str, description: str = "") -> Path:
-    """Crée <racine>/<uuid>/ avec la structure d'une extension ; FileExistsError si le dossier n'est pas vide."""
-    dest = Path(racine) / uuid
-    if dest.exists() and any(dest.iterdir()):
+def creer(racine, uuid: str, nom: str, description: str = "", ici: bool = False) -> Path:
+    """Crée <racine>/<uuid>/ avec la structure d'une extension ; FileExistsError si le dossier n'est pas vide.
+
+    ici=True : la structure est écrite directement dans `racine` (un dépôt Git déjà présent, par exemple), sans sous-dossier :
+    .git et tout fichier existant sont conservés, aucun fichier du code n'est jamais écrasé (FileExistsError sur le premier en conflit) ;
+    seuls les documents .md déjà présents (README…) sont laissés tels quels."""
+    dest = Path(racine) if ici else Path(racine) / uuid
+    if not ici and dest.exists() and any(dest.iterdir()):
         raise FileExistsError(str(dest))
-    dest.mkdir(parents=True, exist_ok=True)
     classe = "".join(w.capitalize() for w in re.findall(r"[A-Za-z0-9]+", nom)) or "Mon"
     classe = ("X" + classe if classe[0].isdigit() else classe) + "Extension"
     meta = {"uuid": uuid, "name": nom, "description": description or nom, "version-name": "1.0"}
     meta["shell-version"] = [str(gjs_support.version_shell() or 48)]
-    (dest / "metadata.json").write_text(json.dumps(meta, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     js_nom = json.dumps(nom, ensure_ascii=False)
-    (dest / "extension.js").write_text(_EXT.replace("@CLASSE@", classe).replace("@NOM@", js_nom), encoding="utf-8")
-    (dest / "prefs.js").write_text(_PREFS.replace("@CLASSE@", classe[:-len("Extension")]).replace("@NOM@", js_nom), encoding="utf-8")
-    (dest / "stylesheet.css").write_text("/* " + t(K + "css") + " */\n", encoding="utf-8")
+    fichiers = {
+        "metadata.json": json.dumps(meta, ensure_ascii=False, indent=2) + "\n",
+        "extension.js": _EXT.replace("@CLASSE@", classe).replace("@NOM@", js_nom),
+        "prefs.js": _PREFS.replace("@CLASSE@", classe[:-len("Extension")]).replace("@NOM@", js_nom),
+        "stylesheet.css": "/* " + t(K + "css") + " */\n",
+    }
+    if ici:
+        for nom_f in fichiers:
+            if (dest / nom_f).exists():
+                raise FileExistsError(str(dest / nom_f))
+    dest.mkdir(parents=True, exist_ok=True)
+    for nom_f, contenu in fichiers.items():
+        (dest / nom_f).write_text(contenu, encoding="utf-8")
     for doc in sorted(TEMPLATE.glob("*.md")):   # dictionnaire(s) GNOME Shell : copiés tels quels dans chaque extension créée
-        shutil.copyfile(doc, dest / doc.name)
+        if not (ici and (dest / doc.name).exists()):
+            shutil.copyfile(doc, dest / doc.name)
     return dest

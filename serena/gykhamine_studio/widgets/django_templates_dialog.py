@@ -34,7 +34,6 @@ Après toute écriture, le graphe projet est reconstruit — §173, jamais
 d'écritures enchaînées sur des objets Node/CssRule périmés."""
 from __future__ import annotations
 from ..i18n import t, tf, t_const
-from ..autoclose import installer as _installer_autoclose
 from ..ui_icons import tab_label_box
 import re
 import shutil
@@ -74,6 +73,9 @@ from . import html_catalog
 from . import django_tag_catalog
 from .extra_stmts_editor import build_readonly_code_preview, can_edit_as_js, open_toplevel_js_editor
 from .nocode.node_row import build_node_row
+from .nocode.content_editor import ContentSourceEditor
+from .nocode.syntax_palette import colorier_element
+from .nocode.template_markup import node_markup, GENRES
 from .autosize_text import autosize_textview
 
 
@@ -731,11 +733,11 @@ class DjangoTemplateBuilderDialog(Gtk.Window):
         if node.kind == "element":
             bits = node.tag
             if node.id_value:
-                bits += f"#{node.id_value}" + ("(dyn)" if node.id_dynamic else "")
+                bits += f"  #{node.id_value}" + ("(dyn)" if node.id_dynamic else "")
             static_cls = [c.name for c in node.classes if c.kind == "static"]
             other_cls = [c for c in node.classes if c.kind != "static"]
             if static_cls:
-                bits += "." + ".".join(static_cls)
+                bits += "  ." + " .".join(static_cls)
             if other_cls:
                 bits += "  ⚡" + ",".join(f"{c.kind}:{c.name}" for c in other_cls)
             return f"{icon} {bits}"
@@ -766,6 +768,7 @@ class DjangoTemplateBuilderDialog(Gtk.Window):
         btn = Gtk.Button()
         btn.set_has_frame(False)
         set_icon_label(btn, icon, label_text.replace("⚡", "dyn "), ellipsize=True)
+        btn.get_child().get_last_child().set_markup(node_markup(node))
         btn.connect("clicked", self._on_select_node, node)
 
         editable = node.kind in ("element", "django_block", "django_tag")
@@ -830,7 +833,7 @@ class DjangoTemplateBuilderDialog(Gtk.Window):
             child = nxt
 
         self._detail_box.append(Gtk.Label(
-            label=self._node_label(node), xalign=0, wrap=True,
+            label=node_markup(node), use_markup=True, xalign=0, wrap=True,
             css_classes=["control-section-title"]))
         self._detail_box.append(Gtk.Label(
             label=tf("widgets/django_templates_dialog.py:836:20", node.line) + (f"–{node.end_line}" if node.end_line else ""),
@@ -1107,7 +1110,7 @@ class DjangoTemplateBuilderDialog(Gtk.Window):
         else:
             # <title>/autre élément texte simple : édition directe en texte,
             # pas de no-code (pas de logique imbriquée à assister ici).
-            entry = Gtk.Entry(text=text, hexpand=True)
+            entry = ContentSourceEditor(text, lang)
             box.append(entry)
             save_btn = Gtk.Button( icon_name="document-save-symbolic")
             save_btn.set_tooltip_text(t("widgets/django_templates_dialog.py:1114:39"))
@@ -1145,7 +1148,8 @@ class DjangoTemplateBuilderDialog(Gtk.Window):
 
         tag_entry = Gtk.Entry(editable=False, can_focus=False)
         attrs_entry = Gtk.Entry(placeholder_text=t('widgets/django_templates_dialog.py:1148:50'))
-        text_entry = Gtk.Entry(placeholder_text=t("widgets/django_templates_dialog.py:1149:49"))
+        text_entry = ContentSourceEditor()
+        text_entry.set_placeholder_text(t("widgets/django_templates_dialog.py:1149:49"))
 
         def _clear_box(b: Gtk.Box):
             c = b.get_first_child()
@@ -1265,9 +1269,7 @@ class DjangoTemplateBuilderDialog(Gtk.Window):
         cat_dd = Gtk.DropDown(model=Gtk.StringList.new(django_tag_catalog.categories_affichees()))
         tag_dd = Gtk.DropDown()
         doc_lbl = Gtk.Label(xalign=0, wrap=True, selectable=True, visible=False)
-        template_view = Gtk.TextView(monospace=True, wrap_mode=Gtk.WrapMode.WORD_CHAR)
-        _installer_autoclose(template_view, "html")
-        template_scroll = autosize_textview(template_view, min_lines=3)
+        template_view = ContentSourceEditor()
 
         def _current_tags() -> list:
             cat = django_tag_catalog.CATEGORIES[cat_dd.get_selected()]
@@ -1278,11 +1280,11 @@ class DjangoTemplateBuilderDialog(Gtk.Window):
             idx = tag_dd.get_selected()
             doc_lbl.set_visible(False)
             if not tags or idx is None or idx >= len(tags) or idx < 0:
-                template_view.get_buffer().set_text("")
+                template_view.set_text("")
                 return
             entry = tags[idx]
             doc_lbl.set_label(entry.doc_url)
-            template_view.get_buffer().set_text(entry.template)
+            template_view.set_text(entry.template)
 
         def _refresh_tag_model(*_a):
             tags = _current_tags()
@@ -1309,8 +1311,7 @@ class DjangoTemplateBuilderDialog(Gtk.Window):
             idx = tag_dd.get_selected()
             if not tags or idx is None or idx >= len(tags) or idx < 0:
                 return
-            buf = template_view.get_buffer()
-            code = buf.get_text(buf.get_start_iter(), buf.get_end_iter(), False)
+            code = template_view.get_text()
             open_explain_dialog(self, tags[idx].tag, "django_tag", code, self.ai_engine, log=self.log)
 
         explain_btn.connect("clicked", _on_explain)
@@ -1325,7 +1326,7 @@ class DjangoTemplateBuilderDialog(Gtk.Window):
         box.append(Gtk.Label(
             label=t("widgets/django_templates_dialog.py:1329:19"),
             xalign=0, css_classes=["dim-label"]))
-        box.append(template_scroll)
+        box.append(template_view)
 
         insert_btn = Gtk.Button( icon_name="view-grid-symbolic")
         insert_btn.set_tooltip_text(t("widgets/django_templates_dialog.py:1334:37"))
@@ -1333,8 +1334,7 @@ class DjangoTemplateBuilderDialog(Gtk.Window):
         insert_btn.set_halign(Gtk.Align.START)
 
         def _on_insert(*_a, n=parent_node):
-            buf = template_view.get_buffer()
-            fragment = buf.get_text(buf.get_start_iter(), buf.get_end_iter(), False)
+            fragment = template_view.get_text()
             if not fragment.strip():
                 self.log(t("widgets/django_templates_dialog.py:r:1342:25"))
                 return
@@ -1359,6 +1359,9 @@ class DjangoTemplateBuilderDialog(Gtk.Window):
         content = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=4)
         name_entry = Gtk.Entry(text=name, width_chars=14)
         val_entry = Gtk.Entry(text=value, hexpand=True)
+        if name in ("id", "class"):
+            colorier_element(name_entry, GENRES[name])
+            colorier_element(val_entry, GENRES[name])
         content.append(name_entry)
         content.append(val_entry)
 
@@ -1559,6 +1562,8 @@ class DjangoTemplateBuilderDialog(Gtk.Window):
                 has_rule = find_selector_rule(self.graph, sel) is not None
                 icon = "🟢" if has_rule else "⚪"
                 set_icon_label(btn, icon, f"{sel}  ({count})", wrap=True)
+                if key in ("id", "classe"):
+                    colorier_element(btn.get_child().get_last_child(), GENRES["id" if key == "id" else "class"])
                 btn.connect("clicked", lambda *_a, s=sel: self._open_selector_detail(s))
                 box.append(btn)
                 yield

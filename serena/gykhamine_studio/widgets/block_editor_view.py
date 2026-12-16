@@ -2546,6 +2546,13 @@ class BlockEditorView(Gtk.Box):
                 return False
             if any(c.expanded for c in self._cards):    # jamais détruire un bloc en cours d'édition
                 return False
+            # ANTI-BOUCLE : la zone revient à la hauteur d'avant, juste après un ré-ajustement (va-et-vient provoqué par
+            # le ré-affichage lui-même) : on garde l'affichage actuel au lieu de recommencer indéfiniment.
+            avant, instant = getattr(self, "_fit_avant", (-1, 0))
+            maintenant = GLib.get_monotonic_time()
+            if abs(avail_h - avant) < 24 and maintenant - instant < 1_500_000:
+                return False
+            self._fit_avant = (self._fit_h, maintenant)
             self._render_blocks()
             return False
         self._refit_id = GLib.timeout_add(200, _fire)

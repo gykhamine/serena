@@ -18,6 +18,7 @@ from .i18n import t_ou, tf
 from .ip_auto import ip_disponible
 
 PKG = __name__.rpartition(".")[0]                      # nom sous lequel le paquet est importé
+MODULES_ACTIONS = ("automation", "automation_serveur")   # modules dont les fonctions forment le catalogue d'actions de démarrage (catalogue())
 # Les scripts d'automatisation vivent dans le DOSSIER DE TRAVAIL : <work_dir>/automation/ (suit le dossier de travail choisi,
 # voir config.apply_work_dir). Chemins calculés à chaque appel : ils restent justes si le dossier de travail change.
 # L'ancien emplacement (conf/ de la racine de l'application) est repris une fois, voir _migrate().
@@ -74,7 +75,7 @@ def _entry(mod, cls, fn):
     defaults = [None] * (len(a.args) - len(a.defaults)) + [ast.unparse(d) for d in a.defaults] + [None if d is None else ast.unparse(d) for d in a.kw_defaults]
     defaults = defaults[len(defaults) - len(names):] if names else []
     doc = (ast.get_docstring(fn) or "").strip().split("\n")[0]
-    if mod == "automation":                              # description d'une action de démarrage : texte du catalogue de langue (la docstring reste la source française)
+    if mod in MODULES_ACTIONS:                           # description d'une action de démarrage : texte du catalogue de langue (la docstring reste la source française)
         doc = t_ou(f"automation.py:doc:{fn.name}", doc)
     return {"mod": mod, "cls": cls, "name": fn.name, "doc": doc,
             "params": [{"name": n, "default": d} for n, d in zip(names, defaults)],
@@ -717,18 +718,36 @@ def attendre_port(adresse: str = "127.0.0.1:5432", attente: int = 60) -> bool:
     return True
 
 
-# Ordre d'affichage : réseau, puis base de données et projet Django, puis services. Rien d'autre n'est proposé.
+# Ordre d'affichage : réseau, préparation du système, sécurité (SSL, Tor, pare-feu), base de données et projet Django, services, contrôles, IA.
+# Rien d'autre n'est proposé. Les actions « système », « sécurité » et « contrôles » vivent dans automation_serveur.py (même format).
 _DEMARRAGE = (("reseau", ("connecter_wifi", "attendre_reseau", "attendre_port", "attendre")),
-              ("django", ("verifier_projet", "creer_migrations", "appliquer_migrations", "collecter_statiques", "creer_table_cache", "purger_sessions")),
-              ("services", ("demarrer_postgresql", "demarrer_redis", "demarrer_dev_server", "demarrer_gunicorn", "demarrer_uvicorn",
+              ("systeme", ("mettre_a_jour_systeme", "installer_paquets", "synchroniser_horloge", "creer_swap", "regler_limites_fichiers",
+                           "regler_parametres_noyau", "nettoyer_journaux", "activer_service", "redemarrer_service")),
+              ("securite", ("generer_cles_ssl", "verifier_certificat_ssl", "renouveler_certificat_letsencrypt", "preparer_environnement_tor",
+                            "activer_pare_feu", "ouvrir_ports_pare_feu", "activer_fail2ban", "autoriser_selinux_reseau", "recharger_nginx")),
+              ("django", ("verifier_projet", "creer_dossiers_serveur", "installer_dependances_projet", "creer_migrations", "verifier_migrations_en_attente",
+                          "sauvegarder_base_django", "appliquer_migrations", "collecter_statiques", "compiler_traductions", "creer_table_cache",
+                          "purger_sessions", "verifier_deploiement_django")),
+              ("services", ("demarrer_postgresql", "demarrer_redis", "demarrer_dev_server", "demarrer_gunicorn", "demarrer_uvicorn", "demarrer_uvicorn_tor",
                             "demarrer_nginx", "demarrer_coturn", "demarrer_serveur_nfs", "demarrer_tor", "redemarrer_dev_server", "arreter_dev_server")),
+              ("controles", ("verifier_espace_disque", "verifier_memoire_libre", "verifier_ports_libres", "verifier_url")),
               ("ia", ("demarrer_llama", "demarrer_whisper", "demarrer_crispasr")))
 
 
+def _fonctions_actions() -> dict:
+    """{nom: (module, définition ast)} des fonctions publiques de tous les modules d'actions de démarrage."""
+    out = {}
+    for mod in MODULES_ACTIONS:
+        f = Path(__file__).resolve().parent / f"{mod}.py"
+        if f.is_file():
+            out.update({n.name: (mod, n) for n in ast.parse(f.read_text(encoding="utf-8")).body if isinstance(n, ast.FunctionDef)})
+    return out
+
+
 def catalogue() -> list[dict]:
-    """Les actions de démarrage proposées par l'éditeur (fonctions de ce module, groupées) — pas les boutons ni les fonctions du paquet."""
-    fns = {n.name: n for n in ast.parse(Path(__file__).read_text(encoding="utf-8")).body if isinstance(n, ast.FunctionDef)}
-    return [{**_entry("automation", None, fns[n]), "groupe": g} for g, noms in _DEMARRAGE for n in noms if n in fns]
+    """Les actions de démarrage proposées par l'éditeur (fonctions des modules d'actions, groupées) — pas les boutons ni les fonctions du paquet."""
+    fns = _fonctions_actions()
+    return [{**_entry(fns[n][0], None, fns[n][1]), "groupe": g} for g, noms in _DEMARRAGE for n in noms if n in fns]
 
 
 def _log(msg: str) -> None:

@@ -11,7 +11,6 @@ from gi.repository import Gtk
 from ...config import global_log, set_margins, enable_window_controls, work_subdir
 from ..responsive import buttons_as_list
 from ...database import save_config
-from ..terms_of_use_dialog import TermsOfUseDialog
 
 
 class DbArchivesMixin:
@@ -45,12 +44,6 @@ class DbArchivesMixin:
         cfg["gy_capsule_autorun"] = state
         save_config(cfg)
         return False
-
-    def _open_terms_of_use(self, *_):
-        """Ouvre le dialogue CGU (guide « détecter/générer/revendre » inclus
-        en fin de texte), disponible en français/anglais/lingala/chinois
-        (widgets/terms_of_use_dialog.py, contenu dans legal/terms_of_use.json)."""
-        TermsOfUseDialog(self.get_root()).present()
 
     def _compress_project(self, *_):
         root = self.get_project_root()

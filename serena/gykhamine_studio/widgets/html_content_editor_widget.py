@@ -32,6 +32,8 @@ from ..ui_icons import set_icon_label
 from . import html_catalog, django_tag_catalog
 from .html_editor_widget import open_html_tag_picker, open_html_attr_picker
 from .nocode.syntax_entry import NoCodeSyntaxEntry
+from .nocode.content_editor import ContentSourceEditor
+from .nocode.syntax_palette import colorier_element, mot_cle
 
 _KIND_ICON = {
     "element": "🏷️", "django_block": "🔀", "django_tag": "🧬",
@@ -192,37 +194,38 @@ class HtmlContentLevel(Gtk.Box):
         header.append(Gtk.Label(label=_KIND_ICON.get(node.kind, "▫️")))
 
         if node.kind == "text":
-            entry = Gtk.Entry(text=node.text, hexpand=True, placeholder_text=t("widgets/html_content_editor_widget.py:190:78"))
+            entry = ContentSourceEditor(node.text, min_lines=2)
+            entry.set_tooltip_text(t("widgets/html_content_editor_widget.py:190:78"))
             entry.connect("changed", lambda w, n=node: self._on_text_edited(n, w))
             header.append(entry)
         elif node.kind == "comment":
             style_lbl = "<!-- -->" if node.comment_style != "dtl" else "{# #}"
             header.append(Gtk.Label(label=style_lbl))
-            entry = Gtk.Entry(text=node.text, hexpand=True)
+            entry = ContentSourceEditor(node.text, min_lines=1)
             entry.connect("changed", lambda w, n=node: self._on_comment_edited(n, w))
             header.append(entry)
         elif node.kind == "var":
             header.append(Gtk.Label(label="{{"))
-            entry = Gtk.Entry(text=node.header, hexpand=True)
+            entry = colorier_element(Gtk.Entry(text=node.header, hexpand=True), "variable")
             entry.set_tooltip_text(t("widgets/html_content_editor_widget.py:202:36"))
             entry.connect("changed", lambda w, n=node: self._on_header_edited(n, w))
             header.append(entry)
             header.append(Gtk.Label(label="}}"))
         elif node.kind == "django_tag":
-            header.append(Gtk.Label(label="{% " + node.tag))
+            header.append(mot_cle("{% " + node.tag))
             entry = Gtk.Entry(text=node.header, hexpand=True)
             entry.connect("changed", lambda w, n=node: self._on_header_edited(n, w))
             header.append(entry)
             header.append(Gtk.Label(label="%}"))
         elif node.kind == "django_block":
-            header.append(Gtk.Label(label="{% " + node.tag))
+            header.append(mot_cle("{% " + node.tag))
             entry = Gtk.Entry(text=node.header, hexpand=True)
             entry.set_tooltip_text(t("widgets/html_content_editor_widget.py:215:36"))
             entry.connect("changed", lambda w, n=node: self._on_header_edited(n, w))
             header.append(entry)
             header.append(Gtk.Label(label="%}"))
         elif node.kind == "element":
-            tag_entry = Gtk.Entry(text=node.tag, width_chars=10)
+            tag_entry = colorier_element(Gtk.Entry(text=node.tag, width_chars=10), "function")
             tag_entry.connect("changed", lambda w, n=node: self._on_tag_edited(n, w))
             header.append(Gtk.Label(label="<"))
             header.append(tag_entry)
@@ -304,6 +307,9 @@ class HtmlContentLevel(Gtk.Box):
             name_e = Gtk.Entry(text=attr.name, width_chars=10)
             name_e.connect("changed", lambda w, n=node, i=i: self._on_attr_name(n, i, w))
             val_e = Gtk.Entry(text=attr.value or "", hexpand=True)
+            if attr.name in ("id", "class"):
+                genre = "constant" if attr.name == "id" else "string"
+                colorier_element(name_e, genre); colorier_element(val_e, genre)
             val_e.connect("changed", lambda w, n=node, i=i: self._on_attr_value(n, i, w))
             del_b = Gtk.Button(icon_name="user-trash-symbolic", css_classes=["flat"])
             del_b.set_tooltip_text(t("widgets/html_content_editor_widget.py:tip_del_attr"))

@@ -1011,11 +1011,6 @@ class ControlPanel(ServiceStateMixin, LaunchersMixin, SearchMixin, AiServicesMix
         btn_decompress = Gtk.Button(icon_name="document-open-symbolic"); btn_decompress.add_css_class("ctrl-btn"); btn_decompress.connect("clicked", self._decompress_archive)
         btn_decompress.set_tooltip_text(t("widgets/control_panel.py:840:43"))
         row_arch.append(btn_compress); row_arch.append(btn_decompress); self.append(row_arch)
-        btn_terms = Gtk.Button(icon_name="x-office-document-symbolic")  # "📜 Conditions d'utilisation"
-        btn_terms.set_tooltip_text(t("terms_of_use_dialog.py:0:0"))
-        btn_terms.add_css_class("ctrl-btn")
-        btn_terms.connect("clicked", self._open_terms_of_use)
-        self.append(btn_terms)
         
         sep5 = Gtk.Separator(); sep5.set_margin_top(8); sep5.set_margin_bottom(4); self.append(sep5)
         lbl_ai = Gtk.Label(label=t("widgets/control_panel.py:844:34")); lbl_ai.add_css_class("control-section-title"); lbl_ai.set_xalign(0); self.append(lbl_ai)

@@ -912,6 +912,7 @@ class ShellMixin:
             from ..config import _log_swallowed
             _log_swallowed("routeur de navigation : ouvreur non mémorisé")  # non critique : jamais bloquer l'ouverture
         self._switch_main(name)
+        GLib.idle_add(lambda: self._projet_gtk_sync() and False)   # après le routage : la barre ✕/🗕 de la page existe
         return box
 
     def _stack_refocus_slot(self, slot) -> bool:
@@ -948,8 +949,6 @@ class ShellMixin:
         cur = self._main_stack.get_visible_child_name() or ""
         if name != "browser":
             self.embedded_browser.set_page_fullscreen(False)  # jamais d'en-tête masqué hors du navigateur
-        if name != self._projet_gtk_page():
-            self._projet_gtk_plein_ecran(False)  # idem hors de l'interface du projet
         dlg = name.startswith("_dlg_") or cur.startswith("_dlg_")
         self._main_stack.set_visible_child_full(
             name, Gtk.StackTransitionType.NONE if dlg else Gtk.StackTransitionType.CROSSFADE)
@@ -1022,71 +1021,49 @@ class ShellMixin:
         self._status_sep.set_visible(not on)
         self.status_bar.set_visible(not on)
 
-    # ── Interface GTK du projet (projet_gtk.py) : page du stack principal, plein écran comme le navigateur ──
-    def _plugin_fs_vivante(self):
-        """Fenêtre du plugin en plein écran si sa page existe encore dans le stack (sinon None)."""
-        win = getattr(self, "_plugin_fs_win", None)
-        slot = getattr(win, "_gy_stack_slot", None) if win is not None else None
-        if slot is None:
-            return None  # pas (encore) routée dans le stack
-        if slot.get_parent() is not self._main_stack:
-            self._plugin_fs_win = None  # page fermée
-            return None
-        return win
-
-    def _fs_fenetre(self):
-        """Fenêtre routée candidate au plein écran : le plugin s'il est au premier plan, sinon l'interface GTK du projet."""
-        plug = self._plugin_fs_vivante()
-        if plug is not None and self._main_stack.get_visible_child_name() == self._main_stack.get_page(plug._gy_stack_slot).get_name():
-            return plug
-        return self._projet_gtk_vivante() or plug
-
+    # ── Plein écran du canal stack : toutes les pages routées (dialogues, plugins, interface GTK du projet) ──
     def _plugin_plein_ecran(self, win, on: bool) -> bool:
-        """Plein écran d'un plugin : EXACTEMENT celui de l'interface GTK du projet (en-tête, bandeau et barre de statut masqués,
-        bouton flottant bas-droite pour en sortir). Renvoie True quand l'état demandé est appliqué (faux tant que la page n'est pas au premier plan)."""
-        if on:
-            self._plugin_fs_win = win
-        self._projet_gtk_plein_ecran(on)
-        return bool(on) == bool(getattr(self, "_gtk_fs", False))
-
-    def _projet_gtk_page(self):
-        """Nom de la page du stack qui porte l'interface du projet ou le plugin plein écran (None si elle n'existe plus)."""
-        win = self._fs_fenetre()
-        return None if win is None else self._main_stack.get_page(win._gy_stack_slot).get_name()
+        """Plein écran demandé pour la page d'un plugin. Renvoie True quand l'état est appliqué (faux tant qu'elle n'est pas au premier plan)."""
+        slot = getattr(win, "_gy_stack_slot", None)
+        if slot is None:
+            return False
+        slot._gy_fs = bool(on)
+        self._projet_gtk_sync()
+        return slot is self._main_stack.get_visible_child()
 
     def _projet_gtk_plein_ecran(self, on: bool):
-        """Plein écran : en-tête, bandeau et barre de statut masqués (comme le navigateur), barre ✕/🗕 du dialogue masquée aussi ;
-        la fenêtre n'est jamais mise en fullscreen(). Hors de la page du projet, jamais d'en-tête masqué."""
-        page = self._projet_gtk_page()
-        on = bool(on) and page is not None and page == self._main_stack.get_visible_child_name()
-        if on != getattr(self, "_gtk_fs", False):
-            self._gtk_fs = on
-            self._on_browser_fullscreen(on)
-            bar = getattr(self._fs_fenetre(), "_gy_close_bar", None) if on else getattr(self, "_gtk_fs_bar", None)
-            self._gtk_fs_bar = bar if on else None
-            if bar is not None:
-                bar.set_visible(not on)
+        """Choix du plein écran de la page de dialogue affichée (mémorisé sur la page) ; sans effet hors du canal."""
+        if (self._main_stack.get_visible_child_name() or "").startswith("_dlg_"):
+            self._main_stack.get_visible_child()._gy_fs = bool(on)
         self._projet_gtk_sync()
 
     def _projet_gtk_bascule_fs(self, *_):
         self._projet_gtk_plein_ecran(not getattr(self, "_gtk_fs", False))
 
     def _projet_gtk_sync(self, *_):
-        """Bouton flottant : visible seulement sur la page du projet, icône selon l'état (plein écran ou non)."""
+        """Applique l'état de la page affichée : plein écran par défaut pour tout dialogue (en-tête, bandeau, barre de statut et
+        barre ✕/🗕 masqués ; la fenêtre n'est jamais mise en fullscreen()). Bouton flottant visible sur les pages du canal."""
+        dlg = (self._main_stack.get_visible_child_name() or "").startswith("_dlg_")
+        page = self._main_stack.get_visible_child()
+        fs = dlg and getattr(page, "_gy_fs", True)
+        if fs != getattr(self, "_gtk_fs", False):
+            self._gtk_fs = fs
+            self._on_browser_fullscreen(fs)
+        bar = getattr(getattr(page, "_gy_stack_window", None), "_gy_close_bar", None) if dlg else None
+        if bar is not None:
+            bar.set_visible(not fs)
         btn = getattr(self, "_btn_gtk_fs", None)
         if btn is None:
             return
-        page = self._projet_gtk_page()
-        fs = getattr(self, "_gtk_fs", False)
-        btn.set_visible(page is not None and page == self._main_stack.get_visible_child_name())
+        btn.set_visible(dlg)
         btn.set_icon_name("view-restore-symbolic" if fs else "view-fullscreen-symbolic")
         btn.set_tooltip_text(t("app/shell.py:projet_gtk:fs_exit") if fs else t("app/shell.py:projet_gtk:fs_enter"))
 
     def _projet_gtk_bouton(self, *_):
         """Bouton d'en-tête : depuis l'interface du projet → retour à l'interface principale (page conservée, retrouvable) ;
         ailleurs → l'interface du projet (lancée si besoin), en plein écran si le réglage le demande."""
-        if self._projet_gtk_page() is not None and self._projet_gtk_page() == self._main_stack.get_visible_child_name():
-            self._projet_gtk_plein_ecran(False)
+        win = self._projet_gtk_vivante()
+        if win is not None and win._gy_stack_slot is self._main_stack.get_visible_child():
             self._go_home()
         else:
             self._projet_gtk_lancer()

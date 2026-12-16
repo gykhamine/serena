@@ -198,6 +198,7 @@ ACTION_ICONS: dict[str, tuple[str, str]] = {
     "maint_polkit":         ("text-x-generic-symbolic", "Maintenance : éditer directement les règles polkit dédiées à Gykhamine (/etc/polkit-1/rules.d/49-gykhamine.rules)"),
     "maint_selinux":        ("security-high-symbolic", "Maintenance : éditer directement la configuration SELinux (/etc/selinux/config) — chemin modifiable pour éditer n'importe quel autre fichier lié"),
     "maint_i18n":           ("preferences-desktop-locale-symbolic", "Maintenance : éditer graphiquement les traductions (i18n_defaults/fr.json et en.json) — formulaire clé/valeur no-code, clés en lecture seule"),
+    "maint_serena_update": ("software-update-available-symbolic", "ui_icons.py:maint_serena_update"),
     "maint_gnome_ext":     ("application-x-addon-symbolic", "ui_icons.py:maint_gnome_ext"),  # tooltip traduit par resolve()
     "maint_lid":           ("computer-symbolic", "ui_icons.py:maint_lid"),
     "maint_eggs_delete_list": ("view-list-symbolic", "ui_icons.py:maint_eggs_delete_list"),

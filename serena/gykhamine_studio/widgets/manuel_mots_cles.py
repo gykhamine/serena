@@ -16,6 +16,7 @@ from .. import mots_cles as mc
 from ..async_utils import run_async
 from ..config import set_margins
 from ..i18n import t, tf, current_language
+from ..traduction import langue_cible
 from ..ui_icons import icon_button
 
 _K = "widgets/manuel_mots_cles.py:"
@@ -37,7 +38,7 @@ class MotsClesPage(Gtk.Box):
         self._recherche = Gtk.SearchEntry(hexpand=True, placeholder_text=t(_K + "search_ph"))
         self._recherche.connect("search-changed", lambda *_: self._remplir())
         self._langue = Gtk.Entry(hexpand=True, placeholder_text=t(_M + "lang_ph"),
-                                 text=ms._derniere_langue or ms._NOMS.get(current_language(), current_language()))
+                                 text=langue_cible(current_language()))
         tout = Gtk.Button(label=t(_M + "translate_all"), tooltip_text=t(_M + "translate_all_tip"), css_classes=["suggested-action"])
         tout.connect("clicked", lambda *_: self._traduire(list(self._cartes)))
         self._etat = Gtk.Label(label=t(_K + "hint"), xalign=0, wrap=True, css_classes=["dim-label"])
@@ -94,7 +95,8 @@ class MotsClesPage(Gtk.Box):
             return self._etat.set_label(t(_M + "no_ai"))
         if not langue:
             return self._langue.grab_focus()
-        ms._derniere_langue, gen = langue, self._gen
+        gen = self._gen
+        ms.memoriser(current_language(), langue)
         for _corps, trad, btn in cartes:
             btn.set_sensitive(False)
             trad.set_visible(True)
@@ -107,7 +109,7 @@ class MotsClesPage(Gtk.Box):
                 try:
                     cle = (langue.lower(), corps)
                     if cle not in self._cache:
-                        rep = self._ai.process_modification("other", "", corps, mode="business_process", custom_role=ms._ROLE.format(langue=langue))
+                        rep = self._ai.traduire(corps, langue)
                         if not rep:
                             raise RuntimeError(t(_M + "failed"))
                         self._cache[cle] = rep.strip()

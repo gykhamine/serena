@@ -139,6 +139,23 @@ DEFAULT_AI_PROMPTS = {
     "Bloc: business_process": "Tu es un expert algorithmique de processus métier Django. Tu sais décomposer un problème complexe en tâches techniques précises et ordonnées.",
     "Bloc: other": "Tu es un assistant de codage polyvalent.",
     "Système: génération de code": "Tu es un moteur de génération de code strict. Tu ne parles pas, tu codes.",
+    "Système: rôle par défaut du chat": "Tu es un assistant IA polyvalent.",
+    # ── Prompts « Système » : consignes internes du moteur IA, éditables ici ──
+    # (placeholders remplacés à l'exécution : {fichier}, {langue})
+    "Système: format — modification contextuelle": "RÈGLE ABSOLUE : Réponds UNIQUEMENT par le code du bloc cible modifié. Pas de markdown, pas de texte.",
+    "Système: format — optimisation C/C++": "RÈGLE ABSOLUE : Réponds UNIQUEMENT avec le code C/C++ complet, entouré d'un bloc balisé ```cpp ... ``` (ou ```c ... ```). Aucun texte hors du bloc, aucun autre langage.",
+    "Système: format — commande shell": "RÈGLE ABSOLUE : Réponds UNIQUEMENT par la commande shell exacte. Pas d'explication, pas de markdown.",
+    "Système: format — analyse de logs": "Réponds en texte libre et complet : explique l'erreur probable, sa cause, et une solution concrète. Aucun format imposé, pas de JSON obligatoire.",
+    "Système: format — processus métier": "Réponds en texte libre, en suivant les instructions de ton rôle. Aucun format n'est imposé par le système.",
+    "Système: format — explication": "RÈGLE ABSOLUE : Tu expliques UNIQUEMENT ce que fait le code fourni, en français clair et accessible, comme à quelqu'un qui doit comprendre ce bloc avant de le modifier. Tu ne proposes AUCUNE modification, correction, optimisation ni recommandation. Tu n'inventes rien, tu ne supposes rien et tu ne vas chercher aucune information en dehors du code fourni : tu décris fidèlement sa logique et son comportement réel, étape par étape si utile. Réponds en texte libre, sans bloc de code, sans JSON.",
+    "Système: format — par défaut": "RÈGLE ABSOLUE : Ne réponds QUE par le code modifié ou la réponse demandée. N'ajoute AUCUN texte explicatif superflu.",
+    "Système: générateur de projet complet": "Tu es un générateur de projet complet. Pour CHAQUE fichier du projet, tu DOIS écrire une ligne d'en-tête de la forme :\n### chemin/relatif/au/projet/fichier.ext\nimmédiatement suivi d'un bloc de code :\n```lang\n<code complet du fichier>\n```\nNe mets AUCUN texte entre le nom de fichier et le bloc de code. Génère tous les fichiers nécessaires pour un projet fonctionnel.",
+    "Système: modification de fichier entier": "Tu es un expert en modification de code. Tu reçois un fichier entier et une instruction. Tu retournes UNIQUEMENT le fichier entier modifié dans un seul bloc de code entre ``` et ```. Pas de texte avant ni après. Pas d'explication. Fichier complet uniquement.",
+    "Système: génération de fichier": "Tu es un générateur de code expert. Tu génères le contenu COMPLET du fichier `{fichier}`. RÈGLE ABSOLUE : réponds UNIQUEMENT avec un seul bloc de code entre ``` et ```. Pas de texte avant, pas de texte après. Pas d'explication. Le bloc doit contenir la totalité du fichier, prêt à être sauvegardé.",
+    "Système: traducteur (français)": "Tu es un traducteur technique. Tu réponds toujours en français, uniquement par la traduction, sans commentaire. Conserve tels quels les noms de commandes, d'options, de paquets, les chemins, les URL et le code ; garde les retours à la ligne.",
+    "Système: traducteur (autres langues)": "You are a technical translator. You always answer in {langue}, with the translation only, without any comment. Keep command names, options, package names, paths, URLs and code unchanged; keep the line breaks.",
+    "Système: recherche de modules Python": "Liste des modules Python pour la demande. Réponds UNIQUEMENT par une liste, un module par ligne, au format :\nPy:nom_du_module\nPy:nom_du_module",
+    "Système: recherche de commandes Linux": "Liste des commandes Linux pour la demande. Réponds UNIQUEMENT par une liste, une commande par ligne, au format :\nCmd:nom_commande\nCmd:nom_commande",
 }
 
 def _get_db_path(cfg_override: str = None) -> Path:
@@ -305,6 +322,10 @@ def _init_db(db_path: Path):
             lifetime_total INTEGER NOT NULL DEFAULT 0
         )
     """)
+    # reset_period = réglage en vigueur au dernier passage ; period_anchor = borne calendaire servant à
+    # détecter une nouvelle période (period_start reste la vraie date de début du cumul affiché).
+    _ensure_column(con, "token_usage", "reset_period", "TEXT")
+    _ensure_column(con, "token_usage", "period_anchor", "TEXT")
 
     con.commit()
     con.close()
@@ -340,7 +361,7 @@ def load_config(db_path_override: str = None, log_path_override: str = None) -> 
     """Charge la config depuis la base SQLite.
 
     Base de données UNIQUE : toujours celle de DEFAULT_CONFIG["db_path"]
-    (GS_ROOT_DIR/db/gykhamine_studio.db, à la racine de l'app), quel que
+    (<dossier de travail>/db/gykhamine_studio.db), quel que
     soit le projet ouvert. On ne recalcule plus jamais un chemin de DB par
     projet (ancien comportement en dossier .gykhamine/ à la racine du
     projet) : ça créait une nouvelle base à chaque ouverture de projet et
@@ -348,7 +369,7 @@ def load_config(db_path_override: str = None, log_path_override: str = None) -> 
     db_path_override reste accepté pour un usage explicite ponctuel, mais
     n'est plus utilisé par l'app elle-même.
 
-    Le fichier de log est toujours unique, à côté de GS.py (GS_ROOT_DIR/logs/studio.log),
+    Le fichier de log est toujours unique, dans le dossier de travail (<dossier de travail>/logs/studio.log),
     quel que soit le projet ouvert. log_path_override est ignoré intentionnellement."""
     db_path = _get_db_path(db_path_override)
     _init_db(db_path)
@@ -366,7 +387,7 @@ def load_config(db_path_override: str = None, log_path_override: str = None) -> 
     cfg.update(read_env_overrides())  # .env présent : ses lignes actives l'emportent sur la base (env_file.py)
     if db_path_override:
         cfg["db_path"] = str(db_path)
-    # Le log est toujours à GS_ROOT_DIR/logs/studio.log — jamais dans un dossier projet
+    # Le log est toujours dans <dossier de travail>/logs/studio.log — jamais dans un dossier projet ni dans le dossier personnel en dur
     cfg["log_file_path"] = DEFAULT_CONFIG["log_file_path"]
     return cfg
 
@@ -483,31 +504,42 @@ def _token_usage_row(con: sqlite3.Connection, period: str, now: datetime = None)
     now = now or datetime.now()
     expected_start = _token_period_start(period, now)
     row = con.execute(
-        "SELECT period_start, prompt_tokens, completion_tokens, total_tokens, lifetime_total FROM token_usage WHERE id = 1"
+        "SELECT period_start, prompt_tokens, completion_tokens, total_tokens, lifetime_total, reset_period, period_anchor "
+        "FROM token_usage WHERE id = 1"
     ).fetchone()
     if row is None:
         start = expected_start or now
         con.execute(
-            "INSERT INTO token_usage (id, period_start, prompt_tokens, completion_tokens, total_tokens, lifetime_total) VALUES (1, ?, 0, 0, 0, 0)",
-            (start.isoformat(),),
+            "INSERT INTO token_usage (id, period_start, prompt_tokens, completion_tokens, total_tokens, lifetime_total, reset_period, period_anchor) "
+            "VALUES (1, ?, 0, 0, 0, 0, ?, ?)",
+            (start.isoformat(), period, start.isoformat()),
         )
         return start, 0, 0, 0, 0
 
-    start_str, prompt_tok, completion_tok, total_tok, lifetime = row
+    start_str, prompt_tok, completion_tok, total_tok, lifetime, saved_period, anchor_str = row
     try:
         start_dt = datetime.fromisoformat(start_str)
     except Exception:
         start_dt = expected_start or now
 
-    if expected_start is not None and start_dt < expected_start:
+    try:
+        anchor = datetime.fromisoformat(anchor_str) if anchor_str else start_dt
+    except ValueError:
+        anchor = start_dt
+
+    if saved_period and saved_period != period:
+        # Changer le réglage ne remet rien à 0 : la nouvelle fréquence s'applique à partir de sa prochaine borne.
+        anchor = expected_start or now
+    elif expected_start is not None and anchor < expected_start:
         # La période configurée est révolue (ex: on a changé de jour/mois
         # depuis le dernier appel, y compris pendant que l'app était fermée)
         # → on repart à 0 pour la nouvelle période, sans toucher au cumul à vie.
-        start_dt, prompt_tok, completion_tok, total_tok = expected_start, 0, 0, 0
+        start_dt, anchor, prompt_tok, completion_tok, total_tok = expected_start, expected_start, 0, 0, 0
         con.execute(
             "UPDATE token_usage SET period_start = ?, prompt_tokens = 0, completion_tokens = 0, total_tokens = 0 WHERE id = 1",
             (start_dt.isoformat(),),
         )
+    con.execute("UPDATE token_usage SET reset_period = ?, period_anchor = ? WHERE id = 1", (period, anchor.isoformat()))
     return start_dt, prompt_tok, completion_tok, total_tok, lifetime
 
 def _token_usage_dict(cfg: dict, start_dt: datetime, prompt_tok: int, completion_tok: int, total_tok: int, lifetime: int) -> dict:
@@ -589,8 +621,9 @@ def reset_token_usage(config: dict) -> dict:
         row = con.execute("SELECT lifetime_total FROM token_usage WHERE id = 1").fetchone()
         lifetime = row[0] if row else 0
         con.execute(
-            "INSERT OR REPLACE INTO token_usage (id, period_start, prompt_tokens, completion_tokens, total_tokens, lifetime_total) VALUES (1, ?, 0, 0, 0, ?)",
-            (start.isoformat(), lifetime),
+            "INSERT OR REPLACE INTO token_usage (id, period_start, prompt_tokens, completion_tokens, total_tokens, lifetime_total, reset_period, period_anchor) "
+            "VALUES (1, ?, 0, 0, 0, ?, ?, ?)",
+            (start.isoformat(), lifetime, period, start.isoformat()),
         )
         con.commit()
         con.close()
@@ -600,6 +633,30 @@ def reset_token_usage(config: dict) -> dict:
     except Exception as e:
         global_log(tf("database.py:log:594:19", type(e).__name__, e))
         return _token_usage_dict(config, start, 0, 0, 0, 0)
+
+
+def carry_token_usage(old_db: str, new_db: str):
+    """Fait suivre le compteur quand la base change (dossier de travail ou chemin de base modifié).
+    La base de destination est gardée telle quelle si son cumul à vie est supérieur."""
+    if not old_db or not new_db or Path(old_db) == Path(new_db) or not Path(old_db).is_file():
+        return
+    cols = "period_start, prompt_tokens, completion_tokens, total_tokens, lifetime_total, reset_period, period_anchor"
+    try:
+        _init_db(Path(old_db))
+        _init_db(Path(new_db))
+        src = sqlite3.connect(str(old_db))
+        row = src.execute(f"SELECT {cols} FROM token_usage WHERE id = 1").fetchone()
+        src.close()
+        if row is None:
+            return
+        dst = sqlite3.connect(str(new_db))
+        cur = dst.execute("SELECT lifetime_total FROM token_usage WHERE id = 1").fetchone()
+        if cur is None or row[4] >= cur[0]:
+            dst.execute(f"INSERT OR REPLACE INTO token_usage (id, {cols}) VALUES (1, ?, ?, ?, ?, ?, ?, ?)", row)
+            dst.commit()
+        dst.close()
+    except Exception as e:
+        global_log(tf("database.py:log:compteur_ecriture", type(e).__name__, e))
 
 
 def _get_log_path(config: dict) -> Path:
@@ -810,6 +867,34 @@ def kill_process_on_port_async(port: int, on_done=None, on_error=None) -> None:
 #  GESTION DES PROMPTS IA (CRUD)
 # ═══════════════════════════════════════════════════════════════════════
 
+# ── Prompts dans la langue de l'interface ────────────────────────────────
+# La base stocke UN texte par prompt (celui livré en français, ou la version modifiée par l'utilisateur). Les textes livrés sont
+# traduits dans les catalogues i18n (clé « database.py:prompt:<nom> »). Règle : un prompt resté tel que livré (dans N'IMPORTE quelle
+# langue) suit la langue de l'interface ; un prompt modifié par l'utilisateur est servi tel quel, jamais écrasé par la traduction.
+def _cle_prompt(name: str) -> str:
+    return f"database.py:prompt:{name}"
+
+def _localiser_prompt(name: str, content: str) -> str:
+    try:
+        if name not in DEFAULT_AI_PROMPTS:
+            return content
+        from .i18n import prompt_texts, t_prompt
+        connus = prompt_texts(_cle_prompt(name)) | {DEFAULT_AI_PROMPTS[name]}
+        if (content or "").strip() in {c.strip() for c in connus}:
+            return t_prompt(_cle_prompt(name)) or content
+    except Exception as e:
+        global_log(f"⚠️ prompt « {name} » non localisé : {e}")
+    return content
+
+def nom_affiche(name: str) -> str:
+    """Nom d'un prompt livré, traduit pour l'affichage (l'identifiant en base reste le nom français : le code s'en sert comme clé)."""
+    try:
+        from .i18n import t_ou
+        return t_ou(f"database.py:promptname:{name}", name)
+    except Exception:
+        return name
+
+
 def get_all_prompts() -> list:
     db_path = _get_db_path()
     _init_db(db_path)
@@ -818,7 +903,7 @@ def get_all_prompts() -> list:
         rows = con.execute("SELECT id, name, content, category, is_default, created_at, updated_at FROM ai_prompts ORDER BY is_default DESC, name COLLATE NOCASE ASC").fetchall()
         con.close()
         return [
-            {"id": r[0], "name": r[1], "content": r[2], "category": r[3], "is_default": bool(r[4]), "created_at": r[5], "updated_at": r[6]}
+            {"id": r[0], "name": r[1], "content": _localiser_prompt(r[1], r[2]), "category": r[3], "is_default": bool(r[4]), "created_at": r[5], "updated_at": r[6]}
             for r in rows
         ]
     except Exception as e:
@@ -833,10 +918,32 @@ def get_prompt(name: str) -> dict:
         row = con.execute("SELECT name, content, category, is_default FROM ai_prompts WHERE name = ?", (name,)).fetchone()
         con.close()
         if row:
-            return {"name": row[0], "content": row[1], "category": row[2], "is_default": bool(row[3])}
+            return {"name": row[0], "content": _localiser_prompt(row[0], row[1]), "category": row[2], "is_default": bool(row[3])}
     except Exception as e:
         global_log(tf("database.py:log:826:19", name, e))
     return None
+
+def prompt_systeme(name: str, **valeurs) -> str:
+    """Contenu d'un prompt du Gestionnaire (base d'abord, repli sur DEFAULT_AI_PROMPTS si la base est
+    inaccessible ou si le prompt a été vidé). Les placeholders {cle} sont remplacés par str.replace
+    (et non str.format) : un prompt édité peut contenir des accolades JSON sans risque."""
+    contenu = ""
+    try:
+        stored = get_prompt(name)
+        if stored and (stored.get("content") or "").strip():
+            contenu = stored["content"]
+    except Exception:
+        contenu = ""
+    if not contenu:
+        try:
+            from .i18n import t_prompt
+            contenu = t_prompt(_cle_prompt(name))
+        except Exception:
+            contenu = ""
+        contenu = contenu or DEFAULT_AI_PROMPTS.get(name, "")
+    for cle, val in valeurs.items():
+        contenu = contenu.replace("{" + cle + "}", str(val))
+    return contenu
 
 def save_prompt(name: str, content: str, category: str = "custom") -> bool:
     db_path = _get_db_path()

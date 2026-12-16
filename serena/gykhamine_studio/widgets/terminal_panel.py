@@ -21,6 +21,7 @@ from ..terminal_readline import edit, complete, isearch, last_arg
 from ..multiline_input import MultilineInput
 from ..url_links import tag_urls, connect_url_clicks
 from ..process_registry import REGISTRY
+from ..fermeture_terminaux import reinscrire
 from .process_manager_button import ProcessManagerButton
 from ..shell_state import ShellState
 from ..database import load_config, save_config, memory_record, add_recent_project, get_recent_projects, is_port_in_use, find_free_port, kill_process_on_port, _get_db_path, log_to_file
@@ -63,6 +64,7 @@ class TerminalPanel(Gtk.Box):
         # Processus lancés : registre partagé process_registry.REGISTRY (bouton ⏹ Interrompre + gestionnaire de processus)
         self.add_css_class("terminal-panel"); self._build()
         self.ai_engine = BlockAIEngine(config_getter=self.get_config, log_callback=self._log)
+        for ligne in reinscrire(): self._log(ligne, "success")  # serveurs restés allumés pendant le redémarrage
 
     def _build(self):
         header = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8); header.set_margin_start(8); header.set_margin_end(8); header.set_margin_top(4); header.set_margin_bottom(4)

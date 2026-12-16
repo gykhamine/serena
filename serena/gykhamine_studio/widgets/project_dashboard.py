@@ -6,6 +6,7 @@ L'inspection des imports (et donc la détection des modules tiers) se fait direc
 parsant l'AST de chaque fichier .py du projet — pas de regex approximative sur le texte."""
 from ..erreurs import signaler_erreur
 from ..i18n import t, tf, t_const
+from .dashboard_table import table_section
 from ..ui_icons import tab_label_box
 import os, re, sys, ast, math, threading, tempfile
 from pathlib import Path
@@ -63,12 +64,6 @@ def _load_charts_async():
         _CHARTS_READY.set()
 
 threading.Thread(target=_load_charts_async, daemon=True, name="charts-loader").start()
-
-try:
-    import networkx as nx
-    HAS_NETWORKX = True
-except ImportError:
-    HAS_NETWORKX = False
 
 # Toute extension couverte par un parseur (Python/Django) ou par
 # _GENERIC_PATTERNS ci-dessous est analysée — la liste est dérivée
@@ -739,7 +734,6 @@ _DASHBOARD_TABS = [
     ("view-grid-symbolic",           "Éléments"),
     ("package-x-generic-symbolic",   "Modules"),
     ("computer-symbolic",            "Système"),
-    ("network-wired-symbolic",       "Schéma"),
 ]
 
 
@@ -762,17 +756,6 @@ class ProjectDashboardDialog(Gtk.Window):
         self.show_toast = show_toast or (lambda msg: None)
         self.on_open_in_editor = on_open_in_editor
         self._tmp_files = []
-        self._graph_png_path = None
-        # Position pixel (espace image, origine haut-gauche) de chaque nœud du
-        # schéma de liaison + métadonnées, pour le clic sur nœud (voir
-        # _chart_link_graph / _on_graph_clicked).
-        self._graph_node_px = {}
-        self._graph_img_size = (0, 0)
-        self._graph_node_meta = {}
-        self._link_graph = None      # graphe COMPLET (jamais tronqué) ; l'affichage n'en trace qu'un aperçu
-        self._graph_holder = None    # conteneur GTK du schéma affiché (remplacé à chaque changement de focus)
-        self._graph_crumb = None     # fil d'Ariane : où l'on se trouve dans la hiérarchie
-        self._graph_lock = threading.Lock()   # matplotlib n'est pas réentrant : un seul tracé à la fois
 
         root_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=0)
 
@@ -783,10 +766,6 @@ class ProjectDashboardDialog(Gtk.Window):
         toolbar = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
         toolbar.set_halign(Gtk.Align.END)
         set_margins(toolbar, 10)
-        self.btn_export_graph = Gtk.Button(icon_name="document-save-as-symbolic", tooltip_text=t("widgets/project_dashboard.py:675:50"))
-        self.btn_export_graph.set_sensitive(False)
-        self.btn_export_graph.connect("clicked", self._on_export_graph)
-        toolbar.append(self.btn_export_graph)
         btn_refresh = Gtk.Button(icon_name="view-refresh-symbolic")
         btn_refresh.set_tooltip_text(t("widgets/project_dashboard.py:679:40"))
         btn_refresh.connect("clicked", lambda *_: self._start_scan())
@@ -845,8 +824,6 @@ class ProjectDashboardDialog(Gtk.Window):
         while (child := self.content.get_first_child()):
             self.content.remove(child)
         self.stack.set_visible_child_name("loading")
-        self.btn_export_graph.set_sensitive(False)
-        self._graph_png_path = None
         self.spinner = Gtk.Spinner(); self.spinner.set_size_request(-1, -1); self.spinner.start()
         self.status_label = Gtk.Label(label=t("widgets/project_dashboard.py:710:45"))
         self.content.append(self.spinner); self.content.append(self.status_label)
@@ -860,7 +837,7 @@ class ProjectDashboardDialog(Gtk.Window):
         def _work():
             stats = self._collect_project_stats()
             sys_stats = self._collect_system_stats()
-            graph = self._build_link_graph(stats) if HAS_NETWORKX else None
+            graph = None
             # Attend ici (thread de fond, pas le thread GTK) que le
             # chargement asynchrone de matplotlib/seaborn — démarré dès
             # l'import du module, voir plus haut — se termine, pour que
@@ -1168,348 +1145,8 @@ class ProjectDashboardDialog(Gtk.Window):
             return {}
 
     # ── SCHÉMA DE LIAISON (graphe complet, pas un simple diagramme) ────
-    def _build_link_graph(self, stats: dict):
-        """Construit le graphe orienté des liaisons entre tous les éléments détectés :
-        App → Modèle / Vue / URL / Template / Formulaire / Serializer / Admin / Commande,
-        App → Module (Django ou tiers, d'après l'inspection directe des imports),
-        URL → Vue (résolution par nom), Vue → Template (référencé dans le même fichier)."""
-        g = nx.DiGraph()
 
-        def add(node_id, ntype, **attrs):
-            if not g.has_node(node_id):
-                g.add_node(node_id, type=ntype, **attrs)
 
-        for app in stats["django_apps"]:
-            add(f"app:{app}", "app")
-
-        for m in stats["models"]:
-            add(f"app:{m['app']}", "app")
-            nid = f"model:{m['app']}.{m['name']}"
-            add(nid, "model", file=m.get("file"))
-            g.add_edge(f"app:{m['app']}", nid)
-
-        # Modèle → Modèle : relations FK / OneToOne / ManyToMany détectées dans les champs.
-        model_by_name = {}
-        for m in stats["models"]:
-            model_by_name.setdefault(m["name"], f"model:{m['app']}.{m['name']}")
-        for m in stats["models"]:
-            src = f"model:{m['app']}.{m['name']}"
-            for rel_target in m.get("relations", []):
-                tgt = model_by_name.get(rel_target)
-                if tgt and tgt != src:
-                    g.add_edge(src, tgt)
-
-        for v in stats["views"]:
-            add(f"app:{v['app']}", "app")
-            vnid = f"view:{v['app']}.{v['name']}"
-            add(vnid, "view", file=v.get("file"))
-            g.add_edge(f"app:{v['app']}", vnid)
-
-            # Vue → Modèle(s) utilisés
-            for mref in v.get("model_refs", []):
-                tgt = model_by_name.get(mref)
-                if tgt:
-                    g.add_edge(vnid, tgt)
-
-            # Vue → Droit / Permission (nœud partagé si plusieurs vues exigent le même droit)
-            for perm in v.get("permission_refs", []):
-                pnid = f"permission:{perm}"
-                add(pnid, "permission")
-                g.add_edge(vnid, pnid)
-
-            # Vue → Groupe (nœud partagé si plusieurs vues vérifient le même groupe)
-            for grp in v.get("group_refs", []):
-                gnid = f"group:{grp}"
-                add(gnid, "group")
-                g.add_edge(vnid, gnid)
-
-            # Vue → Action (Liste / Création / Modification / Suppression / Détail…)
-            action = v.get("action")
-            if action:
-                anid = f"action:{action}"
-                add(anid, "action")
-                g.add_edge(vnid, anid)
-
-        for f in stats["forms"]:
-            add(f"app:{f['app']}", "app")
-            nid = f"form:{f['app']}.{f['name']}"
-            add(nid, "form", file=f.get("file"))
-            g.add_edge(f"app:{f['app']}", nid)
-            mm = (f.get("meta_model") or "").split(".")[-1]
-            if mm:
-                target = next((m for m in stats["models"] if m["name"] == mm), None)
-                if target:
-                    g.add_edge(nid, f"model:{target['app']}.{target['name']}")
-
-        for s in stats["serializers"]:
-            add(f"app:{s['app']}", "app")
-            nid = f"serializer:{s['app']}.{s['name']}"
-            add(nid, "serializer", file=s.get("file"))
-            g.add_edge(f"app:{s['app']}", nid)
-            mm = (s.get("meta_model") or "").split(".")[-1]
-            if mm:
-                target = next((m for m in stats["models"] if m["name"] == mm), None)
-                if target:
-                    g.add_edge(nid, f"model:{target['app']}.{target['name']}")
-
-        for a in stats["admin_registrations"]:
-            add(f"app:{a['app']}", "app")
-            nid = f"admin:{a['app']}.{a['model']}"
-            add(nid, "admin", file=a.get("file"))
-            g.add_edge(f"app:{a['app']}", nid)
-            mm = (a.get("model") or "").split(".")[-1]
-            target = next((m for m in stats["models"] if m["name"] == mm and m["app"] == a["app"]), None) \
-                or next((m for m in stats["models"] if m["name"] == mm), None)
-            if target:
-                g.add_edge(nid, f"model:{target['app']}.{target['name']}")
-
-        for c in stats["commands"]:
-            add(f"app:{c['app']}", "app")
-            nid = f"command:{c['app']}.{c['name']}"
-            add(nid, "command", file=c.get("file"))
-            g.add_edge(f"app:{c['app']}", nid)
-
-        view_names_by_app = {}
-        for v in stats["views"]:
-            view_names_by_app.setdefault(v["app"], []).append(v["name"])
-
-        for u in stats["urls"]:
-            app = u.get("app", "?")
-            add(f"app:{app}", "app")
-            label = u.get("route") or u.get("name") or f"url#{len(g)}"
-            nid = f"url:{app}:{label}:{u.get('file','')}"
-            add(nid, "url", file=u.get("file"))
-            g.add_edge(f"app:{app}", nid)
-            expr = u.get("view_expr") or ""
-            if "include(" in expr:
-                inc_m = re.search(r"include\(\s*['\"]([\w\.]+)", expr)
-                if inc_m:
-                    target_app = inc_m.group(1).split(".")[0]
-                    add(f"app:{target_app}", "app")
-                    g.add_edge(nid, f"app:{target_app}")
-            else:
-                for vname in view_names_by_app.get(app, []):
-                    if not vname:
-                        continue
-                    # Couvre "vue", "vue.as_view()", "module.vue", "module.vue.as_view()"
-                    if re.search(rf"(^|\.){re.escape(vname)}(\.as_view\(\))?\s*$", expr) or vname in expr:
-                        g.add_edge(nid, f"view:{app}.{vname}")
-                        break
-
-        for path_str in stats["templates_all"]:
-            add(f"template:{path_str}", "template", file=path_str)
-
-        for app, view_name, tpl in stats["view_template_edges"]:
-            vnid = f"view:{app}.{view_name}"
-            matches = [t for t in stats["templates_all"] if t.endswith(tpl) or tpl in t]
-            tid = f"template:{matches[0]}" if matches else f"template:{tpl}"
-            add(tid, "template")
-            if g.has_node(vnid):
-                g.add_edge(vnid, tid)
-
-        for rel, info in stats["file_modules"].items():
-            app = info["app"]
-            if not info["modules"]:
-                continue
-            add(f"app:{app}", "app")
-            for mod in info["modules"]:
-                mtype = "django" if mod == "django" else "tierce"
-                nid = f"{mtype}:{mod}"
-                add(nid, mtype)
-                g.add_edge(f"app:{app}", nid)
-
-        # ── Éléments génériques (tous langages hors Python/Django) ─────
-        # Chaque fonction/classe détectée par _analyze_generic_file devient un
-        # nœud cliquable rattaché à son "app" (dossier de premier niveau),
-        # avec les relations d'héritage et d'appel détectées, et les imports
-        # classés local/externe — même traitement que Django, langage-agnostique.
-        gclass_id = {}   # (fichier, nom classe)    -> id de nœud (pour l'héritage)
-        gfunc_id = {}    # (fichier, nom fonction)  -> id de nœud (pour les appels)
-        # Premier passage : on pose tous les nœuds classe/fonction générique
-        # AVANT de traiter les imports (deuxième passage plus bas), pour
-        # qu'un import du fichier A pointant vers le fichier B trouve bien
-        # les nœuds de B, même si B est traité après A dans la liste.
-        for ge in stats.get("generic_elements", []):
-            gfile = ge["file"]; gapp = ge.get("app") or "?"
-            add(f"app:{gapp}", "app")
-            for name in ge.get("classes", []):
-                nid = f"gclass:{gfile}::{name}"
-                add(nid, "gclass", file=gfile, name=name)
-                g.add_edge(f"app:{gapp}", nid)
-                gclass_id[(gfile, name)] = nid
-            for name in ge.get("functions", []):
-                nid = f"gfunction:{gfile}::{name}"
-                add(nid, "gfunction", file=gfile, name=name)
-                g.add_edge(f"app:{gapp}", nid)
-                gfunc_id[(gfile, name)] = nid
-
-        # Index fichier -> nœud(s) déjà posés (générique ET Python/Django :
-        # modèle, vue, formulaire, serializer, admin, commande, template —
-        # tout ce qui porte un attribut "file"), pour relier un import LOCAL
-        # à sa VRAIE cible plutôt qu'à un nœud isolé — même principe que la
-        # résolution par nom déjà en place pour Models→Forme/Admin, appliqué
-        # ici à un vrai chemin de fichier résolu sur disque.
-        file_to_nodes: dict[str, list[str]] = {}
-        for nid, data in g.nodes(data=True):
-            f = data.get("file")
-            if f:
-                file_to_nodes.setdefault(f, []).append(nid)
-
-        # Dossiers de premier niveau réels du projet (casse d'origine), pour
-        # le repli quand aucun fichier précis n'est identifiable — avant, ce
-        # repli n'existait même pas : l'import restait une impasse.
-        known_dirs: dict[str, str] = {}
-        try:
-            for entry in self.project_root.iterdir():
-                if entry.is_dir() and entry.name not in IGNORED_DIRS:
-                    known_dirs[entry.name.lower()] = entry.name
-        except Exception:
-            signaler_erreur()
-
-        # Second passage : les imports, maintenant résolus.
-        for ge in stats.get("generic_elements", []):
-            gfile = ge["file"]; gapp = ge.get("app") or "?"
-
-            for imp in ge.get("imports_local", []):
-                # Un chemin relatif ('./x', '../x') dépend du fichier
-                # importeur : deux fichiers différents important "./utils"
-                # ne visent presque jamais le même fichier réel, donc le
-                # nœud n'est PAS partagé entre eux dans ce cas (contrairement
-                # à un identifiant de paquet absolu, qui lui reste partagé
-                # comme avant : même cible projet-wide quel que soit
-                # l'importeur).
-                is_rel = imp.startswith((".", "/", "~"))
-                inid = f"gimport_local:{gfile}::{imp}" if is_rel else f"gimport_local:{imp}"
-                add(inid, "gimport_local", raw=imp)
-                g.add_edge(f"app:{gapp}", inid)
-
-                target_rel = _resolve_generic_local_target(imp, gfile, self.project_root)
-                if target_rel and file_to_nodes.get(target_rel):
-                    for tgt_nid in file_to_nodes[target_rel]:
-                        if tgt_nid != inid:
-                            g.add_edge(inid, tgt_nid)
-                elif target_rel:
-                    # Fichier réel trouvé sur disque mais sans élément connu
-                    # dedans (fichier Python non-Django, JSON, ressource,
-                    # fichier vide…) : nœud fichier générique, pour que le
-                    # clic ouvre quand même la bonne cible.
-                    gfid = f"gfile:{target_rel}"
-                    add(gfid, "gfile", file=target_rel, name=Path(target_rel).name)
-                    g.add_edge(inid, gfid)
-                    file_to_nodes.setdefault(target_rel, []).append(gfid)
-                else:
-                    # Aucun fichier réel identifié : repli sur le dossier du
-                    # projet correspondant si le premier segment de l'import
-                    # en désigne un connu — désormais RELIÉ (avant : impasse).
-                    top = re.split(r"[./:\\]", imp)[0].lower()
-                    real_dir = known_dirs.get(top)
-                    if real_dir and f"app:{real_dir}" != inid:
-                        add(f"app:{real_dir}", "app")
-                        g.add_edge(inid, f"app:{real_dir}")
-
-            for imp in ge.get("imports_ext", []):
-                inid = f"gimport_ext:{imp}"
-                add(inid, "gimport_ext")
-                g.add_edge(f"app:{gapp}", inid)
-
-        # Héritage : classe -> classe parente (même fichier prioritaire,
-        # sinon repli sur toute classe du projet portant ce nom).
-        all_gclass_by_name = {}
-        for (_f, _n), _nid in gclass_id.items():
-            all_gclass_by_name.setdefault(_n, _nid)
-        for ge in stats.get("generic_elements", []):
-            gfile = ge["file"]
-            for name, base in ge.get("class_bases", {}).items():
-                src = gclass_id.get((gfile, name))
-                if not src:
-                    continue
-                base_short = base.split(".")[-1].split("::")[-1].split("<")[0].strip()
-                tgt = gclass_id.get((gfile, base_short)) or all_gclass_by_name.get(base_short)
-                if tgt and tgt != src:
-                    g.add_edge(src, tgt)
-
-        # Appels : fonction/classe appelante -> fonction/classe connue
-        # appelée (portée même fichier, voir _extract_generic_calls).
-        for ge in stats.get("generic_elements", []):
-            gfile = ge["file"]
-            local_ids = {n: nid for (f, n), nid in gfunc_id.items() if f == gfile}
-            local_ids.update({n: nid for (f, n), nid in gclass_id.items() if f == gfile})
-            for caller, callee in ge.get("calls", []):
-                src = local_ids.get(caller); tgt = local_ids.get(callee)
-                if src and tgt and src != tgt:
-                    g.add_edge(src, tgt)
-
-        # Racine de la hiérarchie : le nœud « entreprise » (le projet) porte toutes les apps ; toute composante
-        # restée isolée y est rattachée, pour que chaque nœud soit atteignable depuis la base.
-        root = self._graph_root_id()
-        g.add_node(root, type="company", name=self.project_root.name)
-        for nid, d in list(g.nodes(data=True)):
-            if d.get("type") == "app":
-                g.add_edge(root, nid)
-        for comp in list(nx.connected_components(g.to_undirected(as_view=True))):
-            if root not in comp:
-                g.add_edge(root, next((c for c in comp if c.startswith("app:")), next(iter(comp))))
-
-        return g
-
-    def _graph_root_id(self) -> str:
-        return f"company:{self.project_root.name}"
-
-    def _on_export_graph(self, *_):
-        if not self._graph_png_path or not Path(self._graph_png_path).exists():
-            self.show_toast(t("widgets/project_dashboard.py:1444:29"))
-            return
-
-        safe_name = "".join(c if c.isalnum() or c in "-_." else "_" for c in self.project_root.name)
-        default_name = f"gykhamine_schema_{safe_name}.png"
-
-        # Dossier initial : <dossier de travail>/exports/schemas
-        initial_dir = work_subdir("exports", "schemas")
-
-        fc = Gtk.FileChooserDialog(
-            title=t("widgets/project_dashboard.py:1224:19"),
-            transient_for=self.get_root(),
-            action=Gtk.FileChooserAction.SAVE,
-        )
-        fc.add_button(t("widgets/project_dashboard.py:g:1453:22"), Gtk.ResponseType.CANCEL)
-        fc.add_button(t("widgets/project_dashboard.py:g:1454:22"), Gtk.ResponseType.ACCEPT)
-        fc.set_current_name(default_name)
-        fc.set_current_folder(Gio.File.new_for_path(str(initial_dir)))
-
-        png_filter = Gtk.FileFilter()
-        png_filter.set_name(t("widgets/project_dashboard.py:keys:filter_images_png"))
-        png_filter.add_pattern("*.png")
-        fc.add_filter(png_filter)
-
-        src_path = self._graph_png_path  # capturer avant fermeture éventuelle
-
-        def _on_fc_response(fc_dialog, response):
-            if response == Gtk.ResponseType.ACCEPT:
-                gfile = fc_dialog.get_file()
-                if gfile:
-                    dest = Path(gfile.get_path())
-                    if dest.suffix.lower() != ".png":
-                        dest = dest.with_suffix(".png")
-
-                    # Lecture/écriture disque (PIL) sur un thread d'arrière-plan
-                    # (async_utils.run_async) — l'image du schéma peut être
-                    # volumineuse (haute résolution, cf. GRAPH_DPI).
-                    def _work():
-                        from PIL import Image as PilImage
-                        PilImage.open(src_path).save(str(dest), format="PNG")
-
-                    def _on_done(_result):
-                        self.show_toast(tf("widgets/project_dashboard.py:1490:42", dest))
-
-                    def _on_error(exc):
-                        global_log(tf("widgets/project_dashboard.py:log:1485:35", exc))
-                        self.show_toast(tf("widgets/project_dashboard.py:1494:42", exc))
-
-                    run_async(_work, on_done=_on_done, on_error=_on_error)
-            fc_dialog.destroy()
-
-        fc.connect("response", _on_fc_response)
-        fc.present()
 
     # ── RENDU ────────────────────────────────────────────────────────
     def _set_tab(self, index: int):
@@ -1527,32 +1164,12 @@ class ProjectDashboardDialog(Gtk.Window):
         return lbl
 
     def _stat_row(self, label, value):
-        box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
-        l1 = Gtk.Label(label=label); l1.set_xalign(0); l1.set_hexpand(True)
-        l2 = Gtk.Label(label=str(value)); l2.add_css_class("heading"); l2.set_xalign(1)
+        box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
+        l1 = Gtk.Label(label=label, xalign=0, wrap=True); l1.set_width_chars(38); l1.set_max_width_chars(38)   # valeur juste à côté du libellé
+        l2 = Gtk.Label(label=str(value), xalign=0, wrap=True, hexpand=True); l2.add_css_class("heading")
         box.append(l1); box.append(l2)
         return box
 
-    def _list_section(self, title: str, lines: list, empty_text=None):
-        """Section repliable listant des noms complets (pas juste un compteur) — pratique
-        pour les listes potentiellement longues (vues, urls, templates, modules...)."""
-        expander = Gtk.Expander(label=f"{title} ({len(lines)})")
-        expander.set_margin_top(4)
-        if not lines:
-            lbl = Gtk.Label(label=empty_text if empty_text is not None else t("widgets/project_dashboard.py:r:empty_text")); lbl.set_xalign(0); lbl.add_css_class("dim-label")
-            set_margins(lbl, 6)
-            expander.set_child(lbl)
-            return expander
-        scroll = Gtk.ScrolledWindow()
-        scroll.set_min_content_height(min(280, 22 * min(len(lines), 14) + 10))
-        scroll.set_max_content_height(340)
-        tv = Gtk.TextView(); tv.set_editable(False); tv.set_monospace(True)
-        tv.set_wrap_mode(Gtk.WrapMode.WORD_CHAR); tv.set_top_margin(6); tv.set_bottom_margin(6)
-        tv.set_left_margin(8); tv.set_right_margin(8)
-        tv.get_buffer().set_text("".join(lines))
-        scroll.set_child(tv)
-        expander.set_child(scroll)
-        return expander
 
     def _render_dashboard(self, stats: dict, sys_stats: dict, graph, charts: dict = None):
         charts = charts or {}
@@ -1567,33 +1184,26 @@ class ProjectDashboardDialog(Gtk.Window):
         self.content.append(self._stat_row(t("widgets/project_dashboard.py:r:1546:43"), f"{stats['total_size_mb']:.1f} Mo"))
         self.content.append(self._stat_row(t("widgets/project_dashboard.py:r:1547:43"), len(stats["django_apps"])))
         if stats["django_apps"]:
-            apps_lbl = Gtk.Label(label=t("widgets/project_dashboard.py:1308:40") + ", ".join(stats["django_apps"]))
-            apps_lbl.set_xalign(0); apps_lbl.set_wrap(True); apps_lbl.add_css_class("dim-label")
-            self.content.append(apps_lbl)
+            self.content.append(table_section(t("widgets/project_dashboard.py:1308:40").strip(" :"), ("app",),
+                                              [(x,) for x in stats["django_apps"]]))
 
         self._set_tab(1)
 
         # Éléments Django — noms complets, listes repliables
         self.content.append(self._section_title(t("widgets/project_dashboard.py:g:1556:48")))
-        self.content.append(self._list_section(
-            t("widgets/project_dashboard.py:r:1558:12"), [f"{m['app']} · {m['name']}  ({m['file']})" for m in stats["models"]]))
-        self.content.append(self._list_section(
-            t("widgets/project_dashboard.py:v:1561:12"), [f"{v['app']} · {v['name']}  [{v['kind']}]  ({v['file']})" for v in stats["views"]]))
-        self.content.append(self._list_section(
-            "🧭 Routes d'URL",
-            [f"{u['app']} · /{u.get('route','')}"
-             + (f"  → {u['view_expr']}" if u.get("view_expr") else "")
-             + (f"  [name={u['name']}]" if u.get("name") else "")
-             for u in stats["urls"]]))
-        self.content.append(self._list_section("🌐 Templates (.html)", stats["templates_all"]))
-        self.content.append(self._list_section(
-            t("widgets/project_dashboard.py:v:1570:12"), [f"{f['app']} · {f['name']}  ({f['file']})" for f in stats["forms"]]))
-        self.content.append(self._list_section(
-            "🔁 Serializers (DRF)", [f"{s['app']} · {s['name']}  ({s['file']})" for s in stats["serializers"]]))
-        self.content.append(self._list_section(
-            t("widgets/project_dashboard.py:r:1573:12"), [f"{a['app']} · {a['model']}  ({a['file']})" for a in stats["admin_registrations"]]))
-        self.content.append(self._list_section(
-            "⌨️ Commandes manage.py", [f"{c['app']} · {c['name']}  ({c['file']})" for c in stats["commands"]]))
+        T = table_section
+        A, N, F = "app", "name", "file"
+        for titre, cle, cols, champs in (
+                (t("widgets/project_dashboard.py:r:1558:12"), "models", (A, N, F), ("app", "name", "file")),
+                (t("widgets/project_dashboard.py:v:1561:12"), "views", (A, N, "kind", F), ("app", "name", "kind", "file")),
+                ("🧭 Routes d'URL", "urls", (A, "route", "view", N), ("app", "route", "view_expr", "name")),
+                (t("widgets/project_dashboard.py:v:1570:12"), "forms", (A, N, F), ("app", "name", "file")),
+                ("🔁 Serializers (DRF)", "serializers", (A, N, F), ("app", "name", "file")),
+                (t("widgets/project_dashboard.py:r:1573:12"), "admin_registrations", (A, "model", F), ("app", "model", "file")),
+                ("⌨️ Commandes manage.py", "commands", (A, N, F), ("app", "name", "file"))):
+            self.content.append(T(titre, cols, [tuple(("/" if c == "route" else "") + str(x.get(c) or "") for c in champs)
+                                                 for x in stats[cle]]))
+        self.content.append(T("🌐 Templates (.html)", (F,), [(x,) for x in stats["templates_all"]]))
 
         # ── Éléments génériques (tous langages hors Python/Django) ──────
         generic = stats.get("generic_elements", [])
@@ -1628,42 +1238,24 @@ class ProjectDashboardDialog(Gtk.Window):
             if total_sql_fn:  self.content.append(self._stat_row(t("widgets/project_dashboard.py:v:1608:65"), total_sql_fn))
             if total_css: self.content.append(self._stat_row(t("widgets/project_dashboard.py:r:1608:61"), total_css))
 
-            # Sections repliables par catégorie
-            fn_lines, cls_lines, ctrl_lines, tbl_lines, proc_lines, rule_lines = [], [], [], [], [], []
-            base_lines, call_lines, imp_local_lines, imp_ext_lines = [], [], [], []
-            for g in generic:
-                f = g["file"]
-                for name in g["functions"]:
-                    fn_lines.append(f"{f}  ·  {name}")
-                for name in g["classes"]:
-                    cls_lines.append(f"{f}  ·  {name}")
-                for name in g["controls"]:
-                    ctrl_lines.append(f"{f}  ·  {name}")
-                for name in g["tables"]:
-                    tbl_lines.append(f"{f}  ·  {name}")
-                for name in g["procedures"] + g["sql_views"]:
-                    proc_lines.append(f"{f}  ·  {name}")
-                for name in g["rules"] + g["at_rules"]:
-                    rule_lines.append(f"{f}  ·  {name}")
-                for name, base in g.get("class_bases", {}).items():
-                    base_lines.append(f"{f}  ·  {name}  →  {base}")
-                for caller, callee in g.get("calls", []):
-                    call_lines.append(f"{f}  ·  {caller}  →  {callee}")
-                for imp in g.get("imports_local", []):
-                    imp_local_lines.append(f"{f}  ·  {imp}")
-                for imp in g.get("imports_ext", []):
-                    imp_ext_lines.append(f"{f}  ·  {imp}")
+            # Une table par catégorie
+            def table(titre, cols, lignes):
+                if lignes:
+                    self.content.append(table_section(titre, ("file", *cols), lignes))
 
-            if fn_lines:   self.content.append(self._list_section(t("widgets/project_dashboard.py:r:1636:66"),           fn_lines))
-            if cls_lines:  self.content.append(self._list_section("🏛 Classes / structs / types",       cls_lines))
-            if base_lines: self.content.append(self._list_section(t("widgets/project_dashboard.py:r:1638:66"),     base_lines))
-            if call_lines: self.content.append(self._list_section(t("widgets/project_dashboard.py:r:1639:66"),     call_lines))
-            if imp_local_lines: self.content.append(self._list_section(t("widgets/project_dashboard.py:r:1640:71"),     imp_local_lines))
-            if imp_ext_lines:   self.content.append(self._list_section("📦 Imports externes (tiers/stdlib)", imp_ext_lines))
-            if ctrl_lines: self.content.append(self._list_section(t("widgets/project_dashboard.py:r:1642:66"),  ctrl_lines))
-            if tbl_lines:  self.content.append(self._list_section("🗄 Tables SQL",                      tbl_lines))
-            if proc_lines: self.content.append(self._list_section(t("widgets/project_dashboard.py:v:1645:66"),            proc_lines))
-            if rule_lines: self.content.append(self._list_section(t("widgets/project_dashboard.py:r:1645:66"),                      rule_lines))
+            def noms(*cles):
+                return [(g["file"], n) for g in generic for c in cles for n in g.get(c, [])]
+
+            table(t("widgets/project_dashboard.py:r:1636:66"), ("name",), noms("functions"))
+            table("🏛 Classes / structs / types", ("name",), noms("classes"))
+            table(t("widgets/project_dashboard.py:r:1638:66"), ("name", "base"), [(g["file"], n, b) for g in generic for n, b in g.get("class_bases", {}).items()])
+            table(t("widgets/project_dashboard.py:r:1639:66"), ("caller", "callee"), [(g["file"], a, b) for g in generic for a, b in g.get("calls", [])])
+            table(t("widgets/project_dashboard.py:r:1640:71"), ("module",), noms("imports_local"))
+            table("📦 Imports externes (tiers/stdlib)", ("module",), noms("imports_ext"))
+            table(t("widgets/project_dashboard.py:r:1642:66"), ("name",), noms("controls"))
+            table("🗄 Tables SQL", ("name",), noms("tables"))
+            table(t("widgets/project_dashboard.py:v:1645:66"), ("name",), noms("procedures", "sql_views"))
+            table(t("widgets/project_dashboard.py:r:1645:66"), ("name",), noms("rules", "at_rules"))
 
         self._set_tab(0)
         self.content.append(Gtk.Separator())
@@ -1682,9 +1274,7 @@ class ProjectDashboardDialog(Gtk.Window):
             apps_label = f"{apps_label}  (source : {si['apps_source']})"
         self.content.append(self._stat_row("INSTALLED_APPS (total)", apps_label))
         if stats["settings_files"]:
-            lbl = Gtk.Label(label=", ".join(stats["settings_files"]))
-            lbl.set_xalign(0); lbl.set_wrap(True); lbl.add_css_class("dim-label")
-            self.content.append(lbl)
+            self.content.append(table_section("⚙️ Settings", ("file",), [(x,) for x in stats["settings_files"]]))
 
         self._set_tab(2)
 
@@ -1695,23 +1285,15 @@ class ProjectDashboardDialog(Gtk.Window):
         self.content.append(self._stat_row("Apps Django built-in (INSTALLED_APPS)", len(ac["django"])))
         self.content.append(self._stat_row(t("widgets/project_dashboard.py:r:1675:43"), len(ac["locale"])))
         self.content.append(self._stat_row("Apps / packages tiers (INSTALLED_APPS)", len(ac["tierce"])))
-        self.content.append(self._list_section(
-            t("widgets/project_dashboard.py:r:1678:12"),
-            [tf("widgets/project_dashboard.py:v:1680:13", mod, count) for mod, count in ic["tierce"].most_common()]))
-        self.content.append(self._list_section(
-            t("widgets/project_dashboard.py:r:1681:12"),
-            [tf("widgets/project_dashboard.py:v:1683:13", count) for mod, count in ic["django"].most_common()]))
+        self.content.append(table_section(t("widgets/project_dashboard.py:r:1678:12"), ("module", "count"), ic["tierce"].most_common()))
+        self.content.append(table_section(t("widgets/project_dashboard.py:r:1681:12"), ("module", "count"), ic["django"].most_common()))
         if stats["requirements"]:
-            self.content.append(self._list_section("📄 requirements.txt", stats["requirements"]))
+            self.content.append(table_section("📄 requirements.txt", ("name",), [(x.strip(),) for x in stats["requirements"]]))
 
         gic = stats.get("generic_imports_classified")
         if gic and (gic["local"] or gic["ext"]):
-            self.content.append(self._list_section(
-                t("widgets/project_dashboard.py:r:1689:16"),
-                [tf("widgets/project_dashboard.py:v:1691:17", imp, count) for imp, count in gic["local"].most_common()]))
-            self.content.append(self._list_section(
-                t("widgets/project_dashboard.py:r:1692:16"),
-                [tf("widgets/project_dashboard.py:v:1694:17", imp, count) for imp, count in gic["ext"].most_common()]))
+            self.content.append(table_section(t("widgets/project_dashboard.py:r:1689:16"), ("module", "count"), gic["local"].most_common()))
+            self.content.append(table_section(t("widgets/project_dashboard.py:r:1692:16"), ("module", "count"), gic["ext"].most_common()))
 
         self._set_tab(3)
 
@@ -1740,36 +1322,6 @@ class ProjectDashboardDialog(Gtk.Window):
                 self.content.append(self._picture_from_path(charts["apps_breakdown"], 220))
             if charts.get("system_usage"):
                 self.content.append(self._picture_from_path(charts["system_usage"], 220))
-
-        self._set_tab(4)
-
-        # Schéma de liaison complet (graphe, pas une simple visualisation)
-        self.content.append(self._section_title(t("widgets/project_dashboard.py:g:1726:48")))
-        hint = Gtk.Label(label=t("widgets/project_dashboard.py:1739:31"))
-        hint.set_xalign(0); hint.set_wrap(True); hint.add_css_class("dim-label")
-        self.content.append(hint)
-        if not HAS_NETWORKX:
-            self.content.append(Gtk.Label(label=t("widgets/project_dashboard.py:1490:49")))
-        elif not HAS_CHARTS:
-            self.content.append(Gtk.Label(label=t("widgets/project_dashboard.py:1492:49")))
-        elif graph is None or graph.number_of_nodes() == 0:
-            self.content.append(Gtk.Label(label=t("widgets/project_dashboard.py:1494:49")))
-        else:
-            self._link_graph = graph
-            bar = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
-            btn_home = Gtk.Button(icon_name="go-home-symbolic", tooltip_text=t("widgets/project_dashboard.py:keys:graph_home_tip"))
-            btn_home.connect("clicked", lambda *_: self._focus_graph(None))
-            search = Gtk.SearchEntry(); search.set_hexpand(True)
-            search.set_placeholder_text(t("widgets/project_dashboard.py:keys:graph_search_placeholder"))
-            search.connect("activate", self._on_graph_search)
-            bar.append(btn_home); bar.append(search)
-            self.content.append(bar)
-            self._graph_crumb = Gtk.Label(); self._graph_crumb.set_xalign(0); self._graph_crumb.set_wrap(True)
-            self._graph_crumb.add_css_class("dim-label")
-            self.content.append(self._graph_crumb)
-            self._graph_holder = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
-            self.content.append(self._graph_holder)
-            self._fill_graph(charts.get("link_graph"))
 
         self.spinner = None
         self.status_label = None
@@ -1868,123 +1420,6 @@ class ProjectDashboardDialog(Gtk.Window):
             global_log(tf("widgets/project_dashboard.py:log:1851:23", e))
             return None
 
-    def _generate_chart_link_graph(self, graph, focus=None):
-        """Calcule le schéma de liaison complet (node-link diagram) : chaque type
-        d'élément est un nœud coloré, chaque relation détectée est une arête orientée.
-        Taille de la figure et du rendu adaptée au nombre de nœuds pour rester lisible
-        malgré l'exhaustivité (tous les éléments détectés sont inclus, pas un échantillon).
-
-        Le layout à ressorts (spring_layout, O(n²) par itération) et le rendu
-        matplotlib/networkx sont purement CPU + écriture disque (aucun appel
-        GTK) : appelé depuis le thread d'arrière-plan de _start_scan (voir
-        _prepare_charts) pour qu'un gros projet (des centaines de nœuds) ne
-        gèle jamais l'interface pendant ce calcul. Retourne un dict
-        {"path", "node_px", "img_size", "node_meta"} (assignés aux attributs
-        self._graph_* ensuite, sur le thread principal, dans _render_dashboard)
-        ou None si rien à tracer/erreur — la construction du widget zoomable
-        se fait via _make_zoomable_picture, sur le thread principal."""
-        try:
-            total = graph.number_of_nodes()
-            if total == 0:
-                return None
-            full = graph
-            graph, pos, focus_id = self._graph_view(full, focus)
-            n = graph.number_of_nodes()
-            side = max(10, min(34, 8 + n * 0.12))
-            GRAPH_DPI = 200  # fixe : doit être identique entre fig.dpi (utilisé pour
-            # calculer les positions pixel des nœuds via transData) et le dpi de
-            # savefig plus bas, sinon le clic sur nœud pointerait à côté.
-            fig, ax = plt.subplots(figsize=(side, side * 0.72), dpi=GRAPH_DPI)
-
-            for ntype, style in GRAPH_NODE_STYLE.items():
-                nodelist = [nid for nid, d in graph.nodes(data=True) if d.get("type") == ntype]
-                if not nodelist:
-                    continue
-                nx.draw_networkx_nodes(
-                    graph, pos, nodelist=nodelist, node_color=style["color"],
-                    node_size=style["size"], alpha=0.9, ax=ax, label=f"{t_const(style['label'], 'widgets/project_dashboard.py')} ({len(nodelist)})"
-                )
-
-            # Racine courante (entreprise ou nœud ayant le focus) : mise en évidence.
-            nx.draw_networkx_nodes(graph, pos, nodelist=[focus_id], node_color="#FFD43B", node_size=520, edgecolors="black", linewidths=1.5, ax=ax)
-
-            # Arêtes en multicolore selon le nœud SOURCE de la relation : plus
-            # facile de suivre visuellement quelles liaisons partent d'une
-            # App, d'un Modèle, d'une Vue, etc., au lieu d'un gris uniforme.
-            # On garde une couleur de repli grise pour un type non répertorié.
-            edgelist = list(graph.edges())
-            edge_colors = []
-            for u, _v in edgelist:
-                src_type = graph.nodes[u].get("type")
-                edge_colors.append(GRAPH_NODE_STYLE.get(src_type, {}).get("color", "#999999"))
-            nx.draw_networkx_edges(graph, pos, edgelist=edgelist, alpha=0.5, arrows=n <= 600, arrowsize=6, width=0.7, ax=ax, edge_color=edge_colors)
-
-            # Étiquettes : TOUS les nœuds sont maintenant nommés (avant, seuls
-            # les nœuds structurants "app"/"django"/"tierce" l'étaient — le
-            # reste apparaissait comme des points anonymes, illisible pour
-            # savoir à quoi correspond quoi). Pour rester lisible malgré le
-            # volume, les nœuds structurants gardent une police plus grande,
-            # les autres une police réduite — et un léger fond blanc semi-
-            # transparent derrière chaque texte pour qu'il ressorte des
-            # arêtes qui se croisent partout.
-            MAX_LABEL_CHARS = 10
-
-            def _short_label(raw: str) -> str:
-                name = raw.split(":", 1)[-1]
-                if len(name) > MAX_LABEL_CHARS:
-                    return name[:MAX_LABEL_CHARS - 1] + "…"
-                return name
-
-            label_types = {"company", "app", "django", "tierce"}
-            major_labels = {nid: _short_label(nid) for nid, d in graph.nodes(data=True) if d.get("type") in label_types or nid == focus_id}
-            minor_labels = {nid: _short_label(nid) for nid, d in graph.nodes(data=True) if d.get("type") not in label_types and nid != focus_id}
-
-            label_bbox = dict(facecolor="white", alpha=0.65, edgecolor="none", pad=0.5)
-            if n <= 600:   # au-delà, les petites étiquettes sont illisibles et très coûteuses à tracer
-                nx.draw_networkx_labels(graph, pos, labels=minor_labels, font_size=6, ax=ax, bbox=label_bbox)
-            nx.draw_networkx_labels(graph, pos, labels=major_labels, font_size=11, font_weight="bold", ax=ax, bbox=label_bbox)
-
-            ax.set_title(tf("widgets/project_dashboard.py:keys:graph_title", n, graph.number_of_edges(), total), fontsize=13)
-            ax.legend(loc="upper left", fontsize=10, framealpha=0.85, markerscale=0.7, ncol=2)
-            ax.set_aspect("equal", adjustable="datalim")   # disposition en anneaux : cercles non déformés
-            ax.axis("off")
-            fig.tight_layout()
-
-            # Positions pixel (espace image, origine haut-gauche) de chaque nœud —
-            # calculées AVANT savefig, avec le même dpi, pour que le clic sur le
-            # PNG affiché retombe exactement sur le bon nœud (voir _on_graph_clicked).
-            fig.canvas.draw()
-            img_w_px, img_h_px = fig.canvas.get_width_height()
-            graph_node_px = {}
-            for nid, (x, y) in pos.items():
-                dx, dy = ax.transData.transform((x, y))
-                graph_node_px[nid] = (dx, img_h_px - dy)
-            graph_node_meta = {
-                nid: {"type": d.get("type"), "file": d.get("file"), "name": d.get("name")}
-                for nid, d in graph.nodes(data=True)
-            }
-
-            path = self._new_tmp_png()
-            fig.savefig(path, dpi=GRAPH_DPI, transparent=False)
-            plt.close(fig)
-
-            # Fil d'Ariane : chemin entreprise -> racine courante dans le graphe complet.
-            try:
-                chain = nx.shortest_path(full.to_undirected(as_view=True), self._graph_root_id(), focus_id)
-            except Exception:
-                chain = [focus_id]
-            crumb = [full.nodes[c].get("name") or c.split(":", 1)[-1] for c in chain]
-
-            return {
-                "path": path,
-                "node_px": graph_node_px,
-                "img_size": (img_w_px, img_h_px),
-                "node_meta": graph_node_meta,
-                "crumb": crumb,
-            }
-        except Exception as e:
-            global_log(tf("widgets/project_dashboard.py:log:1969:23", e))
-            return None
 
     def _prepare_charts(self, stats: dict, sys_stats: dict, graph) -> dict:
         """Génère (calcul + savefig) tous les PNG de graphiques du tableau de
@@ -1992,234 +1427,16 @@ class ProjectDashboardDialog(Gtk.Window):
         _start_scan (voir _work ci-dessus), jamais depuis le thread GTK
         principal, puisque _generate_chart_* ne fait que du calcul matplotlib/
         networkx pur + écriture disque (aucun appel GTK)."""
-        charts = {"lines_by_ext": None, "apps_breakdown": None, "system_usage": None, "link_graph": None}
+        charts = {}
         if not HAS_CHARTS:
             return charts
         charts["lines_by_ext"] = self._generate_chart_lines_by_ext(stats["ext_lines"])
         charts["apps_breakdown"] = self._generate_chart_apps_breakdown(stats["apps_classified"])
         charts["system_usage"] = self._generate_chart_system_usage(sys_stats)
-        if HAS_NETWORKX and graph is not None and graph.number_of_nodes() > 0:
-            with self._graph_lock:
-                charts["link_graph"] = self._generate_chart_link_graph(graph)
         return charts
 
-    def _graph_view(self, full, focus=None):
-        """Aperçu hiérarchique : au plus GRAPH_MAX_NODES nœuds (et liens) les plus proches de la racine, `focus` ou, à
-        défaut, l'entreprise. Le graphe complet `full` n'est jamais modifié. Disposition en anneaux : un anneau par
-        niveau de profondeur, les enfants regroupés sous leur parent. Retourne (sous-graphe, positions, racine)."""
-        root = focus if focus in full else self._graph_root_id()
-        und = full.to_undirected(as_view=True)
-        parent, order = {root: None}, [root]
-        for u, v in nx.bfs_edges(und, root):   # ordre de découverte = du plus proche au plus lointain
-            if len(order) >= GRAPH_MAX_NODES:
-                break
-            parent[v] = u
-            order.append(v)
-        sub = full.subgraph(order)
-        tree = {frozenset((v, p)) for v, p in parent.items() if p is not None}
-        edges = [e for e in sub.edges() if frozenset(e) in tree] + [e for e in sub.edges() if frozenset(e) not in tree]
-        view = nx.DiGraph()
-        view.add_nodes_from((nid, full.nodes[nid]) for nid in order)
-        view.add_edges_from(edges[:GRAPH_MAX_NODES])
-        depth, layers = {root: 0}, [[root]]
-        for v in order[1:]:
-            depth[v] = depth[parent[v]] + 1
-            if depth[v] == len(layers):
-                layers.append([])
-            layers[depth[v]].append(v)
-        pos, ang, radius = {root: (0.0, 0.0)}, {root: 0.0}, 0.0
-        for layer in layers[1:]:
-            layer.sort(key=lambda v: ang[parent[v]])
-            radius = max(radius + 1.0, len(layer) * 0.04)
-            for i, v in enumerate(layer):
-                ang[v] = 2 * math.pi * i / len(layer)
-                pos[v] = (radius * math.cos(ang[v]), radius * math.sin(ang[v]))
-        return view, pos, root
 
-    def _fill_graph(self, link_data):
-        """Place (ou remplace) le schéma calculé dans son conteneur, avec le fil d'Ariane."""
-        holder = self._graph_holder
-        while (child := holder.get_first_child()):
-            holder.remove(child)
-        if not link_data:
-            return
-        # Positions pixel + métadonnées calculées en arrière-plan (voir _generate_chart_link_graph) : assignées ici,
-        # sur le thread principal, juste avant la construction du widget zoomable.
-        self._graph_node_px = link_data["node_px"]
-        self._graph_img_size = link_data["img_size"]
-        self._graph_node_meta = link_data["node_meta"]
-        self._graph_png_path = link_data["path"]  # toujours positionné avant le widget
-        self._graph_crumb.set_text(tf("widgets/project_dashboard.py:keys:graph_crumb", " › ".join(link_data["crumb"])))
-        try:
-            img4 = self._make_zoomable_picture(link_data["path"])
-        except Exception as ze:
-            global_log(tf("widgets/project_dashboard.py:log:1750:31", ze))
-            # Fallback : image non-zoomable mais PNG disponible pour export
-            img4 = self._picture_from_path(link_data["path"], 400)
-        if img4:
-            holder.append(img4)
-            self.btn_export_graph.set_sensitive(True)
 
-    def _focus_graph(self, nid):
-        """Donne le focus à `nid` (None = l'entreprise) : il devient la racine et les nœuds les plus proches (2000 au
-        plus) partent de lui. Le tracé se fait en arrière-plan ; un focus plus récent rend l'ancien caduc."""
-        if self._link_graph is None or self._graph_holder is None:
-            return
-        full = self._link_graph
-        prev = getattr(self, "_focus_guard", None)
-        if prev is not None:
-            prev.invalidate()
-        guard = self._focus_guard = StaleGuard()
-        while (child := self._graph_holder.get_first_child()):
-            self._graph_holder.remove(child)
-        spinner = Gtk.Spinner(); spinner.start()
-        self._graph_holder.append(spinner)
 
-        def _work():
-            with self._graph_lock:
-                return self._generate_chart_link_graph(full, nid)
 
-        def _on_done(result, _g=guard):
-            if not _g.stale:
-                self._fill_graph(result)
 
-        def _on_error(exc, _g=guard):
-            if not _g.stale:
-                global_log(tf("widgets/project_dashboard.py:log:1969:23", exc))
-
-        run_async(_work, on_done=_on_done, on_error=_on_error)
-
-    def _on_graph_search(self, entry):
-        """Entrée dans la recherche : le nœud trouvé (nom exact > début de nom > contient) prend le focus, qu'il
-        figure ou non dans l'aperçu courant ; champ vide = retour à l'entreprise."""
-        q = entry.get_text().strip().lower()
-        if not q:
-            self._focus_graph(None)
-            return
-        if self._link_graph is None:
-            return
-        best = None
-        for nid, d in self._link_graph.nodes(data=True):
-            low = (d.get("name") or nid.split(":", 1)[-1]).lower()
-            tail = low.rsplit(".", 1)[-1]
-            rank = 0 if q in (low, tail) else 1 if low.startswith(q) or tail.startswith(q) else 2 if q in low else None
-            if rank is not None and (best is None or (rank, len(low), nid) < best[0]):
-                best = ((rank, len(low), nid), nid)
-        if best is None:
-            self.show_toast(tf("widgets/project_dashboard.py:keys:graph_not_found", entry.get_text().strip()))
-            return
-        self._focus_graph(best[1])
-
-    def _on_graph_node_click(self, img_x: float, img_y: float, n_press: int = 1):
-        """Trouve le nœud du schéma de liaison le plus proche du clic (en espace
-        pixel de l'image sauvegardée) et, s'il correspond à un fichier du projet,
-        l'ouvre dans l'éditeur de blocs — sinon affiche juste un toast d'info
-        (nœuds structurants sans fichier propre : App, module tiers, droit…)."""
-        if not self._graph_node_px:
-            return
-        best_nid, best_dist = None, 1e18
-        for nid, (nx_, ny_) in self._graph_node_px.items():
-            d = (nx_ - img_x) ** 2 + (ny_ - img_y) ** 2
-            if d < best_dist:
-                best_dist, best_nid = d, nid
-        # Seuil de tolérance en pixels (espace image 200dpi) — au-delà, on
-        # considère que le clic visait le vide entre les nœuds, pas un nœud.
-        if best_nid is None or best_dist > 28 ** 2:
-            return
-        meta = self._graph_node_meta.get(best_nid, {})
-        ntype = meta.get("type")
-        style = GRAPH_NODE_STYLE.get(ntype, {})
-        label = meta.get("name") or best_nid.split(":", 1)[-1]
-        rel_file = meta.get("file")
-        info = f"{t_const(style.get('label', ntype), 'widgets/project_dashboard.py')} · {label}" + (f"  ({rel_file})" if rel_file else "")
-        self.show_toast(info)
-        if n_press < 2:   # clic simple : le nœud prend le focus (il devient la racine de l'aperçu)
-            self._focus_graph(best_nid)
-        elif rel_file and self.project_root:   # double-clic : ouvre le fichier dans l'éditeur
-            full_path = self.project_root / rel_file
-            if self.on_open_in_editor and full_path.exists():
-                self.on_open_in_editor(str(full_path))
-
-    def _make_zoomable_picture(self, image_path: str):
-        """Enveloppe une image dans un conteneur zoomable/déplaçable : boutons +/-,
-        molette+Ctrl, pincement tactile. Nécessaire pour un schéma dense où le texte
-        est illisible à l'échelle par défaut."""
-        picture = Gtk.Picture.new_for_filename(image_path)
-        picture.set_content_fit(Gtk.ContentFit.CONTAIN)
-        pixbuf = None
-        try:
-            from gi.repository import GdkPixbuf
-            pixbuf = GdkPixbuf.Pixbuf.new_from_file(image_path)
-            base_w, base_h = pixbuf.get_width(), pixbuf.get_height()
-        except Exception:
-            base_w, base_h = 1400, 1000
-        # Taille d'affichage initiale (avant zoom) : limitée pour tenir dans le panneau
-        display_scale = min(1.0, 1100 / base_w) if base_w else 1.0
-        state = {"zoom": display_scale}
-
-        def apply_zoom():
-            picture.set_size_request(int(base_w * state["zoom"]), int(base_h * state["zoom"]))
-
-        apply_zoom()
-
-        # Clic sur un nœud du schéma : ouvre le fichier correspondant dans
-        # l'éditeur de blocs (si connu) et affiche un toast d'info sinon —
-        # voir les positions pixel calculées dans _chart_link_graph.
-        click_ctrl = Gtk.GestureClick.new()
-        def on_graph_click(gesture, n_press, x, y):
-            zoom = state["zoom"] or 1.0
-            img_x = x / zoom
-            img_y = y / zoom
-            self._on_graph_node_click(img_x, img_y, n_press)
-        click_ctrl.connect("released", on_graph_click)
-        picture.add_controller(click_ctrl)
-        picture.set_cursor_from_name("pointer")
-
-        scroller = Gtk.ScrolledWindow()
-        scroller.set_overlay_scrolling(False)
-        scroller.set_policy(Gtk.PolicyType.AUTOMATIC, Gtk.PolicyType.AUTOMATIC)
-        scroller.set_size_request(-1, 560)
-        scroller.set_child(picture)
-
-        def zoom_by(factor):
-            state["zoom"] = max(0.2, min(4.0, state["zoom"] * factor))
-            apply_zoom()
-
-        def on_scroll(controller, dx, dy):
-            zoom_by(1.1 if dy < 0 else (1 / 1.1))
-            return True
-
-        scroll_ctrl = Gtk.EventControllerScroll.new(Gtk.EventControllerScrollFlags.VERTICAL)
-        scroll_ctrl.set_propagation_phase(Gtk.PropagationPhase.CAPTURE)
-        def on_scroll_ctrl(controller, dx, dy):
-            state_mods = controller.get_current_event_state() if hasattr(controller, "get_current_event_state") else 0
-            if state_mods & Gdk.ModifierType.CONTROL_MASK:
-                zoom_by(1.1 if dy < 0 else (1 / 1.1))
-                return True
-            return False
-        scroll_ctrl.connect("scroll", on_scroll_ctrl)
-        scroller.add_controller(scroll_ctrl)
-
-        zoom_gesture = Gtk.GestureZoom.new()
-        zoom_gesture.connect("scale-changed", lambda g, scale: zoom_by(scale))
-        scroller.add_controller(zoom_gesture)
-
-        toolbar = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
-        toolbar.set_margin_bottom(4)
-        btn_out = Gtk.Button( icon_name="zoom-out-symbolic"); btn_out.set_tooltip_text(t("widgets/project_dashboard.py:1796:68"))
-        btn_out.connect("clicked", lambda *_: zoom_by(1 / 1.25))
-        btn_in = Gtk.Button( icon_name="zoom-in-symbolic"); btn_in.set_tooltip_text(t("widgets/project_dashboard.py:1798:66"))
-        btn_in.connect("clicked", lambda *_: zoom_by(1.25))
-        btn_reset = Gtk.Button( icon_name="edit-undo-symbolic"); btn_reset.set_tooltip_text(t("widgets/project_dashboard.py:1800:76"))
-        def on_reset(*_):
-            state["zoom"] = display_scale
-            apply_zoom()
-        btn_reset.connect("clicked", on_reset)
-        hint = Gtk.Label(label=t("widgets/project_dashboard.py:1805:32"))
-        hint.add_css_class("dim-label")
-        toolbar.append(btn_out); toolbar.append(btn_in); toolbar.append(btn_reset); toolbar.append(hint)
-
-        wrapper = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=0)
-        wrapper.append(toolbar)
-        wrapper.append(scroller)
-        return wrapper

@@ -282,7 +282,8 @@ class GykhamineStudioApp(ServersMixin, ShellMixin, NetworkMixin, ProjectsMixin, 
             ("package-x-generic-symbolic", "app.py:119:49", self._export_project_as_gyboard, None),
             ("system-software-install-symbolic", "app/core.py:ouvrir_rpm", self._open_rpm_dialog, None),
             ("applications-engineering-symbolic", "app/core.py:maintenance_rpm", self._open_rpm_maintenance, None),
-            ("video-display-symbolic", "app/core.py:projet_gtk", self._open_projet_gtk_config, None)):
+            ("video-display-symbolic", "app/core.py:projet_gtk", self._open_projet_gtk_config, None),
+            ("software-update-available-symbolic", "app/core.py:maj_serena", self._open_serena_update, None)):   # mise à jour de Serena : visible pour tous (live compris), un clic
             txt = t(key); row = Gtk.Button(css_classes=["flat"] + ([css] if css else []))
             rb = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8); rb.append(Gtk.Image.new_from_icon_name(icon))
             rb.append(Gtk.Label(label=txt, xalign=0, hexpand=True, ellipsize=3, max_width_chars=34))
@@ -671,12 +672,14 @@ class GykhamineStudioApp(ServersMixin, ShellMixin, NetworkMixin, ProjectsMixin, 
         self._main_stack.set_hhomogeneous(False)
         _stack_wrap = MinZero(self._main_stack)
         _stack_wrap.set_hexpand(True); _stack_wrap.set_vexpand(True)
-        # Bouton flottant plein écran (coin bas-droite, marges à 0) de l'interface GTK du projet : discret, au fond du coin.
+        # Bouton flottant plein écran de l'interface GTK du projet : collé au bord gauche, déplaçable de haut en bas seulement (coin_discret).
         _stack_overlay = Gtk.Overlay(hexpand=True, vexpand=True); _stack_overlay.set_child(_stack_wrap)
-        self._btn_gtk_fs = Gtk.Button(icon_name="view-fullscreen-symbolic", css_classes=["osd", "circular"], halign=Gtk.Align.END,
-                                      valign=Gtk.Align.END, margin_top=0, margin_bottom=0, margin_start=0, margin_end=0, visible=False)
+        self._btn_gtk_fs = Gtk.Button(icon_name="view-fullscreen-symbolic", css_classes=["osd", "circular"], halign=Gtk.Align.START,
+                                      valign=Gtk.Align.START, margin_top=0, margin_bottom=0, margin_start=0, margin_end=0, visible=False)
         self._btn_gtk_fs.connect("clicked", self._projet_gtk_bascule_fs)
         _stack_overlay.add_overlay(self._btn_gtk_fs)
+        from ..coin_discret import rendre_discret
+        rendre_discret(self._btn_gtk_fs)
         self._main_stack.connect("notify::visible-child-name", self._projet_gtk_sync)
         main_box.append(_stack_overlay)
         GLib.idle_add(self._init_stack_host)
@@ -777,6 +780,8 @@ class GykhamineStudioApp(ServersMixin, ShellMixin, NetworkMixin, ProjectsMixin, 
 
         GLib.idle_add(_load_startup_project)
         threading.Thread(target=self._autoconnect_wifi_startup, daemon=True).start()
+        from .. import wifi_surveillance   # ensuite : surveille en continu l'arrivée d'un réseau Wi-Fi mémorisé
+        wifi_surveillance.demarrer(self)
         from .. import automation   # automatisation de démarrage (éditeur no-code) : script généré, lancé une fois la fenêtre prête
         GLib.timeout_add_seconds(3, lambda: automation.startup(self) or False)
 

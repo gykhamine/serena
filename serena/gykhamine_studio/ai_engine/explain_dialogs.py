@@ -4,7 +4,7 @@ Extrait de `ai_engine.py` (scission par scripts/scinder_module.py, 1000 lignes m
 import threading
 from ..ui_icons import tab_label_box
 import gi
-from ..i18n import t, tf
+from ..i18n import t, tf, t_prompt
 gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
 gi.require_version("GtkSource", "5")
@@ -12,7 +12,7 @@ from gi.repository import Gtk, Adw, GLib, GtkSource
 from ..config import (
     set_margins, apply_dark_source_scheme, bind_window_close_controls, _install_failsafe_close_bar,
 )
-from ..database import get_cached_block, save_block_to_cache, get_cached_process, save_process_to_cache
+from ..database import get_cached_block, save_block_to_cache, get_cached_process, save_process_to_cache, prompt_systeme
 
 from .inference import _moteur_inference_appel
 from .chat_view import _ChatView
@@ -225,18 +225,9 @@ class AIModificationDialog(Gtk.Window):
         block_name = self.block.get("name", "")
         block_code = self.block.get("code", "")
 
-        system_prompt = (
-            "Tu es un expert en modification de code. "
-            "Tu reçois un fichier entier et une instruction. "
-            "Tu retournes UNIQUEMENT le fichier entier modifié dans un seul bloc de code entre ``` et ```. "
-            "Pas de texte avant ni après. Pas d'explication. Fichier complet uniquement."
-        )
-        user_message = (
-            f"FICHIER ENTIER :\n```\n{self.whole_file_content}\n```\n\n"
-            f"BLOC CIBLÉ : `{block_name}`\n"
-            f"```\n{block_code}\n```\n\n"
-            f"INSTRUCTION : {intent}"
-        )
+        system_prompt = prompt_systeme("Système: modification de fichier entier")
+        user_message = t_prompt("ai_engine/explain_dialogs.py:prompt:fichier_entier",
+                                self.whole_file_content, block_name, block_code, intent)
 
         payload = {
             "model": "qwen2.5-coder",

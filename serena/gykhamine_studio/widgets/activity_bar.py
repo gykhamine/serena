@@ -97,7 +97,6 @@ class ActivityBar(Gtk.Box):
             ("🌐", t("widgets/activity_bar.py:v:95:21"), control_panel.open_urls_editor),
             ("🛠", t("widgets/activity_bar.py:v:96:21"), control_panel.open_admin_builder),
             ("🪜", t("widgets/activity_bar.py:migrations"), control_panel.open_migrations),
-            ("🤖", t("widgets/activity_bar.py:v:98:21"), control_panel.open_ia_model_builder),
             ("🔩", t("widgets/activity_bar.py:v:99:21"), control_panel.open_native_builder),
             ("📜", t("widgets/activity_bar.py:v:100:21"), control_panel.open_js_builder),
             ("🎨", t("widgets/activity_bar.py:v:101:21"), control_panel.open_css_builder),

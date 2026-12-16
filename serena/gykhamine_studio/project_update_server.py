@@ -345,7 +345,7 @@ def _auto_commit(root: "Path | None", message: str, author: str = "") -> bool:
 # ── Mise à jour en attente (`.update`) ───────────────────────────────────
 
 def pending_update_path(root: Path) -> Path:
-    """ZIP reçu et gardé en attente pour `root` : `<GS_ROOT_DIR>/updates/<projet>.update`
+    """ZIP reçu et gardé en attente pour `root` : `<dossier de travail>/updates/<projet>.update`
     (hors du projet : jamais zippé ni commité). Sa présence = bouton « Mise à jour » de Deeper."""
     from .config import work_subdir
     return work_subdir("updates") / f"{root.name}.update"   # dans le dossier de travail, jamais dans ~/Gykhamine

@@ -13,7 +13,7 @@ from ..config import as_session_user, env_graphique_sans_vulkan, global_log, app
 from ..async_utils import run_async
 from ..process_registry import REGISTRY
 from ..process_registry import REGISTRY
-from ..database import load_config, save_config, get_last_work_dir, save_last_work_dir
+from ..database import load_config, save_config, get_last_work_dir, save_last_work_dir, carry_token_usage
 from ..widgets.live_web_editor import LiveWebEditorDialog
 from ..widgets.conf_dialog import ConfDialog
 
@@ -351,6 +351,11 @@ class WorkspaceMixin:
         from ..widgets.manuel_systeme import open_manuel_systeme
         open_manuel_systeme(self.win, self.project_root, log_callback=global_log, ai_engine=self.ai_engine)
 
+    def _open_serena_update(self, *_):
+        """Panneau à côté du logo (⋯, avec la création de projet ; visible pour tous) : met à jour Serena en un clic depuis la source réglée, puis la relance ; zip/dossier/Git en options avancées (widgets/serena_update_dialog.py)."""
+        from ..widgets.serena_update_dialog import SerenaUpdateDialog
+        SerenaUpdateDialog(self).present()
+
     def _open_env_mount(self, *_):
         """Barre système : éditeur du dossier de travail et de la partition du .env de démarrage (widgets/env_mount_dialog.py)."""
         from ..widgets.env_mount_dialog import EnvMountDialog
@@ -425,7 +430,7 @@ class WorkspaceMixin:
         ancien_plugins_dir = self.config.get("plugins_dir")
         ancien_work_dir = self.config.get("work_dir") or get_last_work_dir()
         ancienne_config = self.config
-        self.config = new_config; save_config(new_config); self._apply_theme(); self._show_toast(t("app/workspace.py:191:98"))
+        self.config = new_config; save_config(new_config); carry_token_usage(ancienne_config.get("db_path"), new_config.get("db_path")); self._apply_theme(); self._show_toast(t("app/workspace.py:191:98"))
         # .env présent : il l'emporte au démarrage, donc on y reporte aussi ce qui vient d'être modifié ici
         # (seulement les réglages réellement changés, pour ne pas écraser une édition faite dans l'éditeur du .env).
         try:
@@ -483,8 +488,10 @@ class WorkspaceMixin:
         try:
             old_win = getattr(self, "win", None)
             if new_work_dir:
+                ancienne_db = self.config.get("db_path")
                 apply_work_dir(new_work_dir)
                 self.config = load_config()
+                carry_token_usage(ancienne_db, self.config.get("db_path"))
             else:
                 # La base fait foi : le dialogue de langue y écrit AVANT la
                 # reconstruction. On relit donc langue/clés depuis la base, quel

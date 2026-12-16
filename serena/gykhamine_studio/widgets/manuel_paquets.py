@@ -18,6 +18,7 @@ from .. import rpm_systeme as rpm
 from ..async_utils import run_async
 from ..config import set_margins
 from ..i18n import t, tf, current_language
+from ..traduction import langue_cible
 from ..ui_icons import icon_button
 
 PAGE_PAQUETS = 200      # paquets affichés d'un coup dans la liste
@@ -59,7 +60,7 @@ class PaquetsSystemePage(Gtk.Box):
         self._txt_docs = self._texte(mono=True)
         from . import manuel_systeme as ms      # import tardif : manuel_systeme importe déjà cette page
         self._langue = Gtk.Entry(hexpand=True, placeholder_text=t("widgets/manuel_systeme.py:lang_ph"),
-                                 text=ms._derniere_langue or ms._NOMS.get(current_language(), current_language()))
+                                 text=langue_cible(current_language()))
         self._btn_trad = icon_button("translate_ai", css_classes=["flat"])
         self._btn_trad.connect("clicked", self._traduire_info)
         self._ligne_trad = Gtk.Box(spacing=6, visible=False)
@@ -204,7 +205,7 @@ class PaquetsSystemePage(Gtk.Box):
             return self._etat.set_label(t("widgets/manuel_systeme.py:no_ai"))
         if not langue or not corps:
             return self._langue.grab_focus()
-        ms._derniere_langue = langue
+        ms.memoriser(current_language(), langue)
         self._btn_trad.set_sensitive(False)
         self._trad_info.set_visible(True)
         self._trad_info.set_label(t("widgets/manuel_systeme.py:busy"))
@@ -212,7 +213,7 @@ class PaquetsSystemePage(Gtk.Box):
         def travail():
             cle = (langue.lower(), corps)
             if cle not in self._cache:
-                rep = self._ai.process_modification("other", "", corps, mode="business_process", custom_role=ms._ROLE.format(langue=langue))
+                rep = self._ai.traduire(corps, langue)
                 if not rep:
                     raise RuntimeError(t("widgets/manuel_systeme.py:failed"))
                 self._cache[cle] = rep.strip()

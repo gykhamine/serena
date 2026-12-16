@@ -17,13 +17,16 @@ ensure_root_session_env()
 disable_recent_files_tracking()
 
 # Diagnostic de fermeture brutale : lancée sans terminal (icône, menu), l'appli perd les messages de GTK/Wayland (« Protocol error »,
-# Gtk-CRITICAL…) qui disent pourquoi elle s'est fermée. Ils sont donc gardés dans logs/crash_stderr.log (avant toute init GTK).
+# Gtk-CRITICAL…) qui disent pourquoi elle s'est fermée. Ils sont donc gardés dans <dossier de travail>/logs/crash_stderr.log (avant toute init GTK).
 try:
     if not sys.stderr.isatty():
         import faulthandler
-        from ..config import GS_ROOT_DIR, DEFAULT_CONFIG
-        _crash_log = Path(DEFAULT_CONFIG['work_dir']) / "logs" / "crash_stderr.log"
-        _crash_log.parent.mkdir(parents=True, exist_ok=True)
+        from ..config import DEFAULT_CONFIG
+        # Dans le DOSSIER DE TRAVAIL (à côté de studio.log, même dossier logs/), jamais dans le dossier personnel en dur. Création non
+        # récursive : si le dossier de travail n'existe pas (disque non monté, 1er lancement), pas de journal — et surtout pas de
+        # dossier ~/Gykhamine fabriqué à sa place.
+        _crash_log = Path(DEFAULT_CONFIG["log_file_path"]).parent / "crash_stderr.log"
+        _crash_log.parent.mkdir(exist_ok=True)
         _f = open(_crash_log, "a", buffering=1, encoding="utf-8")
         _f.write("\n===== lancement %s =====\n" % datetime.now().isoformat(timespec="seconds"))
         os.dup2(_f.fileno(), 2)

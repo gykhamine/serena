@@ -780,8 +780,9 @@ class DjangoModelsDialog(Gtk.Window):
         for model in models:
             row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=4)
 
-            btn = Gtk.Button( icon_name="view-list-symbolic")
-            btn.set_tooltip_text(f"{model.name}")
+            btn = Gtk.Button()
+            btn.set_child(Gtk.Label(label=model.name, xalign=0, ellipsize=3))   # 3 = coupé en fin (« … ») si trop long
+            btn.set_tooltip_text(model.name)
             btn.set_hexpand(True)
             btn.add_css_class("ctrl-btn")
             btn.connect("clicked", lambda _, m=model: self._select_model(m))

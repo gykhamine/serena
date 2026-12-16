@@ -6,17 +6,29 @@ session de test imbriquée (le Shell s'y relance sans fermer la session). L'uuid
 par « Créer une extension »), sinon il est demandé.
 """
 import os
+import pwd
 from pathlib import Path
 import gi
 from ...i18n import t, tf
 gi.require_version("Gtk", "4.0")
 from gi.repository import Gtk
-from ...config import set_margins, enable_window_controls
+from ...config import set_margins, enable_window_controls, get_graphical_session_user
 from ... import gjs_support
 from ..responsive import buttons_as_list
 
 _P = "widgets/control_panel/gnome_shell_commands.py:"
-_LOCAL = Path.home() / ".local/share/gnome-shell/extensions"
+
+
+def _dossier_extensions() -> Path:
+    """Dossier des extensions de l'utilisateur de la session (pas celui de root quand l'application tourne en root)."""
+    home = Path.home()
+    if os.geteuid() == 0:
+        nom = get_graphical_session_user()[1]
+        if nom:
+            home = Path(pwd.getpwnam(nom).pw_dir)
+    return home / ".local/share/gnome-shell/extensions"
+
+
 # clé : (icône symbolique, besoin) — besoin : "" aucun, "uuid" extension visée, "zip" archive .shell-extension.zip
 _CMDS = {
     "version": ("help-about-symbolic", ""), "list": ("view-list-symbolic", ""), "enabled": ("emblem-ok-symbolic", ""),
@@ -80,8 +92,8 @@ class GnomeShellCommandsMixin:
         if key == "link":  # le dossier du projet devient l'extension installée : on édite, on relance le Shell, c'est pris en compte
             if not root:
                 return
-            _LOCAL.mkdir(parents=True, exist_ok=True)
-            return self._run_cmd(["ln", "-sfT", str(root), str(_LOCAL / target)])
+            return self._run_cmd(["sh", "-c", 'mkdir -p "$1" && ln -sfT "$2" "$1/$3"', "sh",
+                                  str(_dossier_extensions()), str(root), target], session=True)
         if key == "pack":
             if not root:
                 return

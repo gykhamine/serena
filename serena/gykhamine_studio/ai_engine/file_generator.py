@@ -5,7 +5,7 @@ import threading
 from ..ui_icons import tab_label_box
 from pathlib import Path
 import gi
-from ..i18n import t, tf
+from ..i18n import t, tf, t_prompt
 gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
 gi.require_version("GtkSource", "5")
@@ -14,6 +14,7 @@ from ..config import (
     set_margins, apply_dark_source_scheme, bind_window_close_controls, _install_failsafe_close_bar,
 )
 
+from ..database import prompt_systeme
 from .inference import _moteur_inference_appel
 from .chat_view import _ChatView
 
@@ -189,28 +190,20 @@ class FileAIGeneratorDialog(Gtk.Window):
         self.btn_apply.set_sensitive(False)
         self._preview_buf.set_text(t("ai_engine.py:3589:36"))
 
-        fname = Path(self.current_file_path).name if self.current_file_path else "fichier"
+        fname = Path(self.current_file_path).name if self.current_file_path else t_prompt("ai_engine/file_generator.py:prompt:nom_defaut")
         ext = Path(self.current_file_path).suffix.lstrip('.') if self.current_file_path else "txt"
 
         include_current = self.switch_include.get_active() and bool(self.current_content.strip())
 
         if include_current:
-            context_block = (
-                f"CONTENU ACTUEL DU FICHIER `{fname}` :\n"
-                f"```{ext}\n{self.current_content}\n```\n\n"
-            )
+            context_block = t_prompt("ai_engine/file_generator.py:prompt:contenu_actuel",
+                                     fname, ext, self.current_content)
         else:
             context_block = ""
 
-        system_prompt = (
-            f"Tu es un générateur de code expert. "
-            f"Tu génères le contenu COMPLET du fichier `{fname}`. "
-            f"RÈGLE ABSOLUE : réponds UNIQUEMENT avec un seul bloc de code entre ``` et ```. "
-            f"Pas de texte avant, pas de texte après. Pas d'explication. "
-            f"Le bloc doit contenir la totalité du fichier, prêt à être sauvegardé."
-        )
+        system_prompt = prompt_systeme("Système: génération de fichier", fichier=fname)
 
-        user_message = f"{context_block}INSTRUCTION : {instruction}"
+        user_message = t_prompt("ai_engine/file_generator.py:prompt:instruction", context_block, instruction)
 
         def _thread():
             cfg = self.ai_engine.get_config()

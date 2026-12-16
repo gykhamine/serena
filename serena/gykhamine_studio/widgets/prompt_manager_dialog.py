@@ -7,7 +7,7 @@ gi.require_version("Adw", "1")
 from gi.repository import Gtk, Adw, GLib, Gdk, Pango
 
 from ..config import global_log, set_margins, enable_window_controls, bind_window_close_controls, _install_failsafe_close_bar
-from ..database import get_all_prompts, save_prompt, delete_prompt
+from ..database import get_all_prompts, save_prompt, delete_prompt, nom_affiche
 
 
 class PromptCard(Gtk.Box):
@@ -26,6 +26,10 @@ class PromptCard(Gtk.Box):
         self._build_header()
         self._build_editor()
 
+    def _nom(self) -> str:
+        """Nom affiché : traduit pour un prompt livré (l'identifiant en base, lui, ne change jamais)."""
+        return nom_affiche(self.prompt["name"]) if self.prompt["is_default"] else self.prompt["name"]
+
     def _build_header(self):
         header = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
         set_margins(header, 8); header.set_margin_start(12)
@@ -38,7 +42,7 @@ class PromptCard(Gtk.Box):
         badge.add_css_class("badge-class" if self.prompt["is_default"] else "badge-function")
         header.append(badge)
 
-        lbl_name = Gtk.Label(label=self.prompt["name"])
+        lbl_name = Gtk.Label(label=self._nom())
         lbl_name.set_ellipsize(Pango.EllipsizeMode.MIDDLE)
         lbl_name.set_hexpand(True); lbl_name.set_xalign(0)
         lbl_name.add_css_class("block-name")
@@ -99,10 +103,10 @@ class PromptCard(Gtk.Box):
         self.editor_revealer.set_reveal_child(self.expanded)
 
     def _view_full(self, *_):
-        dialog = Gtk.Dialog(title=self.prompt["name"], transient_for=self.get_root())
+        dialog = Gtk.Dialog(title=self._nom(), transient_for=self.get_root())
         dialog.add_css_class("rounded-dialog")
         dialog.set_default_size(600, 400)
-        enable_window_controls(dialog, self.prompt["name"])
+        enable_window_controls(dialog, self._nom())
         content = dialog.get_content_area(); set_margins(content, 16)
         scroll = Gtk.ScrolledWindow(); scroll.set_vexpand(True)
         tv = Gtk.TextView(); tv.set_editable(False); tv.set_wrap_mode(Gtk.WrapMode.WORD)

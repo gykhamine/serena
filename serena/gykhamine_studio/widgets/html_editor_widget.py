@@ -222,6 +222,7 @@ class HtmlElementWidget(Gtk.Box):
         # ── Balise ────────────────────────────────────────────────────
         tag_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
         self.tag_entry = Gtk.Entry(text=self.node.tag, hexpand=True)
+        self.tag_entry.add_css_class("gy-el-function")
         self.tag_entry.connect("changed", self._on_tag_changed)
         tag_row.append(Gtk.Label(label="<"))
         tag_row.append(self.tag_entry)
@@ -309,6 +310,9 @@ class HtmlElementWidget(Gtk.Box):
         name_entry.connect("changed", lambda w, i=index: self._on_attr_name(i, w))
         value_entry = Gtk.Entry(text=attr.value or "", hexpand=True,
                                  placeholder_text=t("widgets/html_editor_widget.py:302:51"))
+        if attr.name in ("id", "class"):
+            for champ in (name_entry, value_entry):
+                champ.add_css_class("gy-el-constant" if attr.name == "id" else "gy-el-string")
         value_entry.connect("changed", lambda w, i=index: self._on_attr_value(i, w))
         row.append(name_entry)
         row.append(Gtk.Label(label="="))

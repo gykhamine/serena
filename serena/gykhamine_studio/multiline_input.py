@@ -50,6 +50,11 @@ class MultilineInput(Gtk.Box):
         lay = self.tv.create_pango_layout(self.get_text() or " "); lay.set_wrap(Pango.WrapMode.WORD_CHAR); lay.set_width(w * Pango.SCALE)
         lh = max(self.tv.create_pango_layout("M").get_pixel_size()[1], 12)
         h = min(max(lay.get_pixel_size()[1], lh) + 2, self.max_lines * lh)   # +2 : jamais de barre de défilement parasite à hauteur exacte
+        # ANTI-BOUCLE (voir widgets/autosize_text.py) : à texte égal et largeur presque égale, jamais de rétrécissement.
+        texte, (texte_vu, w_vu) = self.get_text(), getattr(self, "_mesure", (None, -1))
+        if texte == texte_vu and abs(w - w_vu) <= 24 and h < self._h:
+            return
+        self._mesure = (texte, w)
         if h != self._h:
             self._h = h; self.sc.set_max_content_height(self.max_lines * lh); self.sc.set_min_content_height(h)
             self.tv.scroll_mark_onscreen(self._buf.get_insert())

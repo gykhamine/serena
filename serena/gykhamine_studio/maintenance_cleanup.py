@@ -19,7 +19,7 @@ from __future__ import annotations
 import re, shlex, shutil, subprocess, tempfile
 from pathlib import Path
 
-from .config import conf_dir, GS_ROOT_DIR, work_subdir
+from .config import conf_dir, work_subdir
 
 
 def custom_list_path() -> Path:        # <dossier de travail>/conf/cleanup_custom_list.txt
@@ -39,8 +39,13 @@ PREDEFINED_TARGETS: tuple[Path, ...] = (
     Path.home() / ".viminfo",
     Path.home() / ".lesshst",
     Path.home() / ".wget-hsts",
-    GS_ROOT_DIR / "logs",
+    # + logs du DOSSIER DE TRAVAIL : voir predefined_targets() (calculé à l'appel, il suit le dossier de travail choisi)
 )
+
+
+def predefined_targets() -> tuple[Path, ...]:
+    """PREDEFINED_TARGETS + <dossier de travail>/logs (jamais ~/Gykhamine en dur : le dossier de travail est choisi par l'utilisateur)."""
+    return (*PREDEFINED_TARGETS, work_subdir("logs", create=False))
 
 
 def _read_path_list(list_path: Path) -> list[Path]:
@@ -93,7 +98,7 @@ def wipe_paths(paths) -> tuple[int, list[str]]:
 
 def run_cleanup() -> tuple[int, list[str]]:
     """Efface tout ce qui existe parmi PREDEFINED_TARGETS + custom_targets()."""
-    return wipe_paths((*PREDEFINED_TARGETS, *custom_targets()))
+    return wipe_paths((*predefined_targets(), *custom_targets()))
 
 
 def _abs(p) -> str:

@@ -29,7 +29,10 @@ class DjangoCommandsMixin:
         self.current_session = self.sessions[str(root)]; self.session_label.set_text(tf("widgets/control_panel.py:1058:87", root.name))
         return self.current_session
 
-    def _run_cmd(self, cmd: list, cwd=None, name=None, shell=False, extra_env=None, retract=False):
+    # Programmes liés à la session graphique (bus D-Bus, réglages du Bureau) : lancés en root ils ne voient rien de la session.
+    _SESSION = frozenset(("gnome-extensions", "gnome-shell", "dbus-run-session", "gsettings", "dconf", "xdg-open", "notify-send"))
+
+    def _run_cmd(self, cmd: list, cwd=None, name=None, shell=False, extra_env=None, retract=False, session=False):
         self._retour_terminal()  # toute commande lancee depuis le panneau ramene au terminal ; un dialogue du panneau reste devant = réduit
         base = re.sub(r"_\d+$", "", name) if name else None  # gunicorn_8001 (Load Balancer) -> voyant « gunicorn »
         _run = self.processes.get(name) if name else None
@@ -42,9 +45,12 @@ class DjangoCommandsMixin:
                 run_cmd = list(cmd) if not shell else cmd
                 is_sudo = (not shell) and bool(run_cmd) and run_cmd[0] == "sudo"
                 if is_sudo and run_cmd[1:2] != ["-n"]: run_cmd = ["sudo", "-n"] + run_cmd[1:]  # jamais d'invite sur un tty absent : échec immédiat -> pkexec
+                if not shell and run_cmd and (session or os.path.basename(str(run_cmd[0])) in self._SESSION):
+                    from ...config import as_session_user
+                    run_cmd = as_session_user(run_cmd)   # comme le terminal : utilisateur de la session, sans effet hors root
                 for attempt in (0, 1):
                     # groupe propre : arret = parent + enfants (sudo -n garde le groupe de l'appli ; pkexec/autres : groupe dédié, tué via _priv)
-                    proc = subprocess.Popen(run_cmd, cwd=cwd, shell=shell, stdout=subprocess.PIPE, stderr=subprocess.PIPE, stdin=subprocess.DEVNULL, text=True, bufsize=0, env=env, **({} if (is_sudo and attempt == 0) else {"process_group": 0}))
+                    proc = subprocess.Popen(run_cmd, cwd=cwd, shell=shell, stdout=subprocess.PIPE, stderr=subprocess.PIPE, stdin=subprocess.DEVNULL, text=True, errors="replace", bufsize=0, env=env, **({} if (is_sudo and attempt == 0) else {"process_group": 0}))
                     if name: self.processes[name] = proc
                     REGISTRY.add(proc, str(cmd) if shell else " ".join(str(c) for c in run_cmd), "service" if name else "command", killer=self._kill_proc_tree)
                     if base: GLib.idle_add(self._set_dot, base, True)
@@ -52,10 +58,11 @@ class DjangoCommandsMixin:
                     if name == "whisper": GLib.idle_add(self._update_whisper_status, True)
                     if name == "crispasr_tts": GLib.idle_add(self._update_crispasr_status, True)
                     if not shell: GLib.idle_add(self.terminal._log, f"▶ {' '.join(str(c) for c in run_cmd)}")
-                    err_lines = []
+                    err_lines, recu = [], []
                     def _read_stream(stream, sink=None):
                         for line in iter(stream.readline, ''):
                             if line:
+                                recu.append(True)
                                 if sink is not None: sink.append(line)
                                 GLib.idle_add(self.terminal._log, reachable_text(line.rstrip()))
                                 try:
@@ -91,6 +98,8 @@ class DjangoCommandsMixin:
                 if name == "llama": GLib.idle_add(self._update_llama_status, False)
                 if name == "whisper": GLib.idle_add(self._update_whisper_status, False)
                 if name == "crispasr_tts": GLib.idle_add(self._update_crispasr_status, False)
+                if not recu:
+                    GLib.idle_add(self.terminal._log, t("widgets/control_panel/django_commands.py:no_output"))
                 GLib.idle_add(self.terminal._log, f"✓ Finished (code {proc.returncode})")
                 if retract: GLib.idle_add(self._retract_panel)  # fin réelle de la commande lancée depuis un dialogue : le panneau se rétracte (garde « panneau affiché » dans _reveal_terminal_from_panel)
             except Exception as e:

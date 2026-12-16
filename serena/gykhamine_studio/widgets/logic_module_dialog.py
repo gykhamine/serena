@@ -77,7 +77,7 @@ class LogicModuleBuilderDialog(Gtk.Window):
         self.set_default_size(1080, 760)
         if parent:
             self.set_transient_for(parent)
-        self.set_decorated(False)
+        enable_window_controls(self, t("widgets/activity_bar.py:v:92:21"))   # page de l'interface principale
 
         self.log = log_callback or global_log
         self.project_root = project_root
@@ -242,7 +242,9 @@ class LogicModuleBuilderDialog(Gtk.Window):
     def _open_new_function_form(self, preselect_file: str | None = None):
         existing_files = [m.source_file for m in self._modules]
         dlg = Gtk.Window()
-        dlg.set_title(t("widgets/logic_module_dialog.py:242:23"))
+        title = t("widgets/logic_module_dialog.py:242:23")
+        dlg.set_title(title)
+        enable_window_controls(dlg, title)
         dlg.set_default_size(480, 420)
         dlg.set_transient_for(self)
         outer = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
@@ -333,7 +335,9 @@ class LogicModuleBuilderDialog(Gtk.Window):
     def _open_new_class_form(self, preselect_file: str | None = None):
         existing_files = [m.source_file for m in self._modules]
         dlg = Gtk.Window()
-        dlg.set_title(t("widgets/logic_module_dialog.py:334:23"))
+        title = t("widgets/logic_module_dialog.py:334:23")
+        dlg.set_title(title)
+        enable_window_controls(dlg, title)
         dlg.set_default_size(480, 260)
         dlg.set_transient_for(self)
         outer = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
@@ -542,8 +546,7 @@ class LogicModuleBuilderDialog(Gtk.Window):
         dlg.set_title(title)
         dlg.set_default_size(880, 720)
         dlg.set_transient_for(self)
-        dlg.set_decorated(False)
-        dlg.maximize()
+        enable_window_controls(dlg, title)
 
         outer = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=0)
 
@@ -607,10 +610,6 @@ class LogicModuleBuilderDialog(Gtk.Window):
         btn_save.set_tooltip_text(t("widgets/logic_module_dialog.py:611:35"))
         btn_save.add_css_class("suggested-action")
         btn_save.connect("clicked", _on_save)
-        btn_minimize = Gtk.Button(icon_name="window-minimize-symbolic")
-        btn_minimize.set_tooltip_text(t("widgets/logic_module_dialog.py:610:39"))
-        btn_minimize.connect("clicked", lambda *_: dlg.minimize())
-        btn_row.append(btn_minimize)
         btn_row.append(btn_cancel)
         btn_row.append(btn_save)
         outer.append(Gtk.Separator())

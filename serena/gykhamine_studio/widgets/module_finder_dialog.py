@@ -6,6 +6,7 @@ gi.require_version("Gtk", "4.0")
 from gi.repository import Gtk
 from ..i18n import t, tf
 from ..config import set_margins, enable_window_controls
+from ..database import prompt_systeme
 from ..async_utils import run_async
 from ..multiline_input import MultilineInput
 from ..ui_icons import resolve, icon_button
@@ -18,9 +19,10 @@ _LIGNE = re.compile(r"\b(py|cmd)\s*:\s*([\w.+-]+)", re.I)   # partout dans le te
 _IMPORT = re.compile(r"^\s*(?:from|import)\s+([A-Za-z_][\w]*)", re.M)
 _CODE = re.compile(r"`([A-Za-z_][\w.-]*)`")
 _PUCE = re.compile(r"^\s*(?:[-*•]|\d+[.)])\s*\**([A-Za-z_][\w.-]*)\**\s*(?:[:\-–—(]|$)", re.M)
-_ROLE_PY = "Liste des modules Python pour la demande. Réponds UNIQUEMENT par une liste, un module par ligne, au format :\nPy:nom_du_module\nPy:nom_du_module"
-_ROLE_CMD = "Liste des commandes Linux pour la demande. Réponds UNIQUEMENT par une liste, une commande par ligne, au format :\nCmd:nom_commande\nCmd:nom_commande"
-_PROMPTS = (("py", _ROLE_PY), ("cmd", _ROLE_CMD))   # chacun son prompt
+def _prompts():
+    """Un prompt par genre, lu à chaque appel dans le Gestionnaire de Prompts (modifiable sans redémarrer)."""
+    return (("py", prompt_systeme("Système: recherche de modules Python")),
+            ("cmd", prompt_systeme("Système: recherche de commandes Linux")))   # chacun son prompt
 
 
 def existe(genre: str, nom: str) -> bool:
@@ -57,7 +59,7 @@ class ModuleFinderDialog(Gtk.Window):
         dep = icon_button("pick_dependency", css_classes=["flat"], tooltip_override=t("widgets/module_finder_dialog.py:deps_tip"))
         dep.connect("clicked", self._open_deps)   # indépendant des propositions : ouvre simplement l'explorateur de dépendances
         bar.append(dep)
-        bar.append(deeper_button(lambda: [(t("widgets/module_finder_dialog.py:ctx") + f" ({g})", f"{r}\n{self.entry.get_text().strip()}") for g, r in _PROMPTS if g == self._genre()],
+        bar.append(deeper_button(lambda: [(t("widgets/module_finder_dialog.py:ctx") + f" ({g})", f"{r}\n{self.entry.get_text().strip()}") for g, r in _prompts() if g == self._genre()],
                                  self._from_deeper, ai_engine))
         self.status = Gtk.Label(xalign=0, css_classes=["dim-label"])
         self.lb = Gtk.ListBox(selection_mode=Gtk.SelectionMode.NONE, css_classes=["boxed-list"])
@@ -79,7 +81,7 @@ class ModuleFinderDialog(Gtk.Window):
 
     def _propose(self, action, genre_choisi):
         reps = []
-        for genre, role in _PROMPTS:   # une seule demande : le prompt du genre choisi par la case
+        for genre, role in _prompts():   # une seule demande : le prompt du genre choisi par la case
             if genre != genre_choisi:
                 continue
             txt = self.ai_engine.process_modification("other", "", action, mode="business_process", custom_role=role)

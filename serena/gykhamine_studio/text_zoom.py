@@ -5,7 +5,7 @@
   telle qu'écrite et rechargée mise à l'échelle à chaque changement, donc rien à modifier feuille par feuille.
 - Commandes : zoom_control() (boutons A−/100 %/A+ : en-tête principal et écran des conditions d'utilisation), Ctrl + molette dans toute zone de texte
   ou de code (Gtk.TextView, GtkSource.View), Ctrl + « + » / « − » / « 0 » (sauf dans le terminal et le navigateur, qui les gardent).
-- Aperçus WebKit (Markdown) : bind_webview(). Réglage mémorisé dans ~/.config/gykhamine_studio/text_scale (valable dès l'écran des conditions d'utilisation).
+- Aperçus WebKit (Markdown) : bind_webview(). Réglage mémorisé dans <dossier de travail>/conf/text_scale (valable dès l'écran des conditions d'utilisation).
 Aucune dépendance au reste du projet (l'icône vient de ui_icons à la création des boutons)."""
 from .erreurs import signaler_erreur
 import os, re
@@ -17,7 +17,33 @@ from gi.repository import Gtk, Gdk, GLib
 STEPS = (0.8, 0.9, 1.0, 1.15, 1.3, 1.5, 1.75, 2.0, 2.5, 3.0)   # sous 100 % aussi : « texte plus petit » doit agir même à taille normale
 _S = {"scale": 1.0, "font": None, "css": [], "listeners": [], "done": False, "orig_load": None}
 _SIZE = re.compile(r"(font-size\s*:\s*)(\d+(?:\.\d+)?)(px|pt)", re.I)
-_FILE = os.path.join(GLib.get_user_config_dir(), "gykhamine_studio", "text_scale")
+_ANCIEN = os.path.join(GLib.get_user_config_dir(), "gykhamine_studio", "text_scale")   # ancien emplacement (~/.config) : lu en repli, plus jamais écrit
+
+
+def _fichier():
+    """<dossier de travail>/conf/text_scale — comme toute écriture du logiciel. None tant que le dossier de travail n'existe pas
+    (1er lancement, disque non monté) : le réglage reste alors en mémoire (persister() l'écrit dès que le dossier existe)."""
+    try:
+        from .config import DEFAULT_CONFIG
+        wd = DEFAULT_CONFIG.get("work_dir")
+    except Exception:
+        signaler_erreur(); return None
+    return os.path.join(wd, "conf", "text_scale") if wd and os.path.isdir(wd) else None
+
+
+def _lire():
+    for p in (_fichier(), _ANCIEN):
+        if p and os.path.isfile(p):
+            return min(max(float(open(p, encoding="utf-8").read()), STEPS[0]), STEPS[-1])
+    return None
+
+
+def persister():
+    """Écrit le réglage courant dans le dossier de travail (appelé aussi quand le dossier de travail vient d'être appliqué)."""
+    p = _fichier()
+    if p is None or (abs(_S["scale"] - 1.0) < 1e-6 and not os.path.isfile(p)): return
+    try: os.makedirs(os.path.dirname(p), exist_ok=True); open(p, "w", encoding="utf-8").write(f"{_S['scale']:.2f}")
+    except OSError: signaler_erreur()   # réglage non mémorisé, jamais bloquant
 
 
 def scale(): return _S["scale"]
@@ -41,8 +67,7 @@ def set_scale(f, save=True):
         try: _S["orig_load"](p, _scaled(css, f).encode())
         except Exception: signaler_erreur()
     if save:
-        try: os.makedirs(os.path.dirname(_FILE), exist_ok=True); open(_FILE, "w", encoding="utf-8").write(f"{f:.2f}")
-        except OSError: signaler_erreur()   # réglage non mémorisé, jamais bloquant
+        persister()
     for cb in list(_S["listeners"]):
         try: cb(f)
         except Exception: signaler_erreur()   # un écouteur détruit (aperçu fermé...) ne bloque pas les autres
@@ -67,7 +92,7 @@ def install():
     """À appeler avant toute fenêtre et avant le chargement du thème (voir app/__init__.py et gy_terms_screen.py)."""
     if _S["done"]: return
     _S["done"] = True
-    try: _S["scale"] = min(max(float(open(_FILE, encoding="utf-8").read()), STEPS[0]), STEPS[-1])
+    try: _S["scale"] = _lire() or 1.0
     except (OSError, ValueError): signaler_erreur()
     st = Gtk.Settings.get_default()
     m = re.match(r"^(.*?)\s+(\d+(?:\.\d+)?)$", (st.get_property("gtk-font-name") or "") if st is not None else "")

@@ -2232,6 +2232,11 @@ def apply_work_dir(work_dir: str):
     DEFAULT_CONFIG.update(derive_work_dir_paths(work_dir))
     _prepare_work_tree(wd)
     adopt_legacy_conf()
+    try:   # réglages gardés en mémoire tant que le dossier de travail n'existait pas (zoom du texte de l'écran des conditions)
+        from . import text_zoom
+        text_zoom.persister()
+    except Exception:
+        journaliser_erreur()
 
 
 def install_work_dir_dialogs():
@@ -2536,6 +2541,12 @@ DEFAULT_CONFIG = {
     "last_gyboard_path": "",
     "gyboard_install_dir": "",  # dossier d'installation persistante  # .gyboard SOURCE (pas le dossier temporaire d'extraction, qui ne survit pas au redémarrage) rouvert automatiquement au lancement
     
+    # Mise à jour de Serena (widgets/serena_update_dialog.py)
+    "serena_update_source": "",
+    "serena_update_repo": "",
+    "serena_update_branch": "",
+    "serena_update_cible": "",   # dossier à mettre à jour ; vide = l'installation en cours (INSTALL_DIR)
+
     # Interface
     "theme": "dark",
     "language": "auto",  # "auto" = langue du système (anglais si absente) ; sinon code du fichier i18n_defaults/<code>.json (voir i18n.py)

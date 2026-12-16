@@ -26,13 +26,13 @@ def bind_autosize(scroller: Gtk.ScrolledWindow, view: Gtk.TextView, min_lines: i
     # Sans plafond, la zone ne défile jamais d'elle-même (EXTERNAL = pas de barre, la page défile) ; avec plafond, barre auto.
     scroller.set_policy(Gtk.PolicyType.NEVER if wrap else Gtk.PolicyType.AUTOMATIC,
                         Gtk.PolicyType.AUTOMATIC if max_lines else Gtk.PolicyType.EXTERNAL)
-    state = {"h": -1}
+    state = {"h": -1, "w": -1, "text": None}
 
     def _refit(*_a):
         buf = view.get_buffer()
         text = buf.get_text(buf.get_start_iter(), buf.get_end_iter(), False) or " "
         lay = view.create_pango_layout(text)
-        w = view.get_width()
+        w = view.get_visible_rect().width or view.get_width()   # zone de texte réelle (sans les numéros de ligne)
         if wrap:
             if w <= 0:
                 return False                                   # largeur pas encore connue : on réessaiera à l'allocation
@@ -43,6 +43,11 @@ def bind_autosize(scroller: Gtk.ScrolledWindow, view: Gtk.TextView, min_lines: i
         h = max(content + lh // 2, min_lines * lh)             # + demi-ligne : jamais de dernière ligne rognée
         if max_lines:
             h = min(h, max_lines * lh)
+        # ANTI-BOUCLE : une barre de défilement qui apparaît / disparaît change la largeur de quelques pixels, donc la
+        # hauteur, donc à nouveau la barre. À texte égal et largeur presque égale, la zone peut grandir, jamais rétrécir.
+        if text == state["text"] and abs(w - state["w"]) <= 24 and h < state["h"]:
+            return False
+        state["text"], state["w"] = text, w
         if h != state["h"]:
             state["h"] = h
             scroller.set_min_content_height(h)

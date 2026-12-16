@@ -2,10 +2,10 @@
 
 Extrait de `ai_engine.py` (scission par scripts/scinder_module.py, 1000 lignes maximum par fichier)."""
 import re
-from ..database import get_prompt
+from ..database import get_prompt, prompt_systeme
 
 from .inference import _moteur_inference_appel
-from ..i18n import tf
+from ..i18n import tf, t_prompt
 
 
 class BlockAIEngine:
@@ -42,48 +42,22 @@ class BlockAIEngine:
             stored = get_prompt(f"Bloc: {block_type}") or get_prompt("Bloc: other")
             role = stored["content"] if stored else fallback_roles.get(block_type, fallback_roles["other"])
         
-        if mode == "contextual_modify":
-            format_instruction = "RÈGLE ABSOLUE : Réponds UNIQUEMENT par le code du bloc cible modifié. Pas de markdown, pas de texte."
-        elif mode == "cpp_optimize":
-            format_instruction = ("RÈGLE ABSOLUE : Réponds UNIQUEMENT avec le code C/C++ complet, "
-                                   "entouré d'un bloc balisé ```cpp ... ``` (ou ```c ... ```). "
-                                   "Aucun texte hors du bloc, aucun autre langage.")
-        elif mode == "terminal_gen":
-            format_instruction = "RÈGLE ABSOLUE : Réponds UNIQUEMENT par la commande shell exacte. Pas d'explication, pas de markdown."
-        elif mode == "log_analysis":
-            # Texte libre : l'Analyseur de logs affiche désormais tout ce que
-            # l'IA répond, sans filtre JSON.
-            format_instruction = ("Réponds en texte libre et complet : explique l'erreur probable, sa cause, "
-                                   "et une solution concrète. Aucun format imposé, pas de JSON obligatoire.")
-        elif mode == "business_process":
-            # Texte libre : l'Élaborateur affiche désormais tout ce que l'IA
-            # répond, sans filtre JSON — le rôle choisi peut demander un format
-            # particulier, mais ce n'est plus imposé par le moteur.
-            format_instruction = "Réponds en texte libre, en suivant les instructions de ton rôle. Aucun format n'est imposé par le système."
-        elif mode == "explain":
-            # Bouton "Expliquer" : l'IA ne génère et ne modifie AUCUN code, ne
-            # cherche aucune source externe, ne recommande rien. Son seul but
-            # est de traduire le code fourni en langage courant, pour que
-            # l'utilisateur comprenne ce que fait le bloc avant de le modifier.
-            format_instruction = (
-                "RÈGLE ABSOLUE : Tu expliques UNIQUEMENT ce que fait le code fourni, en français "
-                "clair et accessible, comme à quelqu'un qui doit comprendre ce bloc avant de le "
-                "modifier. Tu ne proposes AUCUNE modification, correction, optimisation ni "
-                "recommandation. Tu n'inventes rien, tu ne supposes rien et tu ne vas chercher "
-                "aucune information en dehors du code fourni : tu décris fidèlement sa logique et "
-                "son comportement réel, étape par étape si utile. Réponds en texte libre, sans "
-                "bloc de code, sans JSON."
-            )
-        else:
-            format_instruction = "RÈGLE ABSOLUE : Ne réponds QUE par le code modifié ou la réponse demandée. N'ajoute AUCUN texte explicatif superflu."
-            
-        prompt = f"""{role}
-CONTEXTE SUPPLÉMENTAIRE : {context_deps if context_deps else "Aucune dépendance externe majeure."}
-CODE ACTUEL / CONTEXTE :
-{current_code}
-DEMANDE : "{user_intent}"
-OBJECTIF : {format_instruction}
-"""
+        # Consigne de format selon le mode : lue dans le Gestionnaire de Prompts
+        # (« Système: format — … »), repli sur les valeurs par défaut de database.py.
+        _FORMAT_PAR_MODE = {
+            "contextual_modify": "Système: format — modification contextuelle",
+            "cpp_optimize": "Système: format — optimisation C/C++",
+            "terminal_gen": "Système: format — commande shell",
+            "log_analysis": "Système: format — analyse de logs",      # texte libre, sans filtre JSON
+            "business_process": "Système: format — processus métier", # texte libre (Élaborateur)
+            "explain": "Système: format — explication",               # explique sans rien modifier
+        }
+        format_instruction = prompt_systeme(_FORMAT_PAR_MODE.get(mode, "Système: format — par défaut"))
+
+        # Gabarit du prompt dans la langue de l'interface (catalogue i18n, clés « …:prompt:… »)
+        prompt = t_prompt("ai_engine/block_engine.py:prompt:gabarit", role,
+                          context_deps if context_deps else t_prompt("ai_engine/block_engine.py:prompt:sans_dependance"),
+                          current_code, user_intent, format_instruction)
         return prompt
 
     def _clean_json_output(self, text: str) -> str:
@@ -305,13 +279,31 @@ OBJECTIF : {format_instruction}
         text = re.sub(r'```[a-zA-Z]*\n?', '', text)
         return text.strip()
 
+    def traduire(self, texte: str, langue: str):
+        """Traduction : consignes dans la langue visée, sans le message système « générateur de code » ni ses pénalités de répétition
+        (elles poussent le modèle à recopier l'anglais). None en cas d'échec."""
+        from ..traduction import consignes
+        systeme, demande = consignes(langue, texte)
+        payload = {"model": "qwen2.5-coder", "temperature": 0.1, "stream": False,
+                   "messages": [{"role": "system", "content": systeme}, {"role": "user", "content": demande}]}
+        try:
+            response = _moteur_inference_appel(self.get_config(), payload)
+            if response.status_code != 200:
+                self.log(tf("ai_engine/block_engine.py:r:364:25", response.status_code))
+                return None
+            brut = response.json()["choices"][0]["message"]["content"]
+            brut = self._strip_code_fences(self._collapse_repetitions(brut).strip())
+            return re.sub(r"</?(texte|text)>", "", brut).strip()
+        except Exception as e:
+            self.log(f"❌ Exception connexion IA: {e}")
+            return None
+
     def process_modification(self, block_type, current_code, user_intent, context_deps="", mode="modify", custom_role=None):
         cfg = self.get_config()
         # Passage du custom_role au prompt builder
         prompt = self._build_prompt(block_type, current_code, user_intent, context_deps, mode=mode, custom_role=custom_role)
         
-        sys_prompt = get_prompt("Système: génération de code")
-        sys_content = sys_prompt["content"] if sys_prompt else "Tu es un moteur de génération de code strict. Tu ne parles pas, tu codes."
+        sys_content = prompt_systeme("Système: génération de code")
         payload = {
             "model": "qwen2.5-coder",
             "messages": [

@@ -5,7 +5,7 @@ import re, threading, subprocess, os, traceback
 from ..ui_icons import tab_label_box
 import gi
 from ..i18n import t
-from ..i18n import tf
+from ..i18n import tf, t_prompt
 gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
 gi.require_version("GtkSource", "5")
@@ -16,7 +16,7 @@ from ..config import (
 )
 from ..database import (
     get_cached_command, save_command_to_cache, get_cached_process, save_process_to_cache,
-    get_all_prompts, save_prompt,
+    get_all_prompts, save_prompt, nom_affiche, prompt_systeme,
 )
 
 from .chat_view import _ChatView
@@ -302,7 +302,7 @@ class AICmdGeneratorDialog(Gtk.Window):
                 mode = "terminal_gen"
                 # Si c'est un processus, on demande à l'IA de retourner une liste séparée par && ou ;
                 if self.is_process_mode:
-                    prompt_suffix = " (Retourne une seule ligne de commande chaînée avec && ou ;)"
+                    prompt_suffix = t_prompt("ai_engine/assist_dialogs.py:prompt:suffixe_processus")
                 else:
                     prompt_suffix = ""
                     
@@ -475,8 +475,10 @@ class BusinessProcessDialog(Gtk.Window):
         for p in get_all_prompts():
             if p["name"].startswith("Bloc: ") or p["name"].startswith("Système:"):
                 continue
-            self.roles[p["name"]] = p["content"]
-            self.role_is_default[p["name"]] = p["is_default"]
+            # Clé = nom AFFICHÉ (traduit pour les rôles livrés) ; un rôle créé par l'utilisateur garde son nom.
+            _aff = nom_affiche(p["name"]) if p["is_default"] else p["name"]
+            self.roles[_aff] = p["content"]
+            self.role_is_default[_aff] = p["is_default"]
 
         _root_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=0)
         self.set_child(_root_box)
@@ -614,7 +616,7 @@ class BusinessProcessDialog(Gtk.Window):
             return
 
         active_text = self.combo_role.get_active_text()
-        selected_role_prompt = self.roles.get(active_text, "Tu es un assistant IA polyvalent.")
+        selected_role_prompt = self.roles.get(active_text) or prompt_systeme("Système: rôle par défaut du chat")
 
         self.chat.add_message(problem, sender="user")
         self.chat.set_busy(True)
@@ -640,7 +642,7 @@ class BusinessProcessDialog(Gtk.Window):
                     # génération IA fraîche.
                     result = self.ai_engine.process_modification(
                         "business_process",
-                        "Contexte: Demande utilisateur",
+                        t_prompt("ai_engine/assist_dialogs.py:prompt:contexte_demande"),
                         problem,
                         mode="business_process",
                         custom_role=selected_role_prompt

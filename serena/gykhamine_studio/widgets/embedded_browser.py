@@ -634,17 +634,17 @@ class EmbeddedBrowser(BrowserHomeMixin, BrowserTestMixin, BrowserDownloadsMixin,
         self._btn_show_bar.set_visible(False)
         self._show_bar_overlay.add_overlay(self._btn_show_bar)
 
-        # Bouton flottant « quitter le plein écran » (coin bas-droite, marges à 0 : même place que celui de l'interface GTK du projet,
-        # app/core.py::_btn_gtk_fs), visible seulement en plein écran
+        # Bouton flottant « quitter le plein écran » : toujours visible en plein écran, collé au bord gauche et déplaçable de haut en bas
+        # seulement (coin_discret.rendre_discret) ; même comportement que celui de l'interface GTK du projet, app/core.py::_btn_gtk_fs
         self._btn_exit_fs = Gtk.Button(icon_name="view-restore-symbolic")
         self._btn_exit_fs.set_tooltip_text(t("widgets/embedded_browser.py:385:44"))
         self._btn_exit_fs.add_css_class("suggested-action")
-        self._btn_exit_fs.set_halign(Gtk.Align.END)
-        self._btn_exit_fs.set_valign(Gtk.Align.END)
-        self._btn_exit_fs.set_margin_bottom(0)
-        self._btn_exit_fs.set_margin_end(0)
+        self._btn_exit_fs.set_halign(Gtk.Align.START)
+        self._btn_exit_fs.set_valign(Gtk.Align.START)
         self._btn_exit_fs.set_visible(False)
         self._show_bar_overlay.add_overlay(self._btn_exit_fs)
+        from ..coin_discret import rendre_discret
+        rendre_discret(self._btn_exit_fs)
 
         self._split = Gtk.Paned(orientation=Gtk.Orientation.HORIZONTAL, hexpand=True, vexpand=True)  # page web | assistant de déploiement (deploy_guide.BrowserGuideMixin)
         free_paned(self._split)

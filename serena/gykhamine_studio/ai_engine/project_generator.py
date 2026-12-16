@@ -2,6 +2,7 @@
 
 Extrait de `ai_engine.py` (scission par scripts/scinder_module.py, 1000 lignes maximum par fichier)."""
 from ..erreurs import signaler_erreur
+from ..database import prompt_systeme
 import re, threading
 from ..ui_icons import tab_label_box
 from pathlib import Path
@@ -244,15 +245,7 @@ class ProjectGeneratorDialog(Gtk.Window):
         self.chat.set_busy(True)
         self._clear_file_list()
 
-        system_prompt = (
-            "Tu es un générateur de projet complet. "
-            "Pour CHAQUE fichier du projet, tu DOIS écrire une ligne d'en-tête de la forme :\n"
-            "### chemin/relatif/au/projet/fichier.ext\n"
-            "immédiatement suivi d'un bloc de code :\n"
-            "```lang\n<code complet du fichier>\n```\n"
-            "Ne mets AUCUN texte entre le nom de fichier et le bloc de code. "
-            "Génère tous les fichiers nécessaires pour un projet fonctionnel."
-        )
+        system_prompt = prompt_systeme("Système: générateur de projet complet")
 
         def _thread():
             cfg = self.ai_engine.get_config()

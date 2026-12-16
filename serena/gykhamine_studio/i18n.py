@@ -239,6 +239,40 @@ def t_const(texte: str, portee: str) -> str:
     return t_ou(f"{portee}:const:{texte}", texte)
 
 
+def _catalogue(code: str) -> dict[str, str]:
+    """Catalogue de la langue `code` (mis en cache) ; vide si cette langue n'existe pas."""
+    if code == _current_language and _catalog:
+        return _catalog
+    if code not in _catalogues_lang:
+        _catalogues_lang[code] = _load_json(code) if code in available_languages() else {}
+    return _catalogues_lang[code]
+
+
+def t_prompt(key: str, *args) -> str:
+    """Texte d'un PROMPT ENVOYÉ À L'IA, dans la langue de l'interface (français -> prompt français, anglais -> prompt anglais).
+    Langue active d'abord ; si elle n'a pas ce prompt (langue incomplète), l'ANGLAIS plutôt que le français (langue la plus
+    comprise des modèles) ; en dernier recours fr.json. Chaîne vide si la clé n'existe nulle part. `args` : gabarit
+    {0}, {1}… (str.format) ; gabarit invalide -> texte brut, jamais d'exception."""
+    if not _catalog and not _default_catalog:
+        load_language(AUTO_LANGUAGE)
+    texte = (getattr(_local, "cat", None) or _catalog).get(key) or _catalogue("en").get(key) or _default_catalog.get(key, "")
+    if texte and args:
+        try:
+            return texte.format(*args)
+        except (KeyError, IndexError, ValueError):
+            return texte
+    return texte
+
+
+def prompt_texts(key: str) -> set[str]:
+    """Le texte d'un prompt dans TOUTES les langues installées (pour reconnaître un prompt resté tel que livré)."""
+    out = {_default_catalog.get(key, "")}
+    for code in available_languages():
+        out.add(_catalogue(code).get(key, ""))
+    out.discard("")
+    return out
+
+
 def _fallback_label(key: str) -> str:
     """Dernier recours quand `key` n'existe dans AUCUN catalogue : on ne
     fabrique jamais un texte de remplacement inventé à la place (un

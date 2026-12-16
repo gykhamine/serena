@@ -6,6 +6,7 @@ import gi
 gi.require_version("Gtk", "4.0")
 gi.require_version("Gdk", "4.0")
 from gi.repository import Gtk, Gdk, GLib, Pango
+from ..ai_engine.chat_view import _ChatView
 from ..autonomy_agent import Agent
 from ..config import enable_window_controls, GS_ROOT_DIR
 from ..database import load_config
@@ -40,12 +41,14 @@ class AutonomyWindow(Gtk.Window):
         self._buf = self._view.get_buffer(); self._end = self._buf.create_mark(None, self._buf.get_end_iter(), False)
         for tag, props in _STYLES.values(): self._buf.create_tag(tag, **props)
         root.append(Gtk.ScrolledWindow(vexpand=True, child=self._view, margin_start=8, margin_end=8))
-        row = Gtk.Box(spacing=6, margin_start=8, margin_end=8, margin_bottom=8); root.append(row)
-        self._entry = Gtk.TextView(wrap_mode=Gtk.WrapMode.WORD_CHAR, left_margin=8, right_margin=8, top_margin=6, bottom_margin=6)
-        sc = Gtk.ScrolledWindow(child=self._entry, hexpand=True, min_content_height=64, max_content_height=220, propagate_natural_height=True); sc.add_css_class("card"); row.append(sc)
-        keys = Gtk.EventControllerKey(); keys.connect("key-pressed", self._on_key); self._entry.add_controller(keys)
-        self._send = Gtk.Button(label=t(P + "send"), valign=Gtk.Align.END); self._send.add_css_class("suggested-action"); self._send.connect("clicked", self._on_send); row.append(self._send)
-        self._stop = Gtk.Button(label=t(P + "stop"), valign=Gtk.Align.END, visible=False); self._stop.add_css_class("destructive-action"); self._stop.connect("clicked", lambda *_: self.agent.stop()); row.append(self._stop)
+        # Même barre de saisie que les autres dialogues IA (micro, pause, terminer, annuler, spectrogramme, envoi) ; son fil de bulles est masqué.
+        self._chat = _ChatView(on_send=self._on_send, get_config=load_config); self._chat.set_vexpand(False)
+        self._chat._scroll.set_visible(False)
+        self._chat.add_message = lambda text, **_: self._line("error", text)  # erreurs du micro : dans la conversation
+        for side in ("start", "end", "bottom"): getattr(self._chat, "set_margin_" + side)(8)
+        root.append(self._chat); self._entry = self._chat.entry
+        self._stop = Gtk.Button(icon_name="media-playback-stop-symbolic", tooltip_text=t(P + "stop"), valign=Gtk.Align.END, visible=False)
+        self._stop.add_css_class("destructive-action"); self._stop.connect("clicked", lambda *_: self.agent.stop()); self._chat._input_bar.append(self._stop)
         self.connect("close-request", self._on_close)
         self._refresh_status(); self._line("info", tf(P + "hello", self.agent.cwd)); self._entry.grab_focus()
 
@@ -67,7 +70,7 @@ class AutonomyWindow(Gtk.Window):
             self._status.set_text(t(P + "status_off"))
 
     def _set_busy(self, busy):
-        self._busy = busy; self._send.set_visible(not busy); self._stop.set_visible(busy); self._entry.set_sensitive(not busy)
+        self._busy = busy; self._chat.btn_send.set_visible(not busy); self._stop.set_visible(busy); self._entry.set_sensitive(not busy)
         if not busy: self._entry.grab_focus()
 
     # ── actions ──────────────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -75,20 +78,14 @@ class AutonomyWindow(Gtk.Window):
         if self._busy: self.agent.stop()
         self.agent.reset(); self._buf.set_text(""); self._line("info", tf(P + "hello", self.agent.cwd))
 
-    def _on_key(self, _c, keyval, _code, state):
-        if keyval in (Gdk.KEY_Return, Gdk.KEY_KP_Enter) and not state & Gdk.ModifierType.SHIFT_MASK:
-            self._on_send(); return True  # Entrée envoie, Maj+Entrée = nouvelle ligne
-        return False
-
-    def _on_send(self, *_):
-        b = self._entry.get_buffer(); text = b.get_text(b.get_start_iter(), b.get_end_iter(), False).strip()
-        if not text or self._busy: return
+    def _on_send(self, text):
+        if self._busy: self._entry.set_text(text); return
         cfg = load_config(); self._refresh_status()
         if not cfg.get("ia_autonomie_complete"):
-            self._line("error", t(P + "need_switch")); return
+            self._entry.set_text(text); self._line("error", t(P + "need_switch")); return
         if not (cfg.get("llama_url_externe") or "").strip() and not cfg.get("llama_modele_externe"):
-            self._line("error", t(P + "need_ai")); return
-        b.set_text(""); self._line("user", text); self._set_busy(True)
+            self._entry.set_text(text); self._line("error", t(P + "need_ai")); return
+        self._line("user", text); self._set_busy(True)
 
         def run():
             self.agent.ask(text)
@@ -96,7 +93,9 @@ class AutonomyWindow(Gtk.Window):
         threading.Thread(target=run, daemon=True).start()
 
     def _on_close(self, *_):
-        self._closed = True; self.agent.stop(); return False
+        self._closed = True; self.agent.stop()
+        if self._chat._mic_recording: self._chat._on_mic_cancel_clicked()  # ne laisse pas le micro ouvert
+        return False
 
 
 def open_autonomy(app, *_):

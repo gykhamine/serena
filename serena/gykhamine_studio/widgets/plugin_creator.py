@@ -67,25 +67,39 @@ def _subst(texte: str, ctx: dict, json_: bool) -> str:
     return texte
 
 
-def creer(racine, nom: str, ident: str | None = None, description: str = "") -> Path:
-    """Crée <racine>/<ident>/ depuis plugin_template/. FileExistsError si le dossier existe et n'est pas vide, ValueError si ident invalide."""
+def creer(racine, nom: str, ident: str | None = None, description: str = "", ici: bool = False) -> Path:
+    """Crée <racine>/<ident>/ depuis plugin_template/. FileExistsError si le dossier existe et n'est pas vide, ValueError si ident invalide.
+
+    ici=True : le plugin est écrit directement dans `racine` (un dépôt Git déjà présent, par exemple), sans sous-dossier : .git et
+    tout fichier existant sont conservés, aucun fichier n'est jamais écrasé (FileExistsError sur le premier en conflit, avant toute
+    écriture) ; seuls les documents .md déjà présents (README…) sont laissés tels quels. Le plugin prend alors le nom du dossier
+    (identifiant d'un plugin = nom de son dossier, voir plugin_install.plugin_id)."""
     ident = ident or id_depuis_nom(nom)
     if not id_valide(ident):
         raise ValueError(ident)
-    dest = Path(racine) / ident
-    if dest.exists() and any(dest.iterdir()):
+    dest = Path(racine) if ici else Path(racine) / ident
+    if not ici and dest.exists() and any(dest.iterdir()):
         raise FileExistsError(str(dest))
     pkg = package_de(ident)
     ctx = {"NAME": nom.strip() or ident, "ID": ident, "PKG": pkg, "DESC": description.strip() or t(K + "desc_defaut"),
            "API_REFERENCE": reference_api()}
-    dest.mkdir(parents=True, exist_ok=True)
+    elements = []
     for src in sorted(TEMPLATE.rglob("*")):
         rel = src.relative_to(TEMPLATE)
         if set(rel.parts) & {"__pycache__"} or src.suffix == ".pyc":
             continue
         cible = dest.joinpath(*[pkg if p == "__PKG__" else p.removesuffix(".tpl") for p in rel.parts])   # gabarits .py.tpl : jamais du Python invalide dans le code source
+        elements.append((src, cible))
+    if ici:   # tout conflit est détecté avant d'écrire quoi que ce soit : jamais de plugin à moitié créé dans un dépôt
+        for src, cible in elements:
+            if src.is_file() and cible.exists() and cible.suffix != ".md":
+                raise FileExistsError(str(cible))
+    dest.mkdir(parents=True, exist_ok=True)
+    for src, cible in elements:
         if src.is_dir():
             cible.mkdir(parents=True, exist_ok=True)
+            continue
+        if ici and cible.exists():   # seul un .md déjà présent arrive ici (voir ci-dessus) : conservé
             continue
         cible.parent.mkdir(parents=True, exist_ok=True)
         cible.write_text(_subst(src.read_text(encoding="utf-8"), ctx, src.suffix == ".json"), encoding="utf-8")
@@ -145,6 +159,13 @@ def open_dialog(app) -> None:
         box.append(Gtk.Label(label=t(K + cle), xalign=0))
         champs[cle] = Gtk.Entry(placeholder_text=hold, hexpand=True)
         box.append(champs[cle])
+    # Projet déjà ouvert qui n'est pas encore un plugin (ex. dépôt Git vide cloné) : le plugin peut y être créé directement, à la racine.
+    racine_ouverte = getattr(app, "project_root", None)
+    racine_ouverte = Path(racine_ouverte) if racine_ouverte and Path(racine_ouverte).is_dir() and not est_plugin(racine_ouverte) else None
+    chk_ici = None
+    if racine_ouverte:
+        chk_ici = Gtk.CheckButton(label=tf("app/projects.py:dans_ouvert", racine_ouverte.name), active=(racine_ouverte / ".git").exists())  # dépôt : tout à la racine, à côté de .git ; sinon nouveau dossier
+        box.append(chk_ici)
     etat_label = Gtk.Label(label="", xalign=0, wrap=True)
     btn_creer = Gtk.Button(label=t(K + "creer"), css_classes=["suggested-action"], halign=Gtk.Align.END)
     box.append(btn_creer)
@@ -233,7 +254,8 @@ def open_dialog(app) -> None:
         if not id_valide(ident):
             return _msg(t(K + "err_id"))
         try:
-            path = creer(get_projects_root(app.config.get("work_dir")), nom, ident, champs["desc"].get_text())
+            ici = bool(chk_ici and chk_ici.get_active())
+            path = creer(racine_ouverte if ici else get_projects_root(app.config.get("work_dir")), nom, ident, champs["desc"].get_text(), ici=ici)
         except FileExistsError as e:
             return _msg(tf(K + "err_existe", e))
         except OSError as e:
