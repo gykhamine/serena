@@ -211,7 +211,7 @@ class CCompilerDialog(Gtk.Window):
         self.ai_chat.set_vexpand(True)
         _buf = self.text_view.get_buffer
         self.ai_chat.set_deeper(
-            lambda: [("Code C/C++ de l'éditeur", _buf().get_text(_buf().get_start_iter(), _buf().get_end_iter(), True))],
+            lambda: [(t("ui2.055"), _buf().get_text(_buf().get_start_iter(), _buf().get_end_iter(), True))],
             lambda code: _buf().set_text(code), self.ai_engine)
         page_ia.append(self.ai_chat)
         self.ai_chat.add_message(
@@ -446,7 +446,7 @@ class CCompilerDialog(Gtk.Window):
         def _on_done(result):
             out_path, cmd, proc = result
             self.current_output_file = out_path
-            self._log(f"▶ Compilation ({compiler}): {' '.join(cmd)}")
+            self._log(tf("ui.019", compiler, ' '.join(cmd)))
             if proc.returncode == 0:
                 self._log(tf("widgets/c_compiler_dialog.py:r:449:26", out_path))
                 if project_root:

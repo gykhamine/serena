@@ -189,7 +189,7 @@ def resolve_dotted_path(path: str):
         except Exception:
             continue
     if imported_module is None:
-        raise ImportError(f"Impossible d'importer un préfixe quelconque de « {path} ».")
+        raise ImportError(tf("ui3.057", path))
 
     obj = imported_module
     for attr in parts[import_len:]:

@@ -1,13 +1,21 @@
 """maj_appliquer.py — Copie les fichiers d'une mise à jour, tout ou rien. Bibliothèque standard uniquement : ce fichier est aussi
 exécuté tel quel en root (`python3 -I -c <source>`, demande JSON sur l'entrée) quand le dossier du logiciel est protégé."""
-import hashlib, json, os, subprocess, sys
+import errno, hashlib, json, os, subprocess, sys
 from pathlib import Path
+
+_MESSAGES = {"ui2.011": "path refused: {0}", "ui2.012": "cannot remount as writable ({0}): {1}",
+             "ui2.013": "the source changed since the analysis: {0}"}
+try:
+    from .i18n import tf
+except ImportError:
+    def tf(cle, *args):
+        return _MESSAGES[cle].format(*args)
 
 
 def _sous(racine: Path, rel: str) -> Path:
     p = (racine / rel).resolve()
     if racine.resolve() not in p.parents:
-        raise ValueError(f"chemin refusé : {rel}")
+        raise ValueError(tf("ui2.011", rel))
     return p
 
 
@@ -15,32 +23,42 @@ def _ecrire(dst: Path, data: bytes, mode: int, proprio=None) -> None:
     """Écriture atomique : fichier temporaire voisin puis remplacement."""
     dst.parent.mkdir(parents=True, exist_ok=True)
     tmp = dst.with_name(f".{dst.name}.maj{os.getpid()}")
-    try:
-        tmp.write_bytes(data)
+    for essai in (1, 2):
         try:
-            os.chmod(tmp, mode)
-            if proprio and os.geteuid() == 0:
-                os.chown(tmp, *proprio)
-        except OSError:
-            pass   # FAT/exFAT/NTFS (média live /run/initramfs/live sur clé) : pas de droits Unix, le refus est normal et sans conséquence
-        os.replace(tmp, dst)
-    finally:
-        tmp.unlink(missing_ok=True)
+            with open(tmp, "wb") as f:
+                f.write(data); f.flush(); os.fsync(f.fileno())   # vidé sur la clé AVANT de passer au fichier suivant : pas d'écriture en masse
+            try:
+                os.chmod(tmp, mode)
+                if proprio and os.geteuid() == 0:
+                    os.chown(tmp, *proprio)
+            except OSError:
+                pass   # FAT/exFAT/NTFS (média live /run/initramfs/live sur clé) : pas de droits Unix, le refus est normal et sans conséquence
+            os.replace(tmp, dst)
+            return
+        except OSError as e:
+            if essai == 2 or e.errno != errno.EROFS or os.geteuid() != 0:
+                raise
+            _remonter(dst.parent)   # repassée en lecture seule entre-temps : remontée, puis ce fichier est réécrit
+        finally:
+            tmp.unlink(missing_ok=True)
 
 
-def appliquer(source: str, cible: str, copier: dict, supprimer: list) -> None:
-    """copier = {chemin relatif: sha256 attendu}. En cas d'échec, les fichiers déjà touchés sont remis comme avant."""
+def appliquer(source: str, cible: str, copier: dict, supprimer: list, corbeille: str = "") -> None:
+    """copier = {chemin relatif: sha256 attendu}. corbeille = dossier (relatif à la cible) où copier chaque fichier avant de le supprimer ;
+    vide = suppression sans copie. En cas d'échec, les fichiers déjà touchés sont remis comme avant."""
     src, dst = Path(source), Path(cible)
     contenus = {}
     for rel, sha in copier.items():          # tout est lu et vérifié AVANT la première écriture
         data = _sous(src, rel).read_bytes()
         if hashlib.sha256(data).hexdigest() != sha:
-            raise ValueError(f"la source a changé depuis l'analyse : {rel}")
+            raise ValueError(tf("ui2.013", rel))
         contenus[rel] = data
     avant = []                               # (chemin, ancien contenu ou None, mode, propriétaire)
     try:
         for rel in [*contenus, *supprimer]:
             d = _sous(dst, rel)
+            if os.geteuid() == 0:            # la partition a pu repasser en lecture seule depuis le fichier précédent : vérifiée à chaque fichier
+                _lever_ro(dst, [rel, *([f"{corbeille}/{rel}"] if corbeille and rel not in contenus else [])])
             st = d.stat() if d.exists() else None
             parent = (st or dst.stat())
             proprio = (parent.st_uid, parent.st_gid)
@@ -49,7 +67,10 @@ def appliquer(source: str, cible: str, copier: dict, supprimer: list) -> None:
             if rel in contenus:
                 _ecrire(d, contenus[rel], mode, proprio)
             else:
+                if corbeille and st and avant[-1][1] is not None:   # copie de sécurité avant de supprimer
+                    _ecrire(_sous(dst, f"{corbeille}/{rel}"), avant[-1][1], mode, proprio)
                 d.unlink(missing_ok=True)
+            os.sync()                        # un fichier après l'autre : chacun est écrit sur la clé avant le suivant
             if d.suffix == ".py":            # cache compilé périmé
                 for pyc in d.parent.glob(f"__pycache__/{d.stem}.*.pyc"):
                     pyc.unlink(missing_ok=True)
@@ -60,6 +81,15 @@ def appliquer(source: str, cible: str, copier: dict, supprimer: list) -> None:
             else:
                 _ecrire(d, data, mode, proprio)
         raise
+    racine = dst.resolve()
+    for rel in supprimer:                    # un dossier dont tout le contenu a été supprimé disparaît aussi (jamais un dossier non vide)
+        d = _sous(dst, rel).parent
+        while d != racine and racine in d.parents:
+            try:
+                d.rmdir()
+            except OSError:
+                break
+            d = d.parent
 
 
 def _montage(p: Path):
@@ -90,18 +120,38 @@ def _a_lever(dst: Path, rels) -> dict:
     return ro
 
 
+def _lever_mont(mp: str, opts, fs: str) -> None:
+    if fs in _NATURELLE:   # le remontage échouerait ; message clair pour l'interface
+        sys.exit(f"LECTURE_SEULE_NATURELLE:{mp} ({fs})")
+    mode = "remount,rw" + (",errors=continue" if fs in _ERR_CONTINUE and "errors=continue" not in opts else "")
+    r = subprocess.run(["mount", "-o", mode, mp], capture_output=True, text=True)
+    if r.returncode != 0:
+        sys.exit(tf("ui2.012", mp, r.stderr.strip()))
+
+
+def _lever_ro(dst: Path, rels) -> None:
+    """Pour chaque fichier de `rels` : si sa partition est en lecture seule, la remonte en lecture-écriture (root seulement) avant d'y écrire."""
+    for mp, (opts, fs) in _a_lever(dst, rels).items():
+        _lever_mont(mp, opts, fs)
+
+
+def _remonter(p: Path) -> None:
+    """Remonte la partition qui porte `p` si elle est repassée en lecture seule."""
+    while not p.exists() and p != p.parent:
+        p = p.parent
+    m = _montage(p.resolve())
+    if m and "ro" in m[1]:
+        _lever_mont(m[0], m[1], m[2])
+
+
 def _principal() -> None:
-    """Mode root : pour chaque fichier, lève la lecture seule de sa partition (comme l'éditeur du .env : la partition RESTE ensuite en
-    lecture-écriture, le logiciel doit pouvoir s'y mettre à jour et écrire ses réglages), puis applique."""
+    """Mode root : lève la lecture seule des partitions touchées (comme l'éditeur du .env : la partition RESTE ensuite en
+    lecture-écriture, le logiciel doit pouvoir s'y mettre à jour et écrire ses réglages), puis applique (chaque fichier est revérifié)."""
     demande = json.load(sys.stdin)
+    _MESSAGES.update(demande.pop("messages", {}))
     dst = Path(demande["cible"])
-    for mp, (opts, fs) in _a_lever(dst, [*demande["copier"], *demande["supprimer"]]).items():
-        if fs in _NATURELLE:   # le remontage échouerait ; message clair pour l'interface
-            sys.exit(f"LECTURE_SEULE_NATURELLE:{mp} ({fs})")
-        mode = "remount,rw" + (",errors=continue" if fs in _ERR_CONTINUE and "errors=continue" not in opts else "")
-        r = subprocess.run(["mount", "-o", mode, mp], capture_output=True, text=True)
-        if r.returncode != 0:
-            sys.exit(f"remontage en écriture impossible ({mp}) : {r.stderr.strip()}")
+    corbeille = demande.get("corbeille") or ""
+    _lever_ro(dst, [*demande["copier"], *demande["supprimer"], *([corbeille + "/x"] if corbeille else [])])
     try:
         appliquer(**demande)
     except Exception as e:

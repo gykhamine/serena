@@ -1,6 +1,7 @@
 """Bouton « Processus lancés » de l'en-tête du terminal : liste les processus lancés depuis l'application
 (commandes du terminal, scripts) — en cours (arrêt en un clic) et terminés (gardés en mémoire pour la session)."""
 import time
+from ..popover_borne import borner_popover
 
 import gi
 gi.require_version("Gtk", "4.0")
@@ -34,6 +35,7 @@ class ProcessManagerButton(Gtk.MenuButton):
 
         self._times, self._timer = {}, None  # id(item) -> (item, label durée) ; source du rafraîchissement
         self._pop = Gtk.Popover()
+        borner_popover(self._pop)   # ne dépasse jamais la fenêtre
         col = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
         set_margins(col, 8)
         col.set_size_request(340, -1)

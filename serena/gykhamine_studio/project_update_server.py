@@ -353,7 +353,7 @@ def pending_update_path(root: Path) -> Path:
 def stage_update(root: Path, data: bytes) -> Path:
     """Stocke le ZIP de mise à jour en attente. Écrit sous droits utilisateur réel (pas root)."""
     if not zipfile.is_zipfile(io.BytesIO(data)):
-        raise ValueError("ce n'est pas un ZIP")
+        raise ValueError(t("ui2.015"))
     p = pending_update_path(root)
     def _write():
         p.parent.mkdir(parents=True, exist_ok=True)
@@ -482,7 +482,7 @@ class _UpdateHandler(BaseHTTPRequestHandler):
                 global_log(f"[UpdateAPI] ❌ {exc}\n{traceback.format_exc()}")
             except Exception:
                 journaliser_erreur()
-            self._send_json(*_err(f"Erreur interne : {exc}", 500)); return
+            self._send_json(*_err(tf("ui2.020", exc), 500)); return
         if result is None:
             return  # la route a déjà répondu elle-même (ex : /project/download)
         self._send_json(*result)
@@ -508,10 +508,10 @@ class _UpdateHandler(BaseHTTPRequestHandler):
 
         if method == "POST" and route == "/project/apply":
             if not root:
-                return _err("Aucun projet ouvert — ouvrez un projet localement avant d'appliquer une mise à jour.")
+                return _err(t("ui2.016"))
             data = self._raw_body()
             if not data:
-                return _err("Corps de requête vide (archive ZIP attendue)")
+                return _err(t("ui2.017"))
             author = self.headers.get("X-GY-Update-Author", "") or query.get("author", "")
             message = self.headers.get("X-GY-Update-Message", "") or query.get("message", "") \
                 or "Mise à jour du projet via canal distant"
@@ -543,7 +543,7 @@ class _UpdateHandler(BaseHTTPRequestHandler):
                 return _err("'path' requis")
             fp = _resolve_in_project(root, p)
             if fp is None:
-                return _err("Chemin hors du projet ouvert (ou aucun projet ouvert)", 403)
+                return _err(t("ui2.018"), 403)
             content = _read_live_or_disk(a, fp)
             if content is None:
                 return _err(f"Introuvable : {p}", 404)
@@ -557,7 +557,7 @@ class _UpdateHandler(BaseHTTPRequestHandler):
                 return _err("'path' et 'content' requis")
             fp = _resolve_in_project(root, p)
             if fp is None:
-                return _err("Chemin hors du projet ouvert (ou aucun projet ouvert)", 403)
+                return _err(t("ui2.019"), 403)
             author = body.get("author", "")
             message = body.get("commit_message") or f"Édition distante de {fp.name}"
             _as_user(lambda: (fp.parent.mkdir(parents=True, exist_ok=True), fp.write_text(content, encoding="utf-8")))
@@ -621,7 +621,7 @@ class ProjectUpdateServer:
         try:
             self._server = make_http_server(self._port, _Bound, mode == "network", self._log)
         except OSError as exc:
-            self._log(f"[UpdateAPI] ⚠️ Port {self._port} indisponible : {exc}")
+            self._log(tf("ui.002", self._port, exc))
             return
 
         if mode == "network":
@@ -649,7 +649,7 @@ class ProjectUpdateServer:
                 try:
                     self._server = make_http_server(self._port, _Bound, False, self._log)
                 except OSError as exc:
-                    self._log(f"[UpdateAPI] ⚠️ Port {self._port} indisponible : {exc}")
+                    self._log(tf("ui.003", self._port, exc))
                     return
 
         self._thread = threading.Thread(

@@ -138,7 +138,7 @@ class NfsServerMixin:
             return
         export_dir = cfg.get("nfs_client_export_dir", "/srv/nfs")
         mount_point = cfg.get("nfs_client_mount_point", str(work_subdir("nfs", "mount")))
-        self.terminal._log("💻 === Montage Client NFS ===")
+        self.terminal._log(t("ui.034"))
         def _thread():
             try:
                 subprocess.run(["mkdir", "-p", mount_point], check=True)
@@ -148,7 +148,7 @@ class NfsServerMixin:
                     GLib.idle_add(self.terminal._log, t("widgets/control_panel/nfs_server.py:r:147:54"))
                     GLib.idle_add(self.show_toast, t("widgets/control_panel/nfs_server.py:r:148:51"))
                     return
-                GLib.idle_add(self.terminal._log, f"▶ Montage de {server_ip}:{export_dir} sur {mount_point}...")
+                GLib.idle_add(self.terminal._log, tf("ui2.075", server_ip, export_dir, mount_point))
                 self._sudo_run(["sudo", "mount", "-t", "nfs", f"{server_ip}:{export_dir}", mount_point], check=True)
                 GLib.idle_add(self._set_dot, "nfs_client", True)
                 GLib.idle_add(self.show_toast, t("widgets/control_panel/nfs_server.py:r:153:47"))

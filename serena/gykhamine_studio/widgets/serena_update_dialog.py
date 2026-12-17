@@ -1,18 +1,24 @@
 """Fenêtre de mise à jour de Serena. Mode simple (source Git déjà réglée) : UN bouton « Mettre à jour maintenant » qui compare, applique et redémarre.
-Options avancées (repliées si la source est réglée) : source (zip, dossier, dépôt Git), aperçu des fichiers touchés, application manuelle."""
+Options avancées (repliées si la source est réglée) : source (zip, dossier, dépôt Git), aperçu des fichiers touchés, application manuelle.
+Éléments présents ici mais absents de la source (un dossier absent = une seule ligne) : deux cases, « Supprimer » (copie dans .gyboard_corbeille)
+et « Omettre » (oublié volontairement, mémorisé : ni supprimé, ni écrasé, et le contenu de la source n'y entre jamais) — widgets/orphan_choice.py ;
+tant qu'il en reste à trier, le bouton unique n'applique pas tout seul : l'utilisateur choisit d'abord."""
 from __future__ import annotations
 import threading
+from pathlib import Path
 import gi
 gi.require_version("Gtk", "4.0")
 from gi.repository import Gtk, GLib
 
-from .. import serena_update as maj
+from .. import maj_choix, serena_update as maj
 from ..async_utils import run_async
 from ..config import enable_window_controls, set_margins, global_log
 from ..database import save_config
 from ..erreurs import signaler_erreur
 from ..fermeture_terminaux import fermer_terminaux
 from ..i18n import t, tf
+from .orphan_choice import OrphanChoice, bouton_omis, confirmer_suppression, monter_onglet, sauver_omis
+from ..ui_icons import tab_label_box
 
 _K = "widgets/serena_update_dialog.py:"
 _GENRES = ("zip", "dossier", "git")
@@ -30,6 +36,7 @@ class SerenaUpdateDialog(Gtk.Window):
         enable_window_controls(self, t(_K + "title"))
         root = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
         set_margins(root, 12)
+        page = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)   # onglet « Mise à jour » ; les éléments absents de la source ont le leur
 
         cfg = app.config or {}
         self.genre = Gtk.DropDown.new_from_strings([t(_K + g) for g in _GENRES])
@@ -57,6 +64,7 @@ class SerenaUpdateDialog(Gtk.Window):
         boutons = Gtk.Box(spacing=8, halign=Gtk.Align.END)
         self.btn_analyse = Gtk.Button(label=t(_K + "analyze"))
         self.btn_maj = Gtk.Button(label=t(_K + "apply"), css_classes=["suggested-action"], sensitive=False)
+        boutons.append(bouton_omis(self, app.config, lambda: Path(self.cible.get_text().strip() or maj.INSTALL_DIR)))
         boutons.append(self.btn_analyse)
         boutons.append(self.btn_maj)
         tech.append(boutons)
@@ -64,14 +72,21 @@ class SerenaUpdateDialog(Gtk.Window):
         # Un seul geste pour l'utilisateur final : comparer, appliquer, redémarrer.
         self.btn_simple = Gtk.Button(label=t(_K + "simple_update"), css_classes=["suggested-action", "pill"], halign=Gtk.Align.CENTER)
         self.btn_simple.set_visible(self.simple)
-        root.append(Gtk.Label(label=t(_K + "simple_hint"), xalign=0, wrap=True, visible=self.simple))
-        root.append(self.btn_simple)
+        page.append(Gtk.Label(label=t(_K + "simple_hint"), xalign=0, wrap=True, visible=self.simple))
+        page.append(self.btn_simple)
         self.lbl_cible = Gtk.Label(label=tf(_K + "cible_info", self._cible_texte()), xalign=0, wrap=True, selectable=True, css_classes=["dim-label"], visible=self.simple)
-        root.append(self.lbl_cible)
+        page.append(self.lbl_cible)
         self.etat = Gtk.Label(xalign=0, wrap=True, selectable=True)
-        root.append(self.etat)
+        page.append(self.etat)
+
+        # Éléments présents dans le dossier mis à jour mais absents de la source : « Supprimer » / « Omettre » (dossier absent = une ligne).
+        self.orph = OrphanChoice(maj.CORBEILLE)
         self.avance = Gtk.Expander(label=t(_K + "advanced"), child=tech, expanded=not self.simple)
-        root.append(self.avance)
+        page.append(self.avance)
+        nb = Gtk.Notebook(vexpand=True)
+        nb.append_page(page, tab_label_box("software-update-available-symbolic", t(_K + "tab_update")))
+        monter_onglet(nb, self.orph, basculer=True)   # choix obligatoire avant d'appliquer : l'onglet s'ouvre tout seul
+        root.append(nb)
         self.set_child(root)
 
         self.genre.connect("notify::selected", self._changer_genre)
@@ -121,6 +136,7 @@ class SerenaUpdateDialog(Gtk.Window):
         self.btn_maj.set_sensitive(False)
         self.apercu.get_buffer().set_text("")
         self.etat.set_text("")
+        self.orph.vider()
 
     def _choisir(self, *_):
         zip_ = self._genre() == "zip"
@@ -177,7 +193,9 @@ class SerenaUpdateDialog(Gtk.Window):
             save_config({**reglages, **({"db_path": db} if db else {})})
         except Exception:
             signaler_erreur()
-        self._travail(t(_K + "analyzing"), lambda: maj.analyser(genre, valeur, branche, cible or maj.INSTALL_DIR), self._montrer)
+        deja = list(self.app.config.get("serena_update_conserves") or [])
+        omis = maj_choix.omis_de(self.app.config, cible or maj.INSTALL_DIR)
+        self._travail(t(_K + "analyzing"), lambda: maj.analyser(genre, valeur, branche, cible or maj.INSTALL_DIR, deja, omis), self._montrer)
 
     def _simple(self, *_):
         """Bouton unique : compare avec la source réglée ; s'il y a du nouveau, applique aussitôt puis redémarre."""
@@ -186,29 +204,68 @@ class SerenaUpdateDialog(Gtk.Window):
         depot, branche = (cfg.get("serena_update_repo") or "").strip(), (cfg.get("serena_update_branch") or "").strip()
         cible = (cfg.get("serena_update_cible") or "").strip() or maj.INSTALL_DIR
 
+        deja = list(cfg.get("serena_update_conserves") or [])
+        omis = maj_choix.omis_de(cfg, cible)
+
         def suite(plan):
             self._montrer(plan)
-            if not plan.vide:
+            if plan.entrees:   # des éléments à trier : on n'applique pas tout seul, l'utilisateur choisit puis lance la mise à jour
+                self.avance.set_expanded(True)
+            elif not plan.vide:
                 self._appliquer()
 
-        self._travail(t(_K + "analyzing"), lambda: maj.analyser("git", depot, branche, cible), suite)
+        self._travail(t(_K + "analyzing"), lambda: maj.analyser("git", depot, branche, cible, deja, omis), suite)
 
     def _montrer(self, plan):
         self.plan = plan
         lignes = [f"+ {r}" for r in plan.nouveaux] + [f"~ {r}" for r in plan.modifies] + [f"- {r}" for r in plan.supprimes]
         self.apercu.get_buffer().set_text("\n".join(lignes))
-        self.etat.set_text(t(_K + "up_to_date") if plan.vide else
-                           tf(_K + "summary", len(plan.nouveaux), len(plan.modifies), len(plan.supprimes), plan.identiques))
-        self.btn_maj.set_sensitive(not plan.vide)
+        self.orph.remplir(plan.entrees)
+        if plan.entrees:
+            self.etat.set_text(tf(_K + "summary_orph", len(plan.nouveaux), len(plan.modifies), len(plan.supprimes), plan.identiques, len(plan.entrees)))
+        else:
+            self.etat.set_text(t(_K + "up_to_date") if plan.vide else
+                               tf(_K + "summary", len(plan.nouveaux), len(plan.modifies), len(plan.supprimes), plan.identiques))
+        self.btn_maj.set_sensitive(not plan.vide or bool(plan.entrees))
 
     def _appliquer(self, *_):
         plan = self.plan
+        if plan is None:
+            return
+        plan.a_supprimer, plan.a_omettre = self.orph.choix()   # cases cochées ; par défaut aucune : rien n'est touché sans choix
+        suppr = plan.a_supprimer_orphelins
+        if not suppr:
+            self._lancer(plan)
+            return
+        confirmer_suppression(self, tf(_K + "orph_confirm_title", len(suppr)), tf(_K + "orph_confirm_detail", maj.CORBEILLE),
+                              t(_K + "orph_confirm_cancel"), t(_K + "orph_confirm_ok"),
+                              lambda: self._lancer(plan) if self.plan is plan else None)
 
+    def _retenir_choix(self, plan):
+        """Mémorise le choix : les éléments omis (par dossier mis à jour, voir maj_choix.py) ne sont plus jamais pris en compte ; ceux ni supprimés
+        ni omis sont gardés et ne seront plus proposés à la suppression aux prochaines mises à jour."""
+        if not plan.entrees:
+            return
+        cible = plan.cible or maj.INSTALL_DIR
+        if plan.a_omettre:
+            sauver_omis(self.app.config, cible, plan.omis | plan.a_omettre)
+        gardes = sorted(set(self.app.config.get("serena_update_conserves") or [])
+                        | {e.cle for e in plan.entrees if e.cle not in plan.a_supprimer and e.cle not in plan.a_omettre})
+        try:
+            self.app.config["serena_update_conserves"] = gardes
+            db = self.app.config.get("db_path")
+            save_config({"serena_update_conserves": gardes, **({"db_path": db} if db else {})})
+        except Exception:
+            signaler_erreur()
+
+    def _lancer(self, plan):
         def fini(_):
+            self._retenir_choix(plan)
             courante = maj.est_installation_courante(plan.cible or maj.INSTALL_DIR)
             self.etat.set_text(t(_K + "restarting") if courante else tf(_K + "done_other", str(plan.cible)))
             plan.nettoyer()
             self.plan = None
+            self.orph.vider()
             if courante:   # un redémarrage n'a de sens que pour l'installation en cours ; un autre dossier est simplement mis à jour
                 GLib.timeout_add(1200, self._redemarrer)
 

@@ -375,11 +375,11 @@ class DjangoMiddlewareCeleryDialog(Gtk.Window):
         for app in self.celery_apps:
             lines = [f"{app.variable_name} = Celery({app.app_name_arg})"]
             if app.broker:
-                lines.append(f"  BROKER   {app.broker}")
+                lines.append(tf("carte.broker", app.broker))
             if app.backend:
-                lines.append(f"  BACKEND  {app.backend}")
+                lines.append(tf("carte.backend", app.backend))
             if app.other_conf:
-                lines.append(f"  AUTRES   {', '.join(f'{k}={v}' for k, v in app.other_conf.items())}")
+                lines.append(tf("carte.autres", ', '.join(f'{k}={v}' for k, v in app.other_conf.items())))
             lines.append(f"  {self._rel(app.source_file)} (ligne {app.line_start})")
             box.append(self._text_frame("\n".join(lines)))
 
@@ -457,12 +457,12 @@ class DjangoMiddlewareCeleryDialog(Gtk.Window):
         if task.options:
             lines.append(f"  OPTIONS  {', '.join(f'{k}={v}' for k, v in task.options.items())}")
         if task.calls_other_tasks:
-            lines.append(f"  APPELLE  {', '.join(task.calls_other_tasks)}")
+            lines.append(tf("carte.appelle_c", ', '.join(task.calls_other_tasks)))
         if task.uses_retry:
             lines.append(t("widgets/django_middleware_celery_dialog.py:v:462:25"))
         if task.conditions or task.loops or task.tries:
-            lines.append(f"  LOGIQUE  SI×{task.conditions}  BOUCLE×{task.loops}  TRY×{task.tries}")
-        lines.append(f"  {self._rel(task.source_file)} (lignes {task.line_start}–{task.line_end})")
+            lines.append(tf("carte.logique_courte", task.conditions, task.loops, task.tries))
+        lines.append(tf("carte.lignes", self._rel(task.source_file), task.line_start, task.line_end))
 
         outer = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
         frame = self._text_frame("\n".join(lines))

@@ -15,6 +15,7 @@ Usage :
 """
 from __future__ import annotations
 
+from ..i18n import t, tf
 import re
 from dataclasses import dataclass, field
 from typing import List, Optional
@@ -61,10 +62,10 @@ _RULES: List[_Rule] = [
        "gets() ne limite pas la taille — remplacer par fgets(buf, sizeof(buf), stdin)"),
     _r("Buffer overflow", "strcpy()",
        r'\bstrcpy\s*\(',
-       "strcpy() ne vérifie pas la taille de destination — utiliser strncpy() ou strlcpy()"),
+       t("ui3.121")),
     _r("Buffer overflow", "strcat()",
        r'\bstrcat\s*\(',
-       "strcat() peut déborder — utiliser strncat() ou strlcat()"),
+       t("ui3.122")),
     _r("Buffer overflow", "sprintf()",
        r'\bsprintf\s*\(',
        "sprintf() sans limite de taille — utiliser snprintf() avec la taille du buffer"),
@@ -79,38 +80,38 @@ _RULES: List[_Rule] = [
        "strncpy avec strlen() comme borne ne garantit pas le NUL final — +1 ou strlcpy()"),
 
     # ── 2. Gestion mémoire (Use-After-Free, Double-Free, Leaks) ─────────────
-    _r("Use-after-free", "accès après free()",
+    _r("Use-after-free", t("ui3.123"),
        r'\bfree\s*\(\s*(\w+)\s*\)',
-       "Après free(), le pointeur doit être mis à NULL immédiatement pour éviter un use-after-free"),
-    _r("Double-free", "free() sans mise à NULL",
+       t("ui3.124")),
+    _r("Double-free", t("ui3.125"),
        r'\bfree\s*\(\s*[^)]+\)\s*;(?!\s*\w+\s*=\s*NULL)',
-       "free() sans `ptr = NULL` ensuite — risque de double-free si la variable est réutilisée"),
+       t("ui3.126")),
     _r("Memory leak", "malloc() sans free()",
        r'\bmalloc\s*\(\s*[^)]+\)\s*;',
-       "Chaque malloc() doit avoir un free() correspondant sur tous les chemins d'exécution"),
+       t("ui3.127")),
     _r("Memory leak", "calloc() sans free()",
        r'\bcalloc\s*\(\s*[^)]+\)\s*;',
        "Chaque calloc() doit avoir un free() correspondant"),
-    _r("Memory leak", "realloc() sans vérification NULL",
+    _r("Memory leak", t("ui3.128"),
        r'\brealloc\s*\(',
        "Si realloc() retourne NULL, l'ancien bloc est perdu — toujours stocker dans une variable temporaire"),
     _r("Memory leak", "new sans delete (C++)",
        r'\bnew\b(?!\[\])',
-       "Chaque `new` doit avoir un `delete` correspondant — préférer unique_ptr/shared_ptr (C++11+)"),
+       t("ui3.129")),
     _r("Memory leak", "new[] sans delete[] (C++)",
        r'\bnew\s*\[',
-       "Chaque `new[]` doit avoir un `delete[]` — ne pas mélanger avec delete (comportement indéfini)"),
+       t("ui3.130")),
 
     # ── 3. Pointeurs non initialisés / NULL déréférencement ──────────────────
-    _r("Null dereference", "malloc() sans vérification NULL",
+    _r("Null dereference", t("ui3.131"),
        r'\bptr\s*=\s*malloc\s*\([^)]*\)\s*;(?!\s*(if|assert))',
-       "Ne pas déréférencer un pointeur malloc() sans vérifier qu'il n'est pas NULL"),
-    _r("Null dereference", "retour de fonction non vérifié",
+       t("ui3.132")),
+    _r("Null dereference", t("ui3.133"),
        r'\b(fopen|opendir|popen|socket|accept|connect)\s*\([^)]*\)(?!\s*[;,)]\s*(if|assert|\!))',
-       "Le retour de cette fonction peut être NULL/invalide — toujours vérifier avant usage"),
-    _r("Uninitialized pointer", "pointeur local non initialisé",
+       t("ui3.134")),
+    _r("Uninitialized pointer", t("ui3.135"),
        r'\b(int|char|float|double|long|short|unsigned)\s*\*\s*\w+\s*;',
-       "Pointeur déclaré sans initialisation — risque d'accès à une adresse aléatoire"),
+       t("ui3.136")),
 
     # ── 4. Formatage (Format String Attacks) ─────────────────────────────────
     _r("Format string", "printf() avec variable directe",
@@ -126,48 +127,48 @@ _RULES: List[_Rule] = [
     # ── 5. Arithmétique sur entiers (Integer Overflow/Underflow) ─────────────
     _r("Integer overflow", "multiplication avant allocation",
        r'\bmalloc\s*\(\s*\w+\s*\*\s*\w+\s*\)',
-       "malloc(a*b) — si a*b déborde, l'allocation est trop petite ; utiliser size_t et vérifier le dépassement"),
+       t("ui3.137")),
     _r("Integer overflow", "cast implicite int→unsigned",
        r'\(unsigned\s+(int|long|short)\)\s*-\d',
-       "Conversion d'un négatif en unsigned produit une très grande valeur — comportement souvent inattendu"),
+       t("ui3.138")),
 
     # ── 6. Tableau hors bornes ────────────────────────────────────────────────
-    _r("Out-of-bounds", "accès tableau avec indice non vérifié",
+    _r("Out-of-bounds", t("ui3.139"),
        r'\w+\s*\[\s*\w+\s*\](?!\s*=)',
-       "Accès tableau avec indice variable sans vérification visible des bornes"),
-    _r("Out-of-bounds", "VLA de taille variable non bornée",
+       t("ui3.140")),
+    _r("Out-of-bounds", t("ui3.141"),
        r'\b(int|char|float|double)\s+\w+\s*\[\s*\w+\s*\]\s*;',
-       "Tableau de taille variable (VLA) sur la pile — dépassement si la taille n'est pas bornée"),
+       t("ui3.142")),
 
     # ── 7. Comparaisons et signes ─────────────────────────────────────────────
     _r("Signed/unsigned", "comparaison signed/unsigned",
        r'(int|signed)\s+\w+\s*[<>]=?\s*(strlen|sizeof|size_t)',
-       "Comparaison signed vs unsigned — si le signed est négatif, il passe toujours la comparaison"),
-    _r("Signed/unsigned", "strlen() résultat comparé à < 0",
+       t("ui3.143")),
+    _r("Signed/unsigned", t("ui3.144"),
        r'\bstrlen\s*\([^)]*\)\s*[<>]=?\s*-?\d',
-       "strlen() retourne size_t (unsigned) — comparer à un négatif donne toujours vrai/faux"),
+       t("ui3.145")),
 
     # ── 8. Fonctions dépréciées / dangereuses ─────────────────────────────────
-    _r("Deprecated", "strtok() non-réentrant",
+    _r("Deprecated", t("ui3.146"),
        r'\bstrtok\s*\(',
-       "strtok() utilise un état global statique — non-réentrant et non thread-safe ; préférer strtok_r()"),
+       t("ui3.147")),
     _r("Deprecated", "tmpnam() / tempnam()",
        r'\b(tmpnam|tempnam)\s*\(',
-       "Race condition entre tmpnam() et l'ouverture — utiliser mkstemp() à la place"),
-    _r("Deprecated", "rand() pour la sécurité",
+       t("ui3.148")),
+    _r("Deprecated", t("ui3.149"),
        r'\brand\s*\(\s*\)',
-       "rand() n'est pas cryptographiquement sûr — utiliser /dev/urandom ou getrandom() pour la sécurité"),
+       t("ui3.150")),
     _r("Deprecated", "system() avec variable",
        r'\bsystem\s*\(\s*\w+',
-       "system() avec une variable non contrôlée — injection de commandes possible"),
-    _r("Deprecated", "atoi() / atof() sans vérification",
+       t("ui3.151")),
+    _r("Deprecated", t("ui3.152"),
        r'\b(atoi|atof|atol|atoll)\s*\(',
        "atoi/atof ne signalent pas les erreurs de conversion — utiliser strtol() / strtod() avec errno"),
 
     # ── 9. Concurrence (Threads) ──────────────────────────────────────────────
-    _r("Race condition", "variable globale partagée sans mutex",
+    _r("Race condition", t("ui3.153"),
        r'\b(static|global)\s+(int|char|long|float|double|bool)\s+\w+\s*=',
-       "Variable statique/globale modifiée dans un contexte multi-thread sans protection mutex visible"),
+       t("ui3.154")),
 
     # ── 10. Gestion des fichiers ──────────────────────────────────────────────
     _r("File handling", "fopen() sans fermeture visible",
@@ -175,18 +176,18 @@ _RULES: List[_Rule] = [
        "Chaque fopen() doit avoir un fclose() correspondant sur tous les chemins — inclus les cas d'erreur"),
     _r("File handling", "chmod() 0777",
        r'\bchmod\s*\([^,]+,\s*0?777\s*\)',
-       "chmod 0777 donne tous les droits à tous — vérifier que c'est intentionnel"),
+       t("ui3.155")),
 
     # ── 11. Comportement indéfini classique ───────────────────────────────────
-    _r("Undefined behavior", "décalage bits sur entier signé",
+    _r("Undefined behavior", t("ui3.156"),
        r'\b(int|signed\s+int|long)\s+\w+\s*<<',
-       "Décalage à gauche sur entier signé peut produire un comportement indéfini si le bit de signe est atteint"),
-    _r("Undefined behavior", "division sans vérification zéro",
+       t("ui3.157")),
+    _r("Undefined behavior", t("ui3.158"),
        r'[\w\)]\s*/\s*\w+(?!\s*(!=|==)\s*0)',
-       "Division par une variable sans vérification préalable que le diviseur != 0"),
-    _r("Undefined behavior", "pointeur NULL déréférencé via ->",
+       t("ui3.159")),
+    _r("Undefined behavior", t("ui3.160"),
        r'\bNULL\s*->',
-       "Déréférencement explicite de NULL — comportement indéfini, segfault assuré"),
+       t("ui3.161")),
 ]
 
 

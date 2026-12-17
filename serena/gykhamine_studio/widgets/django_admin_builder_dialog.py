@@ -467,13 +467,13 @@ class DjangoAdminBuilderDialog(Gtk.Window):
             info_lines.append(tf("widgets/django_admin_builder_dialog.py:v:466:30", ', '.join(cfg.other_attributes)))
         if cfg.ready:
             info_lines.append("")
-            info_lines.append("  STARTUP / ready()")
+            info_lines.append(t("carte.demarrage"))
             if cfg.ready.imports:
-                info_lines.append(f"    IMPORT SIGNALS   {', '.join(cfg.ready.imports)}")
+                info_lines.append(tf("carte.signaux", ', '.join(cfg.ready.imports)))
             if cfg.ready.calls:
-                info_lines.append(f"    APPELS           {', '.join(cfg.ready.calls)}")
+                info_lines.append(tf("carte.appels", ', '.join(cfg.ready.calls)))
             if cfg.ready.dynamic_imports:
-                info_lines.append(f"    DYNAMIQUE ⚠️      {', '.join(cfg.ready.dynamic_imports)}")
+                info_lines.append(tf("carte.dynamique", ', '.join(cfg.ready.dynamic_imports)))
             info_lines.append(f"    IF/BOUCLES/TRY   {cfg.ready.conditions}/{cfg.ready.loops}/{cfg.ready.tries}")
         rel = cfg.source_file.relative_to(self.project_root) if self.project_root else cfg.source_file
         info_lines.append("")
@@ -777,7 +777,7 @@ class DjangoAdminBuilderDialog(Gtk.Window):
         if adm.dynamic_flags:
             info_lines.append(f"{'DYNAMIQUE ⚠️':<20} {', '.join(adm.dynamic_flags)}")
         if adm.other_attributes:
-            info_lines.append(f"{'(autres, conservés)':<20} {', '.join(adm.other_attributes)}")
+            info_lines.append(f"{t("ui2.067"):<20} {', '.join(adm.other_attributes)}")
         for d in self._graph_diagnostics_for(adm):
             icon = {"error": "❌", "warning": "⚠️", "info": "ℹ️"}.get(d.severity, "•")
             info_lines.append(f"{icon} {d.message}")

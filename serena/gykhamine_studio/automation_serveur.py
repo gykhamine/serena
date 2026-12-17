@@ -7,6 +7,7 @@ Les commandes root passent par `sudo -n` (jamais de fenêtre pkexec) ; sans sudo
 Pensé pour Fedora (dnf, firewalld, SELinux) ; apt et ufw sont repris quand ils sont seuls présents.
 Le catalogue (groupes, ordre) est dans automation._DEMARRAGE ; ce module n'est importé qu'au moment d'exécuter une étape."""
 from __future__ import annotations
+from .i18n import t, tf
 import calendar, importlib, ipaddress, os, re, shutil, socket, ssl, subprocess, sys, time, urllib.error, urllib.request
 from pathlib import Path
 from . import automation as _a
@@ -116,7 +117,7 @@ def generer_cles_ssl(domaine: str = "localhost", jours: int = 365, forcer: bool 
     valide = (not forcer and _root(["test", "-f", _SSL_KEY], 15).returncode == 0 and _root(["test", "-f", _SSL_CERT], 15).returncode == 0
               and _root(["openssl", "x509", "-checkend", str(30 * 86400), "-noout", "-in", _SSL_CERT], 30).returncode == 0)
     if valide:
-        _a._log(_m("log:ssl_deja", "Certificat SSL déjà valide : {0}", _SSL_CERT))
+        _a._log(_m("log:ssl_deja", t("ui3.003"), _SSL_CERT))
     else:
         try:
             ipaddress.ip_address(dom)
@@ -128,7 +129,7 @@ def generer_cles_ssl(domaine: str = "localhost", jours: int = 365, forcer: bool 
                   "-subj", f"/C=CG/ST=Brazzaville/L=Brazzaville/O=Gykhamine/OU=IT/CN={dom}", "-addext", f"subjectAltName={san}"], 180)
         _root_ok(["chmod", "600", _SSL_KEY], 15)
         _root_ok(["chmod", "644", _SSL_CERT], 15)
-        _a._log(_m("log:ssl_cree", "Certificat SSL généré : {0} (clé : {1})", _SSL_CERT, _SSL_KEY))
+        _a._log(_m("log:ssl_cree", t("ui3.004"), _SSL_CERT, _SSL_KEY))
 
     def _activer():                                          # mêmes réglages que le bouton : Gunicorn/Uvicorn et Nginx partagent ces chemins
         from .database import save_config
@@ -153,7 +154,7 @@ def verifier_certificat_ssl(jours_minimum: int = 14, certificat: str = "/etc/pki
         reste = int((calendar.timegm(time.strptime(fin.replace("  ", " "), "%b %d %H:%M:%S %Y %Z")) - time.time()) // 86400)
     except ValueError:
         reste = jours
-    _a._log(_m("log:cert_ok", "Certificat valide jusqu'au {0} ({1} jours)", fin, reste))
+    _a._log(_m("log:cert_ok", t("ui3.000"), fin, reste))
     return reste
 
 
@@ -172,7 +173,7 @@ def renouveler_certificat_letsencrypt(attente: int = 300) -> bool:
 def preparer_environnement_tor(forcer: bool = False) -> bool:
     """Prépare le système pour Tor comme le bouton « environnement Tor » : installe tor si besoin, crée /var/log/tor, /run/tor, /var/lib/tor avec le bon propriétaire, corrige les HiddenServiceDir, vérifie torrc, active et redémarre tor.service ; déjà prêt (Tor actif, dossiers présents) = rien à faire, sauf forcer."""
     if not forcer and _a._tor_actif() and all(Path(d).is_dir() for d in ("/var/log/tor", "/run/tor", "/var/lib/tor")):
-        _a._log(_m("log:tor_pret", "Environnement Tor déjà prêt (Tor actif, dossiers présents)."))
+        _a._log(_m("log:tor_pret", t("ui3.005")))
         return False
     _exiger_root()
     _a._preparer_tor()
@@ -213,7 +214,7 @@ def _expose_tor(base: str, attente: int) -> str:
         raise RuntimeError(_m("err:tor_onion", "Adresse .onion de {0} introuvable : Tor n'a pas encore généré le service.", base))
     if racine:
         _a.call_method(_a._APP, *_a._SRV, "_record_server_onion", {"root": racine, "kind": base.capitalize(), "onion_url": f"{schema}://{adresse}"})
-    _a._log(_m("log:onion", "{0} exposé : {1}://{2}", base, schema, adresse))
+    _a._log(_m("log:onion", t("ui3.001"), base, schema, adresse))
     return adresse
 
 
@@ -268,7 +269,7 @@ def ouvrir_ports_pare_feu(ports: str = "80/tcp 443/tcp 8000/tcp", zone: str = ""
             ajoutes.append(s)
     else:
         raise RuntimeError(_m("err:pare_feu_absent", "Aucun pare-feu installé (firewalld ou ufw)."))
-    _a._log(_m("log:ports", "Ports pare-feu : {0}", " ".join(ajoutes) if ajoutes else "déjà ouverts"))
+    _a._log(_m("log:ports", t("ui3.002"), " ".join(ajoutes) if ajoutes else t("ui3.006")))
     return " ".join(ajoutes)
 
 
@@ -427,7 +428,7 @@ def installer_dependances_projet(fichier: str = "requirements.txt", attente: int
     if racine.resolve() not in f.parents:
         raise RuntimeError(_m("err:fichier", "Le fichier doit être dans le dossier du projet : {0}", fichier))
     if not f.is_file():
-        _a._log(_m("log:pas_requirements", "Pas de {0} : rien à installer.", f.name))
+        _a._log(_m("log:pas_requirements", t("ui3.007"), f.name))
         return False
     r = _run([sys.executable, "-m", "pip", "install", "-r", str(f), "--disable-pip-version-check"], timeout=max(60, int(attente)), cwd=str(racine))
     if r.returncode != 0:

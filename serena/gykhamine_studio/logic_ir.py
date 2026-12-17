@@ -537,7 +537,7 @@ def set_params(node: "LogicNode", params: list[dict]) -> None:
     for p in params:
         name = (p.get("name") or "").strip()
         if not name.isidentifier():
-            raise LogicSyntaxError(f"Nom de paramètre invalide : {name!r}")
+            raise LogicSyntaxError(tf("ui2.023", repr(name)))
         kind = p.get("kind", "pos")
         arg_obj = ast.arg(arg=name, annotation=_expr(p.get("annotation")))
         if kind == "pos_only":
@@ -554,15 +554,14 @@ def set_params(node: "LogicNode", params: list[dict]) -> None:
         elif kind == "kwarg":
             kwarg = arg_obj
         else:
-            raise LogicSyntaxError(f"Genre de paramètre inconnu : {kind!r}")
+            raise LogicSyntaxError(tf("ui2.025", repr(kind)))
 
     # Règle Python : les défauts positionnels forment un SUFFIXE contigu.
     while pos_defaults and pos_defaults[0] is None:
         pos_defaults.pop(0)
     if any(d is None for d in pos_defaults):
         raise LogicSyntaxError(
-            "Un paramètre positionnel sans valeur par défaut ne peut pas "
-            "suivre un paramètre positionnel avec valeur par défaut.")
+            t("ui2.021"))
 
     node.ast_node.args = ast.arguments(
         posonlyargs=posonly, args=pos, vararg=vararg,
@@ -1262,7 +1261,7 @@ def set_leaf_fields(node: "LogicNode", fields: dict) -> None:
     elif kind == "aug_assign":
         op = fields.get("op") or "+="
         if op not in _AUGOP_REVERSE:
-            raise LogicSyntaxError(f"Opérateur d'affectation combinée inconnu : {op!r}")
+            raise LogicSyntaxError(tf("ui2.024", repr(op)))
         src = f"{g('target', 'variable')} {op} {g('value', '1')}"
     elif kind == "return":
         val = g("value")
@@ -1460,7 +1459,7 @@ def set_call_arg(node: LogicNode, key: int | str, value_source: str) -> None:
     valide (mêmes garde-fous que set_leaf_source/set_expression)."""
     call = _leaf_call(node)
     if call is None:
-        raise LogicSyntaxError("Cette feuille n'est pas un appel de fonction éditable par argument.")
+        raise LogicSyntaxError(t("ui2.022"))
     try:
         value = ast.parse(value_source.strip(), mode="eval").body
     except SyntaxError as exc:

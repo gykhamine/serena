@@ -30,7 +30,7 @@ from ..ai_engine import AIExplainPane
 LS_PAGE, LS_MAX = 500, 20000          # lignes affichées par page / lues au maximum
 TEXT_MAX = 2 * 1024 * 1024            # au-delà : texte tronqué, lecture seule
 ROWS, COLS_PAGE = 16, 32              # grille binaire : hauteur / colonnes chargées par lot
-BASES = {"Octal": ("o", 3, 8), "Hexadécimal": ("x", 4, 16), "Binaire": ("b", 1, 2)}  # (format, bits/chiffre, base)
+BASES = {"Octal": ("o", 3, 8), t("ui3.061"): ("x", 4, 16), "Binaire": ("b", 1, 2)}  # (format, bits/chiffre, base)
 NBYTES = (1, 4, 8)                    # 8 / 32 / 64 bits
 _PERM = re.compile(r"[-dlcbpsD?][-rwxsStT?]{9}[.+@]?$")
 
@@ -80,9 +80,9 @@ class SystemExplorerDialog(Gtk.Window):
         self.e_opts.connect("activate", lambda *_: self._ls(self._dir))
         self.lbl_ls = Gtk.Label(css_classes=["dim-label"])
         for w in (self._btn("⬆", lambda *_: self._ls(os.path.dirname(self._dir.rstrip("/")) or "/")),
-                  self.e_path, self.e_opts, self._btn("▶ Lister", lambda *_: self._ls(self.e_path.get_text())),
+                  self.e_path, self.e_opts, self._btn(t("ui3.037"), lambda *_: self._ls(self.e_path.get_text())),
                   self._btn("◀", lambda *_: self._page(-1)), self._btn("▷", lambda *_: self._page(1)), self.lbl_ls,
-                  self._btn("💡 Expliquer", lambda *_: self._explain(self._dir, "shell", "\n".join(self._lines)))):
+                  self._btn(t("ui3.038"), lambda *_: self._explain(self._dir, "shell", "\n".join(self._lines)))):
             bar.append(w)
         box.append(bar)
         self.lb = Gtk.ListBox()
@@ -156,8 +156,8 @@ class SystemExplorerDialog(Gtk.Window):
         for w in (self._btn(t("widgets/system_explorer_dialog.py:r:156:28"), lambda *_: self._save()),
                   self._btn(t("widgets/system_explorer_dialog.py:r:157:28"), self._save_as)):
             self.box_save.append(w)
-        for w in (self.lbl_file, self.dd_base, self.dd_bits, self._btn("⏭ Colonnes", self._more_cols), self.box_save,
-                  self.tg_hex, self._btn("💡 Expliquer", self._explain_file)):
+        for w in (self.lbl_file, self.dd_base, self.dd_bits, self._btn(t("ui3.039"), self._more_cols), self.box_save,
+                  self.tg_hex, self._btn(t("ui3.038"), self._explain_file)):
             bar.append(w)
         box.append(bar)
         self.src = GtkSource.View()

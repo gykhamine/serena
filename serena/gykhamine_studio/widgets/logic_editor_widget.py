@@ -22,8 +22,10 @@ GTK récursive dessus.
 """
 from __future__ import annotations
 from ..erreurs import journaliser_erreur
+from ..popover_borne import borner_popover
 import ast
 from ..i18n import t, tf, t_const
+from .nocode.node_row import ranger_actions_sous
 
 import gi
 gi.require_version("Gtk", "4.0")
@@ -51,9 +53,9 @@ _INSERTABLE = [
     # niveau de l'arbre — jamais un bouton/dialogue séparé. Le nœud créé
     # (kind="def"/"class") s'édite ensuite exactement comme "Si"/"Pour" :
     # sous-formulaire, corps imbriqué, insertion récursive.
-    ("def", "Définir une fonction"),
-    ("async_def", "Définir une fonction asynchrone"),
-    ("class", "Définir une classe"),
+    ("def", t("ui3.089")),
+    ("async_def", t("ui3.090")),
+    ("class", t("ui3.091")),
     ("with", "Avec contexte (with open(...) as f)"),
     ("async_with", "Avec contexte asynchrone (async with)"),
     # §2 : une option par type d'instruction simple reconnu (formulaire
@@ -65,14 +67,14 @@ _INSERTABLE = [
     ("aug_assign", "Affecter en combinant (+=, -=, ...)"),
     ("return", "Retourner (return)"),
     ("raise", "Lever une exception (raise)"),
-    ("assert", "Vérifier une condition (assert)"),
+    ("assert", t("ui3.092")),
     ("delete", "Supprimer (del)"),
     ("global", "Rendre une variable globale"),
     ("nonlocal", "Rendre une variable non locale"),
     ("yield", "Produire une valeur (yield)"),
-    ("yield_from", "Produire depuis un itérable (yield from)"),
+    ("yield_from", t("ui3.093")),
     ("break_stmt", "Sortir de la boucle (break)"),
-    ("continue_stmt", "Passer à l'itération suivante (continue)"),
+    ("continue_stmt", t("ui3.094")),
     ("pass_stmt", "Ne rien faire (pass)"),
     ("leaf", "Instruction Python simple (appel, autre...)"),
 ]
@@ -105,18 +107,18 @@ _FACTORY = {
 # aucun champ de code brut ne reste visible dans l'éditeur no-code.
 _LEAF_LABELS = {
     "assign": "Affecter",
-    "ann_assign": "Affecter (annotée)",
-    "aug_assign": "Affecter (combinée)",
+    "ann_assign": t("ui3.085"),
+    "aug_assign": t("ui3.086"),
     "return": "Retourner",
     "raise": "Lever",
-    "assert": "Vérifier",
+    "assert": t("ui3.087"),
     "delete": "Supprimer",
     "global": "Rendre globale",
     "nonlocal": "Rendre non locale",
     "yield": "Produire (yield)",
     "yield_from": "Produire depuis",
     "break": "Sortir de la boucle",
-    "continue": "Itération suivante",
+    "continue": t("ui3.088"),
     "pass": "Ne rien faire",
 }
 
@@ -248,7 +250,7 @@ class LogicEditorLevel(Gtk.Box):
                 header.append(entry)
         elif node.kind in ("if", "while"):
             prefix = "SI" if node.kind == "if" else "TANT QUE"
-            header.append(mot_cle(prefix))
+            header.append(mot_cle(t_const(prefix, "widgets/logic_editor_widget.py")))   # SI / TANT QUE suivent la langue
             current = node.summary.split(" ", 1)[1] if " " in node.summary else ""
             entry = expression_builder.NoCodeExpressionField(
                 text=current, language="python", hexpand=True,
@@ -336,6 +338,7 @@ class LogicEditorLevel(Gtk.Box):
             deco_btn = Gtk.MenuButton(icon_name="bookmark-new-symbolic", tooltip_text=t("widgets/logic_editor_widget.py:323:87"))
             deco_btn.add_css_class("flat")
             deco_pop = Gtk.Popover()
+            borner_popover(deco_pop)   # ne dépasse jamais la fenêtre
             deco_pop.set_child(self._build_decorators_form(node))
             deco_btn.set_popover(deco_pop)
             header.append(deco_btn)
@@ -358,6 +361,7 @@ class LogicEditorLevel(Gtk.Box):
             header.append(del_btn)
 
         wrapper.append(header)
+        ranger_actions_sous(wrapper, header)   # boutons sous l'élément (pas au coin droit)
 
         if node.kind == "def":
             wrapper.append(self._build_def_form(node))
@@ -591,6 +595,7 @@ class LogicEditorLevel(Gtk.Box):
         # Même correctif clic-mort que _add_button() ci-dessus.
         btn.set_halign(Gtk.Align.START)
         popover = Gtk.Popover()
+        borner_popover(popover)   # ne dépasse jamais la fenêtre
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
         for text, action in options:
             b = Gtk.Button(label=text)
@@ -1076,6 +1081,7 @@ class LogicEditorLevel(Gtk.Box):
         # START ramène la zone cliquable à la largeur naturelle du bouton.
         btn.set_halign(Gtk.Align.START)
         popover = Gtk.Popover()
+        borner_popover(popover)   # ne dépasse jamais la fenêtre
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
         for kind, text in _INSERTABLE:
             text = t_const(text, "widgets/logic_editor_widget.py")

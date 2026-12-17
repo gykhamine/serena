@@ -282,7 +282,7 @@ class NativeCppBuilderDialog(Gtk.Window):
                     btn = icon_button(
                         "cpp_struct_item", label=f"{sc.keyword} {sc.name}",
                         css_classes=["flat"],
-                        tooltip_override=f"Structure / classe{template_note}")
+                        tooltip_override=tf("ui3.043", template_note))
                     btn.set_halign(Gtk.Align.START)
                     btn.connect("clicked", self._on_select_struct_class, f, sc)
                     builder_layout.style_item_button(btn); _blk.append(btn)

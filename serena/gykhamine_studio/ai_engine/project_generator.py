@@ -587,7 +587,7 @@ class ProjectGeneratorDialog(Gtk.Window):
             body=tf("ai_engine/project_generator.py:g:593:17", len(files), dest_root),
         )
         dialog.add_response("cancel", t("ai_engine/project_generator.py:g:595:38"))
-        dialog.add_response("import", "Importer")
+        dialog.add_response("import", t("ui.006"))
         dialog.set_response_appearance("import", Adw.ResponseAppearance.DESTRUCTIVE)
         dialog.set_default_response("cancel")
         dialog.set_close_response("cancel")

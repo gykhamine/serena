@@ -25,8 +25,8 @@ class PostgresMixin:
         device = cfg.get("pg_device", "")
         mount_point = cfg.get("pg_mount_point", "/var/lib/pgsql/data")
 
-        self.terminal._log("🔧 === Initialisation PostgreSQL (Mode Auto-Sudo) ===")
-        self.terminal._log(f"📁 Point de montage: {mount_point}")
+        self.terminal._log(t("ui.045"))
+        self.terminal._log(tf("ui.046", mount_point))
 
         def _thread():
             try:
@@ -38,7 +38,7 @@ class PostgresMixin:
                 mount_check = subprocess.run(["mountpoint", "-q", mount_point], capture_output=True)
                 if mount_check.returncode != 0:
                     if device:
-                        GLib.idle_add(self.terminal._log, f"▶ Montage de {device} sur {mount_point}")
+                        GLib.idle_add(self.terminal._log, tf("ui2.080", device, mount_point))
                         self._sudo_run(["sudo", "mount", device, mount_point], check=True)
                     else:
                          GLib.idle_add(self.terminal._log, t("widgets/control_panel/postgres.py:r:43:59"))
@@ -148,7 +148,7 @@ class PostgresMixin:
                 mount_check = subprocess.run(["mountpoint", "-q", pgdata], capture_output=True)
                 if mount_check.returncode != 0:
                     if device:
-                        GLib.idle_add(self.terminal._log, f"▶ Montage de {device} sur {pgdata}")
+                        GLib.idle_add(self.terminal._log, tf("ui2.081", device, pgdata))
                         self._sudo_run(["sudo", "mount", device, pgdata], check=True)
                     else:
                         GLib.idle_add(self.terminal._log, t("widgets/control_panel/postgres.py:r:153:58"))
@@ -166,7 +166,7 @@ class PostgresMixin:
                     GLib.idle_add(self.terminal._log, t("widgets/control_panel/postgres.py:r:165:54"))
 
                 # 4. Configuration IP
-                GLib.idle_add(self.terminal._log, f"▶ Configuration de listen_addresses sur '{listen_addr}'...")
+                GLib.idle_add(self.terminal._log, tf("ui2.078", listen_addr))
                 self._sudo_run(["sudo", "-u", "postgres", "psql", "-c", f"ALTER SYSTEM SET listen_addresses = '{listen_addr}';"], check=True)
                 
                 if bind_ip == "0.0.0.0":
@@ -318,7 +318,7 @@ class PostgresMixin:
             interval_s = max(1, int(cfg.get("pg_auto_backup_interval_min", 60))) * 60
             if time.time() - self._pg_last_auto_backup >= interval_s:
                 self._pg_last_auto_backup = time.time()
-                self.terminal._log("⏱ Sauvegarde PostgreSQL automatique (timer)...")
+                self.terminal._log(t("ui.052"))
                 self._run_pg_backup()
         return True  # continue de se réarmer indéfiniment
 
@@ -347,7 +347,7 @@ class PostgresMixin:
         )
         self._arm_dialog(dlg)
         dlg.add_response("cancel", t("widgets/control_panel/postgres.py:g:342:35"))
-        dlg.add_response("restore", "Restaurer")
+        dlg.add_response("restore", t("ui.047"))
         dlg.set_response_appearance("restore", Adw.ResponseAppearance.DESTRUCTIVE)
         dlg.set_default_response("cancel")
         dlg.set_close_response("cancel")
@@ -363,7 +363,7 @@ class PostgresMixin:
     def _do_pg_restore(self, archive_path: Path, db_name: str):
         cfg = self.get_config()
         db_user = cfg.get("pg_db_user", "mon_user")
-        self.terminal._log(f"♻️ === Restauration de « {db_name} » depuis {archive_path.name} ===")
+        self.terminal._log(tf("ui.048", db_name, archive_path.name))
 
         def _thread():
             try:
@@ -382,7 +382,7 @@ class PostgresMixin:
                     self._sudo_run(["sudo", "-u", "postgres", "dropdb", "--if-exists", db_name], check=True)
                     self._sudo_run(["sudo", "-u", "postgres", "createdb", "-O", db_user, db_name], check=True)
 
-                    GLib.idle_add(self.terminal._log, "▶ Import du dump SQL...")
+                    GLib.idle_add(self.terminal._log, t("ui2.079"))
                     result = self._sudo_run(
                         ["sudo", "-u", "postgres", "psql", "-d", db_name, "-f", str(sql_file)],
                         capture_output=True, text=True,
@@ -528,7 +528,7 @@ class PostgresMixin:
         )
         self._arm_dialog(dlg)
         dlg.add_response("cancel", t("widgets/control_panel/postgres.py:g:523:35"))
-        dlg.add_response("standby", "Transformer en redondant")
+        dlg.add_response("standby", t("ui.049"))
         dlg.set_response_appearance("standby", Adw.ResponseAppearance.DESTRUCTIVE)
         dlg.set_default_response("cancel")
         dlg.set_close_response("cancel")
@@ -617,7 +617,7 @@ class PostgresMixin:
         )
         self._arm_dialog(dlg)
         dlg.add_response("cancel", t("widgets/control_panel/postgres.py:g:612:35"))
-        dlg.add_response("promote", "Promouvoir")
+        dlg.add_response("promote", t("ui.050"))
         dlg.set_response_appearance("promote", Adw.ResponseAppearance.DESTRUCTIVE)
         dlg.set_default_response("cancel")
         dlg.set_close_response("cancel")
@@ -686,7 +686,7 @@ class PostgresMixin:
         repl_slot = cfg.get("pg_repl_slot", "gscode_slot") or "gscode_slot"
         primary_host = (cfg.get("pg_primary_host", "") or "").strip() or t("widgets/control_panel/postgres.py:r:685:73")
         primary_port = cfg.get("pg_primary_port", "5432") or "5432"
-        self.terminal._log("🌐 === Infos de connexion PostgreSQL ===")
+        self.terminal._log(t("ui.051"))
         self.terminal._log(tf("widgets/control_panel/postgres.py:r:688:27", own_addr))
         self.terminal._log(tf("widgets/control_panel/postgres.py:r:689:27", repl_user, repl_slot))
         self.terminal._log(tf("widgets/control_panel/postgres.py:r:690:27", primary_host, primary_port))

@@ -17,6 +17,7 @@ la logique de comptage/persistance vit dans database.py
 (get_token_usage / record_token_usage / reset_token_usage), déclenchée par
 ai_engine._moteur_inference_appel à chaque réponse IA reçue."""
 from ..i18n import t, tf, t_const
+from ..popover_borne import borner_popover
 import gi
 gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
@@ -78,6 +79,7 @@ class TokenCounterWidget(Gtk.MenuButton):
     # ── UI ────────────────────────────────────────────────────────────
     def _build_popover(self):
         pop = Gtk.Popover()
+        borner_popover(pop)   # ne dépasse jamais la fenêtre
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
         set_margins(box, 0)
         box.set_size_request(300, -1)

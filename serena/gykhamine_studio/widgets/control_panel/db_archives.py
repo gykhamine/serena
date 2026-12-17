@@ -26,7 +26,7 @@ class DbArchivesMixin:
         root = self.get_project_root()
         if not root: return
         gy_path = root / rel_path
-        if not gy_path.exists(): return self.terminal._log(f"❌ Not found: {gy_path}")
+        if not gy_path.exists(): return self.terminal._log(tf("ui.035", gy_path))
         self._run_cmd(["sudo", sys.executable, str(gy_path)] if sudo else [sys.executable, str(gy_path)], cwd=str(gy_path.parent), name=f"gy_{rel_path}")
 
     def _open_gy_in_editor(self, key: str):
@@ -47,7 +47,7 @@ class DbArchivesMixin:
 
     def _compress_project(self, *_):
         root = self.get_project_root()
-        if not root: return self.terminal._log("❌ No project open")
+        if not root: return self.terminal._log(t("ui.036"))
         dialog = Gtk.Dialog(title=t("widgets/control_panel.py:6345:35"), transient_for=self.get_root()); dialog.add_css_class("rounded-dialog"); dialog.set_resizable(False)
         self._arm_dialog(dialog)
         dialog.set_default_size(-1, -1)
@@ -68,13 +68,13 @@ class DbArchivesMixin:
             if not zip_path: return
             if not zip_path.endswith('.zip'): zip_path += '.zip'
             try:
-                self.terminal._log(f"🗜 Compressing to {zip_path}...")
+                self.terminal._log(tf("ui.039", zip_path))
                 with zipfile.ZipFile(zip_path, 'w', zipfile.ZIP_DEFLATED) as zipf:
                     for file_path in root.rglob('*'):
                         if file_path.is_file() and not any(x in str(file_path) for x in ["__pycache__", ".git", "venv", "node_modules"]):
                             zipf.write(file_path, file_path.relative_to(root.parent))
-                self.terminal._log(f"✅ Project compressed: {zip_path}"); self.show_toast(t("widgets/control_panel/db_archives.py:262:90")); dialog.destroy()
-            except Exception as e: self.terminal._log(f"❌ Error: {e}"); self.show_toast(t("widgets/control_panel/db_archives.py:263:89"))
+                self.terminal._log(tf("ui.040", zip_path)); self.show_toast(t("widgets/control_panel/db_archives.py:262:90")); dialog.destroy()
+            except Exception as e: self.terminal._log(tf("ui.042", e)); self.show_toast(t("widgets/control_panel/db_archives.py:263:89"))
         btn_browse.connect("clicked", on_browse); btn_save.connect("clicked", on_save); btn_cancel.connect("clicked", lambda *_: dialog.destroy())
         buttons_as_list(content); dialog.present()
 
@@ -94,7 +94,7 @@ class DbArchivesMixin:
             if not file: return
             archive_path, root = Path(file.get_path()), self.get_project_root()
             extract_to = root.parent if root else work_subdir("archives")
-            self.terminal._log(f"📂 Decompressing {archive_path.name} to {extract_to}...")
+            self.terminal._log(tf("ui.037", archive_path.name, extract_to))
             with zipfile.ZipFile(archive_path, 'r') as zipf: zipf.extractall(path=extract_to)
-            self.terminal._log("✅ Decompression finished."); self.show_toast(t("widgets/control_panel/db_archives.py:285:78"))
-        except Exception as e: self.terminal._log(f"❌ Error: {e}"); self.show_toast(t("widgets/control_panel/db_archives.py:286:85"))
+            self.terminal._log(t("ui.038")); self.show_toast(t("widgets/control_panel/db_archives.py:285:78"))
+        except Exception as e: self.terminal._log(tf("ui.041", e)); self.show_toast(t("widgets/control_panel/db_archives.py:286:85"))

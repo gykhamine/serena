@@ -38,6 +38,7 @@ volontairement exclu des extracteurs/patchs i18n_extract*.py — ne pas
 l'y réintégrer, et ne jamais remplacer ces littéraux par un appel t()/tf().
 """
 from __future__ import annotations
+from .i18n import t, tf
 import re
 from dataclasses import dataclass, field
 
@@ -217,7 +218,7 @@ def _find_matching(text: str, open_idx: int, open_ch: str, close_ch: str) -> int
             if depth == 0:
                 return i
         i += 1
-    raise NativeSyntaxError(f"« {open_ch} » sans « {close_ch} » correspondant")
+    raise NativeSyntaxError(tf("ui2.014", open_ch, close_ch))
 
 
 def _find_top_level_semicolon(text: str, start: int) -> int:

@@ -49,6 +49,10 @@ def table_section(titre: str, colonnes: list, lignes: list) -> Gtk.Expander:
     magasin = Gio.ListStore(item_type=_Ligne)
     for ligne in lignes:
         magasin.append(_Ligne(ligne))
+    # Le champ de filtre doit exister AVANT le filtre : le FilterListModel évalue le filtre dès sa création, et un filtre qui lit
+    # `saisie` avant son affectation levait une erreur -> toutes les lignes étaient écartées, le tableau restait vide jusqu'à ce
+    # qu'on touche à la barre de recherche (ce qui relançait le filtre).
+    saisie = Gtk.SearchEntry(placeholder_text=t(_K + "filter"))
     filtre = Gtk.CustomFilter.new(lambda item, *_: saisie.get_text().lower() in " ".join(map(str, item.cellules)).lower())
     vue = Gtk.ColumnView(show_row_separators=True, show_column_separators=True)
     for i, cle in enumerate(colonnes):
@@ -56,7 +60,6 @@ def table_section(titre: str, colonnes: list, lignes: list) -> Gtk.Expander:
     tri = Gtk.SortListModel(model=Gtk.FilterListModel(model=magasin, filter=filtre), sorter=vue.get_sorter())
     vue.set_model(Gtk.NoSelection(model=tri))
     boite = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6, margin_top=6)
-    saisie = Gtk.SearchEntry(placeholder_text=t(_K + "filter"))
     saisie.connect("search-changed", lambda *_: filtre.changed(Gtk.FilterChange.DIFFERENT))
     if len(lignes) > 8:
         boite.append(saisie)

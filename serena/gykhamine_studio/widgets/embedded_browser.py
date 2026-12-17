@@ -210,7 +210,7 @@ def _etat_session(data_dir: Path) -> str:
         return tf("widgets/embedded_browser.py:log:etat_session", str(data_dir), fs, data_dir.stat().st_uid, os.geteuid(), n, m,
                   len(list(data_dir.parent.glob(data_dir.name + ".refuse_*"))))
     except Exception as e:
-        return f"état de session illisible : {e}"
+        return tf("ui3.162", e)
 
 
 def _persist_cookies(session, data_dir: Path, keep_session=False):

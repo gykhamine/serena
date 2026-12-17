@@ -1326,7 +1326,7 @@ class PluginAPIServer:
             # ne gèle pas toutes les autres requêtes plugin pendant ce temps.
             self._server = make_http_server(self._port, _Bound, mode == "network", self._log)
         except OSError as exc:
-            self._log(f"[PluginAPI] ⚠️ Port {self._port} indisponible : {exc}")
+            self._log(tf("ui.004", self._port, exc))
             return
 
         if mode == "network":
@@ -1354,7 +1354,7 @@ class PluginAPIServer:
                 try:
                     self._server = make_http_server(self._port, _Bound, False, self._log)
                 except OSError as exc:
-                    self._log(f"[PluginAPI] ⚠️ Port {self._port} indisponible : {exc}")
+                    self._log(tf("ui.005", self._port, exc))
                     return
 
         self._thread = threading.Thread(

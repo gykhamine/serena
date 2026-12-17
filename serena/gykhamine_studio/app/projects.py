@@ -599,7 +599,7 @@ class ProjectsMixin:
                         cwd=str(target_dir), capture_output=True, text=True, timeout=60
                     )
                     if result.returncode != 0:
-                        err = (result.stderr or result.stdout or "erreur inconnue").strip()
+                        err = (result.stderr or result.stdout or t("ui2.037")).strip()
                         GLib.idle_add(_on_error, err)
                     else:
                         GLib.idle_add(_on_success, target_dir)
@@ -730,7 +730,7 @@ class ProjectsMixin:
         row_source.append(Gtk.Label(label=t("app/projects.py:378:43")))
         combo_source = Gtk.ComboBoxText()
         combo_source.append("git", t("app/projects.py:v:380:35"))
-        combo_source.append("zip", "Archive ZIP (URL directe)")
+        combo_source.append("zip", t("ui3.016"))
         combo_source.set_active_id("git")
         combo_source.set_hexpand(True)
         row_source.append(combo_source)
@@ -841,7 +841,7 @@ class ProjectsMixin:
                     result = subprocess.run(cmd, capture_output=True, text=True, timeout=300,
                                             env=git_support.clone_env(git, self.config.get("git_clone_ask_credentials", True)))
                     if result.returncode != 0:
-                        err = (result.stderr or result.stdout or "erreur inconnue").strip()
+                        err = (result.stderr or result.stdout or t("ui2.038")).strip()
                         GLib.idle_add(_on_error, err)
                     else:
                         GLib.idle_add(_on_success, clone_dir)

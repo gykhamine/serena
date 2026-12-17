@@ -119,7 +119,7 @@ class DjangoTemplateTagsBuilderDialog(Gtk.Window):
         paned.set_end_child(right_scroll)
 
         self._refresh_all()
-        self._show_placeholder("⟵ Select a filter or tag to see its details.")
+        self._show_placeholder(t("ui2.061"))
 
     # ── Analyse (par app / fichier) ────────────────────────────────────────
     def _refresh_all(self):
@@ -167,8 +167,7 @@ class DjangoTemplateTagsBuilderDialog(Gtk.Window):
         self._by_app = by_app
 
         self.status.set_label(
-            f"🏷️ {n_tags} filter(s)/tag(s) detected in {len(self._by_app)} app(s) "
-            f"— read-only analysis, creation via \"New filter / tag\"."
+            tf("ui.022", n_tags, len(self._by_app))
         )
 
         child = self._left_box.get_first_child()
@@ -343,7 +342,7 @@ class DjangoTemplateTagsBuilderDialog(Gtk.Window):
         try:
             nodes = get_function_body_nodes(fn)
         except Exception as exc:
-            self.log(f"❌ Cannot open {tg.function_name}: {exc}")
+            self.log(tf("ui.025", tg.function_name, exc))
             return
 
         dlg = Gtk.Window()
@@ -381,16 +380,15 @@ class DjangoTemplateTagsBuilderDialog(Gtk.Window):
                 status_lbl.set_label(tf("widgets/django_templatetags_dialog.py:381:39", type(exc).__name__, exc))
                 return
             rel = tg.source_file.relative_to(self.project_root) if self.project_root else tg.source_file
-            self.log(f"🧬 Logic of {tg.function_name} updated in {rel} (backup .bak created).")
+            self.log(tf("ui.023", tg.function_name, rel))
             if editor.pending_imports:
                 try:
                     added = ensure_imports_in_file(tg.source_file, editor.pending_imports)
                 except Exception as exc:
-                    self.log(f"⚠️ Imports not written ({type(exc).__name__} — {exc}): "
-                              f"{', '.join(editor.pending_imports)} — add manually.")
+                    self.log(tf("ui.027", type(exc).__name__, exc, ', '.join(editor.pending_imports)))
                 else:
                     if added:
-                        self.log(f"➕ Import(s) added to {rel}: {', '.join(added)}.")
+                        self.log(tf("ui.028", rel, ', '.join(added)))
             self._refresh_all()
             dlg.close()
 
@@ -413,7 +411,7 @@ class DjangoTemplateTagsBuilderDialog(Gtk.Window):
     # ── Création d'un nouveau filtre/tag ──────────────────────────────────
     def _open_new_tag_form(self):
         if not self.apps:
-            self.log("⚠️ No app detected to create a filter/tag.")
+            self.log(t("ui.024"))
             return
 
         dlg = Gtk.Window()
@@ -532,8 +530,7 @@ class DjangoTemplateTagsBuilderDialog(Gtk.Window):
 
             def _on_done(_result):
                 btn_create.set_sensitive(True)
-                self.log(f"🏷️ {kind} `{registered_name}` created in "
-                          f"{app['name']}/templatetags/{module_name}.py.")
+                self.log(tf("ui.026", kind, registered_name, app['name'], module_name))
                 self._refresh_all()
                 dlg.close()
 

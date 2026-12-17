@@ -284,7 +284,7 @@ class SELinuxDialog(Gtk.Window):
     def _on_sesearch(self, *_):
         sujet = self.entry_sesearch.get_text().strip()
         if not sujet:
-            self._append("⚠️ Entrez un type/sujet avant de rechercher.\n")
+            self._append(t("ui2.062"))
             return
         regles = ["allow", "auditallow", "dontaudit", "neverallow", "type_transition"]
         regle  = regles[self.combo_sesearch.get_selected()]
@@ -496,7 +496,7 @@ class SELinuxDialog(Gtk.Window):
     def _ctx_path(self) -> str | None:
         p = self.entry_ctx_path.get_text().strip()
         if not p:
-            self._append("⚠️ Entrez un chemin.\n")
+            self._append(t("ui2.063"))
             return None
         return p
 

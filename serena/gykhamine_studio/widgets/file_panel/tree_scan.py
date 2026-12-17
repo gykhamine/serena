@@ -34,10 +34,13 @@ EXT_ICONS = {
 }
 
 
-def file_row_props(name: str, is_folder: bool):
+def file_row_props(name: str, is_folder: bool, selectionne: bool = False):
     """(texte, gras, couleur) d'une ligne de l'arbre de fichiers — source unique de l'apparence du File Panel,
-    réutilisée par Deeper (arbre des fichiers du projet)."""
-    color = "#888888" if name.startswith('.') else "#4aa3df"
+    réutilisée par Deeper (arbre des fichiers du projet). Couleur : texte du thème (blanc en thème noir, noir en thème blanc),
+    gris pour les fichiers cachés ; ligne sélectionnée : couleur de texte de la sélection (jamais la même que son fond,
+    car la couleur posée ici par cellule l'emporte sur le CSS)."""
+    from ...styles_unifie import couleur_texte, couleurs_selection
+    color = couleurs_selection()[1] if selectionne else ("#888888" if name.startswith('.') else couleur_texte())
     if is_folder:
         return f"📁 {name}", True, color
     special = {"settings.py": "⚙", "manage.py": "⚙", "views.py": "👁", "models.py": "🗄", "urls.py": "🔗",

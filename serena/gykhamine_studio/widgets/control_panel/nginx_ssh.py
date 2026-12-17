@@ -288,7 +288,7 @@ class NginxSshMixin:
         user = cfg.get("ssh_client_user", "root")
         auth_mode = cfg.get("ssh_client_auth_mode", "key")
         key_path = cfg.get("ssh_client_key", "")
-        self.terminal._log(f"🔗 === Connexion SSH vers {user}@{host}:{port} ===")
+        self.terminal._log(tf("ui.077", user, host, port))
         cmd_parts = ["ssh"]
         if port != "22": cmd_parts.extend(["-p", str(port)])
         if auth_mode == "key" and key_path:

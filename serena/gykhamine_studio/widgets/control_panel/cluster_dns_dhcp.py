@@ -152,7 +152,7 @@ class ClusterDnsDhcpMixin:
                     GLib.idle_add(self.show_toast, t(_K + "pas_demarre"))
             except Exception as e:
                 GLib.idle_add(self._set_dot, "cluster_dns", False)
-                log(f"❌ Exception: {e}")
+                log(tf("ui.080", e))
         threading.Thread(target=_thread, daemon=True).start()
 
     def _cd_arreter_processus(self):

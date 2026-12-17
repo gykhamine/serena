@@ -90,6 +90,25 @@ def _icon_for_card(card, title):
     return "view-grid-symbolic"
 
 
+# Type de la carte (couleur de la tuile) d'après le titre traduit, comme les icônes : le premier groupe qui correspond gagne ;
+# repli = utilitaire système. Les noms de classe CSS (ctrl-type-*) sont définis dans styles.py.
+_TYPES = (
+    ("commande", ("git", "django", "docker", "gnome", "command")),
+    ("utilitaire", ("configuration",)),
+    ("serveur", ("serveur", "server", "postgres", "redis", "nfs", "nginx", "coturn", "cluster", "dns")),
+    ("outil", ("outil", "tool", "capsule", "llama", "ia locale", "local ai", "whisper", "tts", "speech", "reconnaissance vocale",
+               "synthèse vocale", "hud", "tableau de bord", "dashboard", "plugin", "extension")),
+)
+
+
+def _type_for_card(title):
+    low = (title or "").lower()
+    for nom, mots in _TYPES:
+        if any(m in low for m in mots):
+            return nom
+    return "utilitaire"
+
+
 class DashboardMixin:
     """Méthodes de ControlPanel : matrice de tuiles (tableau de bord) ↔ section ouverte."""
 
@@ -114,24 +133,28 @@ class DashboardMixin:
             box.append(Gtk.Image(icon_name=_icon_for_card(card, title), pixel_size=32))
             box.append(Gtk.Label(label=title, css_classes=["ctrl-tile-title"], wrap=True,
                                  justify=Gtk.Justification.CENTER))
-            tile = Gtk.Button(css_classes=["ctrl-tile"], hexpand=True, child=box, tooltip_text=tf("widgets/control_panel/dashboard.py:29:97", _count_buttons(card)))
+            tile = Gtk.Button(css_classes=["ctrl-tile", "ctrl-type-" + _type_for_card(title)], hexpand=True, child=box, tooltip_text=tf("widgets/control_panel/dashboard.py:29:97", _count_buttons(card)))
             tile.set_halign(Gtk.Align.FILL); tile.set_valign(Gtk.Align.FILL); tile.set_vexpand(True)  # aucune taille fixe : la tuile suit la largeur
             tile.connect("clicked", lambda _b, c=card: self._open_section(c))
             self._dash_flow.append(tile)
+        self._dash_legend = Gtk.Box(spacing=8, halign=Gtk.Align.START)   # légende des couleurs
+        for nom, _m in _TYPES[:1] + _TYPES[2:] + _TYPES[1:2]:
+            self._dash_legend.append(Gtk.Label(label=t("widgets/control_panel/dashboard.py:type:" + nom), css_classes=["ctrl-legend", "ctrl-type-" + nom]))
         self._dash_back = Gtk.Button(icon_name="view-grid-symbolic", halign=Gtk.Align.START, css_classes=["flat"],
                                      tooltip_text=t("widgets/control_panel/dashboard.py:33:51"))
         self._dash_back.connect("clicked", lambda *_: self._show_dashboard())
         self.prepend(self._dash_flow)
+        self.prepend(self._dash_legend)
         self.prepend(self._dash_back)
         self._show_dashboard()
 
     def _show_dashboard(self):
-        self._dash_flow.set_visible(True)
+        self._dash_flow.set_visible(True); self._dash_legend.set_visible(True)
         self._dash_back.set_visible(False)
         self._cards_flow.set_visible(False)
 
     def _open_section(self, card):
-        self._dash_flow.set_visible(False)
+        self._dash_flow.set_visible(False); self._dash_legend.set_visible(False)
         self._dash_back.set_visible(True)
         self._cards_flow.set_visible(True)
         for c in self._cards:

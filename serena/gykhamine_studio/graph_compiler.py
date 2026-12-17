@@ -18,6 +18,7 @@ le corps modifié.
 """
 from __future__ import annotations
 
+from .i18n import t, tf
 import ast
 import re
 from pathlib import Path
@@ -94,7 +95,7 @@ def ensure_imports_in_file(file_path: str | Path, required_imports: list) -> lis
     if not required_imports:
         return []
     if not path.is_file():
-        raise ValueError(f"Fichier introuvable pour l'écriture des imports : {path}")
+        raise ValueError(tf("ui2.027", path))
 
     src = path.read_text(encoding="utf-8", errors="replace")
     lines = src.splitlines(keepends=True)
@@ -205,7 +206,7 @@ def ensure_includes_in_file(file_path: str | Path, required_includes: list) -> l
     if not required_includes:
         return []
     if not path.is_file():
-        raise ValueError(f"Fichier introuvable pour l'écriture des en-têtes : {path}")
+        raise ValueError(tf("ui2.028", path))
 
     src = path.read_text(encoding="utf-8", errors="replace")
     lines = src.splitlines(keepends=True)

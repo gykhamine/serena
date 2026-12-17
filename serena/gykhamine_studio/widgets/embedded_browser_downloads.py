@@ -17,7 +17,7 @@ from ..database import (add_browser_download, update_browser_download_status, ge
                         delete_browser_downloads)
 
 K = "widgets/embedded_browser_downloads.py:"
-_RUNNING, _DONE, _FAILED, _CANCELLED = "en cours", "terminé", "échec", "annulé"  # valeurs déjà en base
+_RUNNING, _DONE, _FAILED, _CANCELLED = "en cours", t("ui3.053"), t("ui3.054"), t("ui3.055")  # valeurs déjà en base
 
 # Types qu'un navigateur sait afficher (comme Firefox : le fichier est enregistré PUIS ouvert dans un nouvel onglet).
 # Liste fermée : un type hors liste, ouvert en file://, serait re-téléchargé par WebKit en boucle.
@@ -82,7 +82,7 @@ def _relay_download_started(source, download):
 def _decide_sans_navigateur(download, suggested_filename):
     """Repli sans le gestionnaire du navigateur (pas d'historique ni de barre de progression) : enregistrement IMMÉDIAT dans le
     dossier des téléchargements, sans boîte (comme Firefox) — rien ne peut le laisser en attente."""
-    name = Path(suggested_filename or "").name or "téléchargement"
+    name = Path(suggested_filename or "").name or t("ui3.056")
 
     def _chosen(dlg, result, auto=None):
         chemin = auto
@@ -460,7 +460,7 @@ class BrowserDownloadsMixin:
             download.set_destination(str(download._gs_look_zip))
             return True
         dest_dir = _writable_dir(_get_downloads_dir())
-        name = Path(suggested_filename or "").name or "téléchargement"
+        name = Path(suggested_filename or "").name or t("ui3.056")
 
         dialog = Gtk.FileDialog(initial_name=name)
         try:

@@ -21,6 +21,7 @@ Usage :
 Chaque entrée de ACTION_ICONS est : clé -> (icon_name GTK symbolique, tooltip FR).
 """
 from __future__ import annotations
+from .i18n import tf
 from .i18n import t, t_const
 
 import gi
@@ -199,6 +200,7 @@ ACTION_ICONS: dict[str, tuple[str, str]] = {
     "maint_selinux":        ("security-high-symbolic", "Maintenance : éditer directement la configuration SELinux (/etc/selinux/config) — chemin modifiable pour éditer n'importe quel autre fichier lié"),
     "maint_i18n":           ("preferences-desktop-locale-symbolic", "Maintenance : éditer graphiquement les traductions (i18n_defaults/fr.json et en.json) — formulaire clé/valeur no-code, clés en lecture seule"),
     "maint_serena_update": ("software-update-available-symbolic", "ui_icons.py:maint_serena_update"),
+    "project_update":      ("software-update-available-symbolic", "ui_icons.py:project_update"),   # gestionnaire de fichiers : mise à jour du projet ouvert
     "maint_gnome_ext":     ("application-x-addon-symbolic", "ui_icons.py:maint_gnome_ext"),  # tooltip traduit par resolve()
     "maint_lid":           ("computer-symbolic", "ui_icons.py:maint_lid"),
     "maint_eggs_delete_list": ("view-list-symbolic", "ui_icons.py:maint_eggs_delete_list"),
@@ -310,11 +312,11 @@ ACTION_ICONS: dict[str, tuple[str, str]] = {
     "pres_zoom_in": ("zoom-in-symbolic", "ui_icons.py:pres_zoom_in"),
     "pres_zoom_out": ("zoom-out-symbolic", "ui_icons.py:pres_zoom_out"),
     "pres_zoom_fit": ("zoom-fit-best-symbolic", "ui_icons.py:pres_zoom_fit"),
-    "pres_prev":       ("go-previous-symbolic", "Diapositive précédente"),
+    "pres_prev":       ("go-previous-symbolic", t("ui2.029")),
     "pres_next":       ("go-next-symbolic", "Diapositive suivante"),
     "pres_stop":       ("process-stop-symbolic", "Arrêter"),
-    "pres_audio":      ("audio-x-generic-symbolic", "Choisir la bande son"),
-    "pres_pick_image": ("insert-image-symbolic", "Choisir une image"),
+    "pres_audio":      ("audio-x-generic-symbolic", t("ui2.030")),
+    "pres_pick_image": ("insert-image-symbolic", t("ui2.031")),
     "sys_automation":      ("emblem-system-symbolic", "ui_icons.py:sys_automation"),  # tooltip traduit par resolve()
     "sys_env_mount":       ("emblem-system-symbolic", "ui_icons.py:sys_env_mount"),  # tooltip traduit par resolve()
     "sys_mount":           ("drive-removable-media-symbolic", "ui_icons.py:sys_mount"),  # tooltip traduit par resolve()

@@ -1,6 +1,7 @@
 """block_engine — moteur IA par bloc.
 
 Extrait de `ai_engine.py` (scission par scripts/scinder_module.py, 1000 lignes maximum par fichier)."""
+from ..i18n import t
 import re
 from ..database import get_prompt, prompt_systeme
 
@@ -77,7 +78,7 @@ class BlockAIEngine:
                 return content
         
         # Si on arrive ici, c'est qu'il n'y a pas de backticks ou pas de JSON valide dedans
-        return "FORMAT NON AUTORISÉ : L'IA doit renvoyer le JSON entre des balises ```json ... ```"
+        return t("ui3.fmt") + " : " + t("ui3.fmt_0")
 
     def _clean_code_output(self, text, block_type):
         """
@@ -93,7 +94,7 @@ class BlockAIEngine:
             return match.group(1).strip()
         
         # Si on arrive ici, c'est qu'il n'y a pas de backticks
-        return "FORMAT NON AUTORISÉ : L'IA doit renvoyer le code entre des balises ```... ```"
+        return t("ui3.fmt") + " : " + t("ui3.fmt_1")
 
     def _dedupe_consecutive_lines(self, text: str) -> str:
         """Retire les lignes consécutives strictement identiques (répétition
@@ -173,7 +174,7 @@ class BlockAIEngine:
         if inline:
             return "\n".join(inline)
 
-        return "FORMAT NON AUTORISÉ : L'IA n'a renvoyé aucune commande délimitée (``` ou `...`)."
+        return t("ui3.fmt") + " : " + t("ui3.fmt_2")
 
     def _clean_cpp_output(self, text: str) -> str:
         """
@@ -195,7 +196,7 @@ class BlockAIEngine:
                 if code:
                     return code
 
-        return "FORMAT NON AUTORISÉ : L'IA doit renvoyer du code C/C++ entre des balises ```c ... ``` ou ```cpp ... ```"
+        return t("ui3.fmt") + " : " + t("ui3.fmt_3")
 
     def _collapse_repetitions(self, text: str) -> str:
         """
@@ -295,7 +296,7 @@ class BlockAIEngine:
             brut = self._strip_code_fences(self._collapse_repetitions(brut).strip())
             return re.sub(r"</?(texte|text)>", "", brut).strip()
         except Exception as e:
-            self.log(f"❌ Exception connexion IA: {e}")
+            self.log(tf("ui.007", e))
             return None
 
     def process_modification(self, block_type, current_code, user_intent, context_deps="", mode="modify", custom_role=None):
@@ -359,5 +360,5 @@ class BlockAIEngine:
                 self.log(tf("ai_engine/block_engine.py:r:364:25", response.status_code))
                 return None
         except Exception as e:
-            self.log(f"❌ Exception connexion IA: {e}")
+            self.log(tf("ui.008", e))
             return None

@@ -516,20 +516,20 @@ class LogicModuleBuilderDialog(Gtk.Window):
         else:
             lines.append(t("widgets/logic_module_dialog.py:v:510:25"))
         lines.append("")
-        lines.append("LOGIQUE")
-        lines.append(f"  SI/SINON        × {fn.conditions}")
-        lines.append(f"  BOUCLES         × {fn.loops}")
-        lines.append(f"  ESSAYER/EXCEPT  × {fn.tries}")
+        lines.append(t("carte.logique"))
+        lines.append(tf("carte.si", fn.conditions))
+        lines.append(tf("carte.boucles", fn.loops))
+        lines.append(tf("carte.essayer", fn.tries))
         if fn.orm_operations:
-            lines.append(f"  ORM             {', '.join(fn.orm_operations)}")
+            lines.append(tf("carte.orm", ', '.join(fn.orm_operations)))
         if fn.models_touched:
-            lines.append(f"  MODEL(S)        {', '.join(fn.models_touched)}")
+            lines.append(tf("carte.modeles_in", ', '.join(fn.models_touched)))
         if fn.calls:
-            lines.append(f"  APPELLE         {', '.join(fn.calls)}")
+            lines.append(tf("carte.appelle", ', '.join(fn.calls)))
         if fn.is_celery_task:
             lines.append(t("widgets/logic_module_dialog.py:v:523:25"))
         lines.append("")
-        lines.append("SORTIE")
+        lines.append(t("carte.sortie"))
         lines.append(f"  └── {fn.return_annotation}" if fn.return_annotation else t("widgets/logic_module_dialog.py:v:526:88"))
         return "\n".join(lines)
 
@@ -542,7 +542,7 @@ class LogicModuleBuilderDialog(Gtk.Window):
             return
 
         dlg = Gtk.Window()
-        title = tf("widgets/logic_module_dialog.py:542:18", fn.name) if not fn.class_name else f"🧬 Logique — {fn.class_name}.{fn.name}"
+        title = tf("widgets/logic_module_dialog.py:542:18", fn.name) if not fn.class_name else tf("carte.titre_logique", fn.class_name, fn.name)
         dlg.set_title(title)
         dlg.set_default_size(880, 720)
         dlg.set_transient_for(self)

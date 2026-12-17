@@ -17,6 +17,7 @@ aucun import à ajouter).
 from __future__ import annotations
 
 import re
+from ..popover_borne import borner_popover
 
 import gi
 gi.require_version("Gtk", "4.0")
@@ -24,6 +25,7 @@ from gi.repository import Gtk
 
 from .. import shell_ir
 from ..i18n import t
+from .nocode.node_row import ranger_actions_sous
 from ..autoclose import installer as _installer_autoclose
 from ..ui_icons import EMOJI_ICON_MAP
 from .nocode.syntax_entry import NoCodeSyntaxEntry
@@ -77,6 +79,7 @@ def _scrolled_popover(box: Gtk.Box, min_w: int = 240) -> Gtk.Popover:
     sc.set_max_content_height(480)
     sc.set_child(box)
     pop = Gtk.Popover()
+    borner_popover(pop)   # ne dépasse jamais la fenêtre
     pop.set_child(sc)
     return pop
 
@@ -153,6 +156,7 @@ class ShellEditorLevel(Gtk.Box):
             b.connect("clicked", lambda w, f=cb: f())
             header.append(b)
         wrapper.append(header)
+        ranger_actions_sous(wrapper, header)   # boutons sous l'élément (pas au coin droit)
 
         if k == "case":
             wrapper.append(self._child_level(node.children, patterns_only=True))

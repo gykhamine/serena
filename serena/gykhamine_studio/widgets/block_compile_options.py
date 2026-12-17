@@ -7,6 +7,7 @@ Textes : clés i18n `widgets/block_compile_options.py:opt:<nom>` (patchs/block_c
 """
 from __future__ import annotations
 from ..erreurs import signaler_erreur
+from ..popover_borne import borner_popover
 import shlex
 import gi
 gi.require_version("Gtk", "4.0")
@@ -36,6 +37,7 @@ def args_nuitka(opts: dict) -> list[str]:
 def demander_options(ancre: Gtk.Widget, exe: bool, on_run, choisir_cible: bool = False) -> None:
     """Affiche les options sous le bouton `ancre` ; `on_run(opts)` est appelé au clic sur Compiler."""
     pop = Gtk.Popover()
+    borner_popover(pop)   # ne dépasse jamais la fenêtre
     pop.set_parent(ancre)
     box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
     set_margins(box, 10)

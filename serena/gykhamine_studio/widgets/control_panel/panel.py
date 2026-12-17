@@ -179,7 +179,7 @@ class ControlPanel(ServiceStateMixin, LaunchersMixin, SearchMixin, AiServicesMix
         try:
             graph = build_global_graph(root)
         except Exception as exc:
-            self.terminal._log(f"⚠ graphe global indisponible : {exc}")
+            self.terminal._log(tf("ui.053", exc))
             return None
         self._project_graph_cache = graph
         self._project_graph_cache_root = root
@@ -897,7 +897,7 @@ class ControlPanel(ServiceStateMixin, LaunchersMixin, SearchMixin, AiServicesMix
             ("📊 Dashboard",    t("widgets/control_panel/panel.py:v:873:34"),                         self._on_open_dashboard),
             (t("widgets/control_panel/panel.py:v:874:13"),  t("widgets/control_panel/panel.py:v:874:35"),      self._on_open_update),
             ("🔐 Crypto",       t("widgets/control_panel/panel.py:v:875:34"),   self._on_open_crypto),
-            ("🖵 Console",      "Console applicative (stdout/stderr du processus)",  self._on_open_console),
+            ("🖵 Console",      t("ui2.083"),  self._on_open_console),
             (t("widgets/control_panel/panel.py:v:877:13"), t("widgets/control_panel/panel.py:v:877:38"),                       self._on_open_wallpaper),
             ("📡 IP / QR",      t("widgets/control_panel/panel.py:v:878:34"),    self._on_show_ip_qr),
             ("📶 WiFi",         t("widgets/control_panel/panel.py:v:879:34"),                     self._on_open_wifi),

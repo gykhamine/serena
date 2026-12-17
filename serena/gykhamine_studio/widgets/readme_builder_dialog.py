@@ -23,6 +23,7 @@ s'affiche bien comme l'attend le lecteur de README de l'application.
 """
 from __future__ import annotations
 from ..i18n import t, tf, t_const
+from ..popover_borne import borner_popover
 from ..autoclose import installer as _installer_autoclose
 from ..ui_icons import tab_label_box
 from pathlib import Path
@@ -55,10 +56,10 @@ def _readme_tab_icon(label):
 # H1, avant toute section ##) — toujours présente, jamais supprimable.
 
 _DEFAULT_SECTIONS = [
-    {"title": None, "body": "_Décrivez ici en une ou deux phrases ce que fait le projet._"},
+    {"title": None, "body": t("ui3.058")},
     {"title": "Installation", "body": "```bash\n# Étapes d'installation\n```"},
     {"title": "Utilisation", "body": "Expliquez ici comment utiliser le projet."},
-    {"title": "Licence", "body": "Ce projet est distribué sous licence à préciser."},
+    {"title": "Licence", "body": t("ui3.059")},
 ]
 
 
@@ -611,18 +612,18 @@ class ReadmeBuilderDialog(Gtk.Window):
             b.connect("clicked", lambda _b, _b2=b: opener(_b2))
             bar.append(b)
 
-        _btn("📋 Tableau", t("widgets/readme_builder_dialog.py:r:598:29"), lambda b: self._popover_table(b, buf))
-        _btn("• Liste", t("widgets/readme_builder_dialog.py:r:599:26"), lambda b: self._popover_list(b, buf, "bullet"))
+        _btn(t("ui3.028"), t("widgets/readme_builder_dialog.py:r:598:29"), lambda b: self._popover_table(b, buf))
+        _btn(t("ui3.029"), t("widgets/readme_builder_dialog.py:r:599:26"), lambda b: self._popover_list(b, buf, "bullet"))
         _btn("1. Liste", t("widgets/readme_builder_dialog.py:r:600:25"), lambda b: self._popover_list(b, buf, "ordered"))
-        _btn("☑ Checklist", t("widgets/readme_builder_dialog.py:r:601:30"), lambda b: self._popover_list(b, buf, "checklist"))
-        _btn("❝ Citation", t("widgets/readme_builder_dialog.py:r:602:29"), lambda b: self._popover_quote(b, buf))
+        _btn(t("ui3.030"), t("widgets/readme_builder_dialog.py:r:601:30"), lambda b: self._popover_list(b, buf, "checklist"))
+        _btn(t("ui3.031"), t("widgets/readme_builder_dialog.py:r:602:29"), lambda b: self._popover_quote(b, buf))
         _btn("```code```", t("widgets/readme_builder_dialog.py:r:603:27"), lambda b: self._popover_code(b, buf))
-        _btn("🖼 Image", t("widgets/readme_builder_dialog.py:r:604:27"), lambda b: self._popover_image(b, buf))
-        _btn("🔗 Lien", t("widgets/readme_builder_dialog.py:r:605:26"), lambda b: self._popover_link(b, buf))
-        _btn("🏷 Badge", t("widgets/readme_builder_dialog.py:r:606:27"), lambda b: self._popover_badge(b, buf))
-        _btn("▶ Repliable", t("widgets/readme_builder_dialog.py:r:607:30"), lambda b: self._popover_details(b, buf))
+        _btn(t("ui3.032"), t("widgets/readme_builder_dialog.py:r:604:27"), lambda b: self._popover_image(b, buf))
+        _btn(t("ui3.033"), t("widgets/readme_builder_dialog.py:r:605:26"), lambda b: self._popover_link(b, buf))
+        _btn(t("ui3.034"), t("widgets/readme_builder_dialog.py:r:606:27"), lambda b: self._popover_badge(b, buf))
+        _btn(t("ui3.035"), t("widgets/readme_builder_dialog.py:r:607:30"), lambda b: self._popover_details(b, buf))
         _btn(t("widgets/readme_builder_dialog.py:r:608:13"), t("widgets/readme_builder_dialog.py:r:608:32"), lambda b: self._insert_snippet(buf, md_hr()))
-        _btn("📑 Sommaire", t("widgets/readme_builder_dialog.py:r:609:30"),
+        _btn(t("ui3.036"), t("widgets/readme_builder_dialog.py:r:609:30"),
              lambda b: self._insert_snippet(buf, md_toc(self._sections)))
 
         scroll = Gtk.ScrolledWindow()
@@ -636,6 +637,7 @@ class ReadmeBuilderDialog(Gtk.Window):
         appelé avec les valeurs saisies quand l'utilisateur clique
         "Insérer" ; le popover se referme ensuite tout seul."""
         pop = Gtk.Popover()
+        borner_popover(pop)   # ne dépasse jamais la fenêtre
         pop.set_parent(anchor)
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
         set_margins(box, 10)
@@ -689,7 +691,7 @@ class ReadmeBuilderDialog(Gtk.Window):
         titles = {"bullet": t("widgets/readme_builder_dialog.py:v:673:28"), "ordered": t("widgets/readme_builder_dialog.py:v:673:57"), "checklist": "Checklist"}
         self._open_form_popover(
             anchor, titles[kind],
-            [("items", t("widgets/readme_builder_dialog.py:v:676:23"), "multiline", "Premier élément\nDeuxième élément")],
+            [("items", t("widgets/readme_builder_dialog.py:v:676:23"), "multiline", t("ui3.060"))],
             lambda v: self._insert_snippet(buf, md_list(
                 v["items"].split("\n"),
                 ordered=(kind == "ordered"),

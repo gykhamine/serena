@@ -2,12 +2,14 @@
 Un clic charge le lien dans la session persistante du navigateur (cookies, connexions et stockage web conservés d'une visite à l'autre)."""
 from __future__ import annotations
 from ..i18n import t
+from ..popover_borne import borner_popover
 
 import gi
 gi.require_version("Gtk", "4.0")
 from gi.repository import Gtk, Pango
 
 from ..config import set_margins
+from .flowbox_borne import borner_flowbox
 
 _K = "widgets/links_panel.py:"
 LINKS = {  # catégorie (clé i18n) -> [(libellé, URL)]
@@ -81,6 +83,7 @@ def build_tools_sidebar(groups, close_on=()):
     `close_on` : les boutons qui referment le panneau après leur action."""
     toggle = Gtk.MenuButton(icon_name="view-more-symbolic", css_classes=["flat"], tooltip_text=t(_K + "tools_tip"))  # même mécanisme que le bouton d'outils de la barre d'état (app/shell.py)
     pop = Gtk.Popover(autohide=True)
+    borner_popover(pop)   # ne dépasse jamais la fenêtre
     panel = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=0)
     panel.set_size_request(340, 420)  # taille fixe : un popover ne doit pas changer de taille pendant son affichage (Wayland)
     pop.set_child(panel)
@@ -167,6 +170,7 @@ def build_tools_sidebar(groups, close_on=()):
             elif w in close_on:
                 w.connect("clicked", close)
             fb.append(w)
+        borner_flowbox(fb, 8)
         box.append(fb)
     root = Gtk.ScrolledWindow(child=box, hscrollbar_policy=Gtk.PolicyType.NEVER, vexpand=True, hexpand=True)
     stack.add_named(root, "root")
@@ -188,6 +192,7 @@ def build_links_button(navigate, open_guide=None) -> BoutonSousPanneau:
             b = Gtk.Button(label=name, tooltip_text=url)
             b.connect("clicked", lambda _b, u=url: (bouton.fermer(), navigate(u)))
             fb.append(b)
+        borner_flowbox(fb, 5)
         box.append(fb)
         if cat == "servers" and open_guide:
             g = Gtk.Button(label=t(_K + "guide"), icon_name="help-browser-symbolic", halign=Gtk.Align.START, tooltip_text=t(_K + "guide_tip"))

@@ -386,7 +386,7 @@ class I18nTranslationsEditorDialog(Gtk.Window):
             transient_for=self, heading=t("widgets/i18n_translations_editor.py:328:41"),
             body=tf("widgets/i18n_translations_editor.py:330:19", code))
         dlg.add_response("cancel", t("widgets/i18n_translations_editor.py:g:328:35"))
-        dlg.add_response("overwrite", "Remplacer")
+        dlg.add_response("overwrite", t("ui.021"))
         dlg.set_response_appearance("overwrite", Adw.ResponseAppearance.DESTRUCTIVE)
         def _cb(_d, resp):
             if resp == "overwrite":

@@ -15,7 +15,10 @@ pour ce bouton d'éditeur no-code). ``ClassMember`` (champ "kind"/"text"/"signat
 ligne de membre (icône, entrée, boutons ▲▼🗑) est déjà un patron connu — pas
 un widget de membre supplémentaire par langage (§22)."""
 from __future__ import annotations
+from ..i18n import tf
 from ..i18n import t, t_const
+from ..popover_borne import borner_popover
+from .nocode.node_row import ranger_actions_sous
 
 import gi
 gi.require_version("Gtk", "4.0")
@@ -34,13 +37,13 @@ _MEMBER_ICON = {"field": "▪️", "method": "🔧", "leaf": "▫️", "class": 
 
 _INSERTABLE_MEMBERS = [
     ("field", "Champ (attribut de classe)"),
-    ("method", "Méthode"),
+    ("method", t("ui3.103")),
     # §correctif « construction paresseuse » : une classe imbriquée (ex.
     # `class Meta:` d'un modèle/formulaire Django, très fréquente) n'est
     # plus un "leaf" opaque — c'est un PyClassNode complet et récursif,
     # édité par ce MÊME widget (voir _row_for kind == "class" ci-dessous),
     # jamais une seconde représentation (§22).
-    ("class", "Classe imbriquée (ex. Meta)"),
+    ("class", t("ui3.120")),
 ]
 
 
@@ -133,6 +136,7 @@ class PyClassMemberLevel(Gtk.Box):
         header.append(down_btn)
         header.append(del_btn)
         wrapper.append(header)
+        ranger_actions_sous(wrapper, header)   # boutons sous l'élément (pas au coin droit)
 
         if member.kind == "method":
             # §correctif « signature/décorateurs en texte brut » : la
@@ -233,6 +237,7 @@ class PyClassMemberLevel(Gtk.Box):
         # zone cliquable ramenée à la largeur naturelle du bouton.
         btn.set_halign(Gtk.Align.START)
         popover = Gtk.Popover()
+        borner_popover(popover)   # ne dépasse jamais la fenêtre
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
         for kind, text in _INSERTABLE_MEMBERS:
             text = t_const(text, "widgets/py_class_widget.py")

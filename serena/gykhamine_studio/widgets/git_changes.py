@@ -10,6 +10,7 @@ Les commandes sont de vrais appels à git (environnement de git_support.env : id
 thread, et chacune est écrite dans le terminal du panneau. Tous les textes passent par i18n (clés « widgets/git_changes.py:… »)."""
 from __future__ import annotations
 from ..erreurs import signaler_erreur
+from ..popover_borne import borner_popover
 import os
 import shlex
 import shutil
@@ -235,6 +236,7 @@ class GitChanges:
     def _popover_list(self, mb, fill, search_ph):
         """Popover : champ de recherche + liste ; `fill(listbox, filtre)` la remplit (rappelé à chaque frappe et à chaque ouverture)."""
         pop = Gtk.Popover()
+        borner_popover(pop)   # ne dépasse jamais la fenêtre
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
         set_margins(box, 8)
         box.set_size_request(360, -1)
@@ -410,6 +412,7 @@ class GitChanges:
     def _login_popover(self):
         """Connexion par jeton, une fois pour toutes : hôte, utilisateur, jeton ; liste des connexions enregistrées (retirer)."""
         pop = Gtk.Popover()
+        borner_popover(pop)   # ne dépasse jamais la fenêtre
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
         set_margins(box, 12)
         box.set_size_request(380, -1)
@@ -555,6 +558,7 @@ class GitChanges:
     def _stash_popover(self):
         """Remisage (stash) : mettre de côté toutes les modifications (fichiers non suivis compris), puis restaurer ou supprimer un remisage."""
         pop = Gtk.Popover()
+        borner_popover(pop)   # ne dépasse jamais la fenêtre
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
         set_margins(box, 10)
         box.set_size_request(340, -1)
@@ -595,6 +599,7 @@ class GitChanges:
     def _ask_stash_drop(self, btn, ref):
         """Confirmation avant de supprimer un remisage (irréversible)."""
         pop = Gtk.Popover()
+        borner_popover(pop)   # ne dépasse jamais la fenêtre
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
         set_margins(box, 10)
         box.append(Gtk.Label(label=t(_P + "stash_drop_ask"), wrap=True, max_width_chars=40, xalign=0))
@@ -1057,6 +1062,7 @@ class GitChanges:
     def _ask_discard(self, btn, e):
         """Confirmation avant d'annuler les modifications d'un fichier (irréversible)."""
         pop = Gtk.Popover()
+        borner_popover(pop)   # ne dépasse jamais la fenêtre
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
         set_margins(box, 10)
         box.append(Gtk.Label(label=tf(_P + "discard_ask", e["path"]), wrap=True, max_width_chars=40, xalign=0))

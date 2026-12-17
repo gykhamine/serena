@@ -375,7 +375,7 @@ class DisasmDialog(Gtk.Window):
         for label, preset in [
             ("💡 Expliquer", "Explique ce code assembleur instruction par instruction."),
             (t("widgets/disasm_dialog.py:v:375:13"),  "Identifie les bugs ou comportements suspects dans ce code assembleur."),
-            ("🔄 Reverse",   "Fais la rétro-ingénierie de ce code assembleur : explique ce que fait la fonction à haut niveau et propose un équivalent C."),
+            ("🔄 Reverse",   t("ui3.119")),
         ]:
             btn = glyph_button(label, preset)
             btn.add_css_class("ctrl-btn")

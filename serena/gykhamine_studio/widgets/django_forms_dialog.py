@@ -117,9 +117,9 @@ SOURCE_ICON = {
     FieldSource.UNKNOWN:         "⚠",
 }
 SOURCE_LABEL = {
-    FieldSource.MODEL_GENERATED: "Généré depuis le modèle",
-    FieldSource.EXPLICIT:        "Déclaré dans le formulaire",
-    FieldSource.INHERITED:       "Hérité",
+    FieldSource.MODEL_GENERATED: t("ui3.062"),
+    FieldSource.EXPLICIT:        t("ui3.063"),
+    FieldSource.INHERITED:       t("ui3.064"),
     FieldSource.DYNAMIC:         "Dynamique",
     FieldSource.CUSTOM:          "Propre au formulaire",
     FieldSource.UNKNOWN:         "Inconnu",

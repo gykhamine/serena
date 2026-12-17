@@ -14,7 +14,10 @@ dessus, sans aperçu séparé (non nécessaire pour ce bouton d'éditeur
 no-code).
 """
 from __future__ import annotations
+from ..i18n import tf
 from ..i18n import t, t_const
+from ..popover_borne import borner_popover
+from .nocode.node_row import ranger_actions_sous
 
 import re
 import gi
@@ -37,8 +40,8 @@ _KIND_ICON = {"if": "🔀", "for": "🔁", "forof": "🔁", "forin": "🔁", "wh
 _INSERTABLE = [
     ("if", "Si / Sinon (if / else)"),
     ("for", "Boucle for classique"),
-    ("forof", "Boucle for...of (itérable)"),
-    ("forin", "Boucle for...in (clés d'objet)"),
+    ("forof", t("ui3.165")),
+    ("forin", t("ui3.166")),
     ("while", "Boucle while"),
     ("dowhile", "Boucle do...while (au moins un tour)"),
     ("try", "Essayer / Attraper (try / catch)"),
@@ -46,15 +49,15 @@ _INSERTABLE = [
     ("return", "Retourner (return)"),
     ("throw", "Lever une erreur (throw)"),
     ("break", "Sortir de la boucle (break)"),
-    ("continue", "Itération suivante (continue)"),
+    ("continue", t("ui3.067")),
     ("readfile", "Lire un fichier (fs.readFile)"),
     ("leaf", "Instruction JS simple"),
     # §correctif « construction paresseuse » (même bug que côté Python) :
     # une fonction/classe imbriquée n'est plus un "leaf" opaque — un
     # nœud récursif de plus, insérable À CHAQUE NIVEAU de l'arbre.
-    ("func", "Définir une fonction"),
-    ("async_func", "Définir une fonction asynchrone"),
-    ("class", "Définir une classe"),
+    ("func", t("ui3.089")),
+    ("async_func", t("ui3.090")),
+    ("class", t("ui3.091")),
 ]
 
 _FACTORY = {
@@ -116,6 +119,7 @@ def _js_catalog_button(entry: Gtk.Entry, ai_engine=None, log=None) -> Gtk.MenuBu
     btn.set_tooltip_text(t("widgets/js_editor_widget.py:113:26"))
 
     popover = Gtk.Popover()
+    borner_popover(popover)   # ne dépasse jamais la fenêtre
     box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
     box.set_size_request(-1, -1)
     box.set_margin_top(10)
@@ -342,7 +346,7 @@ class JsEditorLevel(Gtk.Box):
             # l'expression existante retombe donc sur un unique terme
             # "valeur littérale" à l'ouverture (voir expression_builder.
             # _initial_state_for), jamais perdue pour autant.
-            header.append(mot_cle(_HEADER_LABEL[node.kind]))
+            header.append(mot_cle(t_const(_HEADER_LABEL[node.kind], "widgets/nocode/leaf_form.py")))
             entry = expression_builder.NoCodeExpressionField(
                 text=node.header, language="js", hexpand=True,
                 get_declared_vars=lambda n=node: js_ir.collect_declared_variables(
@@ -450,6 +454,7 @@ class JsEditorLevel(Gtk.Box):
         header.append(del_btn)
 
         wrapper.append(header)
+        ranger_actions_sous(wrapper, header)   # boutons sous l'élément (pas au coin droit)
         if func_form is not None:
             func_form.set_margin_start(24)
             wrapper.append(func_form)
@@ -554,6 +559,7 @@ class JsEditorLevel(Gtk.Box):
         # scrollbar overlay invisible à droite.
         btn.set_halign(Gtk.Align.START)
         popover = Gtk.Popover()
+        borner_popover(popover)   # ne dépasse jamais la fenêtre
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
         for kind, text in _INSERTABLE:
             text = t_const(text, "widgets/js_editor_widget.py")

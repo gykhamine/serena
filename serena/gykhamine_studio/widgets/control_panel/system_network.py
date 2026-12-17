@@ -326,7 +326,7 @@ class SystemNetworkMixin:
             dns = self.entry_dns.get_text().strip()
             if not ip or not gw:
                 return self.show_toast(t("widgets/control_panel/system_network.py:298:40"))
-            self.terminal._log(f"▶ Configuration Statique: {ip}/{mask} via {gw}")
+            self.terminal._log(tf("ui.029", ip, mask, gw))
             dns_list = [f"nameserver {d.strip()}" for d in dns.split(',')]
             dns_text = "\n".join(dns_list)
             script = f"ip addr flush dev {iface}\n"
@@ -507,9 +507,9 @@ class SystemNetworkMixin:
                     ok = r.returncode == 0
                     GLib.idle_add(lambda: label_widget.set_text(tf("widgets/control_panel.py:2365:58", 'activé' if enable else 'désactivé') if ok else tf("widgets/control_panel/system_network.py:r:507:154", cmd)))
                     GLib.idle_add(lambda: self.show_toast(tf("widgets/control_panel/system_network.py:449:52", service_name, 'activé' if enable else 'désactivé') if ok else tf("widgets/control_panel/system_network.py:r:508:176", service_name, cmd)))
-                    if not ok: GLib.idle_add(lambda: self.terminal._log(f"❌ systemctl {cmd} {service_name} : {(r.stderr or '').strip()[-300:]}"))
+                    if not ok: GLib.idle_add(lambda: self.terminal._log(tf("ui.032", cmd, service_name, (r.stderr or '').strip()[-300:])))
                 except Exception as exc:
-                    GLib.idle_add(lambda: self.terminal._log(f"❌ systemctl {cmd} {service_name} : {type(exc).__name__}: {exc}"))
+                    GLib.idle_add(lambda: self.terminal._log(tf("ui.033", cmd, service_name, type(exc).__name__, exc)))
             threading.Thread(target=_work, daemon=True).start()
         except Exception as e:
             import gi
@@ -649,7 +649,7 @@ class SystemNetworkMixin:
                 GLib.idle_add(lambda: self._entry_grub_pw.set_text(""))
                 GLib.idle_add(lambda: self._entry_grub_pw2.set_text(""))
             except Exception as e:
-                GLib.idle_add(lambda: self.terminal._log(f"❌ Exception GRUB : {e}"))
+                GLib.idle_add(lambda: self.terminal._log(tf("ui.030", e)))
 
         import threading
         threading.Thread(target=_thread, daemon=True).start()
@@ -700,6 +700,6 @@ class SystemNetworkMixin:
                 import gi
                 gi.require_version("GLib", "2.0")
                 from gi.repository import GLib
-                GLib.idle_add(lambda: self.terminal._log(f"❌ Exception: {e}"))
+                GLib.idle_add(lambda: self.terminal._log(tf("ui.031", e)))
         import threading
         threading.Thread(target=_thread, daemon=True).start()

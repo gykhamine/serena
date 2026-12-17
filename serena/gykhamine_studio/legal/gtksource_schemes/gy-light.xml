@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!-- Schéma clair de l'appli (thème blanc) : Adwaita + sélection inversée (fond sombre / texte bleu clair, mêmes valeurs que styles_unifie.css_unifie(True)).
+<!-- Schéma clair de l'appli (thème blanc) : Adwaita + sélection fond noir / texte bleu clair, mêmes valeurs que styles_unifie.css_unifie(True).
      Teintes = celles de gy-dark assombries par styles_unifie._clair(texte=True), comme syntax_palette.couleur(). -->
 <style-scheme id="gy-light" name="GY Light" parent-scheme="Adwaita" version="1.0">
-  <style name="selection" foreground="#1f5484" background="#1a1c1f"/>
+  <style name="selection" foreground="#a8d4ff" background="#1a1c1f"/>
   <style name="def:keyword" foreground="#6c2182"/>
   <style name="def:statement" foreground="#6c2182"/>
   <style name="def:function" foreground="#0f5894"/>

@@ -13,7 +13,7 @@ CSS = """
    cadre (bordures, cartes, popups). */
 * {
     background-color: #1a1c1f;
-    color: #5b9dd9;
+    color: #ffffff;
     margin: 0;
     padding: 0;
     /* Interfaces carrées, sans ombre : posé sur `*` (et non widget par
@@ -80,7 +80,7 @@ filechooser, placessidebar, placesview,
 .filechooser, .placessidebar, .nautilus-list-view,
 frame, expander, revealer, flap, leaflet {
     background-color: #1a1c1f !important;
-    color: #5b9dd9;
+    color: #ffffff;
 }
 
 /* ── Sélection de texte ─────────────────────────────────────────────────
@@ -102,7 +102,7 @@ label selection,
 GtkSourceView text:selected,
 sourceview text:selected {
     background-color: #ffffff;
-    color: #5b9dd9;
+    color: #000000;
 }
 
 /* ── États désactivés (disabled/insensitive) ──────────────────────────
@@ -220,7 +220,7 @@ textview, textview text, .view, .view text,
 sourceview, sourceview text, .sourceview, .sourceview text,
 GtkSourceView, GtkSourceView text {
     background-color: #1a1c1f !important;
-    color: #a8d4ff !important;
+    color: #ffffff !important;
 }
 
 /* ── Coins Arrondis : DÉSACTIVÉS PARTOUT ─────────────────────────────
@@ -373,7 +373,7 @@ filechooser .sidebar, .places-sidebar,
 .nautilus-window, placesview, placesview row,
 .open-dialog, .save-dialog {
     background-color: #1a1c1f !important;
-    color: #5b9dd9 !important;
+    color: #ffffff !important;
 }
 
 /* Paned — fond noir pour les poignées */
@@ -387,7 +387,7 @@ paned > separator, paned > .pane-separator {
 .panel-title, .control-section-title { 
     font-size: 11px; 
     font-weight: bold; 
-    color: #5b9dd9; 
+    color: #ffffff; 
     text-transform: uppercase; 
     min-width: 0; 
 }
@@ -401,24 +401,24 @@ paned > separator, paned > .pane-separator {
     font-size: 11px; 
     font-family: monospace; 
     min-width: 0; 
-    color: #a8d4ff; 
+    color: #ffffff; 
     background-color: #1a1c1f;
 }
 .file-category { 
     font-size: 10px; 
-    color: #5b9dd9; 
+    color: #ffffff; 
     min-width: 0; 
     transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease;
 }
 .file-category:hover { 
-    color: #a8d4ff; 
+    color: #ffffff; 
     background-color: #202327;
 }
 .block-name { 
     font-size: 11px; 
     font-family: monospace; 
     min-width: 0; 
-    color: #5b9dd9; 
+    color: #ffffff; 
 }
 
 /* ── Block cards ─────────────────── */
@@ -452,14 +452,14 @@ paned > separator, paned > .pane-separator {
     padding: 1px 4px; 
     min-width: 0; 
     background-color: #232629;
-    color: #5b9dd9;
+    color: #ffffff;
     border: 1px solid #33373c;
     transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease;
 }
 .block-badge:hover {
     border-color: #5b9dd9;
     background-color: #202327;
-    color: #a8d4ff;
+    color: #ffffff;
 }
 .badge-import, .badge-style, .badge-style_rule { border-color: #3498db; }
 .badge-class { border-color: #3498db; }
@@ -477,13 +477,13 @@ paned > separator, paned > .pane-separator {
 
     padding: 2px 5px; 
     min-width: 0; 
-    color: #5b9dd9;
+    color: #ffffff;
     transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease;
 }
 .block-action-btn:hover { 
     background-color: #202327; 
     border-color: #5b9dd9;
-    color: #a8d4ff;
+    color: #ffffff;
 }
 
 /* ── Code editor ─────────────────── */
@@ -491,7 +491,7 @@ paned > separator, paned > .pane-separator {
     font-family: monospace; 
     font-size: 9px; 
     background-color: #1a1c1f; 
-    color: #5b9dd9; 
+    color: #ffffff; 
     min-width: 0; 
     border: 1px solid #33373c;
     transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease;
@@ -504,7 +504,7 @@ paned > separator, paned > .pane-separator {
 /* ── Save buttons ─────────────────── */
 .save-btn, .save-file-btn { 
     background-color: #1a1c1f; 
-    color: #5b9dd9; 
+    color: #ffffff; 
     border: 1px solid #2ecc71; 
     border-radius: 0; 
 
@@ -514,11 +514,11 @@ paned > separator, paned > .pane-separator {
 .save-btn:hover, .save-file-btn:hover {
     background-color: #202327;
     border-color: #5b9dd9;
-    color: #a8d4ff;
+    color: #ffffff;
 }
 .cancel-btn { 
     background-color: #1a1c1f; 
-    color: #5b9dd9; 
+    color: #ffffff; 
     border: 1px solid #e74c3c; 
     border-radius: 0; 
 
@@ -528,7 +528,7 @@ paned > separator, paned > .pane-separator {
 .cancel-btn:hover {
     background-color: #202327;
     border-color: #5b9dd9;
-    color: #a8d4ff;
+    color: #ffffff;
 }
 
 /* ── Control panel buttons ─────────────────── */
@@ -539,13 +539,13 @@ paned > separator, paned > .pane-separator {
 
     font-size: 10px; 
     padding: 3px 6px; 
-    color: #5b9dd9;
+    color: #ffffff;
     transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease;
 }
 .ctrl-btn:hover, .ctrl-btn-small:hover, .toolbar-btn:hover {
     background-color: #1f2327;
     border-color: #5b9dd9;
-    color: #a8d4ff;
+    color: #ffffff;
 }
 .ctrl-btn:active, .ctrl-btn-small:active, .toolbar-btn:active {
     background-color: #282c30;
@@ -558,7 +558,7 @@ paned > separator, paned > .pane-separator {
    sortir de la palette noir/bleu déjà en place. */
 .ctrl-btn-start { 
     background-color: #04160c; 
-    color: #5b9dd9; 
+    color: #ffffff; 
     border-color: #2ecc71; 
     border-radius: 0; 
 
@@ -569,11 +569,11 @@ paned > separator, paned > .pane-separator {
 .ctrl-btn-start:hover {
     background-color: #072a17;
     border-color: #5b9dd9;
-    color: #a8d4ff;
+    color: #ffffff;
 }
 .ctrl-btn-stop { 
     background-color: #1a0808; 
-    color: #5b9dd9; 
+    color: #ffffff; 
     border-color: #e74c3c; 
     border-radius: 0; 
 
@@ -584,11 +584,11 @@ paned > separator, paned > .pane-separator {
 .ctrl-btn-stop:hover {
     background-color: #2a0d0d;
     border-color: #5b9dd9;
-    color: #a8d4ff;
+    color: #ffffff;
 }
 .ctrl-btn-warn { 
     background-color: #1a1206; 
-    color: #5b9dd9; 
+    color: #ffffff; 
     border-color: #f39c12; 
     border-radius: 0; 
 
@@ -599,7 +599,7 @@ paned > separator, paned > .pane-separator {
 .ctrl-btn-warn:hover {
     background-color: #2a1d0a;
     border-color: #5b9dd9;
-    color: #a8d4ff;
+    color: #ffffff;
 }
 
 /* ── Status indicators ─────────────────── */
@@ -668,7 +668,7 @@ button.gy-logo-production { border-color: #2ecc71; }
 }
 .ctrl-btn-tor-stop {
     background-color: #1a1c1f;
-    color: #5b9dd9;
+    color: #ffffff;
     border: 1px solid #767c84;
     border-radius: 0;
 
@@ -679,7 +679,7 @@ button.gy-logo-production { border-color: #2ecc71; }
 .ctrl-btn-tor-stop:hover {
     background-color: #202327;
     border-color: #5b9dd9;
-    color: #a8d4ff;
+    color: #ffffff;
 }
 
 /* ── Terminal Panel ─────────────────── */
@@ -690,19 +690,19 @@ button.gy-logo-production { border-color: #2ecc71; }
 .terminal-title { 
     font-size: 11px; 
     font-weight: bold; 
-    color: #5b9dd9; 
+    color: #ffffff; 
     text-transform: uppercase; 
 }
 .log-view { 
     font-family: 'Fira Code', 'Consolas', 'Monaco', 'Courier New', monospace; 
     font-size: 12px; 
     background-color: #1a1c1f !important; 
-    color: #5b9dd9 !important; 
+    color: #ffffff !important; 
     padding: 8px; 
     min-width: 0; 
 }
 .terminal-prompt { 
-    color: #5b9dd9; 
+    color: #ffffff; 
     font-family: 'Fira Code', 'Consolas', 'Monaco', 'Courier New', monospace; 
     font-weight: bold; 
     font-size: 12px; 
@@ -710,7 +710,7 @@ button.gy-logo-production { border-color: #2ecc71; }
 }
 .terminal-input { 
     background-color: #1a1c1f; 
-    color: #5b9dd9; 
+    color: #ffffff; 
     border: 1px solid #44484d; 
     border-radius: 0; 
 
@@ -739,8 +739,8 @@ button.gy-logo-production { border-color: #2ecc71; }
 .terminal-input-multi entry text {
     background: transparent;
     background-color: transparent;
-    color: #5b9dd9;
-    caret-color: #5b9dd9;
+    color: #ffffff;
+    caret-color: #ffffff;
     border: none;
     box-shadow: none;
     outline: none;
@@ -750,7 +750,7 @@ button.gy-logo-production { border-color: #2ecc71; }
     font-size: 12px;
 }
 .terminal-input-placeholder {
-    color: #5b9dd9;
+    color: #ffffff;
     opacity: 0.5;
     font-family: 'Fira Code', 'Consolas', 'Monaco', 'Courier New', monospace;
     font-size: 12px;
@@ -765,7 +765,7 @@ button.gy-logo-production { border-color: #2ecc71; }
 }
 .chat-bubble-user {
     background-color: #232729;
-    color: #5b9dd9;
+    color: #ffffff;
     border: 1px solid #3d4d5c;
     border-radius: 0;
 
@@ -773,7 +773,7 @@ button.gy-logo-production { border-color: #2ecc71; }
 }
 .chat-bubble-ai {
     background-color: #202327;
-    color: #5b9dd9;
+    color: #ffffff;
     border: 1px solid #33373c;
     border-radius: 0;
 
@@ -785,7 +785,7 @@ button.gy-logo-production { border-color: #2ecc71; }
     font-size: 9px;
     font-weight: bold;
     text-transform: uppercase;
-    color: #5b9dd9;
+    color: #ffffff;
     opacity: 0.7;
 }
 .chat-bubble-copy-btn {
@@ -905,7 +905,7 @@ scrolledwindow > junction * {
     font-size: 11px;
     font-weight: bold;
     background-color: #1a1c1f;
-    color: #5b9dd9;
+    color: #ffffff;
 }
 .deeper-chip-on {
     background-color: #1f5f9e;
@@ -915,14 +915,14 @@ scrolledwindow > junction * {
 /* ── Editor toolbar ─────────────────── */
 .toolbar-label { 
     font-size: 11px; 
-    color: #5b9dd9; 
+    color: #ffffff; 
     min-width: 0; 
 }
 .block-count-badge { 
     font-size: 10px; 
     font-weight: bold; 
     background-color: #1a1c1f; 
-    color: #5b9dd9; 
+    color: #ffffff; 
     border-radius: 0; 
 
     padding: 1px 6px; 
@@ -933,7 +933,7 @@ scrolledwindow > junction * {
 .block-count-badge:hover {
     border-color: #5b9dd9;
     background-color: #202327;
-    color: #a8d4ff;
+    color: #ffffff;
 }
 .block-lines-badge {
     font-size: 10px;
@@ -950,7 +950,7 @@ scrolledwindow > junction * {
     font-size: 12px; 
     font-weight: bold; 
     min-width: 0; 
-    color: #5b9dd9; 
+    color: #ffffff; 
 }
 
 /* ── Bottom accent bar of cards ─────────────────── */
@@ -987,7 +987,7 @@ scrolledwindow > junction * {
     border-top: 2px solid #5b9dd9; 
 }
 .tab-button label { 
-    color: #5b9dd9; 
+    color: #ffffff; 
     font-size: 12px; 
 }
 .tab-button button { 
@@ -999,20 +999,20 @@ scrolledwindow > junction * {
 /* Bouton IA */
 .btn-ai { 
     background-color: #1a1c1f; 
-    color: #5b9dd9; 
+    color: #ffffff; 
     border-color: #bb86fc;
     transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease;
 }
 .btn-ai:hover { 
     background-color: #202327;
     border-color: #5b9dd9;
-    color: #a8d4ff;
+    color: #ffffff;
 }
 
 /* WhatsApp Style Button */
 .whatsapp-btn { 
     background-color: #1a1c1f; 
-    color: #5b9dd9; 
+    color: #ffffff; 
     border-radius: 0; 
 
     min-width: 40px; 
@@ -1024,10 +1024,10 @@ scrolledwindow > junction * {
 .whatsapp-btn:hover { 
     background-color: #202327;
     border-color: #5b9dd9;
-    color: #a8d4ff;
+    color: #ffffff;
 }
 .whatsapp-btn image { 
-    color: #5b9dd9; 
+    color: #ffffff; 
 }
 
 /* ── Indicateur d'enregistrement (façon magnétophone) ─────────────────
@@ -1062,7 +1062,7 @@ scrolledwindow > junction * {
 /* ── Nouveaux Tags pour le Constructeur de Commandes ───────────────── */
 .option-tag, .arg-tag { 
     background-color: #1a1c1f; 
-    color: #5b9dd9; 
+    color: #ffffff; 
     border: 1px solid #2ecc71; 
     border-radius: 0; 
 
@@ -1074,7 +1074,7 @@ scrolledwindow > junction * {
 .option-tag:hover, .arg-tag:hover {
     background-color: #202327;
     border-color: #5b9dd9;
-    color: #a8d4ff;
+    color: #ffffff;
 }
 .options-container, .args-container { 
     background-color: #1a1c1f; 
@@ -1095,7 +1095,7 @@ scrolledwindow > junction * {
 entry, entryrow,
 entry text, entryrow text {
     background-color: #1a1c1f !important;
-    color: #5b9dd9;
+    color: #ffffff;
     border: 1px solid #33373c;
     padding: 4px 6px;
     opacity: 1 !important;
@@ -1123,7 +1123,7 @@ entry:hover text, entryrow:hover text {
 
 listbox, listbox row {
     background-color: #1a1c1f;
-    color: #5b9dd9;
+    color: #ffffff;
     transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease;
 }
 listbox row:hover {
@@ -1170,7 +1170,7 @@ switch:disabled {
 
 comborow, combobox {
     background-color: #1a1c1f;
-    color: #5b9dd9;
+    color: #ffffff;
     border: 1px solid #33373c;
     transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease;
 }
@@ -1182,7 +1182,7 @@ comborow:hover, combobox:hover {
 /* ── Buttons généraux ─────────────────── */
 button {
     background-color: #1a1c1f;
-    color: #5b9dd9;
+    color: #ffffff;
     border: 1px solid #33373c;
     padding: 4px 8px; /* le reset global met tout à 0 : on redonne un peu d'air aux boutons génériques (sans classe) pour que texte/icône ne touchent pas le bord */
     transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease;
@@ -1190,7 +1190,7 @@ button {
 button:hover {
     background-color: #1f2327;
     border-color: #5b9dd9;
-    color: #a8d4ff;
+    color: #ffffff;
 }
 button:active {
     background-color: #282c30;
@@ -1233,7 +1233,7 @@ menubutton > button:checked {
    est neutralisé (fond hérité, pas de bordure/ombre propre). */
 dropdown {
     background-color: #1a1c1f;
-    color: #5b9dd9;
+    color: #ffffff;
     border: 1px solid #33373c;
     transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease;
 }
@@ -1263,7 +1263,7 @@ dropdown > button:checked {
 .status-bar label {
     font-size: 11px;
     font-family: 'Fira Code', 'Consolas', monospace;
-    color: #5b9dd9;
+    color: #ffffff;
 }
 .status-bar separator {
     background-color: #33373c;
@@ -1276,7 +1276,7 @@ entry.search-entry {
     border: 1px solid #33373c;
     border-radius: 0;
 
-    color: #5b9dd9;
+    color: #ffffff;
     padding: 4px 8px;
     font-size: 11px;
     opacity: 1 !important;
@@ -1285,7 +1285,7 @@ entry.search-entry:focus {
     border-color: #5b9dd9;
 }
 entry.search-entry::placeholder {
-    color: #5b9dd9;
+    color: #ffffff;
 }
 
 /* ── QR Code dialog ─────────────── */
@@ -1297,7 +1297,7 @@ frame {
     padding: 8px;
 }
 frame > label {
-    color: #5b9dd9;
+    color: #ffffff;
     font-size: 11px;
     font-weight: bold;
 }
@@ -1317,7 +1317,7 @@ list > row:hover box,
 list > row:hover label { background-color: #262a2f; }
 list > row:selected,
 list > row:selected box,
-list > row:selected label { background-color: #ffffff; color: #5b9dd9; }
+list > row:selected label { background-color: #ffffff; color: #000000; }
 .tbl-cell { border-right: 1px solid #3a3e43; padding: 3px 10px; }
 .tbl-cell:last-child { border-right: none; }
 /* Boutons menu (Gtk.MenuButton) : meme liste que ci-dessus (filet sous chaque ligne, fond
@@ -1335,13 +1335,13 @@ treeview.view { border-color: #3a3e43; }
    rester en bleu uniforme (#5b9dd9), sans exception — seul le Terminal
    Log a sa propre logique de couleurs (voir .log-* dans terminal_panel.py). */
 .dim-label {
-    color: #5b9dd9;
+    color: #ffffff;
 }
 
 /* ── Tooltip style ──────────────── */
 tooltip {
     background-color: #26292d;
-    color: #5b9dd9;
+    color: #ffffff;
     border: 1px solid #3a3e43;
     border-radius: 0;
 
@@ -1351,7 +1351,7 @@ tooltip {
 
 /* Infobulle de l'application (config.install_global_tooltips) : même aspect que `tooltip` ci-dessus */
 popover.gs-tip, popover.gs-tip > contents { background-color: #26292d; border: 1px solid #3a3e43; }
-popover.gs-tip label { background-color: #26292d; color: #5b9dd9; padding: 4px 8px; font-size: 11px; }
+popover.gs-tip label { background-color: #26292d; color: #ffffff; padding: 4px 8px; font-size: 11px; }
 
 /* ── Code editor (mono utilitaire) ──────────── */
 .mono {
@@ -1451,7 +1451,7 @@ togglebutton:hover, checkbutton:hover, radiobutton:hover,
 modelbutton:hover, menuitem:hover {
     background-color: #202327;
     border-color: #5b9dd9;
-    color: #a8d4ff;
+    color: #ffffff;
     transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
 }
 
@@ -1583,7 +1583,7 @@ notebook > header.left {
 notebook > header > tabs > tab:hover {
     background-color: #202327;
     border-color: #5b9dd9;
-    color: #a8d4ff;
+    color: #ffffff;
 }
 
 notebook > header {
@@ -1661,6 +1661,16 @@ textview, textview text, sourceview, sourceview text,
 .ctrl-tile-title {
     font-weight: bold;
 }
+/* Couleur par type de carte : commande / serveur / outil / utilitaire système (tuiles et légende) */
+.ctrl-legend { padding: 2px 10px; font-size: 0.85em; }
+.ctrl-type-commande { background-color: rgba(230,145,56,0.18) !important; border-top: 3px solid #e69138; }
+.ctrl-tile.ctrl-type-commande:hover { background-color: rgba(230,145,56,0.32) !important; border-color: #e69138; }
+.ctrl-type-serveur { background-color: rgba(91,157,217,0.18) !important; border-top: 3px solid #5b9dd9; }
+.ctrl-tile.ctrl-type-serveur:hover { background-color: rgba(91,157,217,0.32) !important; border-color: #5b9dd9; }
+.ctrl-type-outil { background-color: rgba(87,179,106,0.18) !important; border-top: 3px solid #57b36a; }
+.ctrl-tile.ctrl-type-outil:hover { background-color: rgba(87,179,106,0.32) !important; border-color: #57b36a; }
+.ctrl-type-utilitaire { background-color: rgba(166,123,209,0.18) !important; border-top: 3px solid #a67bd1; }
+.ctrl-tile.ctrl-type-utilitaire:hover { background-color: rgba(166,123,209,0.32) !important; border-color: #a67bd1; }
 
 /* ── Recherche de bouton (Control Panel) ─────────────────── */
 .ctrl-search-entry {
@@ -1668,7 +1678,7 @@ textview, textview text, sourceview, sourceview text,
     border: 1px solid #3a3e43;
     border-radius: 0;
 
-    color: #5b9dd9;
+    color: #ffffff;
     font-size: 11px;
     padding: 4px 8px;
 }
@@ -1713,14 +1723,14 @@ entry text:selected, entry text selection,
 entry:hover text:selected, entryrow:hover text:selected,
 label selection, label:hover selection {
     background-color: #ffffff;
-    color: #5b9dd9;
+    color: #000000;
 }
 listbox row:selected, listbox row:hover:selected,
 treeview.view row:selected, treeview.view row:hover:selected,
 row:selected, row:hover:selected {
     background-color: #ffffff;
-    border-color: #5b9dd9;
-    color: #5b9dd9;
+    border-color: #ffffff;
+    color: #000000;
     box-shadow: none;
 }
 
@@ -1777,13 +1787,13 @@ row:selected, row:hover:selected {
 
     padding: 3px 8px;
     min-height: 0;
-    color: #5b9dd9;
+    color: #ffffff;
     transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease;
 }
 .nocode-field-indicator:hover {
     border-color: #5b9dd9;
     background-color: #202327;
-    color: #a8d4ff;
+    color: #ffffff;
 }
 /* Assistant de déploiement : bloc de commande à fond et texte explicites (lisible en thème sombre comme blanc,
    la conversion vers_clair inverse fond et texte ensemble). */
@@ -1808,7 +1818,7 @@ row:selected, row:hover:selected {
     color: #8b9096;
 }
 .nocode-field-edit-btn:hover {
-    color: #a8d4ff;
+    color: #ffffff;
 }
 .nocode-syntax-entry-view {
     background-color: #1a1c1f;
@@ -1837,7 +1847,7 @@ row:selected, row:hover:selected {
 .nocode-chip-value {
     background-color: #2a2d31;
     border: 1px solid #3a3e43;
-    color: #5b9dd9;
+    color: #ffffff;
 }
 .nocode-chip-variable {
     background-color: #1e3a5f;

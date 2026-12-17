@@ -2,6 +2,7 @@
 
 Extrait de `app.py` (scission par scripts/scinder_module.py, 1000 lignes maximum par fichier)."""
 from pathlib import Path
+from ..popover_borne import borner_popover
 from ..i18n import t
 import gi
 from ..i18n import tf
@@ -18,6 +19,7 @@ from ..widgets.update_dialog import UpdateDialog
 from ..widgets.wifi_connect_dialog import WifiConnectDialog
 from ..widgets.responsive import RigidPane
 from ..widgets.notebook_launcher import open_notebook
+from ..widgets.flowbox_borne import borner_flowbox
 
 
 class _TextButton(Gtk.Button):
@@ -42,6 +44,7 @@ class _TextButton(Gtk.Button):
         text = self.full_text or self.get_text()
         if not text: return
         pop = Gtk.Popover(autohide=True)
+        borner_popover(pop)   # ne dépasse jamais la fenêtre
         lbl = Gtk.Label(label=text, selectable=True, wrap=True, wrap_mode=Pango.WrapMode.WORD_CHAR, max_width_chars=80, xalign=0)
         lbl.set_margin_start(8); lbl.set_margin_end(8); lbl.set_margin_top(6); lbl.set_margin_bottom(6)
         pop.set_child(lbl); pop.set_parent(self)
@@ -188,6 +191,7 @@ class ShellMixin:
                                    valign=Gtk.Align.CENTER, direction=Gtk.ArrowType.UP)
             tools.set_tooltip_text(resolve("status_bar_tools")[1])
             pop = Gtk.Popover(autohide=True)
+            borner_popover(pop)   # ne dépasse jamais la fenêtre
             flow = Gtk.FlowBox(selection_mode=Gtk.SelectionMode.NONE, homogeneous=False, min_children_per_line=1,
                                max_children_per_line=8, column_spacing=4, row_spacing=4)
             set_margins(flow, 6)
@@ -202,6 +206,7 @@ class ShellMixin:
                     if isinstance(kid, Gtk.Button) and not isinstance(kid, Gtk.ToggleButton):
                         kid.connect("clicked", lambda _b: pop.popdown())  # action lancée : la bulle se referme
                 kid = nxt
+            borner_flowbox(flow, 8)
             pop.set_child(flow)
             tools.set_popover(pop)
             bar.append(tools)
@@ -352,6 +357,7 @@ class ShellMixin:
                     flow.append(k)
                     if isinstance(k, Gtk.Separator):
                         k.set_visible(False)  # un séparateur vertical n'a plus de sens dans une grille qui revient à la ligne
+                borner_flowbox(flow, 60)
                 sw.set_child(flow)
                 sw.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.NEVER)
         else:
@@ -868,6 +874,15 @@ class ShellMixin:
                 tf("app/shell.py:g:649:16", install_dir)
             ),
         )
+
+    def _open_project_update_dialog(self, project_root):
+        """Bouton « Mettre à jour le projet » du gestionnaire de fichiers : même dialogue et même moteur (updater.py)
+        que le panneau de contrôle, mais la cible est le dossier du projet ouvert, pas l'installation de Serena."""
+        def _apres(dossier):
+            self._show_toast(tf("app/shell.py:g:649:16", dossier))
+            if self.project_root and Path(dossier).resolve() == Path(self.project_root).resolve():
+                self.file_panel.load_project(self.project_root, self.config)   # l'arbre reflète les fichiers mis à jour
+        UpdateDialog(parent=self.win, config=self.config, on_installed=_apres, target_dir=project_root)
 
     # ── NAVIGATION STACK PRINCIPAL (ide / browser / settings / dialogues) ──
 

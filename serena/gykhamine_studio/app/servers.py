@@ -20,8 +20,8 @@ class ServersMixin:
 
     _PLUGIN_API_MODE_TOAST = {
         "local":   "🔒 API plugins : local uniquement (127.0.0.1)",
-        "network": "🌐 API plugins : exposée sur le réseau local (HTTPS)",
-        "onion":   "🧅 API plugins : service .onion indépendant en cours de configuration…",
+        "network": t("ui2.032"),
+        "onion":   t("ui2.033"),
     }
 
     def _save_server_config(self):
@@ -349,9 +349,9 @@ class ServersMixin:
     # méthodes _*_plugin_api_* ci-dessus) appliqué à ce second canal.
 
     _PROJECT_UPDATE_MODE_TOAST = {
-        "local":   "🔒 Canal de mise à jour projet : local uniquement (127.0.0.1)",
-        "network": "🌐 Canal de mise à jour projet : exposé sur le réseau local (HTTPS)",
-        "onion":   "🧅 Canal de mise à jour projet : service .onion indépendant en cours de configuration…",
+        "local":   t("ui2.034"),
+        "network": t("ui2.035"),
+        "onion":   t("ui2.036"),
     }
 
     def _toggle_project_update_enabled(self, switch, state, *_a):

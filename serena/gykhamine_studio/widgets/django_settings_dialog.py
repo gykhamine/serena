@@ -355,7 +355,7 @@ class DjangoSettingsEditorDialog(Gtk.Window):
         self._rows["pg_replica_port"].set_sensitive(state)
 
     def _build_cache_section(self, content: Gtk.Box, cfg: dict):
-        inner = self._section_header(content, "CACHES", "🔴 Cache / Redis", default_on=True)
+        inner = self._section_header(content, "CACHES", t("ui3.022"), default_on=True)
         sync = self._switch(inner, "redis_sync", t("widgets/django_settings_dialog.py:r:352:49"), True)
         sync.connect("state-set", lambda s, state: self._toggle_redis_sync(state))
         self._entry(inner, "redis_host", t("widgets/django_settings_dialog.py:r:354:41"), cfg.get("redis_ip", "") or "127.0.0.1")
@@ -409,7 +409,7 @@ class DjangoSettingsEditorDialog(Gtk.Window):
                 media_row.set_text("media")
 
     def _build_email_section(self, content: Gtk.Box):
-        inner = self._section_header(content, "EMAIL", "📧 Email (SMTP)", default_on=False)
+        inner = self._section_header(content, "EMAIL", t("ui3.023"), default_on=False)
         self._entry(inner, "email_host", "EMAIL_HOST", "smtp.example.com")
         self._entry(inner, "email_port", "EMAIL_PORT", "587")
         self._entry(inner, "email_user", "EMAIL_HOST_USER", "")
@@ -430,14 +430,14 @@ class DjangoSettingsEditorDialog(Gtk.Window):
         self._combo(inner, "sec_xfo", "X_FRAME_OPTIONS", ["DENY", "SAMEORIGIN"], 0)
 
     def _build_auth_section(self, content: Gtk.Box):
-        inner = self._section_header(content, "AUTH", "🔑 Authentification", default_on=True)
+        inner = self._section_header(content, "AUTH", t("ui3.024"), default_on=True)
         self._switch(inner, "auth_validators", t("widgets/django_settings_dialog.py:r:426:47"), True)
         self._entry(inner, "auth_login_url", "LOGIN_URL", "/connexion/")
         self._entry(inner, "auth_login_redirect", "LOGIN_REDIRECT_URL", "/")
         self._entry(inner, "auth_logout_redirect", "LOGOUT_REDIRECT_URL", "/")
 
     def _build_logging_section(self, content: Gtk.Box):
-        inner = self._section_header(content, "LOGGING", "📝 Journalisation (logging)", default_on=False)
+        inner = self._section_header(content, "LOGGING", t("ui3.025"), default_on=False)
         self._entry(inner, "log_dir", t("widgets/django_settings_dialog.py:r:433:38"), "logs")
         self._combo(inner, "log_level", "Niveau", ["DEBUG", "INFO", "WARNING", "ERROR"], 1)
 
@@ -451,7 +451,7 @@ class DjangoSettingsEditorDialog(Gtk.Window):
         self._entry(inner, "upload_permissions", "FILE_UPLOAD_PERMISSIONS (octal)", "0o644")
 
     def _build_i18n_section(self, content: Gtk.Box):
-        inner = self._section_header(content, "I18N", "🌍 Internationalisation", default_on=True)
+        inner = self._section_header(content, "I18N", t("ui3.026"), default_on=True)
         self._combo(inner, "i18n_language", "LANGUAGE_CODE", ["fr-fr", "en-us", "es-es", "de-de"], 0)
         self._entry(inner, "i18n_timezone", "TIME_ZONE", "Europe/Paris")
         self._switch(inner, "i18n_use_i18n", "USE_I18N", True)
@@ -472,7 +472,7 @@ class DjangoSettingsEditorDialog(Gtk.Window):
         self._rows["cors_origins"].set_sensitive(not state)
 
     def _build_drf_section(self, content: Gtk.Box):
-        inner = self._section_header(content, "DRF", "🧩 Django REST Framework", default_on=False)
+        inner = self._section_header(content, "DRF", t("ui3.027"), default_on=False)
         inner.append(Gtk.Label(
             label=t("widgets/django_settings_dialog.py:372:19"),
             xalign=0, wrap=True, css_classes=["dim-label"]))
@@ -904,7 +904,7 @@ class DjangoSettingsEditorDialog(Gtk.Window):
         ("CACHES", "🔴 CACHES", "_gen_cache"),
         ("STATIC_MEDIA", "🗂 STATIC / MEDIA", "_gen_static_media"),
         ("EMAIL", "📧 EMAIL", "_gen_email"),
-        ("SECURITY", "🔒 SÉCURITÉ", "_gen_security"),
+        ("SECURITY", t("ui2.053"), "_gen_security"),
         ("AUTH", "🔑 AUTH", "_gen_auth"),
         ("SESSIONS_UPLOADS", "📦 SESSIONS & UPLOADS", "_gen_sessions_uploads"),
         ("I18N", "🌍 I18N", "_gen_i18n"),

@@ -1,14 +1,14 @@
 """Dialog de mise à jour .gyboard / .zip — Serena
 ======================================================
-Deux onglets :
-  • 📦 Fichier .gyboard / .zip — choisir un fichier local (.gyboard OU .zip,
+Deux onglets (plus « Installation » hors mode projet) :
+  • Fichier .gyboard / .zip — choisir un fichier local (.gyboard OU .zip,
                             chiffré via gyboard.encrypt_file ou en clair), entrer
                             le mot de passe si chiffré, voir le diff, appliquer.
                             Le moteur (gyboard.py/updater.py) ne se fie jamais à
                             l'extension : is_encrypted() regarde le CONTENU
                             (ZIP valide ou non), donc un .zip chiffré ou un
                             .gyboard en clair fonctionnent tout aussi bien.
-  • 🐙 GitHub            — saisir l'URL du dépôt + branche, voir le diff, appliquer
+  • GitHub               — saisir l'URL du dépôt + branche, voir le diff, appliquer
 
 Flow :
   1. Choisir la source (fichier ou GitHub) → "Analyser"
@@ -18,8 +18,19 @@ Flow :
   5. Résumé final + fermeture
 
 Installation initiale :
-  Depuis le même dialog, onglet "📦 Fichier", bouton "Installer dans…"
-  → choisir le dossier cible, extraire, mémoriser le chemin dans config.
+  Depuis le même dialog, onglet « Installation » : choisir le dossier cible,
+  extraire, mémoriser le chemin dans config.
+
+Éléments absents de la source :
+  Sous le tableau des différences, les éléments du dossier mis à jour qui ne sont pas dans la source (un dossier absent = UNE ligne) ont deux cases :
+  « Supprimer » (copie dans .gyboard_corbeille d'abord) et « Omettre » (oublié volontairement, mémorisé par dossier : ni supprimé, ni écrasé, et le
+  contenu de la source n'y entre jamais). Par défaut rien n'est touché. Voir widgets/orphan_choice.py et maj_choix.py.
+
+Mode projet (target_dir) :
+  Le gestionnaire de fichiers ouvre ce même dialog avec le dossier du projet
+  comme cible : mêmes onglets de mise à jour, même moteur (updater.py), dossier
+  cible pré-rempli, onglet d'installation masqué, et le dossier d'installation
+  de Serena mémorisé dans la config n'est jamais modifié.
 """
 from __future__ import annotations
 from ..erreurs import signaler_erreur
@@ -37,7 +48,8 @@ from gi.repository import Gtk, Adw, GLib, Gio
 from ..config import global_log, set_margins, enable_window_controls, work_subdir
 from ..async_utils import run_async, StaleGuard
 from ..database import load_config, save_config
-from .. import gyboard, updater
+from .. import gyboard, maj_choix, updater
+from .orphan_choice import OrphanChoice, bouton_omis, confirmer_suppression, monter_onglet, sauver_omis
 
 
 # ── Constante de config pour le dossier d'installation ───────────────────────
@@ -48,12 +60,13 @@ INSTALL_PASS_KEY = "gyboard_install_password"   # jamais stocké en clair réell
 class UpdateDialog(Gtk.Dialog):
     """Dialog principal de mise à jour / installation .gyboard."""
 
-    def __init__(self, parent: Gtk.Window, config: dict, on_installed=None):
-        super().__init__(title=t("widgets/update_dialog.py:42:32"),
+    def __init__(self, parent: Gtk.Window, config: dict, on_installed=None, target_dir=None):
+        super().__init__(title=t("widgets/update_dialog.py:title_project" if target_dir else "widgets/update_dialog.py:42:32"),
                          transient_for=parent)
         self.config      = config
+        self._target     = Path(target_dir) if target_dir else None   # mode projet : dossier du projet à mettre à jour
         self.on_installed = on_installed   # callback(install_dir: Path) après install/update
-        self.set_default_size(820, 620)
+        self.set_default_size(820, 720)
         enable_window_controls(self, t("widgets/update_dialog.py:r:56:37"))
 
         content = self.get_content_area()
@@ -67,7 +80,8 @@ class UpdateDialog(Gtk.Dialog):
 
         self._build_gyboard_tab()
         self._build_github_tab()
-        self._build_install_tab()
+        if not self._target:   # l'installation initiale concerne Serena, pas un projet déjà ouvert
+            self._build_install_tab()
 
         # ── Barre de progression + log bas ──
         bottom = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
@@ -128,7 +142,7 @@ class UpdateDialog(Gtk.Dialog):
         lbl3.set_width_chars(18)
         self._gb_dst_entry = Gtk.Entry()
         self._gb_dst_entry.set_hexpand(True)
-        self._gb_dst_entry.set_text(self.config.get(INSTALL_DIR_KEY, ""))
+        self._gb_dst_entry.set_text(self._default_dst())
         self._gb_dst_entry.set_placeholder_text(t("widgets/update_dialog.py:121:49"))
         btn_dst = Gtk.Button(icon_name="folder-open-symbolic")
         btn_dst.set_tooltip_text(t("widgets/update_dialog.py:tip_browse_dst"))
@@ -139,6 +153,7 @@ class UpdateDialog(Gtk.Dialog):
         # Boutons Analyser
         btn_row = Gtk.Box(spacing=8)
         btn_row.set_halign(Gtk.Align.END)
+        btn_row.append(bouton_omis(self, self.config, lambda: Path(self._gb_dst_entry.get_text().strip() or ".")))
         btn_diff = Gtk.Button(icon_name="list-add-symbolic")
         btn_diff.set_tooltip_text(t("widgets/update_dialog.py:130:37"))
         btn_diff.add_css_class("suggested-action")
@@ -149,7 +164,12 @@ class UpdateDialog(Gtk.Dialog):
         # TreeView diff
         self._gb_diff_store, self._gb_diff_view = self._make_diff_tree()
         sw = Gtk.ScrolledWindow(); sw.set_vexpand(True); sw.set_child(self._gb_diff_view)
-        box.append(sw)
+        # Deux sous-onglets pleine place : les modifications, puis les éléments absents de la source (Supprimer / Omettre)
+        sub = Gtk.Notebook(); sub.set_vexpand(True)
+        sub.append_page(sw, tab_label_box("view-list-symbolic", t("widgets/update_dialog.py:tab_changes")))
+        self._gb_orph = OrphanChoice(".gyboard_corbeille")
+        monter_onglet(sub, self._gb_orph)
+        box.append(sub)
 
         # Bouton Appliquer
         apply_row = Gtk.Box(spacing=8)
@@ -192,7 +212,7 @@ class UpdateDialog(Gtk.Dialog):
         lbl3 = Gtk.Label(label=t("widgets/update_dialog.py:179:32")); lbl3.set_xalign(0); lbl3.set_width_chars(18)
         self._gh_dst_entry = Gtk.Entry()
         self._gh_dst_entry.set_hexpand(True)
-        self._gh_dst_entry.set_text(self.config.get(INSTALL_DIR_KEY, ""))
+        self._gh_dst_entry.set_text(self._default_dst())
         self._gh_dst_entry.set_placeholder_text(t("widgets/update_dialog.py:183:49"))
         btn_dst = Gtk.Button(icon_name="folder-open-symbolic")
         btn_dst.set_tooltip_text(t("widgets/update_dialog.py:tip_browse_dst"))
@@ -201,6 +221,7 @@ class UpdateDialog(Gtk.Dialog):
         box.append(row_dst)
 
         btn_row = Gtk.Box(spacing=8); btn_row.set_halign(Gtk.Align.END)
+        btn_row.append(bouton_omis(self, self.config, lambda: Path(self._gh_dst_entry.get_text().strip() or ".")))
         btn_diff = Gtk.Button(icon_name="list-add-symbolic")
         btn_diff.set_tooltip_text(t("widgets/update_dialog.py:190:37"))
         btn_diff.add_css_class("suggested-action")
@@ -210,7 +231,11 @@ class UpdateDialog(Gtk.Dialog):
 
         self._gh_diff_store, self._gh_diff_view = self._make_diff_tree()
         sw = Gtk.ScrolledWindow(); sw.set_vexpand(True); sw.set_child(self._gh_diff_view)
-        box.append(sw)
+        sub = Gtk.Notebook(); sub.set_vexpand(True)
+        sub.append_page(sw, tab_label_box("view-list-symbolic", t("widgets/update_dialog.py:tab_changes")))
+        self._gh_orph = OrphanChoice(".gyboard_corbeille")
+        monter_onglet(sub, self._gh_orph)
+        box.append(sub)
 
         apply_row = Gtk.Box(spacing=8); apply_row.set_halign(Gtk.Align.END)
         self._gh_apply_btn = Gtk.Button(icon_name="software-update-available-symbolic", tooltip_text=t("widgets/update_dialog.py:201:47"))
@@ -286,19 +311,42 @@ class UpdateDialog(Gtk.Dialog):
     # Helpers UI
     # ─────────────────────────────────────────────────────────────────────────
 
+    def _default_dst(self) -> str:
+        """Dossier cible proposé : le projet en mode projet, sinon l'installation mémorisée."""
+        return str(self._target) if self._target else self.config.get(INSTALL_DIR_KEY, "")
+
+    def _remember_dst(self, dst: str) -> None:
+        """Mémorise le dossier d'installation de Serena (jamais en mode projet : la cible y est le projet)."""
+        if self._target:
+            return
+        self.config[INSTALL_DIR_KEY] = dst
+        save_config(self.config)
+
+    def _confirmer_puis(self, supprimer: list, suite) -> None:
+        """Éléments cochés « Supprimer » : confirmation (copie gardée en corbeille) avant d'appliquer ; sinon applique directement."""
+        if not supprimer:
+            suite()
+            return
+        confirmer_suppression(self, tf("widgets/orphan_choice.py:confirm_title", len(supprimer)),
+                              tf("widgets/orphan_choice.py:confirm_detail", ".gyboard_corbeille"),
+                              t("widgets/orphan_choice.py:confirm_cancel"), t("widgets/orphan_choice.py:confirm_ok"), suite)
+
     def _make_diff_tree(self):
-        store = Gtk.ListStore(str, str, str)   # icône, chemin, raison
+        store = Gtk.ListStore(str, str, str)   # nom d'icône symbolique, chemin, raison
         view  = Gtk.TreeView(model=store, enable_grid_lines=Gtk.TreeViewGridLines.BOTH)
         view.set_headers_visible(True)
         for idx, title in enumerate(["", t("widgets/update_dialog.py:v:290:41"), "Raison"]):
-            col = Gtk.TreeViewColumn(title, Gtk.CellRendererText(), text=idx)
+            renderer = Gtk.CellRendererPixbuf() if idx == 0 else Gtk.CellRendererText()
+            col = Gtk.TreeViewColumn(title, renderer, **({"icon_name": 0} if idx == 0 else {"text": idx}))
             if idx == 1:
                 col.set_expand(True)
             view.append_column(col)
         return store, view
 
     def _action_icon(self, action: str) -> str:
-        return {"add": "➕", "update": "🔄", "delete": "🗑", "keep": "✅"}.get(action, "❓")
+        """Icône symbolique (jamais un emoji) de l'action du diff."""
+        return {"add": "list-add-symbolic", "update": "view-refresh-symbolic",
+                "delete": "user-trash-symbolic", "keep": "object-select-symbolic"}.get(action, "dialog-question-symbolic")
 
     def _populate_diff(self, store: Gtk.ListStore, report: updater.UpdateReport):
         store.clear()
@@ -381,7 +429,9 @@ class UpdateDialog(Gtk.Dialog):
             self._log(t("widgets/update_dialog.py:r:377:22")); return
         self._set_busy(True)
         self._gb_apply_btn.set_sensitive(False)
+        self._gb_orph.vider()
         self._log(tf("widgets/update_dialog.py:r:380:18", Path(src).name, dst))
+        omis = maj_choix.omis_de(self.config, dst)   # éléments omis mémorisés pour ce dossier : ignorés dans les deux sens
 
         # Calcul du diff (lecture/déchiffrement du .gyboard/.zip, potentiellement
         # volumineux) sur un thread d'arrière-plan (async_utils.run_async).
@@ -394,7 +444,7 @@ class UpdateDialog(Gtk.Dialog):
         self._gb_diff_guard = guard
 
         def _work():
-            return updater.diff_gyboard(Path(src), Path(dst), pwd)
+            return updater.diff_gyboard(Path(src), Path(dst), pwd, omis=omis)
 
         def _on_done(report, _g=guard):
             if _g.stale:
@@ -402,11 +452,12 @@ class UpdateDialog(Gtk.Dialog):
             self._progress.set_visible(False)
             self._gb_report = report
             if report.error:
-                self._log(f"❌ {report.error}"); return
+                self._log(str(report.error)); return
             self._populate_diff(self._gb_diff_store, report)
+            self._gb_orph.remplir(report.entrees)
             adds = len(report.adds); upd = len(report.updates); dels = len(report.deletes)
             self._log(tf("widgets/update_dialog.py:r:404:22", adds, upd, dels, report.version_dst, report.version_src))
-            self._gb_apply_btn.set_sensitive(adds + upd + dels > 0)
+            self._gb_apply_btn.set_sensitive(adds + upd + dels > 0 or bool(report.entrees))
 
         def _on_error(exc, _g=guard):
             if _g.stale:
@@ -417,9 +468,14 @@ class UpdateDialog(Gtk.Dialog):
         run_async(_work, on_done=_on_done, on_error=_on_error)
 
     def _apply_gyboard(self, *_):
+        supprimer, omettre = self._gb_orph.choix_fichiers()   # cases « Supprimer » / « Omettre » ; par défaut aucune
+        self._confirmer_puis(supprimer, lambda: self._lancer_gyboard(supprimer, omettre))
+
+    def _lancer_gyboard(self, supprimer: list, omettre: set):
         src = self._gb_path_entry.get_text().strip()
         dst = self._gb_dst_entry.get_text().strip()
         pwd = self._gb_pass_entry.get_text()
+        omis = maj_choix.omis_de(self.config, dst) | set(omettre)
         self._gb_apply_btn.set_sensitive(False)
         self._set_busy(True)
         self._log(t("widgets/update_dialog.py:r:422:18"))
@@ -429,7 +485,7 @@ class UpdateDialog(Gtk.Dialog):
         def _work():
             return updater.update_from_gyboard(
                 Path(src), Path(dst), pwd,
-                progress_cb=self._log
+                progress_cb=self._log, omis=omis, supprimer=supprimer
             )
 
         def _on_done(report):
@@ -437,9 +493,11 @@ class UpdateDialog(Gtk.Dialog):
             if report.error:
                 self._log(tf("widgets/update_dialog.py:r:435:26", report.error))
             else:
-                # Mémoriser le dossier d'installation dans la config
-                self.config[INSTALL_DIR_KEY] = dst
-                save_config(self.config)
+                # Mémoriser le dossier d'installation dans la config (sauf en mode projet)
+                self._remember_dst(dst)
+                if omettre:
+                    sauver_omis(self.config, dst, omis)   # éléments omis : mémorisés pour ce dossier
+                self._gb_orph.vider()
                 self._log(tf("widgets/update_dialog.py:r:440:26", report.version_src))
                 if self.on_installed:
                     self.on_installed(Path(dst))
@@ -471,7 +529,9 @@ class UpdateDialog(Gtk.Dialog):
             self._log(t("widgets/update_dialog.py:r:468:22")); return
         self._set_busy(True)
         self._gh_apply_btn.set_sensitive(False)
+        self._gh_orph.vider()
         self._log(tf("widgets/update_dialog.py:r:471:18", url, branch))
+        omis = maj_choix.omis_de(self.config, dst)   # éléments omis mémorisés pour ce dossier : ignorés dans les deux sens
 
         # Requête réseau (clone/téléchargement GitHub) sur un thread
         # d'arrière-plan (async_utils.run_async). StaleGuard : un second clic
@@ -483,7 +543,7 @@ class UpdateDialog(Gtk.Dialog):
         self._gh_diff_guard = guard
 
         def _work():
-            return updater.diff_github(url, branch, Path(dst), self._log)
+            return updater.diff_github(url, branch, Path(dst), self._log, omis=omis)
 
         def _on_done(report, _g=guard):
             if _g.stale:
@@ -491,11 +551,12 @@ class UpdateDialog(Gtk.Dialog):
             self._progress.set_visible(False)
             self._gh_report = report
             if report.error:
-                self._log(f"❌ {report.error}"); return
+                self._log(str(report.error)); return
             self._populate_diff(self._gh_diff_store, report)
+            self._gh_orph.remplir(report.entrees)
             adds = len(report.adds); upd = len(report.updates); dels = len(report.deletes)
             self._log(tf("widgets/update_dialog.py:r:494:22", adds, upd, dels, report.version_dst, report.version_src))
-            self._gh_apply_btn.set_sensitive(adds + upd + dels > 0)
+            self._gh_apply_btn.set_sensitive(adds + upd + dels > 0 or bool(report.entrees))
 
         def _on_error(exc, _g=guard):
             if _g.stale:
@@ -506,9 +567,14 @@ class UpdateDialog(Gtk.Dialog):
         run_async(_work, on_done=_on_done, on_error=_on_error)
 
     def _apply_github(self, *_):
+        supprimer, omettre = self._gh_orph.choix_fichiers()   # cases « Supprimer » / « Omettre » ; par défaut aucune
+        self._confirmer_puis(supprimer, lambda: self._lancer_github(supprimer, omettre))
+
+    def _lancer_github(self, supprimer: list, omettre: set):
         url    = self._gh_url_entry.get_text().strip()
         branch = self._gh_branch_entry.get_text().strip() or "main"
         dst    = self._gh_dst_entry.get_text().strip()
+        omis   = maj_choix.omis_de(self.config, dst) | set(omettre)
         self._gh_apply_btn.set_sensitive(False)
         self._set_busy(True)
         self._log(t("widgets/update_dialog.py:r:512:18"))
@@ -516,15 +582,17 @@ class UpdateDialog(Gtk.Dialog):
         # Téléchargement + application (réseau + copie de fichiers) sur un
         # thread d'arrière-plan (async_utils.run_async).
         def _work():
-            return updater.update_from_github(url, branch, Path(dst), self._log)
+            return updater.update_from_github(url, branch, Path(dst), self._log, omis=omis, supprimer=supprimer)
 
         def _on_done(report):
             self._progress.set_visible(False)
             if report.error:
                 self._log(tf("widgets/update_dialog.py:r:522:26", report.error))
             else:
-                self.config[INSTALL_DIR_KEY] = dst
-                save_config(self.config)
+                self._remember_dst(dst)
+                if omettre:
+                    sauver_omis(self.config, dst, omis)   # éléments omis : mémorisés pour ce dossier
+                self._gh_orph.vider()
                 self._log(tf("widgets/update_dialog.py:r:526:26", report.version_src))
                 if self.on_installed:
                     self.on_installed(Path(dst))

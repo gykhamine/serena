@@ -382,9 +382,43 @@ class TerminalPanel(Gtk.Box):
             clair = bool(est_clair())
         except Exception:
             clair, _clair = False, None
-        for name, color in (("log-error", "#e74c3c"), ("log-success", "#2ecc71"), ("log-warning", "#f39c12"), ("log-command", "#6bcfff"), ("log-default", "#4aa3df")):
+        for name, color in (("log-error", "#e74c3c"), ("log-success", "#2ecc71"), ("log-warning", "#f39c12")):   # états : couleurs sémantiques
             buf.create_tag(name, foreground=_clair(color, texte=True) if clair else color)
+        # Texte normal : noir en thème blanc, blanc en thème noir (plus de bleu) ; les commandes tapées restent repérables en gras.
+        texte = "#000000" if clair else "#ffffff"
+        buf.create_tag("log-command", foreground=texte, weight=Pango.Weight.BOLD)
+        buf.create_tag("log-default", foreground=texte)
+        # Les couleurs des tags sont fixées à la création : si le thème change ensuite (ou était mal détecté au démarrage), le texte
+        # restait blanc sur fond blanc (le fond, lui, suit le CSS). On les repose à chaque changement de thème.
+        # Référence faible sur la VUE (gardée par l'onglet) et non sur le tampon : l'enveloppe Python du tampon est libérée dès la fin
+        # de cette méthode, le rappel se retirait alors au premier changement de thème.
+        view._gy_log_buf = buf
+        def _recolorer(_wview=__import__("weakref").ref(view)):
+            v = _wview()
+            if v is None: return False   # onglet fermé : le rappel se retire
+            b = v._gy_log_buf
+            from ..styles_unifie import est_clair as _ec, _clair as _cl
+            c = bool(_ec()); table = b.get_tag_table()
+            for _n, _col in (("log-error", "#e74c3c"), ("log-success", "#2ecc71"), ("log-warning", "#f39c12")):
+                _tg = table.lookup(_n)
+                if _tg is not None: _tg.set_property("foreground", _cl(_col, texte=True) if c else _col)
+            for _n in ("log-command", "log-default"):
+                _tg = table.lookup(_n)
+                if _tg is not None: _tg.set_property("foreground", "#000000" if c else "#ffffff")
+            _tg = table.lookup("gs-url")
+            if _tg is not None: _tg.set_property("foreground", "#005a9e" if c else "#6bcfff")
+            tbv = getattr(v, "_gy_tbv", None)   # programme plein écran en cours : couleurs par défaut reposées aussi
+            if tbv is not None:
+                tbv.fg, tbv.bg = ("#000000", _cl("#1a1c1f")) if c else ("#ffffff", "#1a1c1f")
+                tbv.emu.mark_all(); tbv.refresh(v)
+            return True
+        try:
+            from ..styles_unifie import au_changement_theme
+            au_changement_theme(_recolorer); _recolorer()   # _recolorer() aussi tout de suite : aligne les tags sur le thème réel
+        except Exception:
+            signaler_erreur()
         connect_url_clicks(view)  # créé APRÈS les tags de niveau : sa couleur l'emporte ; clic = ouverture dans le navigateur
+        _recolorer()   # couleur des liens selon le thème
         scroll = Gtk.ScrolledWindow(); scroll.set_hexpand(True); scroll.set_vexpand(True); scroll.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC); scroll.set_child(view)
         tab = {"view": view, "scroll": scroll, "n": self._tab_n, "name": tf("widgets/terminal_panel.py:tab_name", self._tab_n), "busy": 0, "awaiting": None, "prompt": "", "secret": False, "unread": False, "procs": [], "fs": False, "emu": None, "tbv": None, "log_buf": None, "fs_q": [], "handle": None, "sh": ShellState()}
         attach_input(view, lambda t=tab: t["tbv"] if t["fs"] and t["emu"] is not None else None, lambda d, t=tab: self._fs_send(t, d))  # clavier/souris/molette/collage -> programme plein écran
@@ -489,10 +523,11 @@ class TerminalPanel(Gtk.Box):
         fsbuf = GtkSource.Buffer(); fsbuf.set_highlight_syntax(False); fsbuf.set_highlight_matching_brackets(False)
         try:   # programme plein écran : mêmes couleurs que le journal, foncées sur fond blanc en thème blanc
             from ..styles_unifie import est_clair, _clair
-            _fs_fg, _fs_bg = (_clair("#5b9dd9", texte=True), _clair("#1a1c1f")) if est_clair() else ("#5b9dd9", "#1a1c1f")
+            _fs_fg, _fs_bg = ("#000000", _clair("#1a1c1f")) if est_clair() else ("#ffffff", "#1a1c1f")   # texte noir en thème blanc, blanc en thème noir
         except Exception:
-            _fs_fg, _fs_bg = "#5b9dd9", "#1a1c1f"
+            _fs_fg, _fs_bg = "#ffffff", "#1a1c1f"
         tab["emu"] = TermEmulator(rows, cols, write=lambda d, t=tab: self._fs_send(t, d)); tab["tbv"] = TermBufferView(fsbuf, tab["emu"], fg=_fs_fg, bg=_fs_bg, view=view)  # couleurs par défaut = celles du journal (.log-view)
+        view._gy_tbv = tab["tbv"]
         tab["log_buf"], tab["wrap"], tab["size"] = view.get_buffer(), view.get_wrap_mode(), None
         view.set_buffer(fsbuf); view.set_wrap_mode(Gtk.WrapMode.NONE); view.grab_focus()
         # Le programme reste DANS l'espace alloué au terminal : défilement horizontal externe (la largeur du contenu ne réclame jamais
@@ -520,7 +555,7 @@ class TerminalPanel(Gtk.Box):
         if tab["fs_q"]: tab["emu"].feed(b"".join(tab["fs_q"])); tab["fs_q"] = []
         view = tab["view"]; tab["tbv"].stop_blink(); tab["scroll"].set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
         view.set_buffer(tab["log_buf"]); view.set_wrap_mode(tab["wrap"])
-        tab["emu"] = tab["tbv"] = tab["log_buf"] = None; tab["size"] = None
+        tab["emu"] = tab["tbv"] = tab["log_buf"] = view._gy_tbv = None; tab["size"] = None
         adj = view.get_parent().get_vadjustment(); adj.set_value(adj.get_upper())
         if tab is self._cur(): self.cmd_entry.grab_focus()
 

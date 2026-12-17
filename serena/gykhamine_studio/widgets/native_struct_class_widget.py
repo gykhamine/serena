@@ -12,7 +12,10 @@ render_struct_class) — ce widget n'est qu'une vue GTK récursive dessus,
 sans aperçu séparé (non nécessaire pour ce bouton d'éditeur no-code).
 """
 from __future__ import annotations
+from ..i18n import tf
 from ..i18n import t, t_const
+from ..popover_borne import borner_popover
+from .nocode.node_row import ranger_actions_sous
 
 import gi
 gi.require_version("Gtk", "4.0")
@@ -29,8 +32,8 @@ _MEMBER_ICON = {"field": "▪️", "method": "🔧", "access": "🔑", "leaf": "
 
 _INSERTABLE_MEMBERS = [
     ("field", "Champ (field)"),
-    ("method", "Méthode"),
-    ("access", "Spécificateur d'accès (public/private/protected)"),
+    ("method", t("ui3.103")),
+    ("access", t("ui3.104")),
 ]
 
 
@@ -118,6 +121,7 @@ class ClassMemberLevel(Gtk.Box):
         header.append(down_btn)
         header.append(del_btn)
         wrapper.append(header)
+        ranger_actions_sous(wrapper, header)   # boutons sous l'élément (pas au coin droit)
 
         if member.kind == "method":
             sig_wrap = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
@@ -161,6 +165,7 @@ class ClassMemberLevel(Gtk.Box):
             btn.add_css_class("flat")
         btn.set_halign(Gtk.Align.START)
         popover = Gtk.Popover()
+        borner_popover(popover)   # ne dépasse jamais la fenêtre
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
         for kind, text in _INSERTABLE_MEMBERS:
             text = t_const(text, "widgets/native_struct_class_widget.py")

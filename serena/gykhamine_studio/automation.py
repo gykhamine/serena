@@ -8,6 +8,7 @@ step()      : une étape ne casse JAMAIS la chaîne : essais répétés, délai 
 Fichiers : <dossier de travail>/automation/ (étapes .json, script .py, journal .log) ; lancé tout seul au démarrage.
 Les méthodes (boutons de l'interface) s'exécutent sur le thread GTK, sur l'instance déjà vivante de leur classe."""
 from __future__ import annotations
+from .i18n import t
 from .erreurs import journaliser_erreur, signaler_erreur
 import ast, importlib, inspect, json, os, re, socket, subprocess, sys, threading, time, urllib.error, urllib.request
 from pathlib import Path
@@ -939,7 +940,7 @@ def demarrer_cluster_dns_dhcp(app) -> bool:
         fn()
         return True
     except Exception as e:
-        _log(f"DNS/DHCP du cluster : {type(e).__name__}: {e}")
+        _log(tf("ui.001", type(e).__name__, e))
         return False
 
 

@@ -15,6 +15,8 @@ no-code).
 """
 from __future__ import annotations
 from ..i18n import t, tf, t_const
+from ..popover_borne import borner_popover
+from .nocode.node_row import ranger_actions_sous
 
 import gi
 gi.require_version("Gtk", "4.0")
@@ -63,22 +65,22 @@ _INSERTABLE = [
     ("return", "Retourner (return)"),
     ("throw", "Lever une exception (throw)"),
     ("break", "Sortir de la boucle (break)"),
-    ("continue", "Itération suivante (continue)"),
-    ("ifstream", "Ouvrir un fichier (std::ifstream, fermé automatiquement)"),
+    ("continue", t("ui3.067")),
+    ("ifstream", t("ui3.068")),
     ("leaf", "Instruction C/C++ simple"),
     # §correctif « pointeurs/structs tapés en texte brut » (19/09/2026) :
     # déclarer une variable (avec ou sans pointeur) était jusqu'ici noyé
     # dans « Instruction C/C++ simple » sans aucune reconnaissance — voir
     # widgets/nocode/leaf_form.py::_C_DECLARE/_build_declare_form pour le
     # formulaire (type + étoiles + nom) que ces 3 entrées ouvrent direct.
-    ("declare", "Déclarer une variable (type, pointeur, valeur)"),
+    ("declare", t("ui3.069")),
     ("malloc", "Allouer dynamiquement (malloc)"),
-    ("free", "Libérer la mémoire (free)"),
+    ("free", t("ui3.070")),
     # §correctif « construction paresseuse » (même bug que côté Python/JS) :
     # un struct/class LOCAL n'est plus un "leaf" opaque — un nœud
     # récursif de plus, insérable À CHAQUE NIVEAU de l'arbre.
-    ("class", "Définir une classe locale"),
-    ("struct", "Définir un struct local"),
+    ("class", t("ui3.071")),
+    ("struct", t("ui3.072")),
 ]
 
 _FACTORY = {
@@ -201,7 +203,7 @@ class NativeEditorLevel(Gtk.Box):
             # C ici) ; l'expression existante retombe sur un unique
             # terme "valeur littérale" à l'ouverture (voir
             # expression_builder._initial_state_for), jamais perdue.
-            header.append(mot_cle(HEADER_LABEL[node.kind]))
+            header.append(mot_cle(t_const(HEADER_LABEL[node.kind], "widgets/nocode/leaf_form.py")))
             entry = expression_builder.NoCodeExpressionField(
                 text=node.header, language="c", hexpand=True,
                 get_declared_vars=lambda n=node: native_ir.collect_declared_variables(
@@ -276,6 +278,7 @@ class NativeEditorLevel(Gtk.Box):
         header.append(del_btn)
 
         wrapper.append(header)
+        ranger_actions_sous(wrapper, header)   # boutons sous l'élément (pas au coin droit)
 
         if node.kind == "class":
             # Classe/struct locale : ses MEMBRES (champs/méthodes/accès),
@@ -381,6 +384,7 @@ class NativeEditorLevel(Gtk.Box):
         header.append(down_btn)
         header.append(del_btn)
         wrapper.append(header)
+        ranger_actions_sous(wrapper, header)   # boutons sous l'élément (pas au coin droit)
 
         body_level = NativeEditorLevel(
             case.children, self._notify, self.depth + 1,
@@ -463,6 +467,7 @@ class NativeEditorLevel(Gtk.Box):
         # scrollbar overlay invisible à droite.
         btn.set_halign(Gtk.Align.START)
         popover = Gtk.Popover()
+        borner_popover(popover)   # ne dépasse jamais la fenêtre
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
         for kind, text in _INSERTABLE:
             text = t_const(text, "widgets/native_editor_widget.py")

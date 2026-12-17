@@ -3,7 +3,7 @@
      Styles de base alignés sur PALETTE (widgets/nocode/syntax_palette.py, source unique des couleurs d'éléments) ; module, point,
      méthode et attribut, que GtkSourceView ne distingue pas, sont posés par syntax_palette.colorier_tampon. -->
 <style-scheme id="gy-dark" name="GY Dark" parent-scheme="Adwaita-dark" version="1.0">
-  <style name="selection" foreground="#5b9dd9" background="#ffffff"/>
+  <style name="selection" foreground="#000000" background="#ffffff"/>
   <style name="def:keyword" foreground="#c678dd"/>
   <style name="def:statement" foreground="#c678dd"/>
   <style name="def:function" foreground="#61afef"/>

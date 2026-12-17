@@ -11,7 +11,9 @@ celui de Python) : libellés d'en-tête sans ponctuation de code, champ « instr
 (+ « ; » rétabli à l'édition) et menu unique de branches (Sinon si / Sinon, Cas / Défaut).
 """
 from __future__ import annotations
+from ...i18n import tf
 from ...i18n import t, t_const
+from ...popover_borne import borner_popover
 
 import re
 
@@ -25,7 +27,7 @@ HEADER_LABEL = {"if": "SI", "while": "TANT QUE", "dowhile": "FAIRE, TANT QUE"}
 _ASSIGN = re.compile(r"^([A-Za-z_$][\w$.\[\]:\s]*?)\s*=\s*([^=].*?);$", re.S)
 _RETURN = re.compile(r"^(return|throw)\b\s*(.*?);$", re.S)
 _LABEL = {"return": "Retourner", "throw": "Lever", "break": "Sortir de la boucle",
-          "continue": "Itération suivante", "assign": "Affecter"}
+          "continue": t("ui3.088"), "assign": "Affecter"}
 
 # §correctif « pointeurs/structs C tapés en texte brut » (19/09/2026) :
 # une déclaration comme `int *ptr = malloc(...);` ou `struct Point p;`
@@ -210,6 +212,7 @@ def build_branch_button(options: list) -> Gtk.MenuButton:
     btn.add_css_class("flat")
     btn.set_halign(Gtk.Align.START)
     popover = Gtk.Popover()
+    borner_popover(popover)   # ne dépasse jamais la fenêtre
     box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
     for text, action in options:
         b = Gtk.Button(label=text)

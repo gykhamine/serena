@@ -2,6 +2,7 @@
 
 Extrait de `app.py` (scission par scripts/scinder_module.py, 1000 lignes maximum par fichier)."""
 import os, sys, threading, tempfile
+from ..popover_borne import borner_popover
 from pathlib import Path
 from .. import i18n
 from ..i18n import t
@@ -270,6 +271,7 @@ class GykhamineStudioApp(ServersMixin, ShellMixin, NetworkMixin, ProjectsMixin, 
         """Bouton-panneau à côté du logo : ouvre la liste de toutes les actions de l'en-tête (libellés i18n)."""
         from ..ui_icons import resolve
         pop = Gtk.Popover(); col = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
+        borner_popover(pop)   # ne dépasse jamais la fenêtre
         for icon, key, cb, css in (
             ("folder-open-symbolic", "app.py:166:37", self._open_project_dialog, "suggested-action"),
             ("document-new-symbolic", "app/core.py:423:42", self._open_new_project_dialog, None),
@@ -442,6 +444,7 @@ class GykhamineStudioApp(ServersMixin, ShellMixin, NetworkMixin, ProjectsMixin, 
 
         self.file_panel = FilePanel(self._on_file_selected, self._open_recent_entry, self._on_file_created, self._on_file_imported,
                                      event_cb=self.event_bus.emit, on_forget_project=self._forget_project,
+                                     on_update_project=self._open_project_update_dialog,
                                      on_file_deleted=self._go_home,
                                      on_open_workdir_project=self._open_workdir_project_dialog,
                                      on_open_in_editor=self._open_in_ide)   # livre des docstrings / fiche : ouverture À LA LIGNE, bloc précis sélectionné (goto_line)

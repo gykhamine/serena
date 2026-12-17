@@ -139,7 +139,7 @@ class PluginsMixin:
         box.append(Gtk.Label(label=t("widgets/control_panel/plugins.py:134:36"), xalign=0))
         combo_type = Gtk.ComboBoxText()
         combo_type.append("py", t("widgets/control_panel/plugins.py:v:140:32"))
-        combo_type.append("zip", "Archive ZIP (peut contenir plusieurs plugins)")
+        combo_type.append("zip", t("ui3.051"))
         combo_type.set_active_id("py")
         box.append(combo_type)
 

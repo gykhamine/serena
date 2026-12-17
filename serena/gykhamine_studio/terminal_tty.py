@@ -48,7 +48,8 @@ class NativeTtyTerminal(Gtk.Window):
         self.text_view.add_css_class("terminal-tty-view")
         
         from .styles_unifie import installer_css   # suit le thème du système (noir en sombre, blanc en clair)
-        installer_css(""".terminal-tty-view { background-color: #000000; color: #cccccc; font-family: 'Fira Code', 'Consolas', 'Monaco', monospace; font-size: 14px; padding: 10px; }""")
+        installer_css(lambda clair: ".terminal-tty-view, .terminal-tty-view text { background-color: %s; color: %s; } .terminal-tty-view { font-family: 'Fira Code', 'Consolas', 'Monaco', monospace; font-size: 14px; padding: 10px; }"
+                      % (("#ffffff", "#000000") if clair else ("#000000", "#ffffff")))
         
         self.scrolled.set_child(self.text_view)
         self.buf = self.text_view.get_buffer()

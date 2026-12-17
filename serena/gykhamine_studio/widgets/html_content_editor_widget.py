@@ -22,6 +22,8 @@ seule la mécanique d'INSERTION change (dans un ContentNode en mémoire ici,
 au lieu d'une écriture chirurgicale sur disque là-bas)."""
 from __future__ import annotations
 from ..i18n import t, tf, t_const
+from ..popover_borne import borner_popover
+from .nocode.node_row import ranger_actions_sous
 
 import gi
 gi.require_version("Gtk", "4.0")
@@ -142,7 +144,7 @@ def open_django_tag_picker(parent_window, on_apply):
 _INSERTABLE = [
     ("element", "🏷️ Balise HTML…"),
     ("django_container", "🔀 Tag Django (conteneur)…"),
-    ("django_tag", "🧬 Tag Django (auto-porté)…"),
+    ("django_tag", t("ui2.050")),
     ("var", "🔤 Variable {{ … }}"),
     ("comment_html", "💬 Commentaire HTML"),
     ("comment_dtl", "💬 Commentaire Django {# #}"),
@@ -230,7 +232,7 @@ class HtmlContentLevel(Gtk.Box):
             header.append(Gtk.Label(label="<"))
             header.append(tag_entry)
             attrs_btn = Gtk.MenuButton(icon_name="document-properties-symbolic")
-            attrs_btn.set_tooltip_text(tf("widgets/html_content_editor_widget.py:226:41", len(node.attrs)) if node.attrs else "Attributs")
+            attrs_btn.set_tooltip_text(tf("widgets/html_content_editor_widget.py:226:41", len(node.attrs)) if node.attrs else t("ui3.021"))
             attrs_btn.set_popover(self._attrs_popover(node))
             header.append(attrs_btn)
             pick_btn = Gtk.Button(icon_name="view-grid-symbolic", css_classes=["flat"])
@@ -250,6 +252,7 @@ class HtmlContentLevel(Gtk.Box):
         del_btn.connect("clicked", lambda w, i=index: self._delete(i))
         header.append(up_btn); header.append(down_btn); header.append(del_btn)
         wrapper.append(header)
+        ranger_actions_sous(wrapper, header)   # boutons sous l'élément (pas au coin droit)
 
         # -- corps récursif (élément / bloc Django) --------------------------
         if node.kind == "element" and not node.void:
@@ -273,7 +276,7 @@ class HtmlContentLevel(Gtk.Box):
     def _branch_row(self, node, branch) -> Gtk.Widget:
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
         row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
-        row.append(Gtk.Label(label=_BRANCH_LABEL.get(branch.keyword, branch.keyword)))
+        row.append(Gtk.Label(label=t_const(_BRANCH_LABEL.get(branch.keyword, branch.keyword), "widgets/html_content_editor_widget.py")))
         if branch.keyword == "elif":
             entry = Gtk.Entry(text=branch.header, hexpand=True)
             entry.connect("changed", lambda w, b=branch: setattr(b, "header", w.get_text()) or self._notify())
@@ -299,6 +302,7 @@ class HtmlContentLevel(Gtk.Box):
     # -- attributs d'un élément imbriqué (même popover que le "whole") -------
     def _attrs_popover(self, node) -> Gtk.Popover:
         popover = Gtk.Popover()
+        borner_popover(popover)   # ne dépasse jamais la fenêtre
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
         box.set_margin_top(8); box.set_margin_bottom(8)
         box.set_margin_start(8); box.set_margin_end(8)
@@ -404,6 +408,7 @@ class HtmlContentLevel(Gtk.Box):
             btn.add_css_class("flat")
         btn.set_halign(Gtk.Align.START)
         popover = Gtk.Popover()
+        borner_popover(popover)   # ne dépasse jamais la fenêtre
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
         for kind, text in _INSERTABLE:
             text = t_const(text, "widgets/html_content_editor_widget.py")

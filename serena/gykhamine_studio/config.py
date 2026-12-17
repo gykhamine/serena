@@ -1,4 +1,5 @@
 """Module généré automatiquement depuis gy.py"""
+from .i18n import t, tf
 from .erreurs import journaliser_erreur, journaliser_texte
 import os, sys, re, shutil, subprocess, json, hashlib, time, sqlite3, requests, threading, io, tempfile
 from collections import deque
@@ -1206,8 +1207,12 @@ def install_global_containment():
                     w.set_ellipsize(E.END)
                 else:
                     w.set_wrap(True); w.set_wrap_mode(Pango.WrapMode.WORD_CHAR)
-            elif isinstance(w, Gtk.Editable) and w.get_width_chars() < 0 and w.get_max_width_chars() < 0:
-                w.set_width_chars(1); w.set_max_width_chars(18)
+            elif isinstance(w, Gtk.Editable) and not hasattr(w, "_gy_base") and (w.get_width_chars() > 0 or w.get_max_width_chars() < 0):
+                # largeur de base = celle posée par l'appelant (18 si aucune) ; le champ s'allonge avec son texte (jamais coupé quand il y a de la place), reste rétrécissable
+                w._gy_base = w.get_width_chars() if w.get_width_chars() > 0 else 18
+                def _grow(e, *_):
+                    e.set_width_chars(1); e.set_max_width_chars(min(max(e._gy_base, len(e.get_text()) + 2), 60))
+                w.connect("changed", _grow); _grow(w)
         except Exception:
             journaliser_erreur()  # confort visuel : ne doit jamais empêcher l'ouverture d'un dialogue
 
@@ -2313,20 +2318,19 @@ def mount_volume_at(device_path: str, mount_point: str = GY_VOLUME_MOUNT_POINT):
         reel = _mounted_path(dev)
         if not reel:
             if not shutil.which("udisksctl"):
-                return False, "udisksctl not found: mounting uses user rights (udisks2), never administrator rights."
+                return False, t("ui2.008")
             r = subprocess.run(as_session_user(["udisksctl", "mount", "-b", dev, "--no-user-interaction"]), capture_output=True, text=True, timeout=60)   # app relancée en root (live) : montage au nom de l'utilisateur réel
             if r.returncode != 0:
-                return False, f"Failed to mount {dev}: {(r.stderr or r.stdout or 'unknown error').strip()}"
+                return False, tf("ui2.009", dev, (r.stderr or r.stdout or 'unknown error').strip())
             reel = _mounted_path(dev)
         lie = not (reel and reel != mount_point and not _relier(reel, mount_point))
         ou = mount_point if lie else reel
         msg = f"{dev} mounted on {ou}"
         if ou and not os.access(ou, os.R_OK | os.W_OK | os.X_OK):   # système de fichiers POSIX (ext4…) dont la racine appartient à root : udisks ne peut pas le changer
-            msg += (f" — but its root folder belongs to another owner, so it is not readable/writable for you. "
-                    f"One-time fix on the disk itself (kept afterwards): sudo chown $USER \"{reel or ou}\"")
+            msg += (tf("ui2.006", reel or ou))
         return True, msg
     except Exception as e:
-        return False, f"Mount error: {type(e).__name__} - {e}"
+        return False, tf("ui2.007", type(e).__name__, e)
 
 
 def mount_volume_at_async(device_path: str, mount_point: str = GY_VOLUME_MOUNT_POINT,
@@ -2546,6 +2550,8 @@ DEFAULT_CONFIG = {
     "serena_update_repo": "",
     "serena_update_branch": "",
     "serena_update_cible": "",   # dossier à mettre à jour ; vide = l'installation en cours (INSTALL_DIR)
+    "update_omis": {},   # éléments omis volontairement des mises à jour (Serena et projet), par dossier mis à jour : {chemin: [clés]} (voir maj_choix.py)
+    "serena_update_conserves": [],   # fichiers absents de la source que l'utilisateur a choisi de garder : plus proposés à la suppression
 
     # Interface
     "theme": "dark",

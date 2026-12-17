@@ -2,6 +2,7 @@
 par ai_engine.py (commandes shell générées, blocs de code générés, processus JSON
 générés par l'Élaborateur)."""
 from ..i18n import t, tf, t_const
+from ..popover_borne import borner_popover
 import gi
 gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
@@ -83,6 +84,7 @@ class CacheTableSection(Gtk.Box):
         le résumé tronqué de la liste), modifiable puis enregistrable — ne
         touche qu'à CETTE entrée, identifiée par son intent_hash."""
         popover = Gtk.Popover()
+        borner_popover(popover)   # ne dépasse jamais la fenêtre
         popover.set_parent(anchor)
         popover.set_size_request(-1, -1)
 

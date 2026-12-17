@@ -2,6 +2,7 @@
 
 Extrait de `widgets/file_panel.py` (scission par scripts/scinder_module.py, 1000 lignes maximum par fichier)."""
 from ...i18n import t
+from ...popover_borne import borner_popover
 from pathlib import Path
 import gi
 from ...i18n import t, tf
@@ -82,6 +83,7 @@ class SelectionMenuMixin:
 
     def _show_bulk_context_menu(self, x, y):
         popover = Gtk.Popover(); popover.set_parent(self.tree_view); popover.set_has_arrow(False)
+        borner_popover(popover)   # ne dépasse jamais la fenêtre
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4); set_margins(box, 0)
         btn_move = Gtk.Button(icon_name="list-add-symbolic"); btn_move.set_halign(Gtk.Align.FILL); btn_move.add_css_class("flat")
         btn_move.set_tooltip_text(t("widgets/file_panel.py:991:37"))
@@ -94,6 +96,7 @@ class SelectionMenuMixin:
 
     def _show_context_menu(self, x, y, full_path, name, is_folder):
         popover = Gtk.Popover(); popover.set_parent(self.tree_view); popover.set_has_arrow(False)
+        borner_popover(popover)   # ne dépasse jamais la fenêtre
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4); set_margins(box, 0)
 
         # ── Ouvrir avec / Ouvrir le dossier ──────────────────────────

@@ -436,7 +436,7 @@ class JsBuilderDialog(Gtk.Window):
         # visible uniquement via « Voir le code », qui bascule vers
         # l'éditeur de bloc — jamais un second aperçu dans le constructeur.
         params = [p.strip() for p in fn.params_raw.split(",") if p.strip()]
-        extra = "fonction fléchée" if fn.kind == "arrow" else None
+        extra = t("ui3.105") if fn.kind == "arrow" else None
         try:
             nodes = get_function_body_nodes(fn)
         except Exception:

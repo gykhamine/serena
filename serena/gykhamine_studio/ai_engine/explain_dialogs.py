@@ -254,7 +254,7 @@ class AIModificationDialog(Gtk.Window):
                 if hasattr(self, 'project_root') and self.project_root:
                     pass  # extension déjà connue via block type
                 code = self.ai_engine._clean_code_output(raw, ext)
-                if code.startswith("FORMAT NON AUTORISÉ"):
+                if code.startswith(t("ui3.fmt")):
                     code = raw.strip()
                 GLib.idle_add(self._update_ui_whole_file, code)
             else:

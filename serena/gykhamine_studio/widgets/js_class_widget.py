@@ -7,7 +7,10 @@ n'est qu'une vue GTK récursive dessus. Le corps de chaque méthode est réédit
 récursivement via JsEditorLevel — jamais un second éditeur de logique
 dupliqué (§4)."""
 from __future__ import annotations
+from ..i18n import tf
 from ..i18n import t, t_const
+from ..popover_borne import borner_popover
+from .nocode.node_row import ranger_actions_sous
 
 import gi
 gi.require_version("Gtk", "4.0")
@@ -22,8 +25,8 @@ from .nocode.syntax_palette import colorier_element
 _MEMBER_ICON = {"field": "▪️", "method": "🔧", "leaf": "▫️"}
 
 _INSERTABLE_MEMBERS = [
-    ("field", "Champ (propriété de classe)"),
-    ("method", "Méthode"),
+    ("field", t("ui3.102")),
+    ("method", t("ui3.103")),
 ]
 
 
@@ -99,6 +102,7 @@ class JsClassMemberLevel(Gtk.Box):
         header.append(down_btn)
         header.append(del_btn)
         wrapper.append(header)
+        ranger_actions_sous(wrapper, header)   # boutons sous l'élément (pas au coin droit)
 
         if member.kind == "method":
             sig_wrap = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
@@ -142,6 +146,7 @@ class JsClassMemberLevel(Gtk.Box):
             btn.add_css_class("flat")
         btn.set_halign(Gtk.Align.START)
         popover = Gtk.Popover()
+        borner_popover(popover)   # ne dépasse jamais la fenêtre
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
         for kind, text in _INSERTABLE_MEMBERS:
             text = t_const(text, "widgets/js_class_widget.py")

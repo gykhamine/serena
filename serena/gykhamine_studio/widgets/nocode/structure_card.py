@@ -113,19 +113,19 @@ def build_function_card(name: str, params: list[str], body_size: int,
     else:
         lines.append(t("widgets/nocode/structure_card.py:v:111:21"))
     lines.append("")
-    lines.append("LOGIQUE" if nodes is not None else "CALCUL")
+    lines.append(t("carte.logique") if nodes is not None else t("carte.calcul"))
     if nodes is not None:
         conditions, loops, exceptions = count_control_kinds(nodes)
-        lines.append(f"  SI/SINON        × {conditions}")
-        lines.append(f"  BOUCLES         × {loops}")
-        lines.append(f"  ESSAYER/SWITCH  × {exceptions}")
+        lines.append(tf("carte.si", conditions))
+        lines.append(tf("carte.boucles", loops))
+        lines.append(tf("carte.essayer_switch", exceptions))
     else:
         lines.append(tf("widgets/nocode/structure_card.py:v:120:21", body_size))
     if extra:
         lines.append(f"  {extra}")
     if return_info:
         lines.append("")
-        lines.append("SORTIE")
+        lines.append(t("carte.sortie"))
         lines.append(f"  └── {return_info}")
     return _card_view("\n".join(lines), actions)
 
@@ -138,6 +138,6 @@ def build_class_card(name: str, keyword: str, bases: str, member_count: int,
     if bases:
         lines.append(tf("widgets/nocode/structure_card.py:v:136:21", bases))
         lines.append("")
-    lines.append("MEMBRES")
+    lines.append(t("carte.membres"))
     lines.append(tf("widgets/nocode/structure_card.py:v:139:17", member_count))
     return _card_view("\n".join(lines), actions)

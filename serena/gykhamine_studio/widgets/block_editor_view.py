@@ -60,7 +60,7 @@ _PY_BLOCK_SPECS = [
     ("Classe (class)", "class", "NouvelleClasse"),
     ("Import", "import", "nom_du_module (ex: os, sys)"),
     ("Boucle / condition (if, for, while, try)", "logic_block", "condition (ex: x > 0)"),
-    ("Séparateur (####)", "separator", "titre de section"),
+    (t("ui3.096"), "separator", "titre de section"),
     ("Commentaire (#)", "comment", "texte du commentaire"),
     ("Vide", "other", "texte libre"),
 ]
@@ -68,7 +68,7 @@ _JS_BLOCK_SPECS = [
     ("Fonction (function)", "function", "nomFonction"),
     ("Classe (class)", "class", "NouvelleClasse"),
     ("Import", "import", "nom_du_module"),
-    ("Export", "export", "nom_exporté"),
+    ("Export", "export", t("ui3.097")),
     ("Commentaire (//)", "comment", "texte du commentaire"),
     ("Vide", "other", "texte libre"),
 ]
@@ -85,16 +85,16 @@ _HTML_BLOCK_SPECS = [
     ("Bloc Django/Jinja ({% block %})", "django_block", "content"),
     ("Balise <style> (CSS)", "style", ""),
     ("Balise <script> (JS)", "script", ""),
-    ("Tag Django isolé ({% if %}, {% for %}, {% include %}...)", "django_tag", "if condition"),
+    (t("ui3.098"), "django_tag", "if condition"),
     ("Variable Django ({{ variable }})", "django_variable", "variable"),
     ("Commentaire (<!-- -->)", "comment", "texte du commentaire"),
     ("Vide", "other", "texte libre"),
 ]
 _CSS_BLOCK_SPECS = [
-    ("Sélecteur (.classe, #id, balise)", "css_selector", ".ma-classe"),
-    ("Règle @ (@media, @font-face, @keyframes...)", "css_at", "media (max-width: 768px)"),
+    (t("ui3.099"), "css_selector", ".ma-classe"),
+    (t("ui3.100"), "css_at", "media (max-width: 768px)"),
     ("Variable CSS (--nom)", "css_variable", "--ma-variable"),
-    ("Propriété isolée", "css_property", "color"),
+    (t("ui3.101"), "css_property", "color"),
     ("Commentaire (/* */)", "comment", "texte du commentaire"),
     ("Vide", "other", "texte libre"),
 ]
@@ -344,9 +344,9 @@ class BlockEditorView(Gtk.Box):
             bar.append(btn_deeper)
         for icon_name, tooltip, cb in [
             ("edit-undo-symbolic",  "Annuler (Ctrl+Z)",        self._undo),
-            ("edit-redo-symbolic",  "Rétablir (Ctrl+Shift+Z)", self._redo),
-            ("pan-down-symbolic",   "Tout développer",         self._expand_all),
-            ("pan-up-symbolic",     "Tout réduire",            self._collapse_all),
+            ("edit-redo-symbolic",  t("ui2.056"), self._redo),
+            ("pan-down-symbolic",   t("ui2.057"),         self._expand_all),
+            ("pan-up-symbolic",     t("ui2.058"),            self._collapse_all),
         ][:2 if _dm else 4]:
             btn = Gtk.Button(icon_name=icon_name)
             btn.set_tooltip_text(tooltip)
@@ -589,7 +589,7 @@ class BlockEditorView(Gtk.Box):
         n = 0
         for block, new_code in zip(blocks, texts):
             code = self.ai_engine._clean_code_output(new_code, "") if self.ai_engine else ""
-            block["code"] = new_code if not code or code.startswith("FORMAT NON AUTORISÉ") else code
+            block["code"] = new_code if not code or code.startswith(t("ui3.fmt")) else code
             n += 1
         if n:
             self._push_state()
@@ -726,7 +726,7 @@ class BlockEditorView(Gtk.Box):
                 return
             first, rest = leftover[0], leftover[1:]
             code = self.ai_engine._clean_code_output(first, "") if self.ai_engine else ""
-            target["code"] = first if not code or code.startswith("FORMAT NON AUTORISÉ") else code
+            target["code"] = first if not code or code.startswith(t("ui3.fmt")) else code
             self._push_state()
             self._modified = True
             self._render_blocks()
@@ -1768,7 +1768,7 @@ class BlockEditorView(Gtk.Box):
             return f"if {cond}:\n    pass\n", "logic_block", f"Condition ({cond})"
         if type_key == "separator":
             title = name or "Section"
-            return f"{'#' * 40}\n# {title}\n{'#' * 40}\n", "separator", "Séparateur"
+            return f"{'#' * 40}\n# {title}\n{'#' * 40}\n", "separator", t("ui3.010")
         if type_key == "comment":
             return f"# {name}\n", "comment", "Commentaire"
         return f"# {name}\n", "other", name or "Vide"
@@ -2114,7 +2114,7 @@ class BlockEditorView(Gtk.Box):
             return
         dlg = Adw.MessageDialog(
             transient_for=self.get_root(),
-            heading=f"⚠️ Patterns C/C++ interdits — {len(hits)} occurrence{'s' if len(hits) > 1 else ''}",
+            heading=tf("ui.020", len(hits), 's' if len(hits) > 1 else ''),
             body=t("widgets/block_editor_view.py:g:1969:17"),
         )
         # Liste scrollable dans un TextView (plus lisible qu'une longue body)
@@ -2130,7 +2130,7 @@ class BlockEditorView(Gtk.Box):
                     lines.append("")
                 lines.append(f"▶ {h.category}")
                 current_cat = h.category
-            lines.append(f"  Ligne {h.line:4d} │ {h.pattern_name}")
+            lines.append(tf("ui3.040", format(h.line, '4d'), h.pattern_name))
             lines.append(f"            {h.excerpt}")
             lines.append(f"            → {h.explanation}")
         buf.set_text("\n".join(lines))

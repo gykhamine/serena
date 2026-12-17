@@ -40,6 +40,7 @@ Ctrl+Espace force l'ouverture ; Échap ferme ; Tab valide aussi.
 from __future__ import annotations
 
 from .erreurs import journaliser_erreur, signaler_erreur
+from .popover_borne import borner_popover
 import ast
 import builtins
 import inspect
@@ -1684,6 +1685,7 @@ def installer(view, lang=None, ext=None, root_cb=None, prefix_cb=None):
         if st["pop"] is None:
             _installer_css()
             pop = Gtk.Popover()
+            borner_popover(pop)   # ne dépasse jamais la fenêtre
             pop.add_css_class("gs-ac")
             pop.set_parent(view)
             pop.set_autohide(False)

@@ -283,7 +283,7 @@ class SystemPackagesMixin:
                 else:
                     GLib.idle_add(lambda: self.terminal._log(tf("widgets/control_panel/system_packages.py:r:284:61", proc.stderr)))
             except Exception as e:
-                GLib.idle_add(lambda: self.terminal._log(f"❌ Exception PIP list: {e}"))
+                GLib.idle_add(lambda: self.terminal._log(tf("ui.068", e)))
         
         threading.Thread(target=thread, daemon=True).start()
 
@@ -382,7 +382,7 @@ class SystemPackagesMixin:
                     story += [Paragraph(escape(heading), st["Heading2"]), tbl]
                 SimpleDocTemplate(gfile.get_path(), pagesize=pagesizes.A4).build(story)
                 self.show_toast(tf("widgets/control_panel/system_packages.py:365:34", gfile.get_path()))
-            except Exception as ex: self.terminal._log(f"❌ Export PDF : {ex}")
+            except Exception as ex: self.terminal._log(tf("ui.066", ex))
         d = Gtk.FileDialog(title=t("widgets/control_panel/system_packages.py:366:34")); d.set_initial_name(default_name); start_in_work_dir(d, "exports", "rapports"); d.save(self.get_root(), None, self._retracting(_cb))
 
     def _export_txt_report(self, title, sections, default_name):
@@ -397,7 +397,7 @@ class SystemPackagesMixin:
                     out += ["\t".join(r) for r in ([list(headers)] if headers else []) + [list(r) for r in rows]] if headers else [c for r in rows for c in r]
                 Path(gfile.get_path()).write_text("\n".join(out) + "\n", encoding="utf-8")
                 self.show_toast(tf("widgets/control_panel/system_packages.py:txt:ok", gfile.get_path()))
-            except Exception as ex: self.terminal._log(f"❌ Export texte : {ex}")
+            except Exception as ex: self.terminal._log(tf("ui.067", ex))
         d = Gtk.FileDialog(title=t("widgets/control_panel/system_packages.py:txt:title")); d.set_initial_name(default_name); start_in_work_dir(d, "exports", "rapports"); d.save(self.get_root(), None, self._retracting(_cb))
 
     def _export_report(self, title, sections, base_name, txt=False):
@@ -433,7 +433,7 @@ class SystemPackagesMixin:
                 sections = [(tf("widgets/control_panel/system_packages.py:v:433:29", ver), None, cols(builtin)), (tf("widgets/control_panel/system_packages.py:v:433:120", ver), None, cols([m for m in stdlib if m not in builtin])),
                             (tf("widgets/control_panel/system_packages.py:v:434:29", len(pkgs)), ("Nom", "Version"), pkgs)]
                 GLib.idle_add(lambda: self._export_report(f"Python {ver} — modules", sections, "modules_python", txt))
-            except Exception as e: GLib.idle_add(lambda: self.terminal._log(f"❌ Export PDF Python : {e}"))
+            except Exception as e: GLib.idle_add(lambda: self.terminal._log(tf("ui.069", e)))
         threading.Thread(target=thread, daemon=True).start()
 
     # Helper générique pour scripts système

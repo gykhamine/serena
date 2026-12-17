@@ -11,8 +11,12 @@ from pathlib import Path
 
 BLEU = "#5b9dd9"          # texte par défaut
 BLEU_ETAT = "#a8d4ff"     # texte survolé / actif / focus
-SEL_BG = "#ffffff"       # fond d'un texte sélectionné : blanc
-SEL_FG = "#5b9dd9"       # texte sélectionné : reste bleu (même bleu que le texte par défaut)
+SEL_BG = "#ffffff"       # thème SOMBRE : fond d'un texte sélectionné = blanc (net sur une interface noire)
+SEL_FG = "#000000"       # thème SOMBRE : texte sélectionné = noir sur fond blanc (le texte normal est blanc : jamais blanc sur blanc)
+SEL_BG_CLAIR = "#1a1c1f" # thème CLAIR : fond sélectionné = noir (texte normal noir -> sélection : fond noir, texte bleu clair)
+SEL_FG_CLAIR = "#a8d4ff" # thème CLAIR : texte sélectionné = bleu clair (comme avant : « noir bleu »)
+TEXTE = "#ffffff"        # thème SOMBRE : TOUT le texte est blanc (interface, terminal, panneaux)
+TEXTE_CLAIR = "#000000"  # thème CLAIR : TOUT le texte est noir
 ACCENT_BG = "#a8d4ff"    # accent de l'interface (boutons, interrupteurs) : inchangé, distinct de la sélection
 
 # ── Thème CLAIR : même feuille que le thème sombre, couleurs reportées en inversant les contrastes ─────────────────
@@ -54,9 +58,12 @@ def vers_clair(css: str) -> str:
             return m.group(1) + _clair_texte_css("#" + m.group(2)) + (m.group(3) or "")
         return _clair("#" + m.group(2)) + (m.group(3) or "")
     css = _RE_COULEUR.sub(_un, css)
-    # Sélection sombre (fond blanc + texte bleu) -> inverse : fond sombre + texte bleu clair (reconnue après conversion)
-    sel = re.compile(r"(background-color:\s*)%s(;[^{}]*?color:\s*)%s" % (_clair("#ffffff"), _clair_texte_css("#5b9dd9")))
-    return sel.sub(r"\g<1>#1a1c1f\g<2>#a8d4ff", css)
+    # Sélection sombre (fond blanc + texte bleu profond, éventuel contour) -> thème clair : fond bleu franc + texte blanc.
+    # Les couleurs ayant déjà été converties plus haut, on reconnaît la paire sur ses valeurs converties.
+    sel = re.compile(r"(background-color:\s*)%s(;[^{}]*?color:\s*)%s" % (_clair("#ffffff"), _clair_texte_css(SEL_FG)))
+    css = sel.sub(r"\g<1>%s\g<2>%s" % (SEL_BG_CLAIR, SEL_FG_CLAIR), css)
+    # contour d'une ligne sélectionnée : de la couleur du fond (aucun filet noir/bleu autour)
+    return re.sub(r"(background-color:\s*%s;\s*)border-color:\s*[^;]+;" % SEL_BG_CLAIR, r"\g<1>border-color: %s;" % SEL_BG_CLAIR, css)
 
 
 _repli_sombre = None   # résultat mémorisé de _sombre_par_repli() (None = pas encore calculé)
@@ -238,11 +245,26 @@ def nom_schema() -> str:
     return "gy-light" if est_clair() else "gy-dark"
 
 
+def couleur_texte() -> str:
+    """Couleur du texte normal pour les rendus hors CSS (cellules d'arbre…) : noir en thème blanc, blanc en thème noir."""
+    return TEXTE_CLAIR if est_clair() else TEXTE
+
+
+def couleurs_selection() -> tuple[str, str]:
+    """(fond, texte) d'une ligne ou d'un texte sélectionné du thème courant (mêmes valeurs que css_unifie)."""
+    return (SEL_BG_CLAIR, SEL_FG_CLAIR) if est_clair() else (SEL_BG, SEL_FG)
+
+
+def fond_survol_arbre() -> str:
+    """Fond d'une ligne d'arbre survolée : bleu très sombre en thème noir, bleu très pâle en thème blanc."""
+    return "#dbe9f5" if est_clair() else "#10222e"
+
+
 def css_unifie(clair: bool = False) -> str:
     """Feuille de sélection/accents. clair=False : thème sombre (historique) ; clair=True : thème blanc, sélection inversée."""
-    sb, sf = ("#1a1c1f", BLEU_ETAT) if clair else (SEL_BG, SEL_FG)
-    bl, be, ab, af = (_clair_texte_css(BLEU), _clair_texte_css(BLEU_ETAT), vers_clair(BLEU), "#ffffff") if clair \
-        else (BLEU, BLEU_ETAT, ACCENT_BG, "#0b0d10")
+    sb, sf = (SEL_BG_CLAIR, SEL_FG_CLAIR) if clair else (SEL_BG, SEL_FG)
+    bl, be, ab, af = (_clair_texte_css(BLEU), TEXTE_CLAIR, vers_clair(BLEU), "#ffffff") if clair \
+        else (BLEU, TEXTE, ACCENT_BG, "#0b0d10")
     return f"""
 @define-color theme_selected_bg_color {sb};
 @define-color theme_selected_fg_color {sf};
@@ -289,7 +311,7 @@ listbox row:selected box, listbox row:selected label {{
 # définit elle-même ::selection garde son rendu (le navigateur sert à tester ses propres sites), les autres
 # reçoivent la sélection unifiée. La couleur du texte des pages n'est PAS forcée (contenu de l'utilisateur).
 WEB_CSS = f"::selection{{background:{SEL_BG};color:{SEL_FG}}}input::selection,textarea::selection{{background:{SEL_BG};color:{SEL_FG}}}"
-WEB_CSS_CLAIR = WEB_CSS.replace(SEL_BG, "#1a1c1f").replace(SEL_FG, BLEU_ETAT)
+WEB_CSS_CLAIR = WEB_CSS.replace(SEL_BG, SEL_BG_CLAIR).replace(SEL_FG, SEL_FG_CLAIR)
 _webkit_branche = False
 
 
@@ -331,6 +353,14 @@ def brancher_webkit() -> bool:
 
 import weakref
 _TAMPONS = weakref.WeakSet()   # tampons GtkSource à re-peindre quand le thème change
+_RAPPELS_THEME = []   # fonctions() appelées à chaque changement de thème (couleurs de TextTag fixes, ex. journal du terminal) ; elles renvoient False pour se retirer
+
+
+def au_changement_theme(rappel) -> None:
+    """Inscrit rappel() : rappelé à chaque changement de thème, jusqu'à ce qu'il renvoie False."""
+    _RAPPELS_THEME.append(rappel)
+
+
 SCHEMA_SOURCE = "gy-dark"   # schéma GtkSourceView (legal/gtksource_schemes/gy-dark.xml) : Adwaita-dark + même sélection
 
 
@@ -387,6 +417,12 @@ def _recharger(*_a) -> None:
     clair = est_clair()
     for provider, source in _FOURNISSEURS:
         provider.load_from_data(_feuille(source, clair).encode())
+    for rappel in list(_RAPPELS_THEME):   # couleurs fixes hors CSS (tags du terminal…)
+        try:
+            if rappel() is False:
+                _RAPPELS_THEME.remove(rappel)
+        except Exception:  # noqa: BLE001
+            journaliser_erreur()
     try:
         from .widgets.nocode.syntax_palette import appliquer_theme
         appliquer_theme()

@@ -54,6 +54,7 @@ persistante partagée) et la dernière page est reprise à la réouverture (repr
 """
 from __future__ import annotations
 from ..erreurs import journaliser_erreur, signaler_erreur
+from ..popover_borne import borner_popover
 from ..i18n import t, tf
 
 import weakref
@@ -75,6 +76,7 @@ from .responsive import RigidPane, free_paned
 from .embedded_browser import _WEBKIT, _get_persistent_session, _get_tor_session, make_tor_toggle_widgets
 from .mic_context_button import MicContextButton
 from .deeper_extras import DeeperExtrasMixin, LabelPrompt  # LabelPrompt réexporté (ai_engine/chat_view.py)
+from .flowbox_borne import borner_flowbox
 
 # ── Droits utilisateur réels (l'app tourne en root) ─────────────────────────
 
@@ -215,7 +217,7 @@ def _navbar(*btns):
     set_margins(fb, 4)
     for b in btns:
         fb.insert(b, -1)
-    return fb
+    return borner_flowbox(fb, 7)
 
 
 def _hl(t):
@@ -249,7 +251,7 @@ def _ctx_kind(label):
         return "logs"
     if core.startswith(("rôle", "role")):
         return "roles"
-    if core.startswith("dossier du projet"):
+    if core.startswith(t("ui3.dos").lower()):
         return "project"
     if core.startswith(("fichier", "file")):
         return "files"
@@ -476,7 +478,7 @@ class DeeperTab(DeeperExtrasMixin, Gtk.Box):
         proj = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, vexpand=True)
         proj.append(_navbar(
             _ib("go-up-symbolic", t("widgets/deeper.py:r:438:34"), self._tree_queue),
-            _ib("view-refresh-symbolic", "Actualiser l'arbre", lambda *_: self._fill_project_files())))
+            _ib("view-refresh-symbolic", t("ui3.017"), lambda *_: self._fill_project_files())))
         proj.append(Gtk.ScrolledWindow(child=tv, min_content_height=60, vexpand=True, hscrollbar_policy=Gtk.PolicyType.NEVER,
                                        overlay_scrolling=False))
         if not project_root:
@@ -521,7 +523,7 @@ class DeeperTab(DeeperExtrasMixin, Gtk.Box):
         self._lbl_files_count = Gtk.Label(xalign=0, css_classes=["dim-label"], ellipsize=Pango.EllipsizeMode.END)
         files_panel.append(self._lbl_files_count)
         files_panel.append(_navbar(
-            _ib("document-open-symbolic", "Parcourir…", self._browse_files),
+            _ib("document-open-symbolic", t("ui3.018"), self._browse_files),
             _ib("edit-paste-symbolic", t("widgets/deeper.py:r:477:39"), lambda *_: self._inject("paste")),
             _ib("document-send-symbolic", t("widgets/deeper.py:r:478:42"), lambda *_: self._inject("drop")),
             _ib("edit-clear-all-symbolic", t("widgets/deeper.py:r:479:43"), self._clear_files)))
@@ -781,6 +783,7 @@ class DeeperTab(DeeperExtrasMixin, Gtk.Box):
             return self._mail_menu()
         from ..config import DEFAULT_CONFIG, WEB_SEARCH_LINKS
         pop, lst = Gtk.Popover(), Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
+        borner_popover(pop)   # ne dépasse jamais la fenêtre
         set_margins(lst, 4)
         # Serveur local llama.cpp
         llama_host = DEFAULT_CONFIG.get("llama_host", "") or "127.0.0.1"
@@ -811,6 +814,7 @@ class DeeperTab(DeeperExtrasMixin, Gtk.Box):
         persistante partagée, comme les autres sites) et la dernière page de chaque boîte est reprise (reprise_site)."""
         from ..config import WEB_MAIL_LINKS
         pop, lst = Gtk.Popover(), Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
+        borner_popover(pop)   # ne dépasse jamais la fenêtre
         set_margins(lst, 4)
         for name, url in WEB_MAIL_LINKS.items():
             b = Gtk.Button(label=name, css_classes=["flat"])
@@ -847,6 +851,7 @@ class DeeperTab(DeeperExtrasMixin, Gtk.Box):
         déplacés ici depuis le navigateur principal, qui n'en a plus besoin
         (banc de test avant production, orienté serveur du projet)."""
         pop, lst = Gtk.Popover(), Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
+        borner_popover(pop)   # ne dépasse jamais la fenêtre
         set_margins(lst, 4)
         for name, url in WEB_SEARCH_LINKS.items():
             b = Gtk.Button(label=name, css_classes=["flat"])
@@ -886,6 +891,7 @@ class DeeperTab(DeeperExtrasMixin, Gtk.Box):
             "GLM":               ("https://api.z.ai/api/paas/v4",                           "glm-5.3"),
         }
         pop = Gtk.Popover()
+        borner_popover(pop)   # ne dépasse jamais la fenêtre
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
         set_margins(box, 6)
 
@@ -1183,7 +1189,7 @@ class DeeperTab(DeeperExtrasMixin, Gtk.Box):
         """Envoie le texte vers on_bring_back après nettoyage standard."""
         self._x_hist_add(text)
         code = self._ai._clean_code_output(text, "") if self._ai else ""
-        self._on_back(text if not code or code.startswith("FORMAT NON AUTORISÉ") else code)
+        self._on_back(text if not code or code.startswith(t("ui3.fmt")) else code)
         self._status.set_text(t("widgets/deeper.py:723:35"))
         self._go_to_source(auto=True)
 
@@ -1253,7 +1259,7 @@ class DeeperTab(DeeperExtrasMixin, Gtk.Box):
             page.set_title(t("widgets/deeper.py:g:970:27"))
             win._view.set_selected_page(page)
             # Mettre à jour le titre dès que la page se charge
-            new_wv.connect("notify::title", lambda w, _p: page.set_title(w.get_title() or "Onglet"))
+            new_wv.connect("notify::title", lambda w, _p: page.set_title(w.get_title() or t("ui3.020")))
         return new_wv
 
     def _on_wv_policy(self, wv, decision, decision_type):
@@ -1394,7 +1400,7 @@ class DeeperTab(DeeperExtrasMixin, Gtk.Box):
             row.append(lbl)
             
             # Bouton supprimer
-            row.append(_ib("window-close-symbolic", "Retirer", lambda _b, i=idx: self._remove_file(i)))
+            row.append(_ib("window-close-symbolic", t("ui3.019"), lambda _b, i=idx: self._remove_file(i)))
             
             self._files_list.append(row)
         
@@ -1513,13 +1519,18 @@ class DeeperTab(DeeperExtrasMixin, Gtk.Box):
     def _tree_cell(self, _col, cell, model, it, _data):
         """Apparence d'une ligne : celle du File Panel (file_row_props) + surbrillance de la ligne survolée."""
         from .file_panel import file_row_props
-        text, bold, color = file_row_props(model[it][0], model[it][2])
+        try:
+            selectionne = self._tree_view.get_selection().iter_is_selected(it)
+        except Exception:  # noqa: BLE001 — jamais bloquer le rendu d'une ligne
+            selectionne = False
+        text, bold, color = file_row_props(model[it][0], model[it][2], selectionne)
         cell.set_property("text", text)
         cell.set_property("weight", Pango.Weight.BOLD if bold else Pango.Weight.NORMAL)
         cell.set_property("foreground", color)
         if self._hover is not None and model.get_path(it).compare(self._hover) == 0:
             rgba = Gdk.RGBA()
-            rgba.parse("#10222e")
+            from ..styles_unifie import fond_survol_arbre
+            rgba.parse(fond_survol_arbre())
             cell.set_property("cell-background-rgba", rgba)
         else:
             cell.set_property("cell-background-set", False)

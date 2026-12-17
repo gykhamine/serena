@@ -10,6 +10,7 @@ from ..i18n import t, tf
 from ..config import set_margins, enable_window_controls, clean_pty_output
 from ..async_utils import run_async
 from ..ui_icons import icon_button, tab_label_box
+from .flowbox_borne import borner_flowbox
 
 K = "widgets/rpm_dialog.py:"
 _ICONES = {"prep": "rpm_step", "compiler": "rpm_step", "binaire": "rpm_build", "complet": "rpm_build", "srpm": "rpm_build",
@@ -137,6 +138,7 @@ class RpmDialog(Gtk.Window):
         for ident in rs.commandes(self.projet, self.spec):
             b = icon_button(_ICONES.get(ident, "rpm_step"), label=t(K + "cmd:" + ident), tooltip_override=t(K + "cmd_tip:" + ident))
             b.connect("clicked", lambda _b, i=ident: self._lancer(i)); self.cmds.append(b)
+        borner_flowbox(self.cmds, 4)
 
     def _log(self, texte):
         buf = self.log_view.get_buffer(); buf.insert(buf.get_end_iter(), texte)

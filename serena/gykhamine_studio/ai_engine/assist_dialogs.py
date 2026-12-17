@@ -231,7 +231,7 @@ class AICmdGeneratorDialog(Gtk.Window):
         content.append(self.chat)
         def _deeper_ctx():
             r = self.terminal_panel.get_project_root()
-            return [("Dossier du projet", str(r))] if r else []
+            return [(t("ui3.dos"), str(r))] if r else []
         self.chat.set_deeper(_deeper_ctx, self._on_deeper_back, self.terminal_panel.ai_engine)
         self.chat.add_message(t("ai_engine/assist_dialogs.py:g:235:30"), sender="ai", label=t("ai_engine.py:2266:93"))
         

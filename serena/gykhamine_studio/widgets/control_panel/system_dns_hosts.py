@@ -330,7 +330,7 @@ class SystemDnsHostsMixin:
         if content.strip() in ("# Généré par Gykhamine Studio", "# Généré par Serena"):
             return self.show_toast(t("widgets/control_panel/system_dns_hosts.py:327:36"))
 
-        self.terminal._log("💾 Application de /etc/hosts...")
+        self.terminal._log(t("ui.072"))
 
         def _thread():
             try:
@@ -351,14 +351,14 @@ class SystemDnsHostsMixin:
                     GLib.idle_add(lambda: self.terminal._log(tf("widgets/control_panel/system_dns_hosts.py:r:349:61", proc.stderr)))
                     GLib.idle_add(lambda: self.show_toast(t("widgets/control_panel/system_dns_hosts.py:348:59")))
             except Exception as e:
-                GLib.idle_add(lambda: self.terminal._log(f"❌ Exception : {e}"))
+                GLib.idle_add(lambda: self.terminal._log(tf("ui.074", e)))
 
         threading.Thread(target=_thread, daemon=True).start()
 
     # ─── 2. CONFIGURATION DNS COMPLÈTE (VERSION CONSOLIDÉE) ──────────────────────────────────────────
     def _control_dnsmasq(self, action):
         """Gère le démarrage/arrêt/redémarrage avec sudo"""
-        self.terminal._log(f"▶ Service Dnsmasq : {action}...")
+        self.terminal._log(tf("ui.073", action))
         def _thread():
             try:
                 proc = self._priv(["systemctl", action, "dnsmasq"])
@@ -369,7 +369,7 @@ class SystemDnsHostsMixin:
                     GLib.idle_add(lambda: self.terminal._log(tf("widgets/control_panel/system_dns_hosts.py:r:367:61", proc.stderr)))
                     GLib.idle_add(lambda: self.show_toast(tf("widgets/control_panel/system_dns_hosts.py:367:60", action)))
             except Exception as e:
-                GLib.idle_add(lambda: self.terminal._log(f"❌ Exception: {e}"))
+                GLib.idle_add(lambda: self.terminal._log(tf("ui.075", e)))
         threading.Thread(target=_thread, daemon=True).start()
 
     def _check_dnsmasq_status(self):
@@ -432,7 +432,7 @@ class SystemDnsHostsMixin:
                     GLib.idle_add(lambda: self.terminal._log(tf("widgets/control_panel/system_dns_hosts.py:r:430:61", proc.stderr)))
                     GLib.idle_add(lambda: self.show_toast(t("widgets/control_panel/system_dns_hosts.py:426:59")))
             except Exception as e:
-                GLib.idle_add(lambda: self.terminal._log(f"❌ Exception : {e}"))
+                GLib.idle_add(lambda: self.terminal._log(tf("ui.076", e)))
         threading.Thread(target=_thread, daemon=True).start()
 
     def _apply_dns(self, *_):

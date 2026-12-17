@@ -16,6 +16,7 @@ from ...async_utils import run_async, StaleGuard
 from ...database import load_config, get_recent_projects
 
 from .tree_scan import file_row_props, scan_project_tree, render_tree_text
+from ...styles_unifie import fond_survol_arbre
 from .file_operations import FileOperationsMixin
 from .selection_menu import SelectionMenuMixin
 from .search import FileSearchMixin
@@ -23,7 +24,7 @@ from .search import FileSearchMixin
 
 class FilePanel(FileOperationsMixin, SelectionMenuMixin, FileSearchMixin, Gtk.Box):
     def __init__(self, on_file_select, on_project_select, on_file_created, on_file_imported,
-                 event_cb=None, on_forget_project=None, on_open_in_editor=None, on_file_deleted=None, on_open_workdir_project=None):
+                 event_cb=None, on_forget_project=None, on_open_in_editor=None, on_file_deleted=None, on_open_workdir_project=None, on_update_project=None):
         super().__init__(orientation=Gtk.Orientation.VERTICAL, spacing=0)
         # Aucun contenu (arbre de fichiers, barre de navigation, badges...) ne
         # doit jamais déborder visuellement du cadre du panneau, quelle que
@@ -40,6 +41,9 @@ class FilePanel(FileOperationsMixin, SelectionMenuMixin, FileSearchMixin, Gtk.Bo
         # aussi supprimer une copie de travail en plus de décharger la vue
         # (voir GykhamineStudioApp._forget_project). None => bouton inactif.
         self.on_forget_project = on_forget_project
+        # Callback optionnel on_update_project(Path) — bouton « Mettre à jour le projet » : ouvre le dialogue de mise à jour
+        # (même moteur que celui du panneau de contrôle) avec le dossier du projet comme cible. None => bouton inactif.
+        self.on_update_project = on_update_project
         self.on_open_workdir_project = on_open_workdir_project  # bouton « Ouvrir un projet du dossier de travail » (workdir/projects)
         # Callback optionnel on_open_in_editor(Path) — bouton « Éditer » du menu contextuel.
         # None => repli sur on_file_select (même effet que le double-clic).
@@ -177,6 +181,9 @@ class FilePanel(FileOperationsMixin, SelectionMenuMixin, FileSearchMixin, Gtk.Bo
         # Deeper GitHub : envoi de fichiers sur GitHub (fenêtre à part, voir widgets/deeper.py)
         btn_github = icon_button("deeper_github", css_classes=["flat", "nav-icon-btn"])
         btn_github.connect("clicked", self._open_deeper_github)
+        # Mettre à jour le projet ouvert (GitHub, .zip ou .gyboard) : même dialogue que le panneau de contrôle, cible = le projet
+        btn_update = icon_button("project_update", css_classes=["flat", "nav-icon-btn"])
+        btn_update.connect("clicked", self._open_project_update)
         # 🧱 Générer / Compiler (make · cmake) un projet C/C++ (fenêtre à part,
         # voir widgets/native_build_dialog.py)
         btn_build = icon_button("build_native", css_classes=["flat", "nav-icon-btn"])
@@ -186,7 +193,7 @@ class FilePanel(FileOperationsMixin, SelectionMenuMixin, FileSearchMixin, Gtk.Bo
         btn_deploy = Gtk.Button(icon_name="package-x-generic-symbolic"); btn_deploy.set_tooltip_text(t("widgets/file_panel/panel.py:168:40")); btn_deploy.add_css_class("flat"); btn_deploy.add_css_class("nav-icon-btn"); btn_deploy.connect("clicked", self._open_deploy_compile)
         # 📖 Livre de docstrings : les docstrings du projet en forme de livre, un clic ouvre le fichier dans l'éditeur (widgets/file_panel/livre_dialog.py)
         btn_livre = Gtk.Button(icon_name="accessories-dictionary-symbolic"); btn_livre.set_tooltip_text(t("widgets/file_panel/panel.py:livre_docstrings")); btn_livre.add_css_class("flat"); btn_livre.add_css_class("nav-icon-btn"); btn_livre.connect("clicked", self._open_livre)
-        for i, b in enumerate((btn_files, btn_recent, btn_workdir, btn_new, btn_import, self.btn_hidden, self.btn_refresh, self.btn_select_mode, btn_clean, btn_pycache, btn_export_tree, btn_forget, btn_github, btn_build, btn_deploy, btn_livre)):
+        for i, b in enumerate((btn_files, btn_recent, btn_workdir, btn_new, btn_import, self.btn_hidden, self.btn_refresh, self.btn_select_mode, btn_clean, btn_pycache, btn_export_tree, btn_forget, btn_github, btn_build, btn_deploy, btn_update, btn_livre)):
             nav_bar.attach(b, i % 5, i // 5, 1, 1)
         _arrow = collapse_toggle(nav_bar); _arrow.set_hexpand(True)  # boutons du panneau masqués au démarrage
         self.append(_arrow)
@@ -296,6 +303,15 @@ class FilePanel(FileOperationsMixin, SelectionMenuMixin, FileSearchMixin, Gtk.Bo
         from ..native_build_dialog import NativeBuildDialog
         from .retract import retracter_a_la_fermeture
         retracter_a_la_fermeture(NativeBuildDialog(self.get_root(), self.project_root, log_callback=self._log_message)).present()  # fermé = explorateur replié
+
+    def _open_project_update(self, *_):
+        """Bouton « Mettre à jour le projet » : relaie vers l'app, qui ouvre le dialogue de mise à jour sur le dossier du projet."""
+        if not self.project_root:
+            self._show_toast(t("widgets/file_panel/panel.py:213:30"))
+            self._retract_files()
+            return
+        if self.on_update_project:
+            self.on_update_project(self.project_root)
 
     def _open_livre(self, *_):
         if not self.project_root:
@@ -582,7 +598,11 @@ class FilePanel(FileOperationsMixin, SelectionMenuMixin, FileSearchMixin, Gtk.Bo
 
     def _on_tree_cell_data(self, column, cell, model, tree_iter, data):
         name = model.get_value(tree_iter, 0); is_folder = model.get_value(tree_iter, 2)
-        text, bold, color = file_row_props(name, is_folder)
+        try:
+            selectionne = self.tree_view.get_selection().iter_is_selected(tree_iter)
+        except Exception:  # noqa: BLE001 — jamais bloquer le rendu d'une ligne
+            selectionne = False
+        text, bold, color = file_row_props(name, is_folder, selectionne)
         cell.set_property("weight", Pango.Weight.BOLD if bold else Pango.Weight.NORMAL)
         cell.set_property("text", text)
         cell.set_property("foreground", color)
@@ -595,7 +615,7 @@ class FilePanel(FileOperationsMixin, SelectionMenuMixin, FileSearchMixin, Gtk.Bo
             and model.get_path(tree_iter).compare(self._hovered_tree_path) == 0
         )
         if is_hovered:
-            rgba = Gdk.RGBA(); rgba.parse("#10222e")
+            rgba = Gdk.RGBA(); rgba.parse(fond_survol_arbre())
             cell.set_property("cell-background-rgba", rgba)
         else:
             cell.set_property("cell-background-set", False)
@@ -608,7 +628,7 @@ class FilePanel(FileOperationsMixin, SelectionMenuMixin, FileSearchMixin, Gtk.Bo
             and model.get_path(tree_iter).compare(self._hovered_tree_path) == 0
         )
         if is_hovered:
-            rgba = Gdk.RGBA(); rgba.parse("#10222e")
+            rgba = Gdk.RGBA(); rgba.parse(fond_survol_arbre())
             cell.set_property("cell-background-rgba", rgba)
         else:
             cell.set_property("cell-background-set", False)
@@ -764,7 +784,7 @@ class FilePanel(FileOperationsMixin, SelectionMenuMixin, FileSearchMixin, Gtk.Bo
     def _show_error(self, msg: str):
         from ...notifications import notifier
         root = self.get_root()
-        notifier(f"❌ {msg}", root.get_child() if root and hasattr(root.get_child(), "add_toast") else None)
+        notifier(f"{msg}", root.get_child() if root and hasattr(root.get_child(), "add_toast") else None)
 
     def _show_toast(self, msg: str):
         from ...notifications import notifier

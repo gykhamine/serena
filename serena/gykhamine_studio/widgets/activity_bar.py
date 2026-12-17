@@ -21,6 +21,7 @@ partagée reste utilisée ailleurs, ex. le bouton "＋ Dépendance" des autres
 constructeurs — voir universal_builder_dialog.py).
 """
 from ..i18n import t, t_const
+from ..popover_borne import borner_popover
 import gi
 from ..i18n import tf
 gi.require_version("Gtk", "4.0")
@@ -122,6 +123,7 @@ class ActivityBar(Gtk.Box):
         for _side in ("top", "bottom", "start", "end"):
             getattr(grid, "set_margin_" + _side)(6)
         pop = Gtk.Popover(); cells = []
+        borner_popover(pop)   # ne dépasse jamais la fenêtre
         for icon, tooltip, handler in no_code_buttons:   # chaque bouton dans une cellule à bordure, comme les boutons d'activité
             _cell = Gtk.Box(orientation=Gtk.Orientation.VERTICAL); _cell.add_css_class("gy-band-cell"); _cell.add_css_class("gy-band-ctrl"); _cell.add_css_class("gy-nocode-cell")
             self._add_button(_cell, icon, tooltip, lambda b, h=handler: (pop.popdown(), h(b))[1]).set_vexpand(True)   # la grille se referme dès qu'on choisit
@@ -228,8 +230,8 @@ class PluginActivityBar(Gtk.Box):
     _API_MODE_ICON = {"local": "🔒", "network": "🌐", "onion": "🧅"}
     _API_MODE_LABEL = {
         "local":   "local uniquement (127.0.0.1)",
-        "network": "réseau local (HTTPS)",
-        "onion":   "service .onion indépendant",
+        "network": t("ui3.065"),
+        "onion":   t("ui3.066"),
     }
 
     def __init__(self, control_panel, on_toggle_api_enabled=None, on_open_api_config=None,
@@ -255,6 +257,7 @@ class PluginActivityBar(Gtk.Box):
         self._grid_scroll.set_propagate_natural_width(True); self._grid_scroll.set_propagate_natural_height(True)
         self._grid_scroll.set_min_content_height(60)
         self._plugin_pop = Gtk.Popover(); self._plugin_pop.set_child(self._grid_scroll)
+        borner_popover(self._plugin_pop)   # ne dépasse jamais la fenêtre
         self._plugin_cells = []
         self._plugin_pop.connect("show", self._fit_plugin_grid)
 
@@ -406,6 +409,7 @@ class PluginActivityBar(Gtk.Box):
 
     def _on_plugin_btn_right_click(self, gesture, n_press, x, y, btn, path):
         popover = Gtk.Popover()
+        borner_popover(popover)   # ne dépasse jamais la fenêtre
         popover.set_parent(btn)
         popover.set_autohide(True)
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)

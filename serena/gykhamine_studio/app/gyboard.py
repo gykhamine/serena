@@ -56,7 +56,7 @@ class GyboardMixin:
 
         btn_cancel = dlg.add_button(t("app/gyboard.py:g:57:36"), Gtk.ResponseType.CANCEL)
         set_icon_label(btn_cancel, "✕", t("app/gyboard.py:g:58:42"), xalign=0.5)
-        btn_continue = dlg.add_button("Continuer…", Gtk.ResponseType.OK)
+        btn_continue = dlg.add_button(t("ui3.015"), Gtk.ResponseType.OK)
         set_icon_label(btn_continue, "▷", "Continuer…", xalign=0.5)
         btn_continue.add_css_class("suggested-action")
 

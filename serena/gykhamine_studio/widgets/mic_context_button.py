@@ -10,6 +10,7 @@ indicateur d'enregistrement + spectrogramme temps réel, mêmes 3 moteurs
 automatiquement, l'appelant décide quoi faire du texte une fois reçu.
 """
 from ..erreurs import signaler_erreur
+from ..popover_borne import borner_popover
 import threading, traceback
 import requests
 from ..net_dualstack import http_url
@@ -85,6 +86,7 @@ class MicContextButton(Gtk.MenuButton):
         box.append(ctl)
 
         pop = Gtk.Popover(autohide=False)
+        borner_popover(pop)   # ne dépasse jamais la fenêtre
         pop.set_child(box)
         self.set_popover(pop)
         self._popover = pop

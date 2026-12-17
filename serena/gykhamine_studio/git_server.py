@@ -16,6 +16,13 @@ navigateur (Accept-Language) puis par --lang. Les données vivent dans <root>/da
 Le serveur relit data.json à chaque requête : le Control Panel peut créer comptes et dépôts pendant qu'il tourne."""
 from __future__ import annotations
 
+if not __package__:
+    import importlib, os, sys
+    _ici = os.path.dirname(os.path.abspath(__file__))
+    sys.path.insert(0, os.path.dirname(_ici))
+    __package__ = os.path.basename(_ici)
+    importlib.import_module(__package__)
+from .i18n import t, tf
 import argparse
 import base64
 import contextlib
@@ -1407,7 +1414,7 @@ def _ready_url(host, port):
 
 
 def main(argv=None):
-    ap = argparse.ArgumentParser(description="Serveur Git local (façon GitHub)")
+    ap = argparse.ArgumentParser(description=t("ui.000"))
     sub = ap.add_subparsers(dest="cmd", required=True)
     s = sub.add_parser("serve")
     s.add_argument("--root", required=True)

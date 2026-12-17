@@ -21,8 +21,8 @@ _CODE = re.compile(r"`([A-Za-z_][\w.-]*)`")
 _PUCE = re.compile(r"^\s*(?:[-*•]|\d+[.)])\s*\**([A-Za-z_][\w.-]*)\**\s*(?:[:\-–—(]|$)", re.M)
 def _prompts():
     """Un prompt par genre, lu à chaque appel dans le Gestionnaire de Prompts (modifiable sans redémarrer)."""
-    return (("py", prompt_systeme("Système: recherche de modules Python")),
-            ("cmd", prompt_systeme("Système: recherche de commandes Linux")))   # chacun son prompt
+    return (("py", prompt_systeme(t("ui3.106"))),
+            ("cmd", prompt_systeme(t("ui3.107"))))   # chacun son prompt
 
 
 def existe(genre: str, nom: str) -> bool:

@@ -34,6 +34,7 @@ même vue restant 100% éditable — no-code — via l'éditeur de logique.
 """
 from __future__ import annotations
 from ..i18n import t, tf
+from ..popover_borne import borner_popover
 from pathlib import Path
 
 import gi
@@ -1063,7 +1064,7 @@ class DjangoViewsBuilderDialog(Gtk.Window):
         # ── Ajout depuis le catalogue connu ou en texte libre ───────────────
         add_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
         catalog = [""] + get_known_decorators()
-        catalog_dd = Gtk.DropDown.new_from_strings(["+ Choisir un décorateur connu…"] + catalog[1:])
+        catalog_dd = Gtk.DropDown.new_from_strings([t("ui2.068")] + catalog[1:])
         catalog_dd.set_hexpand(True)
         btn_add = Gtk.Button( icon_name="list-add-symbolic")
         btn_add.set_tooltip_text(t("widgets/django_views_builder_dialog.py:1078:34"))
@@ -1142,6 +1143,7 @@ class DjangoViewsBuilderDialog(Gtk.Window):
                 project_graph=self.project_graph, ai_engine=self.ai_engine)
             return
         popover = Gtk.Popover()
+        borner_popover(popover)   # ne dépasse jamais la fenêtre
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
         set_margins(box, 6)
         for name in names:
@@ -1287,9 +1289,9 @@ class DjangoViewsBuilderDialog(Gtk.Window):
         lines = []
         lines.append(f"URL         {('/' + s.url_route) if s.url_route else t("widgets/django_views_builder_dialog.py:v:1288:76")}")
         if s.url_name:
-            lines.append(f"NAME        {s.url_name}")
+            lines.append(tf("carte.nom", s.url_name))
         lines.append("")
-        lines.append(f"VUE         {s.kind} — {s.name}")
+        lines.append(tf("carte.vue", f"{s.kind} — {s.name}"))
         if s.base_classes:
             lines.append(tf("widgets/django_views_builder_dialog.py:v:1294:25", ', '.join(s.base_classes)))
         if s.decorators:
@@ -1297,38 +1299,38 @@ class DjangoViewsBuilderDialog(Gtk.Window):
         if s.parameters:
             lines.append(tf("widgets/django_views_builder_dialog.py:v:1298:25", ', '.join(str(p) for p in s.parameters)))
         lines.append("")
-        lines.append("REQUEST")
-        lines.append(f"  GET     {'oui' if s.request_get else '—'}")
-        lines.append(f"  POST    {'oui' if s.request_post else '—'}")
-        lines.append(f"  FILES   {'oui' if s.request_files else '—'}")
+        lines.append(t("carte.requete"))
+        lines.append(f"  GET     {t("carte.oui") if s.request_get else '—'}")
+        lines.append(f"  POST    {t("carte.oui") if s.request_post else '—'}")
+        lines.append(f"  FILES   {t("carte.oui") if s.request_files else '—'}")
         lines.append("")
         if s.variables:
-            lines.append(f"VARIABLES   {', '.join(s.variables)}")
+            lines.append(tf("carte.variables", ', '.join(s.variables)))
         if s.models:
-            lines.append(f"MODEL(S)    {', '.join(s.models)}")
+            lines.append(tf("carte.modeles", ', '.join(s.models)))
         if s.querysets:
-            lines.append(f"QUERYSETS   {', '.join(s.querysets)}")
+            lines.append(tf("carte.querysets", ', '.join(s.querysets)))
         if s.forms:
-            lines.append(f"FORM(S)     {', '.join(s.forms)}")
+            lines.append(tf("carte.formulaires", ', '.join(s.forms)))
         if s.functions:
-            lines.append(f"SERVICES/FN {', '.join(s.functions)}")
+            lines.append(tf("carte.services", ', '.join(s.functions)))
         lines.append("")
-        lines.append("LOGIQUE")
-        lines.append(f"  SI/SINON        × {s.conditions}")
-        lines.append(f"  BOUCLES         × {s.loops}")
-        lines.append(f"  ESSAYER/EXCEPT  × {s.tries}")
-        lines.append(f"  CAS (match)     × {s.matches}")
+        lines.append(t("carte.logique"))
+        lines.append(tf("carte.si", s.conditions))
+        lines.append(tf("carte.boucles", s.loops))
+        lines.append(tf("carte.essayer", s.tries))
+        lines.append(tf("carte.cas", s.matches))
         lines.append("")
         if s.context_keys:
-            lines.append(f"CONTEXTE    {', '.join(s.context_keys)}")
+            lines.append(tf("carte.contexte", ', '.join(s.context_keys)))
         if s.templates:
-            lines.append(f"TEMPLATE(S) {', '.join(s.templates)}")
+            lines.append(tf("carte.gabarits", ', '.join(s.templates)))
             for marker in self._template_resolution_markers(s):
                 lines.append(f"            {marker}")
         if s.responses:
-            lines.append(f"RESPONSE    {', '.join(s.responses)}")
+            lines.append(tf("carte.reponse", ', '.join(s.responses)))
         if s.redirects:
-            lines.append(f"REDIRECT    {', '.join(s.redirects)}")
+            lines.append(tf("carte.redirection", ', '.join(s.redirects)))
         return "\n".join(lines)
 
     # ── Navigation croisée (même principe que django_forms_dialog.py) ──────

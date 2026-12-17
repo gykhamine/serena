@@ -75,13 +75,13 @@ _EXPR_BUILDER_LANGUAGE = {
 # ── Sources de navigation (§§ 1/4/51) ────────────────────────────────────
 
 _SOURCES = [
-    ("🐍 Python — Modules installés",  "py_installed"),
-    ("🐍 Python — Fichiers du projet",  "py_project"),
-    ("⚙️ C/C++ — Fichiers du projet",   "c_project"),
+    (t("ui2.069"),  "py_installed"),
+    (t("ui2.070"),  "py_project"),
+    (t("ui2.071"),   "c_project"),
     ("⚙️ C/C++ — /usr/include",         "c_system"),
     ("📜 JavaScript — Fichiers projet",  "js_project"),
     ("🌐 HTML — Fichiers projet",        "html_project"),
-    ("💻 Commandes système ($PATH)",    "commands_path"),
+    (t("ui2.072"),    "commands_path"),
 ]
 
 # §demandé (19/09/2026) : la liste plate des 7 Sources ci-dessus est
@@ -99,8 +99,8 @@ _SOURCES = [
 # `sources=`, voir plus bas) n'est simplement pas créé.
 _SOURCE_GROUPS: list[tuple[str, str, list[str]]] = [
     ("folder-open-symbolic",        "Projet",                    ["py_project", "c_project", "js_project", "html_project"]),
-    ("package-x-generic-symbolic",   "Bibliothèques installées",  ["py_installed"]),
-    ("computer-symbolic",            "Système",                   ["c_system", "commands_path"]),
+    ("package-x-generic-symbolic",   t("ui3.163"),  ["py_installed"]),
+    ("computer-symbolic",            t("ui3.164"),                   ["c_system", "commands_path"]),
 ]
 
 
@@ -150,7 +150,7 @@ class UniversalBuilderDialog(Adw.Dialog):
         # réellement disponible pour qu'il occupe tout ce qui existe.
         self.set_content_width(100000)
         self.set_content_height(100000)
-        self.set_title(title or "🔭 Explorateur universel no-code")
+        self.set_title(title or t("ui2.073"))
 
         # ── Barre de titre + bouton fermer, même disposition que partout
         # ailleurs dans l'app (voir _DiskScanDialog / config._install_
@@ -770,8 +770,7 @@ class UniversalBuilderDialog(Adw.Dialog):
                     source_file=pkg.location or "pip",
                     module=mod_name,
                     documentation=(
-                        f"Package pip : {pkg.distribution_name} "
-                        f"{pkg.version or t("widgets/universal_builder_dialog.py:v:771:42")}"
+                        tf("ui3.046", pkg.distribution_name, pkg.version or t("widgets/universal_builder_dialog.py:v:771:42"))
                     ),
                     extra={
                         "_is_module_node": True, "_origin": "pip",
@@ -808,7 +807,7 @@ class UniversalBuilderDialog(Adw.Dialog):
                     for meth in cls.methods:
                         ops.append(from_python_function(meth))
             except Exception as exc:
-                self.log(f"[UniversalBuilder] Python parse error {path}: {exc}")
+                self.log(tf("widgets/universal_builder_dialog.py:811:17", path, exc))
         return ops
 
     # Extensions C/C++ reconnues comme fichiers analysables à ce niveau.
@@ -938,14 +937,14 @@ class UniversalBuilderDialog(Adw.Dialog):
                         language=LANG_JS,
                         symbol=cls.name,
                         source_file=str(fs.path),
-                        documentation=f"Classe JavaScript — {fs.path.name}",
+                        documentation=tf("ui3.049", fs.path.name),
                         source_code=cls.code,
                         line_start=cls.line_start,
                         line_end=cls.line_end,
                         extra={"_is_js_class": True, "_schema": cls},
                     ))
         except Exception as exc:
-            self.log(f"[UniversalBuilder] JS error: {exc}")
+            self.log(tf("widgets/universal_builder_dialog.py:948:13", exc))
         return ops
 
     def _load_html_project(self) -> list[CallableOperation]:
@@ -971,7 +970,7 @@ class UniversalBuilderDialog(Adw.Dialog):
                         html_op.source_code = b.get("code", "")  # élément réel, tel qu'écrit dans le fichier
                         ops.append(html_op)
             except Exception as exc:
-                self.log(f"[UniversalBuilder] HTML error {html_file}: {exc}")
+                self.log(tf("widgets/universal_builder_dialog.py:974:17", html_file, exc))
         return ops
 
     def _load_commands(self) -> list[CallableOperation]:
@@ -1148,8 +1147,8 @@ class UniversalBuilderDialog(Adw.Dialog):
                 source_file=sub.origin or (t("widgets/universal_builder_dialog.py:v:1132:43") if not sub.has_source else ""),
                 module=sub.name,
                 documentation=(
-                    "Source disponible" if sub.has_source
-                    else "Source non disponible (extension native ou builtin)"
+                    t("ui3.047") if sub.has_source
+                    else t("ui3.048")
                 ),
                 extra={"_is_module_node": True, "_origin": origin},
             ))
@@ -1188,7 +1187,7 @@ class UniversalBuilderDialog(Adw.Dialog):
                 ops.append(from_native_function(fn, p))
         except Exception as exc:
             error = str(exc)
-            self.log(f"[UniversalBuilder] Header expand error {path_str}: {exc}")
+            self.log(tf("widgets/universal_builder_dialog.py:1191:13", path_str, exc))
         GLib.idle_add(self._populate_nav_pushing, ops, error)
 
     def _expand_c_include_dir(self, op: CallableOperation):
@@ -1203,7 +1202,7 @@ class UniversalBuilderDialog(Adw.Dialog):
         dir_path = extra.get("_dir_path", op.source_file)
         kind = extra.get("_c_kind", "system")
         only_imported = kind == "system" and self._imported_only_check.get_active()
-        self._set_status(f"Lecture {dir_path}…")
+        self._set_status(tf("ui3.045", dir_path))
         threading.Thread(
             target=self._thread_expand_include_dir, args=(dir_path, kind, only_imported), daemon=True,
         ).start()

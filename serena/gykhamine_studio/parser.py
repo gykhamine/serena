@@ -1,4 +1,5 @@
 """Module généré automatiquement depuis gy.py"""
+from .i18n import t, tf
 import re
 from pathlib import Path
 import gi
@@ -328,7 +329,7 @@ def _parse_python_blocks(code: str, file_path: str) -> list[dict]:
             if not is_docstring_of_struct:
                 blocks.append({
                     "type": "comment",
-                    "name": "Docstring / Commentaire multiligne",
+                    "name": t("ui3.014"),
                     "code": "".join(lines[start_idx:end_idx + 1]),
                     "start": start_idx,
                     "end": end_idx,
@@ -440,7 +441,7 @@ def _parse_python_blocks(code: str, file_path: str) -> list[dict]:
                 end_idx -= 1
             blocks.append({
                 "type": "comment",
-                "name": "Commentaire",
+                "name": t("ui3.009"),
                 "code": "".join(lines[i:end_idx + 1]),
                 "start": i,
                 "end": end_idx,
@@ -453,7 +454,7 @@ def _parse_python_blocks(code: str, file_path: str) -> list[dict]:
         if re.match(r'^#{4,}', stripped) or re.match(r'^-{4,}', stripped) or re.match(r'^={4,}', stripped):
             blocks.append({
                 "type": "separator",
-                "name": "Séparateur",
+                "name": t("ui3.010"),
                 "code": line,
                 "start": i,
                 "end": i,
@@ -499,7 +500,7 @@ def _parse_python_blocks(code: str, file_path: str) -> list[dict]:
                 
             blocks.append({
                 "type": "other",
-                "name": "Code module",
+                "name": t("ui3.011"),
                 "code": "".join(lines[i:end_idx + 1]),
                 "start": i,
                 "end": end_idx,
@@ -576,7 +577,7 @@ def _parse_js_blocks(code: str, file_path: str) -> list[dict]:
             end_idx = _find_block_comment_end(lines, i)
             blocks.append({
                 "type": "comment",
-                "name": "Commentaire bloc",
+                "name": t("ui3.012"),
                 "code": "".join(lines[start_idx:end_idx + 1]),
                 "start": start_idx,
                 "end": end_idx,
@@ -595,7 +596,7 @@ def _parse_js_blocks(code: str, file_path: str) -> list[dict]:
                 k += 1
             blocks.append({
                 "type": "comment",
-                "name": "Commentaire",
+                "name": t("ui3.009"),
                 "code": "".join(lines[start_idx:end_idx + 1]),
                 "start": start_idx,
                 "end": end_idx,
@@ -783,7 +784,7 @@ def _parse_c_blocks(code: str, file_path: str) -> list[dict]:
             end_idx = _find_block_comment_end(lines, i)
             blocks.append({
                 "type": "comment",
-                "name": "Commentaire bloc",
+                "name": t("ui3.012"),
                 "code": "".join(lines[start_idx:end_idx + 1]),
                 "start": start_idx,
                 "end": end_idx,
@@ -806,7 +807,7 @@ def _parse_c_blocks(code: str, file_path: str) -> list[dict]:
                 end_idx -= 1
             blocks.append({
                 "type": "comment",
-                "name": "Commentaire",
+                "name": t("ui3.009"),
                 "code": "".join(lines[i - (i - end_idx):i]),
                 "start": i - (i - end_idx),
                 "end": end_idx,
@@ -1057,7 +1058,7 @@ def _parse_template_blocks(code: str, file_path: str) -> list[dict]:
                     break
             blocks.append({
                 "type": "comment",
-                "name": "Commentaire HTML",
+                "name": t("ui3.013"),
                 "code": "".join(lines[start_idx:end_idx + 1]),
                 "start": start_idx,
                 "end": end_idx,
@@ -1491,7 +1492,7 @@ def _parse_template_blocks_strict(code: str, file_path: str) -> list[dict]:
                     end_idx = k
                     break
             blocks.append({
-                "type": "comment", "name": "Commentaire HTML",
+                "type": "comment", "name": t("ui3.013"),
                 "code": "".join(lines[start_idx:end_idx + 1]),
                 "start": start_idx, "end": end_idx, "children": []
             })
@@ -1682,7 +1683,7 @@ def _parse_css_blocks(code: str, file_path: str) -> list[dict]:
                 end_idx = i
             blocks.append({
                 "type": "comment",
-                "name": "Commentaire",
+                "name": t("ui3.009"),
                 "code": "".join(lines[start_idx:end_idx + 1]),
                 "start": start_idx,
                 "end": end_idx,
@@ -1806,7 +1807,7 @@ def _parse_shell_blocks(code: str, file_path: str) -> list[dict]:
                 end_idx -= 1
             blocks.append({
                 "type": "comment",
-                "name": "Commentaire",
+                "name": t("ui3.009"),
                 "code": "".join(lines[i - (i - end_idx):i]),
                 "start": i - (i - end_idx),
                 "end": end_idx,
@@ -1953,7 +1954,7 @@ def _parse_generic_blocks(code: str, file_path: str) -> list[dict]:
                 if flush_end >= block_start:
                     blocks.append({
                         "type": "other",
-                        "name": f"Bloc {len(blocks) + 1}",
+                        "name": tf("ui3.008", len(blocks) + 1),
                         "code": "".join(lines[block_start:flush_end + 1]),
                         "start": block_start,
                         "end": flush_end,
@@ -1961,7 +1962,7 @@ def _parse_generic_blocks(code: str, file_path: str) -> list[dict]:
                     })
             blocks.append({
                 "type": "comment",
-                "name": "Commentaire",
+                "name": t("ui3.009"),
                 "code": "".join(lines[start_idx:end_idx + 1]),
                 "start": start_idx,
                 "end": end_idx,
@@ -1980,7 +1981,7 @@ def _parse_generic_blocks(code: str, file_path: str) -> list[dict]:
             if end_idx >= block_start:
                 blocks.append({
                     "type": "other",
-                    "name": f"Bloc {len(blocks) + 1}",
+                    "name": tf("ui3.008", len(blocks) + 1),
                     "code": "".join(lines[block_start:end_idx + 1]),
                     "start": block_start,
                     "end": end_idx,
@@ -2000,7 +2001,7 @@ def _parse_generic_blocks(code: str, file_path: str) -> list[dict]:
             end_idx -= 1
         blocks.append({
             "type": "other",
-            "name": f"Bloc {len(blocks) + 1}",
+            "name": tf("ui3.008", len(blocks) + 1),
             "code": "".join(lines[block_start:end_idx + 1]),
             "start": block_start,
             "end": end_idx,

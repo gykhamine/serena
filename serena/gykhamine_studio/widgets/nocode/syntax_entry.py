@@ -250,5 +250,5 @@ class NoCodeSyntaxEntry(Gtk.Box):
             self._indicator.remove_css_class("nocode-field-empty")
         else:
             self._indicator_label.set_use_markup(False)
-            self._indicator_label.set_label(f"— {self._placeholder or 'vide'} —")
+            self._indicator_label.set_label(f"— {self._placeholder or t('widgets/nocode/syntax_entry.py:253:63')} —")
             self._indicator.add_css_class("nocode-field-empty")

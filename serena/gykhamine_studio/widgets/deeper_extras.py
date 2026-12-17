@@ -9,6 +9,7 @@ Prompt, consigne, nom du fichier puis contenu : ordre unique, voir _full().
 """
 from __future__ import annotations
 import difflib, re
+from ..popover_borne import borner_popover
 import gi
 gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
@@ -98,6 +99,7 @@ class DeeperExtrasMixin:
     def _x_menu(self, icon, tip, fill):
         pop, box = Gtk.Popover(), Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2, margin_top=4, margin_bottom=4,
                                           margin_start=4, margin_end=4)
+        borner_popover(pop)   # ne dépasse jamais la fenêtre
         sw = Gtk.ScrolledWindow(child=box, propagate_natural_width=True, propagate_natural_height=True,
                                 min_content_width=160, min_content_height=60, max_content_height=480)
         pop.set_child(sw)

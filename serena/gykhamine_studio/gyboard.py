@@ -44,7 +44,7 @@ DELETE_LIST_FILE  = ".gyboard_delete.txt"   # fichier optionnel listant les chem
 
 # Dossiers/fichiers qu'on ne distribue jamais dans le livrable (cache, VCS, venv...)
 IGNORED_FOR_GYBOARD = {"__pycache__", ".git", "venv", "env", ".venv",
-                        "node_modules", ".idea", ".vscode"}
+                        "node_modules", ".idea", ".vscode", ".gyboard_corbeille"}
 
 
 def _is_ignored(rel_path: Path) -> bool:

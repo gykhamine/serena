@@ -10,6 +10,7 @@ from ..erreurs import journaliser_erreur, signaler_erreur
 import gi
 gi.require_version("Gtk", "4.0")
 from gi.repository import Gtk, Gdk, GLib, Pango
+from .flowbox_borne import borner_flowbox
 
 # Widgets-feuilles ou composites internes que Reflow ne descend/modifie jamais (leur largeur est gérée à part)
 _REFLOW_SKIP = (Gtk.Button, Gtk.MenuButton, Gtk.Popover, Gtk.TextView, Gtk.DropDown, Gtk.Switch, Gtk.Scale,
@@ -523,6 +524,7 @@ def buttons_as_list(root):
                 for k, b in zip(kids, btns):
                     k.set_hexpand(False)
                     _fill_matrix(b)
+                borner_flowbox(w, 64)
             continue
         btns = [k for k in kids if isinstance(k, _BTN)]
         if not btns:
@@ -535,6 +537,7 @@ def buttons_as_list(root):
                 w.remove(b)
                 _fill_matrix(b)
                 flow.append(b)
+            borner_flowbox(flow, 64)
             _replace_in_parent(w, flow)  # parent toujours un Gtk.Box dans ce projet
         elif isinstance(w, Gtk.Box):
             spacing = w.get_spacing() or 6
@@ -559,6 +562,7 @@ def buttons_as_list(root):
                         w.remove(b)
                         _fill_matrix(b)
                         flow.append(b)
+                    borner_flowbox(flow, 64)
                     w.append(flow)
                 elif len(remaining) == 1:
                     # Un seul bouton restant (ex. Stop, sous point d'état +
@@ -573,6 +577,7 @@ def buttons_as_list(root):
                     w.remove(b)
                     _fill_matrix(b)
                     flow.append(b)
+                borner_flowbox(flow, 64)
                 w.append(flow)
             else:
                 for b in btns:

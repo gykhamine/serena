@@ -1,18 +1,29 @@
 """serena_update.py — Mise à jour de Serena sans redémarrer le système.
 Sources : archive .zip, dossier, dépôt Git. Seuls les fichiers nouveaux ou modifiés (sha256) sont écrits ;
-un fichier absent de la source est conservé, sauf s'il est listé dans .gyboard_delete.txt."""
+un fichier absent de la source est conservé, sauf s'il est listé dans .gyboard_delete.txt.
+Éléments présents dans le dossier mis à jour mais absents de la source (« orphelins » : Markdown, JSON, images… tout sauf le code .py/.html) :
+un dossier absent de la source est UNE seule entrée (le dossier entier), pas un fichier par ligne. Par défaut rien n'est touché ; l'utilisateur coche
+« Supprimer » (copie d'abord dans .gyboard_corbeille/<date>/) ou « Omettre » (oublié volontairement, voir maj_choix.py : ni supprimé, ni écrasé,
+et le contenu de même chemin de la source n'entre jamais dans la destination)."""
 from __future__ import annotations
+from .i18n import t
+import errno
 import hashlib, json, os, shutil, subprocess, sys, tempfile, zipfile
 from dataclasses import dataclass, field
+from datetime import datetime
 from pathlib import Path
 
 from . import maj_appliquer
 from .i18n import tf
+from .maj_choix import EXT_CODE, EXT_SENSIBLES, Entree, couvert, regrouper
 
 INSTALL_DIR = Path(__file__).resolve().parent
 LISTE_SUPPRESSION = ".gyboard_delete.txt"
 # Jamais touchés : réglages locaux (env/), caches, dépôt et environnements.
-IGNORES = {"__pycache__", ".git", "venv", ".venv", "node_modules", ".idea", ".vscode"}
+CORBEILLE = ".gyboard_corbeille"   # copie de sécurité des fichiers supprimés : <cible>/.gyboard_corbeille/<date>/<chemin>
+IGNORES = {"__pycache__", ".git", "venv", ".venv", "node_modules", ".idea", ".vscode", CORBEILLE}
+# Orphelins : jamais proposés à la suppression (toujours conservés, sans apparaître dans la liste) — le code, et ce qui porte des données ou des secrets
+# (EXT_CODE et EXT_SENSIBLES : voir maj_choix.py).
 
 
 @dataclass
@@ -24,10 +35,24 @@ class Plan:
     modifies: dict = field(default_factory=dict)
     supprimes: list = field(default_factory=list)
     identiques: int = 0
+    entrees: list = field(default_factory=list)         # éléments de la cible absents de la source (maj_choix.Entree : dossier entier ou fichier), à trier
+    a_supprimer: set = field(default_factory=set)       # clés d'entrées à supprimer (case « Supprimer ») ; par défaut aucune
+    a_omettre: set = field(default_factory=set)         # clés d'entrées à omettre (case « Omettre ») : oubliées volontairement, mémorisées
+    omis: set = field(default_factory=set)              # omissions déjà mémorisées pour cette cible, appliquées à l'analyse
 
     @property
     def vide(self) -> bool:
         return not (self.nouveaux or self.modifies or self.supprimes)
+
+    @property
+    def orphelins(self) -> list:
+        """Tous les fichiers couverts par les entrées (à plat)."""
+        return sorted(f for e in self.entrees for f in e.fichiers)
+
+    @property
+    def a_supprimer_orphelins(self) -> list:
+        """Fichiers à supprimer : ceux des entrées cochées « Supprimer » (un dossier = ses fichiers supprimables), hors entrées omises."""
+        return sorted(f for e in self.entrees if e.cle in self.a_supprimer and e.cle not in self.a_omettre for f in e.fichiers)
 
     def nettoyer(self) -> None:
         shutil.rmtree(self.temp, ignore_errors=True)
@@ -42,6 +67,29 @@ def _ignore(rel: Path) -> bool:
             or rel.suffix == ".pyc" or any(x in IGNORES for x in rel.parts))
 
 
+def _chercher_orphelins(cible: Path, presents: set, supprimes: set, deja_conserves: set, omis: set = frozenset()) -> list:
+    """Fichiers de la cible absents de la source. Exclus : dossiers/fichiers ignorés, code (.py/.html), données et secrets, fichiers déjà
+    marqués « à supprimer » par .gyboard_delete.txt, ceux que l'utilisateur a déjà choisi de conserver lors d'une mise à jour précédente
+    (fichiers ou dossiers entiers) et les éléments omis."""
+    trouves = []
+    for dossier, sous, fichiers in os.walk(cible):
+        rel_dossier = Path(dossier).relative_to(cible)
+        sous[:] = [d for d in sous if not _ignore(rel_dossier / d)]
+        for nom in fichiers:
+            rel = rel_dossier / nom
+            chemin = Path(dossier) / nom
+            if chemin.is_symlink() or _ignore(rel):
+                continue
+            ext = rel.suffix.lower()
+            if ext in EXT_CODE or ext in EXT_SENSIBLES or nom.startswith(".env"):
+                continue
+            cle = rel.as_posix()
+            if cle in presents or cle in supprimes or couvert(cle, deja_conserves) or couvert(cle, omis):
+                continue
+            trouves.append(cle)
+    return sorted(trouves)
+
+
 def _racine(dossier: Path) -> Path:
     """Dossier du paquet Serena dans la source (à la racine ou dans un sous-dossier) : évite d'écraser avec autre chose."""
     trouves = [p.parent.parent for p in dossier.rglob("app/core.py")
@@ -50,7 +98,7 @@ def _racine(dossier: Path) -> Path:
         raise ValueError("Cette source ne contient pas Serena (app/core.py et config.py introuvables).")
     trouves.sort(key=lambda p: len(p.parts))
     if len(trouves) > 1 and len(trouves[0].parts) == len(trouves[1].parts):
-        raise ValueError("Plusieurs copies de Serena dans cette source : choisissez directement le bon dossier.")
+        raise ValueError(t("ui2.000"))
     return trouves[0]
 
 
@@ -58,22 +106,25 @@ def _cloner(url: str, branche: str, dest: Path) -> None:
     from . import git_support
     git = shutil.which("git")
     if not git:
-        raise RuntimeError("git est introuvable sur ce système.")
+        raise RuntimeError(t("ui2.001"))
     cmd = [git, "clone", "--depth", "1", *(["--branch", branche] if branche else []), "--", url, str(dest)]
     r = subprocess.run(cmd, capture_output=True, text=True, timeout=600, env=git_support.clone_env(git))
     if r.returncode != 0:
         raise RuntimeError((r.stderr or r.stdout).strip()[-400:])
 
 
-def analyser(genre: str, valeur: str, branche: str = "", cible: Path = INSTALL_DIR) -> Plan:
-    """genre : "zip", "dossier" ou "git". Prépare la source et la compare à l'installation, sans rien modifier."""
+def analyser(genre: str, valeur: str, branche: str = "", cible: Path = INSTALL_DIR, conserves=(), omis=()) -> Plan:
+    """genre : "zip", "dossier" ou "git". Prépare la source et la compare à l'installation, sans rien modifier.
+    `conserves` : fichiers ou dossiers absents de la source que l'utilisateur a déjà choisi de garder (ne sont plus proposés).
+    `omis` : fichiers ou dossiers (clé « dossier/ ») oubliés volontairement : jamais copiés depuis la source, jamais supprimés, jamais proposés."""
     valeur, branche = valeur.strip(), branche.strip()
     if not valeur:
-        raise ValueError("Indiquez la source de la mise à jour.")
+        raise ValueError(t("ui2.002"))
     cible = Path(cible).expanduser()
     if not cible.is_dir():
         raise ValueError(tf("serena_update.py:cible_absente", str(cible)))
-    plan = Plan(temp=Path(tempfile.mkdtemp(prefix="serena_maj_")), cible=cible)
+    omis = set(omis or ())
+    plan = Plan(temp=Path(tempfile.mkdtemp(prefix="serena_maj_")), cible=cible, omis=omis)
     try:
         brut = plan.temp / "source"
         if genre == "git":
@@ -85,11 +136,13 @@ def analyser(genre: str, valeur: str, branche: str = "", cible: Path = INSTALL_D
             brut = Path(valeur).expanduser()
         plan.source = _racine(brut)
         if plan.source.resolve() == cible.resolve():
-            raise ValueError("La source est le dossier installé lui-même.")
+            raise ValueError(t("ui2.003"))
+        presents = set()
         for p in sorted(plan.source.rglob("*")):
             rel = p.relative_to(plan.source)
-            if p.is_symlink() or not p.is_file() or _ignore(rel):
+            if p.is_symlink() or not p.is_file() or _ignore(rel) or couvert(rel.as_posix(), omis):
                 continue
+            presents.add(rel.as_posix())
             actuel, sha = cible / rel, _sha(p)
             if not actuel.is_file():
                 plan.nouveaux[rel.as_posix()] = sha
@@ -102,14 +155,16 @@ def analyser(genre: str, valeur: str, branche: str = "", cible: Path = INSTALL_D
             for ligne in liste.read_text(encoding="utf-8").splitlines():
                 rel = Path(ligne.strip())
                 if ligne.strip() and not ligne.startswith("#") and not rel.is_absolute() and ".." not in rel.parts \
-                        and not _ignore(rel) and (cible / rel).is_file():
+                        and not _ignore(rel) and not couvert(rel.as_posix(), omis) and (cible / rel).is_file():
                     plan.supprimes.append(rel.as_posix())
+        plan.entrees = regrouper(_chercher_orphelins(cible, presents, set(plan.supprimes), set(conserves or ()), omis), presents)
+        # par défaut rien n'est supprimé ni omis : rien n'est touché sans choix explicite
         for rel in [*plan.nouveaux, *plan.modifies]:   # un .py cassé empêcherait Serena de redémarrer : refus ici
             if rel.endswith(".py") and not rel.startswith(("plugin_template/", "extension_template/", "legal/")):
                 try:
                     compile((plan.source / rel).read_bytes(), rel, "exec")
                 except (SyntaxError, ValueError) as e:
-                    raise ValueError(f"Mise à jour refusée, erreur de syntaxe dans {rel} : {e}") from None
+                    raise ValueError(tf("ui2.005", rel, e)) from None
         return plan
     except BaseException:
         plan.nettoyer()
@@ -135,24 +190,30 @@ def appliquer(plan: Plan, cible: Path = None) -> None:
     """Écrit les seuls fichiers du plan. Dossier protégé (lecture seule ou root) : une seule élévation (sudo -n, sinon pkexec) ; la partition de
     chaque fichier touché est vérifiée et remontée en lecture-écriture si besoin, comme l'éditeur du .env (elle reste inscriptible)."""
     cible = Path(cible or plan.cible or INSTALL_DIR)
+    supprimer = [*plan.supprimes, *plan.a_supprimer_orphelins]
+    corbeille = f"{CORBEILLE}/{datetime.now():%Y-%m-%d_%H%M%S}" if supprimer else ""   # relatif à la cible : tout fichier supprimé y est copié d'abord
     demande = {"source": str(plan.source), "cible": str(cible),
-               "copier": {**plan.nouveaux, **plan.modifies}, "supprimer": plan.supprimes}
-    touches = [*demande["copier"], *plan.supprimes]
+               "copier": {**plan.nouveaux, **plan.modifies}, "supprimer": supprimer, "corbeille": corbeille}
+    touches = [*demande["copier"], *supprimer, *([corbeille + "/x"] if corbeille else [])]
     if all(_inscriptible((cible / rel).parent) for rel in touches):
-        maj_appliquer.appliquer(**demande)
-        return
+        try:
+            maj_appliquer.appliquer(**demande)
+            return
+        except OSError as e:
+            if e.errno != errno.EROFS:   # partition passée en lecture seule en cours de route (clé live) : on reprend en root, qui la remonte
+                raise
     pre = []
     if os.geteuid() != 0:
         sans_mdp = subprocess.run(["sudo", "-n", "true"], capture_output=True, timeout=5).returncode == 0 if shutil.which("sudo") else False
         pre = ["sudo", "-n"] if sans_mdp else ["pkexec"]
     code = Path(maj_appliquer.__file__).read_text(encoding="utf-8")
-    r = subprocess.run(pre + [sys.executable, "-I", "-c", code], input=json.dumps(demande),
+    r = subprocess.run(pre + [sys.executable, "-I", "-c", code], input=json.dumps({**demande, "messages": {k: t(k) for k in ("ui2.011", "ui2.012", "ui2.013")}}),
                        capture_output=True, text=True, timeout=600)
     if r.returncode != 0:
         sortie = (r.stderr or r.stdout).strip()
         if "LECTURE_SEULE_NATURELLE:" in sortie:   # ex. média live ISO monté sur /run/initramfs/live
             raise RuntimeError(tf("serena_update.py:iso_lecture_seule", sortie.split("LECTURE_SEULE_NATURELLE:", 1)[1].splitlines()[0]))
-        raise RuntimeError(sortie[-400:] or f"Autorisation refusée (code {r.returncode}).")
+        raise RuntimeError(sortie[-400:] or tf("ui2.004", r.returncode))
 
 
 def redemarrer() -> None:

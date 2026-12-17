@@ -11,13 +11,18 @@ Algorithme commun :
        - fichier nouveau ou différent (sha256)  → remplacer / ajouter
        - fichier absent de la source            → conserver (sauf .gyboard_delete.txt)
        - fichiers listés dans .gyboard_delete.txt → supprimer
+       - éléments omis (maj_choix.py)           → ignorés dans les deux sens
   4. Retourner un UpdateReport détaillant chaque décision
+
+Éléments absents de la source (report.entrees) : un dossier absent de la source est UNE entrée (dossier entier) ;
+l'utilisateur coche « Supprimer » (corbeille .gyboard_corbeille/<date>/ d'abord) ou « Omettre » (oublié volontairement).
 
 UpdateReport est une dataclass simple utilisée par update_dialog.py pour
 afficher l'aperçu avant application et le résumé après.
 """
 from __future__ import annotations
 import hashlib, json, os, shutil, subprocess, tempfile, threading, zipfile
+from datetime import datetime
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Callable
@@ -25,6 +30,7 @@ from typing import Callable
 from . import gyboard
 from .async_utils import run_async, run_async_with_progress
 from .i18n import t, tf
+from .maj_choix import couvert, regrouper, supprimable
 
 DELETE_LIST_FILE = ".gyboard_delete.txt"
 
@@ -44,6 +50,7 @@ class UpdateReport:
     error:    str = ""
     version_src: str = ""       # version du .gyboard / du dépôt
     version_dst: str = ""       # version actuellement installée
+    entrees: list = field(default_factory=list)   # éléments de la cible absents de la source (maj_choix.Entree), à trier par l'utilisateur
 
     @property
     def adds(self)   -> list[FileAction]: return [a for a in self.actions if a.action == "add"]
@@ -74,7 +81,7 @@ def _tree(root: Path) -> dict[str, str]:
         rel = p.relative_to(root)
         if gyboard._is_ignored(rel):
             continue
-        rel_str = str(rel)
+        rel_str = rel.as_posix()
         if rel_str in (gyboard.GYBOARD_META_FILE, ".gyboard_install.json"):
             continue
         result[rel_str] = _sha256(p)
@@ -92,7 +99,10 @@ def _read_delete_list(root: Path) -> set[str]:
 
 def _apply_report(report: UpdateReport, src_root: Path, dst_root: Path,
                   progress_cb: Callable[[str], None] | None = None) -> None:
-    """Applique physiquement le UpdateReport (add/update/delete)."""
+    """Applique physiquement le UpdateReport (add/update/delete). Un fichier supprimé est d'abord copié dans
+    .gyboard_corbeille/<date>/ ; un dossier dont tout le contenu a été supprimé disparaît aussi."""
+    corbeille = dst_root / ".gyboard_corbeille" / datetime.now().strftime("%Y-%m-%d_%H%M%S")
+    supprimes = []
     for action in report.actions:
         if action.action in ("add", "update"):
             src = src_root / action.rel
@@ -100,22 +110,38 @@ def _apply_report(report: UpdateReport, src_root: Path, dst_root: Path,
             dst.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(src, dst)
             if progress_cb:
-                progress_cb(tf("updater.py:r:102:28", '✅ Ajouté' if action.action == 'add' else '🔄 Mis à jour', action.rel))
+                progress_cb(tf("updater.py:r:102:28", 'Ajouté' if action.action == 'add' else 'Mis à jour', action.rel))
         elif action.action == "delete":
             dst = dst_root / action.rel
             if dst.exists():
+                sauvegarde = corbeille / action.rel
+                sauvegarde.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(dst, sauvegarde)
                 dst.unlink()
+                supprimes.append(dst)
                 if progress_cb:
                     progress_cb(tf("updater.py:r:108:32", action.rel))
+    racine = dst_root.resolve()
+    for dst in supprimes:
+        d = dst.parent.resolve()
+        while d != racine and racine in d.parents:
+            try:
+                d.rmdir()
+            except OSError:
+                break
+            d = d.parent
 
 
 # ── Comparaison ───────────────────────────────────────────────────────────────
 
 def _compare(src_tree: dict[str, str], dst_tree: dict[str, str],
-             delete_list: set[str]) -> list[FileAction]:
+             delete_list: set[str], omis=frozenset(), supprimer=()) -> list[FileAction]:
+    """`omis` : clés (fichier ou « dossier/ ») ignorées dans les deux sens. `supprimer` : fichiers de la cible absents de la source
+    que l'utilisateur a cochés « Supprimer »."""
     actions = []
+    omis = set(omis or ())
     for rel, sha in src_tree.items():
-        if rel == DELETE_LIST_FILE:
+        if rel == DELETE_LIST_FILE or couvert(rel, omis):
             continue
         if rel not in dst_tree:
             actions.append(FileAction(rel, "add", t("updater.py:v:121:50")))
@@ -126,16 +152,31 @@ def _compare(src_tree: dict[str, str], dst_tree: dict[str, str],
 
     # Fichiers à supprimer explicitement
     for rel in delete_list:
-        if rel in dst_tree:
+        if rel in dst_tree and not couvert(rel, omis):
             actions.append(FileAction(rel, "delete", t("updater.py:v:130:53")))
 
+    deja = {a.rel for a in actions if a.action == "delete"}
+    for rel in supprimer or ():
+        if rel in dst_tree and rel not in src_tree and rel not in deja and not couvert(rel, omis) and supprimable(rel):
+            actions.append(FileAction(rel, "delete", t("updater.py:choisi")))
+
     return actions
+
+
+def _entrees(src_tree: dict[str, str], dst_tree: dict[str, str], delete_list: set[str], omis=frozenset()) -> list:
+    """Éléments de la cible absents de la source, à trier par l'utilisateur : un dossier absent de la source = une seule entrée.
+    Exclus : code (.py/.html), données et secrets, fichiers déjà marqués « à supprimer », éléments omis."""
+    omis = set(omis or ())
+    orphelins = [rel for rel in dst_tree
+                 if rel not in src_tree and rel not in delete_list and rel != DELETE_LIST_FILE
+                 and supprimable(rel) and not couvert(rel, omis)]
+    return regrouper(orphelins, [rel for rel in src_tree if not couvert(rel, omis)])
 
 
 # ── Source 1 : fichier .gyboard ───────────────────────────────────────────────
 
 def diff_gyboard(gyboard_path: Path, install_dir: Path,
-                 password: str = "") -> UpdateReport:
+                 password: str = "", *, omis=()) -> UpdateReport:
     """Calcule le UpdateReport entre un .gyboard (source) et un dossier installé (cible).
     Ne modifie rien — pur calcul de diff."""
     report = UpdateReport()
@@ -151,7 +192,8 @@ def diff_gyboard(gyboard_path: Path, install_dir: Path,
         src_tree    = _tree(tmp_dir)
         dst_tree    = _tree(Path(install_dir))
         delete_list = _read_delete_list(tmp_dir)
-        report.actions = _compare(src_tree, dst_tree, delete_list)
+        report.actions = _compare(src_tree, dst_tree, delete_list, omis)
+        report.entrees = _entrees(src_tree, dst_tree, delete_list, omis)
     except Exception as e:
         report.error = str(e)
     finally:
@@ -162,7 +204,7 @@ def diff_gyboard(gyboard_path: Path, install_dir: Path,
 
 def update_from_gyboard(gyboard_path: Path, install_dir: Path,
                         password: str = "",
-                        progress_cb: Callable[[str], None] | None = None) -> UpdateReport:
+                        progress_cb: Callable[[str], None] | None = None, *, omis=(), supprimer=()) -> UpdateReport:
     """Applique la mise à jour depuis un fichier .gyboard vers install_dir."""
     report  = UpdateReport()
     tmp_dir = None
@@ -176,7 +218,7 @@ def update_from_gyboard(gyboard_path: Path, install_dir: Path,
         src_tree    = _tree(tmp_dir)
         dst_tree    = _tree(Path(install_dir))
         delete_list = _read_delete_list(tmp_dir)
-        report.actions = _compare(src_tree, dst_tree, delete_list)
+        report.actions = _compare(src_tree, dst_tree, delete_list, omis, supprimer)
 
         _apply_report(report, tmp_dir, Path(install_dir), progress_cb)
 
@@ -226,17 +268,17 @@ def _clone_or_pull(repo_url: str, branch: str, dest: Path,
         raise RuntimeError(t("updater.py:r:216:27"))
     if (dest / ".git").exists():
         if progress_cb:
-            progress_cb("🔄 git pull…")
+            progress_cb("git pull…")
         _git(git, ["pull", "origin", branch], cwd=str(dest))
     else:
         if progress_cb:
-            progress_cb(f"⬇ git clone {repo_url} (branche {branch})…")
+            progress_cb(f"git clone {repo_url} (branche {branch})…")
         dest.mkdir(parents=True, exist_ok=True)
         _git(git, ["clone", "--branch", branch, "--depth", "1", repo_url, str(dest)])
 
 
 def diff_github(repo_url: str, branch: str, install_dir: Path,
-                progress_cb: Callable[[str], None] | None = None) -> UpdateReport:
+                progress_cb: Callable[[str], None] | None = None, *, omis=()) -> UpdateReport:
     """Clone/pull le dépôt dans un dossier temporaire et calcule le diff."""
     report  = UpdateReport()
     tmp_dir = None
@@ -268,7 +310,8 @@ def diff_github(repo_url: str, branch: str, install_dir: Path,
         src_tree    = _tree(tmp_dir)
         dst_tree    = _tree(Path(install_dir))
         delete_list = _read_delete_list(tmp_dir)
-        report.actions = _compare(src_tree, dst_tree, delete_list)
+        report.actions = _compare(src_tree, dst_tree, delete_list, omis)
+        report.entrees = _entrees(src_tree, dst_tree, delete_list, omis)
     except Exception as e:
         report.error = str(e)
     finally:
@@ -278,7 +321,7 @@ def diff_github(repo_url: str, branch: str, install_dir: Path,
 
 
 def update_from_github(repo_url: str, branch: str, install_dir: Path,
-                       progress_cb: Callable[[str], None] | None = None) -> UpdateReport:
+                       progress_cb: Callable[[str], None] | None = None, *, omis=(), supprimer=()) -> UpdateReport:
     """Clone/pull le dépôt et applique la mise à jour vers install_dir."""
     report  = UpdateReport()
     tmp_dir = None
@@ -310,7 +353,7 @@ def update_from_github(repo_url: str, branch: str, install_dir: Path,
         src_tree    = _tree(tmp_dir)
         dst_tree    = _tree(Path(install_dir))
         delete_list = _read_delete_list(tmp_dir)
-        report.actions = _compare(src_tree, dst_tree, delete_list)
+        report.actions = _compare(src_tree, dst_tree, delete_list, omis, supprimer)
 
         _apply_report(report, tmp_dir, Path(install_dir), progress_cb)
 

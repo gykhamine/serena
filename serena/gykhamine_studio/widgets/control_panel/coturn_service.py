@@ -75,13 +75,13 @@ class CoturnServiceMixin:
                 if r.returncode == 0:
                     save_config(nouveau)       # Django lit ces réglages (lecture seule) : rien d'autre à configurer
                     GLib.idle_add(self._set_dot, "coturn", True); GLib.idle_add(self.show_toast, t("widgets/control_panel/coturn_service.py:r:77:97"))
-                    log(f"=== READY : {urls} ===")
+                    log(tf("ui.043", urls))
                     log(tf("widgets/control_panel/coturn_service.py:r:78:24", PORT_TURN, PLAGE_RELAIS[0], PLAGE_RELAIS[1]))
                 else:
                     GLib.idle_add(self._set_dot, "coturn", False); GLib.idle_add(self.show_toast, t("widgets/control_panel/coturn_service.py:r:81:98"))
-                    log("❌ " + ((r.stderr or r.stdout or "coturn n'a pas démarré").strip().splitlines() or ["erreur inconnue"])[-1][:200])
+                    log("❌ " + ((r.stderr or r.stdout or t("ui2.077")).strip().splitlines() or [t("ui2.076")])[-1][:200])
             except Exception as e:
-                GLib.idle_add(self._set_dot, "coturn", False); log(f"❌ Exception: {e}")
+                GLib.idle_add(self._set_dot, "coturn", False); log(tf("ui.044", e))
         threading.Thread(target=_thread, daemon=True).start()
 
     def _run_coturn_stop(self, *_):

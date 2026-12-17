@@ -114,10 +114,10 @@ NodeKey = tuple[str, str]   # (app, migration_name)
 # simplement affichée comme « personnalisée » plutôt que traduite. ─────────
 
 _OP_LABELS_FR = {
-    "CreateModel":            "Crée le modèle « {model} »",
-    "DeleteModel":            "Supprime le modèle « {model} »",
-    "RenameModel":            "Renomme le modèle « {old} » → « {new} »",
-    "AddField":               "Ajoute le champ « {field} » à « {model} »",
+    "CreateModel":            t("ui3.108"),
+    "DeleteModel":            t("ui3.109"),
+    "RenameModel":            t("ui3.110"),
+    "AddField":               t("ui3.111"),
     "RemoveField":            "Supprime le champ « {field} » de « {model} »",
     "AlterField":             "Modifie le champ « {field} » de « {model} »",
     "RenameField":            "Renomme le champ « {old} » → « {new} » sur « {model} »",
@@ -129,9 +129,9 @@ _OP_LABELS_FR = {
     "AlterModelOptions":       "Modifie les options (Meta) de « {model} »",
     "AlterModelManagers":      "Modifie les managers de « {model} »",
     "AlterModelTable":         "Modifie le nom de table de « {model} »",
-    "RunPython":               "Exécute du code Python personnalisé",
-    "RunSQL":                  "Exécute du SQL personnalisé",
-    "SeparateDatabaseAndState": "Opération séparée état / base de données",
+    "RunPython":               t("ui3.112"),
+    "RunSQL":                  t("ui3.113"),
+    "SeparateDatabaseAndState": t("ui3.114"),
 }
 
 _RELATION_FIELD_NAMES = {"ForeignKey", "OneToOneField", "ManyToManyField"}
@@ -141,7 +141,7 @@ def describe_operation_fr(op: MigrationOperation) -> str:
     """Traduction lisible d'une opération (§81 — mode simple)."""
     tmpl = t_const(_OP_LABELS_FR.get(op.op_type) or "", "widgets/django_migrations_dialog.py") or None
     if not tmpl:
-        return t_const("Opération personnalisée : {0}", "widgets/django_migrations_dialog.py").format(op.op_type)
+        return t_const(t("ui3.118"), "widgets/django_migrations_dialog.py").format(op.op_type)
     old = op.kwargs.get("old_name") or op.kwargs.get("_arg0", "")
     new = op.kwargs.get("new_name") or op.kwargs.get("_arg1", "")
     try:
@@ -414,8 +414,8 @@ _STATUS_ICON = {"ok": "✅", "conflict": "⚠️", "circular": "🔁", "broken":
                  "orphan": "👻", "unknown": "❓"}
 _STATUS_LABEL_FR = {
     "ok": "OK", "conflict": "Conflit (feuilles multiples)",
-    "circular": "Dépendance circulaire", "broken": "Dépendance introuvable",
-    "orphan": "Orpheline (déconnectée du graphe)", "unknown": "Fichier non standard",
+    "circular": t("ui3.115"), "broken": t("ui3.116"),
+    "orphan": t("ui3.117"), "unknown": "Fichier non standard",
 }
 
 

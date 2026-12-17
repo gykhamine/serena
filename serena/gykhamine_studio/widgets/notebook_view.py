@@ -3,6 +3,7 @@ texte/images/graphiques/tableaux) dans GTK, sur des fichiers .ipynb ordinaires. 
 Tout le fond (fichier, noyau, Markdown, exports PDF/DOCX) est dans notebook_core.py, partagé avec les exports."""
 from __future__ import annotations
 import copy, re, threading
+from ..popover_borne import borner_popover
 from pathlib import Path
 import gi
 gi.require_version("Gtk", "4.0")
@@ -549,6 +550,7 @@ class NotebookView(Gtk.Box):
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2); set_margins(box, 6)
         box.append(Gtk.Label(label=t("widgets/notebook_view.py:export_lang_title"), xalign=0, css_classes=["dim-label"]))
         pop = Gtk.Popover(child=box); pop.set_parent(btn); btn._gy_lang_pop = pop
+        borner_popover(pop)   # ne dépasse jamais la fenêtre
         def go(code): pop.popdown(); self.export(fmt, code)
         for code, label in [(None, t("widgets/notebook_view.py:export_lang_ui"))] + [(c, _LANGUAGE_NAMES.get(c, c)) for c in i18n.available_languages()]:
             b = Gtk.Button(label=label, css_classes=["flat"]); b.get_child().set_halign(Gtk.Align.START)

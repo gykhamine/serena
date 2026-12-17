@@ -824,7 +824,7 @@ class TorDirAuthDialog(Gtk.Window):
         ip       = self.entry_ip.get_text().strip() or "X.X.X.X"
         orport   = self.entry_orport.get_text().strip() or DEFAULT_OR_PORT
         dirport  = self.entry_dirport.get_text().strip() or DEFAULT_DIR_PORT
-        fp       = self._fingerprint or "<fingerprint — générez les clés d'abord>"
+        fp       = self._fingerprint or t("ui3.095")
         content  = build_client_torrc(nickname, ip, orport, dirport, fp)
         self.buf_client.set_text(content)
 

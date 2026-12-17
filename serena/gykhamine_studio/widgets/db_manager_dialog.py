@@ -483,11 +483,11 @@ class DbManagerDialog(Gtk.Window):
 
         self.stack.add_titled(self.recent_section, "recent", t("widgets/db_manager_dialog.py:g:484:61"))
         self.stack.add_titled(self.memory_section, "memory", t("widgets/db_manager_dialog.py:g:485:61"))
-        self.stack.add_titled(self.config_section, "config", "⚙️ Config")
-        self.stack.add_titled(self.logs_section, "logs", "📜 Logs")
+        self.stack.add_titled(self.config_section, "config", t("ui3.041"))
+        self.stack.add_titled(self.logs_section, "logs", t("ui3.042"))
 
         for name, _icon in [("recent", "document-open-recent-symbolic"), ("memory", "emblem-system-symbolic"), ("config", "preferences-system-symbolic"), ("logs", "text-x-generic-symbolic")]:
-            _lbl = {"recent": "🕒 Récents", "memory": "🧠 Mémoire", "config": "⚙️ Config", "logs": "📜 Logs"}[name]
+            _lbl = {"recent": t("ui2.065"), "memory": t("ui2.066"), "config": "⚙️ Config", "logs": "📜 Logs"}[name]
             btn = Gtk.Button(icon_name=_icon); btn.set_tooltip_text(_lbl); btn.add_css_class("flat"); btn.set_hexpand(True)
             btn.connect("clicked", lambda _b, n=name: self.stack.set_visible_child_name(n))
             nav_bar.append(btn)

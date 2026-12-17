@@ -98,7 +98,7 @@ class VenvAntimicroxMixin:
             if not pkg: return
             pip_path = str(venv_path / "bin" / "pip")
             if not Path(pip_path).exists(): pip_path = str(venv_path / "Scripts" / "pip.exe")
-            self.terminal._log(f"📦 Installation de {pkg}...")
+            self.terminal._log(tf("ui.078", pkg))
             cmd = f"{pip_path} install {pkg}"
             NativeTtyTerminal(self.get_root(), f"Pip Install: {pkg}", cmd, cwd=str(root))
             dialog.destroy()
@@ -404,7 +404,7 @@ class VenvAntimicroxMixin:
             if venv_python.exists():
                 pip_cmd = [str(venv_python), "-m", "pip"]
 
-        self.terminal._log(f"📦 Installation de {len(packages)} paquet(s) depuis {folder_path} …")
+        self.terminal._log(tf("widgets/control_panel/venv_antimicrox.py:407:25", len(packages), folder_path))
         self.show_toast(tf("widgets/control_panel/venv_antimicrox.py:387:26", len(packages)))
 
         def _thread():
@@ -452,7 +452,7 @@ class VenvAntimicroxMixin:
             d.close()
             if response != "delete":
                 return
-            self.terminal._log(f"🗑 Suppression de {venv_name}...")
+            self.terminal._log(tf("ui.079", venv_name))
             try:
                 shutil.rmtree(venv_path)
                 self.show_toast(tf("widgets/control_panel/venv_antimicrox.py:418:30", venv_name))

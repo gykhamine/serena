@@ -318,7 +318,7 @@ class DjangoCommandsMixin:
             action=Gtk.FileChooserAction.OPEN,
         )
         fc.add_button(t("widgets/control_panel/django_commands.py:g:175:22"), Gtk.ResponseType.CANCEL)
-        fc.add_button("Charger", Gtk.ResponseType.ACCEPT)
+        fc.add_button(t("ui3.052"), Gtk.ResponseType.ACCEPT)
         json_filter = Gtk.FileFilter(); json_filter.set_name(t("widgets/control_panel.py:keys:filter_fixtures"))
         for pattern in ("*.json", "*.yaml", "*.yml", "*.xml"):
             json_filter.add_pattern(pattern)

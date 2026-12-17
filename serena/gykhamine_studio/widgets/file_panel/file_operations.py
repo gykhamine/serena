@@ -2,6 +2,7 @@
 
 Extrait de `widgets/file_panel.py` (scission par scripts/scinder_module.py, 1000 lignes maximum par fichier)."""
 from ...erreurs import signaler_erreur
+from ...popover_borne import borner_popover
 import os, shutil
 from pathlib import Path
 import gi
@@ -102,6 +103,7 @@ class FileOperationsMixin:
         pop = getattr(self, "_imp_pop", None)
         if pop is None:
             pop = self._imp_pop = Gtk.Popover(); pop.set_parent(btn)
+            borner_popover(pop)   # ne dépasse jamais la fenêtre
             box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2); set_margins(box, 4)
             for key, icon, fn in (("import_files", "document-open-symbolic", lambda: self._show_import_dialog(self.project_root)),
                                   ("import_folder", "folder-open-symbolic", lambda: self._show_import_folders(self.project_root))):
@@ -320,7 +322,7 @@ class FileOperationsMixin:
                 if errors:  parts.append(tf("widgets/file_panel/file_operations.py:r:216:41", len(errors)))
                 self._show_toast(" — ".join(parts))
                 for err in errors:
-                    self._log_message(f"❌ Import : {err}")
+                    self._log_message(f"Import : {err}")
 
             def _on_error(exc):
                 self._fin(dlg)
@@ -436,7 +438,7 @@ class FileOperationsMixin:
         self.clipboard_action = action
         self.clipboard_path = path
         popover.popdown()
-        self._show_toast(f"✅ {Path(path).name} ({action})")
+        self._show_toast(f"{Path(path).name} ({action})")
 
     def _paste_clipboard(self, target_dir, popover):
         popover.popdown()

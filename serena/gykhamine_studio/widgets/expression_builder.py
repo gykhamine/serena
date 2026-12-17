@@ -33,7 +33,9 @@ simple » : ce widget vient uniquement en complément, sur les champs qui
 étaient jusqu'ici du texte libre pur.
 """
 from __future__ import annotations
+from ..i18n import tf
 from ..i18n import t, t_const
+from ..popover_borne import borner_popover
 from .nocode.text_escape import vers_affichage, vers_source
 from .autosize_text import bind_autosize
 
@@ -62,12 +64,12 @@ _LOGIC_AND = {"python": "and", "c": "&&", "js": "&&"}
 _LOGIC_OR = {"python": "or", "c": "||", "js": "||"}
 
 _LITERAL_HINT = {
-    "python": "valeur littérale — ex. 42, \"texte\", True, False, None",
-    "c":      "valeur littérale — ex. 42, \"texte\", 3.14, 1 (vrai)/0 (faux)",
-    "js":     "valeur littérale — ex. 42, \"texte\", true, false, null",
+    "python": t("ui3.074"),
+    "c":      t("ui3.075"),
+    "js":     t("ui3.076"),
 }
 
-_NO_OP = "— aucun opérateur (juste cet opérande) —"
+_NO_OP = t("ui3.073")
 
 # ── Mots lisibles pour l'aperçu en pastilles (§correctif ci-dessus) —
 # jamais le symbole brut affiché seul : "supérieur à" plutôt que ">",
@@ -75,11 +77,11 @@ _NO_OP = "— aucun opérateur (juste cet opérande) —"
 # 3 langages (seule la liste FERMÉE proposée dans le dropdown varie,
 # voir _ARITH_OPS), donc un seul dictionnaire de mots suffit. ─────────
 _OP_WORDS = {
-    "==": "égal à", "!=": "différent de",
-    "<": "inférieur à", ">": "supérieur à",
-    "<=": "inférieur ou égal à", ">=": "supérieur ou égal à",
-    "+": "plus", "-": "moins", "*": "fois", "/": "divisé par",
-    "//": "division entière par", "%": "modulo (reste de)", "**": "puissance",
+    "==": t("ui3.077"), "!=": t("ui3.078"),
+    "<": t("ui3.079"), ">": t("ui3.080"),
+    "<=": t("ui3.081"), ">=": t("ui3.082"),
+    "+": "plus", "-": "moins", "*": "fois", "/": t("ui3.083"),
+    "//": t("ui3.084"), "%": "modulo (reste de)", "**": "puissance",
 }
 
 
@@ -214,15 +216,18 @@ def _build_chip_row(terms: list, joins: list, var_labels: dict) -> Gtk.Widget:
         fb_child.set_child(widget)
         fb_child.set_focusable(False)
         wrap.append(fb_child)
+        n = getattr(wrap, "_nb_pastilles", 0) + 1
+        wrap._nb_pastilles = n
+        wrap.set_max_children_per_line(n)
 
     if not terms:
-        _add(_chip("— vide —", "empty"))
+        _add(_chip(t_const("— vide —", "widgets/expression_builder.py"), "empty"))
         return wrap
 
     for i, term in enumerate(terms):
         if i > 0:
             join = joins[i - 1] if i - 1 < len(joins) else "and"
-            _add(_chip("ET" if join == "and" else "OU", "connector"))
+            _add(_chip(t_const("ET" if join == "and" else "OU", "widgets/expression_builder.py"), "connector"))
         if term is None:
             _add(_chip("…", "empty"))
             continue
@@ -383,7 +388,7 @@ class _TermRow:
 
         top_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
         neg_label = "non (not)" if language == "python" else "non (!)"
-        self._negate_chk = Gtk.CheckButton(label=neg_label)
+        self._negate_chk = Gtk.CheckButton(label=t_const(neg_label, "widgets/expression_builder.py"))
         self._negate_chk.connect("toggled", lambda *_: self.on_change())
         top_row.append(self._negate_chk)
         if removable:
@@ -742,6 +747,7 @@ def attach_expression_builder_button(entry: Gtk.Entry, language: str,
     # retiré de GtkWidget en GTK4) est émis à chaque popup() réel du
     # Gtk.Popover, y compris les réouvertures suivantes.
     popover.connect("map", _rebuild)
+    borner_popover(popover)   # APRÈS le signal map de reconstruction : le plafond s'applique au contenu fraîchement reconstruit
     btn.set_popover(popover)
     return btn
 
@@ -787,6 +793,7 @@ class NoCodeExpressionField(Gtk.Box):
         self._btn.set_tooltip_text(tooltip or t("widgets/expression_builder.py:g:739:46"))
         self._popover = Gtk.Popover()
         self._popover.connect("map", self._rebuild_popover)
+        borner_popover(self._popover)   # APRÈS le signal map de reconstruction (voir plus haut)
         self._btn.set_popover(self._popover)
         self.append(self._btn)
 
@@ -797,7 +804,7 @@ class NoCodeExpressionField(Gtk.Box):
             self._preview_slot.remove(child)
             child = nxt
         if not self._text.strip():
-            self._preview_slot.append(_chip(f"— {self._placeholder or 'vide'} —", "empty"))
+            self._preview_slot.append(_chip(f"— {self._placeholder or t_const('vide', 'widgets/expression_builder.py')} —", "empty"))
             return
         declared = self._get_declared_vars() if self._get_declared_vars else None
         var_names = {name for _lbl, name in _grouped_var_choices(declared)}

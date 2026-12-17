@@ -202,7 +202,7 @@ def show_open_with_dialog(parent_window, path: str, show_toast=None):
                 try:
                     subprocess.Popen(as_session_user([cmd, path]), start_new_session=True)
                 except Exception as e:
-                    _toast(f"❌ {e}")
+                    _toast(f"{e}")
                 close_routed(dialog)
 
     def on_custom(*_):
@@ -211,7 +211,7 @@ def show_open_with_dialog(parent_window, path: str, show_toast=None):
             try:
                 subprocess.Popen(as_session_user([cmd, path]), start_new_session=True)
             except Exception as e:
-                _toast(f"❌ {e}")
+                _toast(f"{e}")
             close_routed(dialog)
 
     # Double-clic sur une app → ouvrir directement

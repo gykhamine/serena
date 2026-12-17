@@ -121,7 +121,7 @@ class DjangoSignalsBuilderDialog(Gtk.Window):
 
         self.status.set_label(t("widgets/django_signals_dialog.py:120:31"))
         self._refresh_all()
-        self._show_placeholder("⟵ Select a receiver to see its details.")
+        self._show_placeholder(t("ui2.051"))
 
     # ── Analyse (par app) ─────────────────────────────────────────────────
     def _refresh_all(self):
@@ -162,8 +162,7 @@ class DjangoSignalsBuilderDialog(Gtk.Window):
             self._by_app = by_app
 
             self.status.set_label(
-                f"🔔 {n_receivers} receiver(s) detected in {len(self._by_app)} app(s) "
-                f"— read-only analysis, creation via \"New receiver\"."
+                tf("ui.009", n_receivers, len(self._by_app))
             )
 
             child = self._left_box.get_first_child()
@@ -181,7 +180,7 @@ class DjangoSignalsBuilderDialog(Gtk.Window):
                 data = self._by_app[app_name]
                 title = f"📦 {app_name}"
                 if not data["wired"]:
-                    title += "  ⚠️ not imported in ready()"
+                    title += t("ui2.052")
                 self._left_box.append(Gtk.Label(label=title, xalign=0, css_classes=["control-section-title"]))
                 _blk = builder_layout.group_block(self._left_box)
                 for rec in data["receivers"]:
@@ -201,7 +200,7 @@ class DjangoSignalsBuilderDialog(Gtk.Window):
             if guard.stale:
                 return
             self.status.set_label(tf("widgets/django_signals_dialog.py:202:36", type(exc).__name__, exc))
-            self.log(f"❌ Error scanning Django signals: {exc}")
+            self.log(tf("ui.010", exc))
 
         run_async(_work, on_done=_on_done, on_error=_on_error)
 
@@ -324,7 +323,7 @@ class DjangoSignalsBuilderDialog(Gtk.Window):
             self._build_receiver_logic_dialog(fn, rec, nodes)
 
         def _on_error(exc):
-            self.log(f"❌ Cannot open {rec.name}: {exc}")
+            self.log(tf("ui.011", rec.name, exc))
 
         run_async(_work, on_done=_on_done, on_error=_on_error)
 
@@ -384,13 +383,12 @@ class DjangoSignalsBuilderDialog(Gtk.Window):
 
             def _on_done(result):
                 added, import_error = result
-                self.log(f"🧬 Logic of {rec.name} updated in {rel} (backup .bak created).")
+                self.log(tf("ui.015", rec.name, rel))
                 if pending_imports:
                     if import_error is not None:
-                        self.log(f"⚠️ Imports not written ({type(import_error).__name__} — "
-                                  f"{import_error}): {', '.join(pending_imports)} — add manually.")
+                        self.log(tf("ui.017", type(import_error).__name__, import_error, ', '.join(pending_imports)))
                     elif added:
-                        self.log(f"➕ Import(s) added to {rel}: {', '.join(added)}.")
+                        self.log(tf("ui.018", rel, ', '.join(added)))
                 self._refresh_all()
                 dlg.close()
 
@@ -439,20 +437,20 @@ class DjangoSignalsBuilderDialog(Gtk.Window):
             ensure_signals_imported_in_ready(app_path, signals_module)
 
         def _on_done(_result):
-            self.log(f"🔧 {app_name}: `from . import {signals_module}` added to AppConfig.ready().")
+            self.log(tf("ui.012", app_name, signals_module))
             self._refresh_all()
 
         def _on_error(exc):
             if btn is not None:
                 btn.set_sensitive(True)
-            self.log(f"❌ Error: {type(exc).__name__} — {exc}")
+            self.log(tf("ui.013", type(exc).__name__, exc))
 
         run_async(_work, on_done=_on_done, on_error=_on_error)
 
     # ── Création d'un nouveau récepteur ───────────────────────────────────
     def _open_new_receiver_form(self):
         if not self.apps:
-            self.log("⚠️ No app detected to create a receiver.")
+            self.log(t("ui.014"))
             return
 
         dlg = Gtk.Window()
@@ -559,8 +557,7 @@ class DjangoSignalsBuilderDialog(Gtk.Window):
                 )
 
             def _on_done(_result):
-                self.log(f"🔔 Receiver `{function_name}` created in {app['name']}/{filename}.py "
-                          f"(wired into ready() automatically).")
+                self.log(tf("ui.016", function_name, app['name'], filename))
                 self._refresh_all()
                 dlg.close()
 

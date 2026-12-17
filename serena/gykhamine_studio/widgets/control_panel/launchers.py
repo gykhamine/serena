@@ -1,7 +1,10 @@
 """launchers — ouverture des constructeurs et dialogues (Django, logique, natif, JS, CSS, README, outils systeme).
 
 Extrait de `widgets/control_panel.py` (scission par scripts/scinder_module.py, 1000 lignes maximum par fichier)."""
+from pathlib import Path
+from ...i18n import t, tf
 from ...ai_engine import BusinessProcessDialog, ProjectGeneratorDialog
+from ..project_graph import build_global_graph_async
 from ..django_settings_dialog import DjangoSettingsEditorDialog
 from ..django_urls_dialog import DjangoUrlsEditorDialog
 from ..django_views_builder_dialog import DjangoViewsBuilderDialog
@@ -34,6 +37,41 @@ from ..tor_dir_auth_dialog import TorDirAuthDialog
 class LaunchersMixin:
     """Méthodes de ControlPanel : ouverture des constructeurs et dialogues (Django, logique, natif, JS, CSS, README, outils systeme)."""
 
+    def _ouvrir_avec_graphe(self, cle, root, fabriquer):
+        """Ouvre un constructeur qui a besoin du graphe global du projet SANS geler l'interface.
+        Le scan du projet (`build_global_graph`, coûteux : tous les templates, vues, modèles) tourne sur un thread
+        d'arrière-plan ; l'utilisateur peut continuer à travailler, et la fenêtre s'ouvre puis prend le focus
+        (`present()`) dès que le graphe est prêt. Un constructeur déjà ouvert est simplement ramené devant, sans nouveau scan."""
+        from ...nav_router import reuse, _open
+        dlg = _open.get((cle, str(root)))
+        slot = getattr(dlg, "_gy_stack_slot", None)
+        if slot is not None and slot.get_parent() is not None:
+            dlg, _fresh = reuse((cle, str(root)), lambda: None)
+            dlg.present()
+            return
+        en_cours = self.__dict__.setdefault("_graphes_en_cours", set())
+        if (cle, str(root)) in en_cours:   # double clic pendant le scan : un seul scan, une seule fenêtre
+            return
+        en_cours.add((cle, str(root)))
+        self.show_toast(t("widgets/control_panel/launchers.py:55:9"))
+
+        def _ouvrir(graph):
+            en_cours.discard((cle, str(root)))
+            if graph is not None:
+                self._project_graph_cache = graph
+                self._project_graph_cache_root = Path(root)
+            dlg, _fresh = reuse((cle, str(root)), lambda: fabriquer(graph))
+            dlg.present()   # la fenêtre prend directement le focus
+
+        def _fini(graph):
+            _ouvrir(graph)
+
+        def _erreur(exc):
+            self.terminal._log(tf("widgets/control_panel/launchers.py:64:13", exc))
+            _ouvrir(None)   # comme avant : le constructeur s'ouvre quand même, sans graphe
+
+        build_global_graph_async(Path(root), on_done=_fini, on_error=_erreur)
+
     def open_models_builder(self, *_):
         root = self._require_project()
         if not root: return
@@ -46,23 +84,18 @@ class LaunchersMixin:
     def open_forms_builder(self, *_):
         root = self._require_project()
         if not root: return
-        from ...nav_router import reuse
-        dlg, _fresh = reuse(("forms", str(root)), lambda: DjangoFormsDialog(
+        self._ouvrir_avec_graphe("forms", root, lambda graph: DjangoFormsDialog(
             self.get_root(), root, log_callback=self.terminal._log,
-            project_graph=self.get_project_graph(force_refresh=True),
+            project_graph=graph,
             ai_engine=self.terminal.ai_engine))
-        dlg.present()
 
     def open_views_builder(self, *_):
         root = self._require_project()
         if not root: return
-        from ...nav_router import reuse
-        dlg, _fresh = reuse(("views", str(root)), lambda: DjangoViewsBuilderDialog(
-            self.get_root(), root,
-            log_callback=self.terminal._log,
-            project_graph=self.get_project_graph(force_refresh=True),
+        self._ouvrir_avec_graphe("views", root, lambda graph: DjangoViewsBuilderDialog(
+            self.get_root(), root, log_callback=self.terminal._log,
+            project_graph=graph,
             ai_engine=self.terminal.ai_engine))
-        dlg.present()
 
     def open_logic_builder(self, *_):
         root = self._require_project()
@@ -77,13 +110,11 @@ class LaunchersMixin:
     def open_templates_builder(self, *_):
         root = self._require_project()
         if not root: return
-        from ...nav_router import reuse
-        dlg, _fresh = reuse(("templates", str(root)), lambda: DjangoTemplateBuilderDialog(
-            self.get_root(), root,
-            log_callback=self.terminal._log, on_open_in_editor=self.on_open_in_editor,
-            project_graph=self.get_project_graph(force_refresh=True),
+        self._ouvrir_avec_graphe("templates", root, lambda graph: DjangoTemplateBuilderDialog(
+            self.get_root(), root, log_callback=self.terminal._log,
+            on_open_in_editor=self.on_open_in_editor,
+            project_graph=graph,
             ai_engine=self.terminal.ai_engine))
-        dlg.present()
 
     def open_urls_editor(self, *_):
         root = self._require_project()
@@ -93,12 +124,10 @@ class LaunchersMixin:
     def open_admin_builder(self, *_):
         root = self._require_project()
         if not root: return
-        from ...nav_router import reuse
-        dlg, _fresh = reuse(("admin", str(root)), lambda: DjangoAdminBuilderDialog(
+        self._ouvrir_avec_graphe("admin", root, lambda graph: DjangoAdminBuilderDialog(
             self.get_root(), root, log_callback=self.terminal._log,
-            project_graph=self.get_project_graph(force_refresh=True),
+            project_graph=graph,
             ai_engine=self.terminal.ai_engine))
-        dlg.present()
 
     def open_signals_builder(self, *_):
         root = self._require_project()

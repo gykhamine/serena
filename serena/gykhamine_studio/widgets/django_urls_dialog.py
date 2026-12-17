@@ -59,7 +59,7 @@ def _set_literal_text(node, key, text: str) -> None:
     quels que soient les guillemets/apostrophes présents dans le texte."""
     logic_ir.set_call_arg(node, key, repr(text))
 
-_CUSTOM = "Personnalisé…"
+_CUSTOM = t("ui3.044")
 
 
 class DjangoUrlsEditorDialog(Gtk.Window):

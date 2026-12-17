@@ -168,11 +168,11 @@ class ServersMixin:
         _run = self.processes.get(f"runserver_{session.dev_port}") if session.dev_port else None
         if _run is not None and _run.poll() is None: return self.terminal._log(tf("widgets/control_panel/servers.py:r:166:79", session.dev_port))
         free_port = self._get_free_port(session.dev_port or 8000) or find_free_port(8000, 8100)  # un autre projet peut déjà tenir 8000
-        if not free_port: return self.terminal._log("❌ No free port")
+        if not free_port: return self.terminal._log(t("ui.058"))
         session.dev_port = free_port; self.dev_port_label.set_text(tf("widgets/control_panel.py:1541:69", free_port))
         self._record_active_server(session.project_root, free_port, kind="Dev Server",
                                     url=f"http://127.0.0.1:{free_port}")
-        self.terminal._log(f"▶ Dev server on port {free_port} → {http_url('127.0.0.1', free_port, '/')}")
+        self.terminal._log(tf("ui.057", free_port, http_url('127.0.0.1', free_port, '/')))
         self._run_cmd([sys.executable, str(mp), "runserver", hostport(any_host(), free_port)], cwd=str(mp.parent), name=f"runserver_{free_port}")  # un process par port : deux projets peuvent tourner ensemble (le voyant lit toujours « runserver »)
 
     def _resolve_ssl_paths(self, cfg):
@@ -237,7 +237,7 @@ class ServersMixin:
         # rien n'écoute.
         lb_ports = self._local_backend_ports(cfg)
         if lb_ports:
-            self.terminal._log(f"⚖ Load Balancer : {len(lb_ports)} backend(s) Gunicorn locaux ({lb_ports}).")
+            self.terminal._log(tf("widgets/control_panel/servers.py:240:25", len(lb_ports), lb_ports))
             for port in lb_ports:
                 self._record_active_server(session.project_root, port, kind="Gunicorn",
                                             url=f"{scheme}://127.0.0.1:{port}")
@@ -250,7 +250,7 @@ class ServersMixin:
         if not bind_addr or bind_addr == "0.0.0.0:8000":
             preferred = 8443 if cert_path else 8001
             free_port = self._get_free_port(session.gunicorn_port or preferred)
-            if not free_port: return self.terminal._log("❌ No free port")
+            if not free_port: return self.terminal._log(t("ui.062"))
             bind_addr = hostport(any_host(), free_port)  # [::]:port = IPv4 + IPv6
             session.gunicorn_port = free_port
             self.gunicorn_port_label.set_text(tf("widgets/control_panel.py:1560:48", free_port))
@@ -260,7 +260,7 @@ class ServersMixin:
         bind_addr = to_dual_stack_bind(bind_addr)  # "0.0.0.0:p" (réglage historique) → "[::]:p"
 
         if ":80" in bind_addr or ":443" in bind_addr:
-            self.terminal._log("⚠ Warning: Ports 80/443 often require root (sudo) privileges.")
+            self.terminal._log(t("ui.059"))
 
         cmd = ["gunicorn", "--bind", bind_addr, "--workers", "2", wsgi] + ssl_args
 
@@ -307,7 +307,7 @@ class ServersMixin:
 
         lb_ports = self._local_backend_ports(cfg)
         if lb_ports:
-            self.terminal._log(f"⚖ Load Balancer : {len(lb_ports)} backend(s) Uvicorn locaux ({lb_ports}).")
+            self.terminal._log(tf("widgets/control_panel/servers.py:310:25", len(lb_ports), lb_ports))
             for port in lb_ports:
                 self._record_active_server(session.project_root, port, kind="Uvicorn",
                                             url=f"{scheme}://127.0.0.1:{port}")
@@ -318,11 +318,11 @@ class ServersMixin:
 
         preferred = 8444 if cert_path else 8002
         free_port = self._get_free_port(getattr(session, "uvicorn_port", None) or preferred)
-        if not free_port: return self.terminal._log("❌ No free port")
+        if not free_port: return self.terminal._log(t("ui.060"))
         session.uvicorn_port = free_port
         self.uvicorn_port_label.set_text(tf("widgets/control_panel/servers.py:uvicorn:port_label", free_port))
         if free_port in (80, 443):
-            self.terminal._log("⚠ Warning: Ports 80/443 often require root (sudo) privileges.")
+            self.terminal._log(t("ui.061"))
 
         self._record_active_server(session.project_root, free_port, kind="Uvicorn",
                                     url=f"{scheme}://127.0.0.1:{free_port}")
@@ -556,7 +556,7 @@ class ServersMixin:
         except (TypeError, ValueError):
             end = 8010
         free, busy = [p for p in range(start, end + 1) if not is_port_in_use(p)], [p for p in range(start, end + 1) if is_port_in_use(p)]
-        self.terminal._log(f"🔍 Ports {start}-{end} | ✅ Free: {free[:5]}{'...' if len(free)>5 else ''} | 🔴 Busy: {busy}")
+        self.terminal._log(tf("widgets/control_panel/servers.py:559:25", start, end, free[:5], '...' if len(free)>5 else '', busy))
         if busy: self.show_toast(tf("widgets/control_panel/servers.py:229:35", len(busy)))
 
     def _kill_port_dialog(self, *_):
@@ -574,7 +574,7 @@ class ServersMixin:
             try:
                 port_num = int(entry.get_text())
                 if kill_process_on_port(port_num):
-                    self.terminal._log("🔫 Process killed")
+                    self.terminal._log(t("ui.063"))
                     self.show_toast(t("widgets/control_panel/servers.py:245:37"))
                     # Mettre à jour les dots si le process tué correspond à un service connu
                     for name, proc in list(self.processes.items()):
@@ -582,8 +582,8 @@ class ServersMixin:
                             self.processes.pop(name, None)
                             self._set_dot(name, False)
                 else:
-                    self.terminal._log("⚠ No process found")
-            except ValueError: self.terminal._log("❌ Invalid port")
+                    self.terminal._log(t("ui.064"))
+            except ValueError: self.terminal._log(t("ui.065"))
             dialog.destroy()
         btn_kill.connect("clicked", on_kill); btn_cancel.connect("clicked", lambda *_: dialog.destroy())
         buttons_as_list(content); dialog.present()

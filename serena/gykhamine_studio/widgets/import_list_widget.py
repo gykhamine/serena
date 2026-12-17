@@ -17,6 +17,7 @@ transmis ici via ``on_open_dependency``) — seul son résultat
 ``imports`` (liste de racines de module) est utilisé, ``code`` (l'appel
 généré) est ignoré puisqu'on veut la ligne d'import elle-même."""
 from __future__ import annotations
+from ..i18n import tf
 from ..i18n import t, t_const
 
 import gi
@@ -28,7 +29,7 @@ from .nocode.node_row import build_node_row
 from .nocode.syntax_palette import colorier_element
 
 _LANG_LABEL = {"python": "🐍 Python — import / from", "js": "📜 JavaScript — import",
-               "c": "⚙️ C/C++ — #include / préprocesseur"}
+               "c": t("ui2.074")}
 
 
 class ImportListWidget(Gtk.Box):
@@ -169,7 +170,7 @@ class ImportListWidget(Gtk.Box):
     def _c_row(self, index: int, spec: import_ir.CIncludeSpec) -> Gtk.Widget:
         box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=4)
         box.append(Gtk.Label(label=t("widgets/import_list_widget.py:162:36")))
-        kind_dd = Gtk.DropDown.new_from_strings(["<système> (<>)", "\"projet\" (\"\")"])
+        kind_dd = Gtk.DropDown.new_from_strings([t("ui3.050"), "\"projet\" (\"\")"])
         kind_dd.set_selected(0 if spec.angled else 1)
         box.append(kind_dd)
         header_e = Gtk.Entry(text=spec.header, hexpand=True, placeholder_text=t("widgets/import_list_widget.py:166:79"))

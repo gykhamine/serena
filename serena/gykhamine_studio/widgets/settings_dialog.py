@@ -89,7 +89,7 @@ class SettingsDialog(Gtk.Window):
         grp_work_dir.add(volume_mount_row)
 
         grp = Adw.PreferencesGroup(title=t("widgets/settings_dialog.py:29:42")); page.add(grp)
-        for key, title, placeholder in [("llama_server_path", "llama-server path", "/bin/llama-server"), ("llama_model_path", ".gguf model path", "/models/qwen2.5-coder.gguf"), ("llama_host", "Host", "127.0.0.1"), ("llama_port", "Port", "8080")]:
+        for key, title, placeholder in [("llama_server_path", t("ui2.054"), "/bin/llama-server"), ("llama_model_path", ".gguf model path", "/models/qwen2.5-coder.gguf"), ("llama_host", "Host", "127.0.0.1"), ("llama_port", "Port", "8080")]:
             row = Adw.EntryRow(title=title); row.set_text(str(config.get(key, placeholder))); self._rows[key] = row; grp.add(row)
 
         grp_ext = Adw.PreferencesGroup(title=t("widgets/settings_dialog.py:33:46")); page.add(grp_ext)

@@ -13,6 +13,7 @@ Même patron que param_list_widget.py : `parse_raw`/`render_raw` pour la
 compatibilité avec les décorateurs déjà écrits, `DecoratorListEditor` pour
 la liste éditable elle-même."""
 from __future__ import annotations
+from ..i18n import tf
 from ..i18n import t, t_const
 
 import gi
@@ -55,7 +56,7 @@ _CATALOG = [
     # Django REST Framework — vues fonction @api_view et classes
     "api_view", "permission_classes", "authentication_classes",
     "throttle_classes", "renderer_classes", "parser_classes", "action",
-    "Personnalisé…",
+    t("ui3.044"),
 ]
 
 
@@ -127,7 +128,7 @@ class DecoratorListEditor(Gtk.Box):
         box.append(Gtk.Label(label="@"))
 
         is_custom = row.name not in _CATALOG[:-1]
-        dropdown = Gtk.DropDown.new_from_strings([t_const(c, "widgets/decorator_list_widget.py") if c == "Personnalisé…" else c for c in _CATALOG])
+        dropdown = Gtk.DropDown.new_from_strings([t_const(c, "widgets/decorator_list_widget.py") if c == t("ui3.044") else c for c in _CATALOG])
         dropdown.set_selected(_CATALOG.index(row.name) if not is_custom
                                else len(_CATALOG) - 1)
         box.append(dropdown)
@@ -155,7 +156,7 @@ class DecoratorListEditor(Gtk.Box):
 
         def on_dropdown_changed(w, _pspec, r=row, ce=custom_entry):
             sel = _CATALOG[w.get_selected()]
-            if sel == "Personnalisé…":
+            if sel == t("ui3.044"):
                 ce.set_visible(True)
                 self._set(r, "name", ce.get_text())
             else:

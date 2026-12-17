@@ -15,6 +15,7 @@ l'IPv4 historique : aucun serveur ne doit échouer à démarrer à cause d'IPv6.
 """
 from __future__ import annotations
 
+from .i18n import t
 from .erreurs import signaler_erreur
 import errno
 import ipaddress
@@ -228,7 +229,7 @@ def parse_networks(text: str):
     nets = [ipaddress.ip_network(p.strip(), strict=False)
             for p in str(text or "").replace(";", ",").split(",") if p.strip()]
     if not nets:
-        raise ValueError("aucun réseau")
+        raise ValueError(t("ui2.026"))
     return NetworkSet(nets)
 
 
@@ -383,7 +384,7 @@ def make_http_server(port: int, handler, network: bool, log=None):
         v6 = _LoopbackV6Server(("::1", port), handler)
     except OSError as exc:
         if log:
-            log(f"[IPv6] ::1:{port} indisponible ({exc}) — IPv4 uniquement.")
+            log(tf("net_dualstack.py:386:13", port, exc))
         return primary
     return MultiHTTPServer(primary, [v6])
 
