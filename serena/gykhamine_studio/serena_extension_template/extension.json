@@ -1,0 +1,19 @@
+{
+  "name": "@NAME@",
+  "id": "@ID@",
+  "version": "1.0.0",
+  "api": 1,
+  "enabled": true,
+  "description": "@DESC@",
+  "languages": ["fr", "en"],
+  "settings": {
+    "track": ["saved", "created", "deleted", "renamed", "tab_opened"],
+    "ignore": ["*/.git/*", "*/__pycache__/*", "*.pyc", "*.swp", "*~"],
+    "max_entries": 500,
+    "max_history": 20,
+    "autosave_s": 60,
+    "export_dir": "exports",
+    "accel_summary": "<Ctrl><Alt>j",
+    "demo_wrap": false
+  }
+}

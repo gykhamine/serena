@@ -74,6 +74,8 @@ from ..reprise_session import reprise_site, derniere_page
 from ..ui_icons import icon_button, icon_toggle_button, resolve
 from .responsive import RigidPane, free_paned
 from .embedded_browser import _WEBKIT, _get_persistent_session, _get_tor_session, make_tor_toggle_widgets
+from .. import profils_navigateur as _profils   # profils de connexion partagés avec le navigateur
+from .profils_navigateur_ui import build_profiles_menu_button
 from .mic_context_button import MicContextButton
 from .deeper_extras import DeeperExtrasMixin, LabelPrompt  # LabelPrompt réexporté (ai_engine/chat_view.py)
 from .flowbox_borne import borner_flowbox
@@ -328,6 +330,11 @@ class DeeperTab(DeeperExtrasMixin, Gtk.Box):
     """Un onglet Deeper = un SUJET (contexte) : sa barre d'outils, son panneau gauche et son WebView (la conversation
     web est gardée tant que l'onglet existe). Tout est affiché par défaut : les éléments non pertinents sont grisés."""
 
+    def _on_profil_change(self, _slug):
+        """Profil de connexion changé : la page de cet onglet est recréée dans la session du nouveau profil (même adresse). En mode Tor : rien."""
+        if self._deeper_swap_tor_cb and not self._btn_deeper_tor.get_active():
+            self._deeper_swap_tor_cb(False)
+
     def __init__(self, context=(), on_bring_back=None, ai_engine=None, multi=False,
                  project_root=None, get_project_files=None, on_download_project=None, on_open_file=None,
                  github=False, single_target=False, key_override=None, mail=False):
@@ -415,8 +422,10 @@ class DeeperTab(DeeperExtrasMixin, Gtk.Box):
                 self._deeper_tor_error.set_visible(True),
             ),
         )
+        self._btn_profils = build_profiles_menu_button()   # profil de connexion (comptes Google…) : même choix que dans le navigateur
+        _profils.abonner(self._on_profil_change)
         for w in (self._btn_send, self._btn_upload_files,
-                  self._deeper_tor_badge, self._deeper_tor_error, self._btn_deeper_tor, self._status):
+                  self._deeper_tor_badge, self._deeper_tor_error, self._btn_profils, self._btn_deeper_tor, self._status):
             bar.append(w)
 
         # Écran coupé en deux : options (10 % au départ, masquable) | interface (le reste) — poignée déplaçable
@@ -882,8 +891,9 @@ class DeeperTab(DeeperExtrasMixin, Gtk.Box):
         """Menu rapide de sélection du modèle API local (fournisseur + modèle) sans passer par les Paramètres."""
         from ..config import DEFAULT_CONFIG, WEB_AI_LINKS
         from ..database import save_config
+        from ..model_rotation import llama_request_model
         _PRESETS = {
-            "Local":             (http_url(DEFAULT_CONFIG.get('llama_host'), DEFAULT_CONFIG.get('llama_port') or '8080', '/v1'), DEFAULT_CONFIG.get("llama_model_path", "") or "local"),
+            "Local":             (http_url(DEFAULT_CONFIG.get('llama_host'), DEFAULT_CONFIG.get('llama_port') or '8080', '/v1'), llama_request_model(DEFAULT_CONFIG) or DEFAULT_CONFIG.get("llama_model_path", "") or "local"),
             "OpenAI":            ("https://api.openai.com/v1",                              "gpt-4o-mini"),
             "Claude":            ("https://api.anthropic.com/v1",                           "claude-sonnet-4-6"),
             "DeepSeek":          ("https://api.deepseek.com",                               "deepseek-v4-pro"),

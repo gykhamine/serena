@@ -1,0 +1,5 @@
+Fichiers : venv_projet.py (nouveau), widgets/control_panel/venv_antimicrox.py, system_packages.py, django_commands.py, servers.py, webkit_dashboard.py, app/workspace.py
+Demande : le venv doit ETENDRE l'environnement du système (pas le remplacer) et être réellement utilisé ; corriger création, installation, activation.
+Bugs trouvés : (1) venv créé isolé ; (2) commandes Django/gunicorn/uvicorn/exécution de fichier utilisaient toujours l'interpréteur de Serena ; (3) page Pip lisait venv_path (jamais renseigné) au lieu de venv_name ; (4) installation et activation : chemin non protégé (espaces) et arguments non protégés (requests>=2 redirigé par le shell) ; (5) --init-file remplaçait le .bashrc.
+Solutions : création avec --system-site-packages ; venv ancien réparé à l'usage (pyvenv.cfg) ; interpréteur du projet = venv complet sinon Serena ; gunicorn/uvicorn via le venv (exécutable, sinon python -m) ; sélecteur Pip rafraîchi à la création/suppression ; activation par --rcfile temporaire (bashrc conservé) ; commandes protégées par shlex.
+Vérification : syntaxe seulement, rien exécuté.

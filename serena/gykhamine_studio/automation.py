@@ -656,7 +656,7 @@ def _demarrer_modele(nom: str, attente: int) -> bool:
     ia = _instance(_APP, *_IA)
     cle_bin, cle_mod, cle_hote, cle_port, port0, sonde = _MODELES[nom]
     cfg = ia.get_config()
-    deja = ia._ai_service_alive(nom)
+    deja = ia._ai_service_alive(nom, str(cfg.get(cle_port) or port0))   # le serveur du port de la configuration (d'autres, sur d'autres ports, ne comptent pas)
     if deja:
         _log(tf("automation.py:log:deja_actif", nom))
     else:
@@ -681,7 +681,7 @@ def _demarrer_modele(nom: str, attente: int) -> bool:
     cible = hote if hote and ":" not in hote and hote != "0.0.0.0" else "127.0.0.1"
     fin = time.time() + max(1, int(attente))
     while True:
-        if ia._ai_service_alive(nom) and (_pret_http(f"http://{cible}:{port}{sonde}") if sonde else _joignable(f"{cible}:{port}")):
+        if ia._ai_service_alive(nom, port) and (_pret_http(f"http://{cible}:{port}{sonde}") if sonde else _joignable(f"{cible}:{port}")):
             return not deja
         if time.time() >= fin:
             raise RuntimeError(tf("automation.py:err:ia_attente", nom, f"{cible}:{port}", attente))

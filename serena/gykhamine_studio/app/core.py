@@ -278,6 +278,10 @@ class GykhamineStudioApp(ServersMixin, ShellMixin, NetworkMixin, ProjectsMixin, 
             ("folder-new-symbolic", "app/core.py:creer_dossier", self._open_new_folder_project_dialog, None),
             ("application-x-addon-symbolic", "app/core.py:creer_extension", self._open_new_extension_dialog, None),
             ("applications-engineering-symbolic", "app/core.py:creer_plugin", self._open_new_plugin_dialog, None),
+            ("application-x-addon-symbolic", "app/core.py:creer_extension_serena", self._open_new_serena_extension_dialog, None),
+            ("folder-download-symbolic", "app/core.py:installer_extension_serena", self._open_install_serena_extension_dialog, None),
+            (None, "app/core.py:gerer_extensions_serena", self._open_manage_serena_extensions_dialog, None),
+            ("software-update-available-symbolic", "app/core.py:maj_plugins_extensions", self._open_addon_update_dialog, None),
             ("edit-copy-symbolic", "app.py:172:36", self._open_clone_dialog, None),
             ("folder-open-symbolic", "app.py:107:47", self._open_gyboard_dialog, None),
             ("document-save-symbolic", "app.py:113:47", self._save_to_gyboard, None),
@@ -285,9 +289,11 @@ class GykhamineStudioApp(ServersMixin, ShellMixin, NetworkMixin, ProjectsMixin, 
             ("system-software-install-symbolic", "app/core.py:ouvrir_rpm", self._open_rpm_dialog, None),
             ("applications-engineering-symbolic", "app/core.py:maintenance_rpm", self._open_rpm_maintenance, None),
             ("video-display-symbolic", "app/core.py:projet_gtk", self._open_projet_gtk_config, None),
+            ("folder-download-symbolic", "app/core.py:serena_hub", self._open_serena_hub, None),
             ("software-update-available-symbolic", "app/core.py:maj_serena", self._open_serena_update, None)):   # mise à jour de Serena : visible pour tous (live compris), un clic
             txt = t(key); row = Gtk.Button(css_classes=["flat"] + ([css] if css else []))
-            rb = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8); rb.append(Gtk.Image.new_from_icon_name(icon))
+            rb = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+            if icon: rb.append(Gtk.Image.new_from_icon_name(icon))   # pas d'icône : du texte seul
             rb.append(Gtk.Label(label=txt, xalign=0, hexpand=True, ellipsize=3, max_width_chars=34))
             row.set_child(rb); row.set_tooltip_text(txt)
             row.connect("clicked", lambda b, c=cb: (pop.popdown(), c(b))); col.append(row)
@@ -354,6 +360,12 @@ class GykhamineStudioApp(ServersMixin, ShellMixin, NetworkMixin, ProjectsMixin, 
         else:
             btn_home.set_child(Gtk.Image.new_from_icon_name("go-home-symbolic"))
         header.pack_start(btn_home)  # coin : logo + bouton-panneau seulement
+        from .. import blackops   # serveur Black Ops : un bouton juste après le logo (Lancer, Configurer, Redémarrer, Arrêter), démarrage auto avec Serena
+        from ..widgets.blackops_menu import BlackOpsMenu
+        self._blackops = BlackOpsMenu(lambda: self.win, lambda: self.config, self._show_toast)
+        header.pack_start(self._blackops.button)
+        GLib.timeout_add(3000, lambda: (self._blackops.demarrage_auto(), False)[1])   # après l'affichage de la fenêtre : jamais de ralentissement au démarrage
+        self.connect("shutdown", lambda *_: blackops.arreter(2.0))
 
         # Voyant mainteneur/production = BORDURE du bouton logo (styles.py : .gy-logo-*). Rouge = système
         # persistant du mainteneur (aucune restriction) ; vert = live (utilisateur final).
@@ -391,7 +403,7 @@ class GykhamineStudioApp(ServersMixin, ShellMixin, NetworkMixin, ProjectsMixin, 
         # Compteur de tokens IA — consommation persistante (survit à la
         # fermeture de l'app), réinitialisation configurable (heure/jour/
         # semaine/mois/jamais) via son propre popover.
-        self.token_counter = TokenCounterWidget(get_config=lambda: self.config)
+        self.token_counter = TokenCounterWidget(get_config=lambda: self.config, get_control_panel=lambda: getattr(self, "control_panel", None))
         self._build_header_panel(header)  # tous les anciens boutons de l'en-tête : un seul panneau
 
         # Bouton ⚙ Paramètres retiré d'ici : doublon avec le bouton ⚙ de la
@@ -785,6 +797,8 @@ class GykhamineStudioApp(ServersMixin, ShellMixin, NetworkMixin, ProjectsMixin, 
         threading.Thread(target=self._autoconnect_wifi_startup, daemon=True).start()
         from .. import wifi_surveillance   # ensuite : surveille en continu l'arrivée d'un réseau Wi-Fi mémorisé
         wifi_surveillance.demarrer(self)
+        from .. import serena_veille   # surveille le dépôt GitHub de Serena et signale toute mise à jour disponible (réglages serena_veille_*)
+        self._veille_serena = serena_veille.demarrer(self, self._veille_serena_signal)
         from .. import automation   # automatisation de démarrage (éditeur no-code) : script généré, lancé une fois la fenêtre prête
         GLib.timeout_add_seconds(3, lambda: automation.startup(self) or False)
 

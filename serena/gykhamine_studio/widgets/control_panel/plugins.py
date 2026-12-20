@@ -12,8 +12,9 @@ from gi.repository import Gtk, GLib
 from ...config import set_margins, enable_window_controls
 from ..responsive import buttons_as_list
 from ..plugin_loader import get_plugins_dir, list_plugin_files, load_plugin
-from ..plugin_install import install_sources, plugin_id, remove_plugin
+from ..plugin_install import install_from_github, noter as plugin_install_noter, install_sources, plugin_id, remove_plugin
 from ... import remote_fetch
+from ...extensions import annoncer_fenetre
 
 
 class PluginsMixin:
@@ -50,7 +51,9 @@ class PluginsMixin:
         btn_folder.set_tooltip_text(t("widgets/control_panel/plugins.py:46:37"))
         btn_url = Gtk.Button( icon_name="network-wireless-symbolic")
         btn_url.set_tooltip_text(t("widgets/control_panel/plugins.py:48:34"))
-        for b in (btn_files, btn_folder, btn_url):
+        btn_github = Gtk.Button(icon_name="folder-download-symbolic")   # dépôt GitHub : même dialogue que l'adresse distante, type déjà choisi
+        btn_github.set_tooltip_text(t("widgets/control_panel/plugins.py:btn_github"))
+        for b in (btn_files, btn_folder, btn_url, btn_github):
             b.set_hexpand(True)
             box.append(b)
 
@@ -66,6 +69,7 @@ class PluginsMixin:
         btn_files.connect("clicked", _go_files)
         btn_folder.connect("clicked", _go_folder)
         btn_url.connect("clicked", _go_url)
+        btn_github.connect("clicked", lambda *_: (dlg.close(), self._install_plugin_from_url_dialog("github")))
 
         btn_close = Gtk.Button(icon_name="window-close-symbolic")
         btn_close.set_tooltip_text(t("widgets/control_panel/plugins.py:67:36"))
@@ -123,7 +127,7 @@ class PluginsMixin:
         fc.connect("response", _on_response)
         fc.present()
 
-    def _install_plugin_from_url_dialog(self):
+    def _install_plugin_from_url_dialog(self, preset="py"):
         """Installation à distance : fichier .py isolé (raw GitHub…) ou
         archive ZIP (peut contenir plusieurs plugins), le tout pouvant
         passer par Tor (torpy, sans dépendance système) si la source est
@@ -140,7 +144,8 @@ class PluginsMixin:
         combo_type = Gtk.ComboBoxText()
         combo_type.append("py", t("widgets/control_panel/plugins.py:v:140:32"))
         combo_type.append("zip", t("ui3.051"))
-        combo_type.set_active_id("py")
+        combo_type.append("github", t("widgets/control_panel/plugins.py:github_type"))   # dépôt GitHub : avec ou sans git
+        combo_type.set_active_id(preset)
         box.append(combo_type)
 
         box.append(Gtk.Label(label=t("widgets/control_panel/plugins.py:141:36"), xalign=0))
@@ -170,6 +175,15 @@ class PluginsMixin:
         btn_ok.set_tooltip_text(t("widgets/control_panel/plugins.py:167:33"))
         btn_row.append(btn_cancel); btn_row.append(btn_ok)
         box.append(btn_row)
+
+        _ph_defaut, _hint_defaut = entry_url.get_placeholder_text(), lbl_hint.get_text()
+
+        def _sync_type(*_):   # le type « dépôt GitHub » change l'exemple d'adresse et l'aide
+            gh = combo_type.get_active_id() == "github"
+            entry_url.set_placeholder_text(t("widgets/control_panel/plugins.py:github_placeholder") if gh else _ph_defaut)
+            lbl_hint.set_text(t("widgets/control_panel/plugins.py:github_hint") if gh else _hint_defaut)
+        combo_type.connect("changed", _sync_type)
+        _sync_type()
 
         def _sync_tor_from_url(*_):
             if remote_fetch.is_onion_url(entry_url.get_text().strip()):
@@ -212,6 +226,13 @@ class PluginsMixin:
                 tmpd = plugins_dir / f".__download_{int(time.time() * 1000)}"
                 try:
                     tmpd.mkdir(parents=True, exist_ok=True)
+                    if kind == "github":   # dépôt : un plugin par dossier plugin.json, sinon règle habituelle (plugin_install.py)
+                        installed = install_from_github(plugins_dir, url, via_tor=via_tor, ask_credentials=self.get_config().get("git_clone_ask_credentials", True))
+                        if not installed:
+                            GLib.idle_add(_on_error, t("widgets/control_panel/plugins.py:r:224:57"))
+                            return
+                        GLib.idle_add(_on_success, installed)
+                        return
                     name = url.rstrip("/").split("/")[-1].split("?")[0] or "plugin"
                     if kind == "zip":
                         name += "" if name.lower().endswith(".zip") else ".zip"
@@ -223,6 +244,7 @@ class PluginsMixin:
                     else:
                         remote_fetch.download_file_plain(url, dest)
                     installed = install_sources(plugins_dir, [dest])   # un dossier par plugin, activé au rafraîchissement
+                    plugin_install_noter(plugins_dir, installed, "url", url)   # source mémorisée = l'adresse (mise à jour), pas le fichier temporaire
                     if not installed:
                         GLib.idle_add(_on_error, t("widgets/control_panel/plugins.py:r:224:57"))
                         return
@@ -377,6 +399,8 @@ class PluginsMixin:
             dlg.present()
         except Exception as e:
             self.show_toast(tf("widgets/control_panel/plugins.py:396:30", e))
+            return
+        annoncer_fenetre(dlg, "plugin", plugin_id(path))   # les extensions (extensions.py : api.on_window) atteignent désormais cette fenêtre
 
     def _confirm_remove_plugin(self, path: Path):
         dlg = Gtk.AlertDialog()

@@ -496,7 +496,7 @@ class DjangoSettingsEditorDialog(Gtk.Window):
     def _use_cluster(self, *_):
         """Règle base, réplica et Redis sur les noms de rôle du cluster (db-ecriture, db-lecture, redis) ; à vérifier puis Appliquer."""
         cfg = self.get_config()
-        r = _cr.reglages_django({**_cr.DEFAUTS, **(cfg.get("cluster_dns") or {})}, cfg.get("cluster_noeuds") or [], cfg)
+        r = _cr.reglages_django({**_cr.DEFAUTS, **(cfg.get("cluster_dns") or {})}, cfg.get("cluster_noeuds") or [], cfg, cfg.get("cluster_reglages_roles"))
         if not r:
             return self.status_line.set_label(t("widgets/django_settings_dialog.py:cluster:aucun"))
         for cle, section in (("pg_sync", "DATABASES"), ("redis_sync", "CACHES")):

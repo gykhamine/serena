@@ -9,6 +9,7 @@ from __future__ import annotations
 from .i18n import t
 import errno
 import hashlib, json, os, shutil, subprocess, sys, tempfile, zipfile
+from collections import Counter, defaultdict
 from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
@@ -30,7 +31,8 @@ IGNORES = {"__pycache__", ".git", "venv", ".venv", "node_modules", ".idea", ".vs
 class Plan:
     temp: Path
     source: Path = None
-    cible: Path = None                              # dossier mis à jour (INSTALL_DIR par défaut)
+    cible: Path = None                              # dossier mis à jour (INSTALL_DIR par défaut ; pour un projet : racine réellement appariée)
+    decalage: tuple = ()                            # projet : dossiers entre le dossier choisi et la racine appariée dans la cible (cible enveloppée)
     nouveaux: dict = field(default_factory=dict)    # {chemin relatif: sha256}
     modifies: dict = field(default_factory=dict)
     supprimes: list = field(default_factory=list)
@@ -90,8 +92,29 @@ def _chercher_orphelins(cible: Path, presents: set, supprimes: set, deja_conserv
     return sorted(trouves)
 
 
-def _racine(dossier: Path) -> Path:
-    """Dossier du paquet Serena dans la source (à la racine ou dans un sous-dossier) : évite d'écraser avec autre chose."""
+def _racine(dossier: Path, projet: Path = None) -> Path:
+    """Dossier du paquet Serena dans la source (à la racine ou dans un sous-dossier) : évite d'écraser avec autre chose.
+    Mise à jour d'un projet (`projet` = dossier du projet) : la source est le projet lui-même, à plat ou emballé dans un dossier unique
+    (archive, dossier parent choisi par erreur) — quel que soit le nom de ce dossier : on descend dedans, les fichiers REMPLACENT ceux du
+    projet au lieu de créer `<projet>/<enveloppe>/…`. Un dossier unique n'est gardé tel quel que s'il fait réellement partie du projet
+    (il existe à la racine du projet et son contenu ne recoupe pas celui du projet)"""
+    if projet is not None:
+        niveau = dossier
+        for _ in range(4):
+            sous = [p for p in niveau.iterdir() if p.name != "__MACOSX"]
+            if not (len(sous) == 1 and sous[0].is_dir() and not sous[0].is_symlink()):
+                break
+            enfant = sous[0]
+            if enfant.name != projet.name:
+                try:
+                    noms_projet = {p.name for p in projet.iterdir() if p.name not in IGNORES and not _ignore(Path(p.name))}
+                    noms_enfant = {p.name for p in enfant.iterdir()}
+                except OSError:
+                    noms_projet = noms_enfant = set()
+                if enfant.name in noms_projet and not (noms_projet & noms_enfant):
+                    break   # vrai sous-dossier du projet, pas une enveloppe
+            niveau = enfant
+        return niveau
     trouves = [p.parent.parent for p in dossier.rglob("app/core.py")
                if (p.parent.parent / "config.py").is_file() and (p.parent.parent / "__init__.py").is_file()]
     if not trouves:
@@ -100,6 +123,67 @@ def _racine(dossier: Path) -> Path:
     if len(trouves) > 1 and len(trouves[0].parts) == len(trouves[1].parts):
         raise ValueError(t("ui2.000"))
     return trouves[0]
+
+
+def _fichiers(base: Path) -> dict:
+    """{parties du chemin relatif: chemin réel} des fichiers de `base`, hors ignorés, liens et __MACOSX."""
+    out = {}
+    for dossier, sous, fichiers in os.walk(base):
+        rel_d = Path(dossier).relative_to(base)
+        sous[:] = [d for d in sous if d != "__MACOSX" and not _ignore(rel_d / d)]
+        for nom in fichiers:
+            rel, p = rel_d / nom, Path(dossier) / nom
+            if not p.is_symlink() and not _ignore(rel):
+                out[rel.parts] = p
+    return out
+
+
+def _aligner(source: Path, cible: Path):
+    """Introspection : trouve par le CONTENU où la source et la cible se correspondent, quelle que soit l'enveloppe de l'une ou de l'autre
+    (source emballée dans un dossier, projet installé dans un sous-dossier, ou les deux, sous des noms sans rapport).
+    Chaque couple de fichiers de même nom vote pour un décalage (A, B) : la source privée de A et la cible privée de B se superposent sur la
+    partie commune du chemin. Un contenu identique (sha256) pèse 3, un même nom seul (unique, ou chemin commun d'au moins deux niveaux) 1 ;
+    les fichiers vides ne comptent pas. Retourne (A, B) — tuples de dossiers — ou None s'il n'y a aucun indice (cible vide : installation)."""
+    src, dst = _fichiers(source), _fichiers(cible)
+    if not src or not dst:
+        return None
+    par_nom_dst, par_nom_src = defaultdict(list), Counter(p[-1] for p in src)
+    for parts in dst:
+        par_nom_dst[parts[-1]].append(parts)
+    shas = {}
+
+    def sha(p: Path) -> str:
+        if p not in shas:
+            shas[p] = _sha(p)
+        return shas[p]
+
+    votes = Counter()
+    for sp, sf in src.items():
+        cands = par_nom_dst.get(sp[-1])
+        if not cands:
+            continue
+        try:
+            taille = sf.stat().st_size
+        except OSError:
+            continue
+        if taille == 0:
+            continue
+        for cp in cands:
+            df = dst[cp]
+            k = 0
+            while k < min(len(sp), len(cp)) and sp[-1 - k] == cp[-1 - k]:
+                k += 1
+            try:
+                pareil = df.stat().st_size == taille and sha(df) == sha(sf)
+            except OSError:
+                pareil = False
+            poids = 3 if pareil else (1 if (k >= 2 or (len(cands) == 1 and par_nom_src[sp[-1]] == 1)) else 0)
+            if poids:
+                votes[(sp[:len(sp) - k], cp[:len(cp) - k])] += poids
+    if not votes:
+        return None
+    meilleur = max(votes.items(), key=lambda kv: (kv[1], -(len(kv[0][0]) + len(kv[0][1]))))
+    return meilleur[0]
 
 
 def _cloner(url: str, branche: str, dest: Path) -> None:
@@ -113,10 +197,11 @@ def _cloner(url: str, branche: str, dest: Path) -> None:
         raise RuntimeError((r.stderr or r.stdout).strip()[-400:])
 
 
-def analyser(genre: str, valeur: str, branche: str = "", cible: Path = INSTALL_DIR, conserves=(), omis=()) -> Plan:
+def analyser(genre: str, valeur: str, branche: str = "", cible: Path = INSTALL_DIR, conserves=(), omis=(), projet: bool = False) -> Plan:
     """genre : "zip", "dossier" ou "git". Prépare la source et la compare à l'installation, sans rien modifier.
     `conserves` : fichiers ou dossiers absents de la source que l'utilisateur a déjà choisi de garder (ne sont plus proposés).
-    `omis` : fichiers ou dossiers (clé « dossier/ ») oubliés volontairement : jamais copiés depuis la source, jamais supprimés, jamais proposés."""
+    `omis` : fichiers ou dossiers (clé « dossier/ ») oubliés volontairement : jamais copiés depuis la source, jamais supprimés, jamais proposés.
+    `projet` : la cible est un projet (updater.py, project_update_server.py) et non Serena : la source n'a pas à contenir Serena, tout le reste est identique."""
     valeur, branche = valeur.strip(), branche.strip()
     if not valeur:
         raise ValueError(t("ui2.002"))
@@ -134,7 +219,13 @@ def analyser(genre: str, valeur: str, branche: str = "", cible: Path = INSTALL_D
                 z.extractall(brut)        # zipfile neutralise les « .. » et les chemins absolus
         else:
             brut = Path(valeur).expanduser()
-        plan.source = _racine(brut)
+        apparie = _aligner(brut, cible) if projet else None   # projet : la correspondance vient du contenu (noms + sha256), pas du nom des dossiers
+        if apparie is not None:
+            haut, bas = apparie
+            plan.source, plan.decalage = brut.joinpath(*haut), bas
+            cible = plan.cible = cible.joinpath(*bas)
+        else:
+            plan.source = _racine(brut, cible if projet else None)
         if plan.source.resolve() == cible.resolve():
             raise ValueError(t("ui2.003"))
         presents = set()
@@ -160,7 +251,7 @@ def analyser(genre: str, valeur: str, branche: str = "", cible: Path = INSTALL_D
         plan.entrees = regrouper(_chercher_orphelins(cible, presents, set(plan.supprimes), set(conserves or ()), omis), presents)
         # par défaut rien n'est supprimé ni omis : rien n'est touché sans choix explicite
         for rel in [*plan.nouveaux, *plan.modifies]:   # un .py cassé empêcherait Serena de redémarrer : refus ici
-            if rel.endswith(".py") and not rel.startswith(("plugin_template/", "extension_template/", "legal/")):
+            if rel.endswith(".py") and not rel.startswith(("plugin_template/", "extension_template/", "serena_extension_template/", "legal/")):
                 try:
                     compile((plan.source / rel).read_bytes(), rel, "exec")
                 except (SyntaxError, ValueError) as e:
@@ -189,7 +280,7 @@ def est_installation_courante(cible) -> bool:
 def appliquer(plan: Plan, cible: Path = None) -> None:
     """Écrit les seuls fichiers du plan. Dossier protégé (lecture seule ou root) : une seule élévation (sudo -n, sinon pkexec) ; la partition de
     chaque fichier touché est vérifiée et remontée en lecture-écriture si besoin, comme l'éditeur du .env (elle reste inscriptible)."""
-    cible = Path(cible or plan.cible or INSTALL_DIR)
+    cible = Path(cible).joinpath(*plan.decalage) if cible else Path(plan.cible or INSTALL_DIR)   # cible explicite = dossier choisi : on y ajoute l'enveloppe appariée
     supprimer = [*plan.supprimes, *plan.a_supprimer_orphelins]
     corbeille = f"{CORBEILLE}/{datetime.now():%Y-%m-%d_%H%M%S}" if supprimer else ""   # relatif à la cible : tout fichier supprimé y est copié d'abord
     demande = {"source": str(plan.source), "cible": str(cible),

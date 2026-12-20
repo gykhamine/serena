@@ -19,8 +19,10 @@ http://127.0.0.1:47422/update/v1
 ━━ 1. Publier / récupérer le projet (ouverture depuis un autre poste) ━━━━━
   GET  /project/download              — archive ZIP du projet ouvert (binaire)
   POST /project/apply                 — corps = ZIP brut ; applique une mise à
-                                         jour au projet ouvert (écrase les
-                                         fichiers concernés, ajoute les nouveaux)
+                                         jour au projet ouvert avec le moteur de
+                                         la mise à jour de Serena (serena_update.py :
+                                         fichiers nouveaux/modifiés seulement, .py
+                                         cassé refusé, tout ou rien, .gyboard_delete.txt)
                                          — le reste (rafraîchissement de
                                          l'arborescence, etc.) suit le
                                          fonctionnement déjà existant. Commit
@@ -96,6 +98,7 @@ import re
 import secrets
 import ssl
 import subprocess
+import tempfile
 import threading
 import traceback
 import zipfile
@@ -222,40 +225,27 @@ def _zip_project(root: Path) -> bytes:
                 zf.write(fp, fp.relative_to(root.parent))
     return buf.getvalue()
 
-def _apply_zip_update(root: Path, data: bytes) -> list[str]:
-    """Extrait `data` (ZIP brut) dans `root`, en écrasant les fichiers déjà
-    présents et en ajoutant les nouveaux — mêmes conventions que le bouton
-    « Décompresser une archive » existant (widgets/control_panel.py), ce
-    qui permet d'accepter aussi bien un ZIP produit par /project/download
-    (préfixé par le nom du projet) qu'un ZIP à plat. Toute entrée qui
-    sortirait de `root` (zip malveillant) est silencieusement ignorée.
-    Les fichiers sont écrits sous les droits de l'utilisateur réel (pas root)."""
-    applied: list[str] = []
-    root_r = root.resolve()
-    with zipfile.ZipFile(io.BytesIO(data), "r") as zf:
-        names = [n for n in zf.namelist() if not n.endswith("/")]
-        prefix = f"{root.name}/"
-        strip_prefix = bool(names) and all(n.startswith(prefix) for n in names)
-        for info in zf.infolist():
-            name = info.filename
-            if name.endswith("/"):
-                continue
-            if strip_prefix and name.startswith(prefix):
-                name = name[len(prefix):]
-            if not name:
-                continue
-            dest = (root / name).resolve()
-            try:
-                dest.relative_to(root_r)
-            except ValueError:
-                continue
-            file_data = zf.read(info)
-            def _write(d=dest, b=file_data):
-                d.parent.mkdir(parents=True, exist_ok=True)
-                d.write_bytes(b)
-            _as_user(_write)
-            applied.append(str(dest.relative_to(root_r)))
-    return applied
+def _apply_zip_update(root: Path, data: bytes, omis=()) -> tuple[list[str], list[str]]:
+    """Applique `data` (ZIP brut, produit par /project/download — préfixé par le nom du projet — ou à plat) à `root` avec le MÊME
+    moteur que la mise à jour de Serena (serena_update.py + maj_appliquer.py) : seuls les fichiers nouveaux ou modifiés (sha256) sont
+    écrits, un .py qui ne compile pas refuse toute la mise à jour, copie tout ou rien (écriture atomique), fichiers listés dans
+    .gyboard_delete.txt supprimés (copie d'abord dans .gyboard_corbeille/<date>/). Les éléments absents de l'archive ne sont jamais
+    touchés (aucun choix possible ici) ; `omis` = éléments oubliés volontairement pour ce projet (maj_choix.py).
+    Tout s'exécute sous les droits de l'utilisateur réel (pas root). Retourne (fichiers écrits, fichiers supprimés)."""
+    from . import serena_update as maj
+
+    def _faire():
+        with tempfile.NamedTemporaryFile(suffix=".zip") as f:
+            f.write(data)
+            f.flush()
+            plan = maj.analyser("zip", f.name, cible=root, omis=omis, projet=True)   # extrait l'archive : le zip temporaire peut disparaître ensuite
+        try:
+            if not plan.vide:
+                maj.appliquer(plan)
+            return [*plan.nouveaux, *plan.modifies], list(plan.supprimes)
+        finally:
+            plan.nettoyer()
+    return _as_user(_faire)
 
 def _fs_tree(root: Path, max_entries: int = 5000) -> list[dict]:
     out = []
@@ -392,17 +382,18 @@ def stage_file_update(root: Path, rel: Path, data: bytes) -> Path:
 def apply_update(a, root: Path, data: "bytes | None" = None, message: str = "", author: str = "") -> dict:
     """Chemin UNIQUE d'application d'un ZIP au projet (/project/apply et bouton « Mise à jour » de
     Deeper). Sans `data` : applique puis consomme le `.update` en attente. Bloquant (git) → hors thread GTK."""
+    from . import maj_choix
     p = pending_update_path(root)
-    applied = _apply_zip_update(root, p.read_bytes() if data is None else data)
+    applied, deleted = _apply_zip_update(root, p.read_bytes() if data is None else data, maj_choix.omis_de(a.config, root))
     if data is None:
         p.unlink(missing_ok=True)
-    a.event_bus.emit("project.updated", {"path": str(root), "files": applied})
+    a.event_bus.emit("project.updated", {"path": str(root), "files": applied, "deleted": deleted})
     for f in applied:  # l'onglet ouvert ne doit pas garder l'ancien contenu (un enregistrement écraserait la mise à jour)
         _reload_editor_if_open(a, (root / f).resolve())
     _glib_fire(lambda: a.file_panel._refresh_tree_idle()
                if hasattr(a.file_panel, "_refresh_tree_idle") else None)
     committed = _auto_commit(root, message, author)
-    return {"applied_files": applied, "committed": committed,
+    return {"applied_files": applied, "deleted_files": deleted, "committed": committed,
             "commit_message": message if committed else None}
 
 

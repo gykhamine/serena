@@ -26,6 +26,7 @@ from ..autocomplete import installer as _installer_autocomplete  # popup de sugg
 from .block_card import BlockCard
 from .. import block_expand
 from .. import code_guard
+from .. import actions_fichier as af
 from .c_compiler_dialog import CCompilerDialog
 from .file_panel import show_open_with_dialog
 from .directory_picker_row import DirectoryPickerRow
@@ -379,6 +380,17 @@ class BlockEditorView(Gtk.Box):
         self.btn_md_nocode.connect("clicked", self._open_md_nocode)
         if not _dm:
             bar.append(self.btn_md_nocode)
+        # Deux boutons « fichier entier » (actions_fichier.py) : tout le fichier dans l'éditeur no-code (modèles, code) ; fichier Python -> notebook,
+        # un bloc = une cellule. Visibles selon le type du fichier ouvert (_maj_boutons_fichier).
+        self.btn_file_nocode = icon_button("fichier_nocode", css_classes=["toolbar-btn"])
+        self.btn_file_nocode.set_visible(False)
+        self.btn_file_nocode.connect("clicked", self._open_file_nocode)
+        self.btn_py_notebook = icon_button("py_notebook", css_classes=["toolbar-btn"])
+        self.btn_py_notebook.set_visible(False)
+        self.btn_py_notebook.connect("clicked", self._open_py_notebook)
+        if not _dm:
+            bar.append(self.btn_file_nocode)
+            bar.append(self.btn_py_notebook)
         # Bouton fichier indépendant : ouvre n'importe quel fichier du système
         # (hors du projet courant) directement dans l'éditeur de blocs, sans
         # passer par l'explorateur de projet (qui ne liste que project_root).
@@ -868,6 +880,7 @@ class BlockEditorView(Gtk.Box):
             start = self._mono_buf.get_start_iter()
             end = self._mono_buf.get_end_iter()
             return self._mono_buf.get_text(start, end, True)
+        self._sync_open_cards()
         return "".join(b.get("code", "") for b in self.blocks)
 
     def _open_md_nocode(self, *_):
@@ -889,6 +902,81 @@ class BlockEditorView(Gtk.Box):
         if not fresh:
             dlg._rescan(then=dlg._on_initial_scan_done)
         dlg.present()
+
+    # ── boutons « fichier entier » : no-code, et Python -> notebook (logique pure : actions_fichier.py) ────────────────────────
+    def _maj_boutons_fichier(self):
+        """No-code fichier entier : types pris en charge sauf Markdown (son bouton existe déjà) ; notebook : fichiers Python seulement."""
+        fam = af.famille_nocode(self.file_ext)
+        self.btn_file_nocode.set_visible(fam in ("modele", "code"))
+        self.btn_py_notebook.set_visible(af.est_python(self.file_ext))
+
+    def _enregistrer_avant_ouverture(self):
+        if self._modified or (self._mono_mode and hasattr(self, "_mono_buf") and self._mono_buf.get_modified()):
+            self._save_file()
+
+    def _open_file_nocode(self, *_):
+        """Ouvre le fichier courant EN ENTIER dans un éditeur no-code. Modèles (html/jinja/css) : le Constructeur de Templates, ciblé sur le fichier.
+        Code (py/js/c/sh) : la projection no-code du registre (widgets/nocode) appliquée à un bloc « other » = tout le fichier, comme pour un bloc mais
+        sur le fichier complet ; au « Enregistrer » du no-code, le texte est reparsé en blocs (annulable) — le fichier sur disque change avec ton Enregistrer habituel."""
+        path = self.current_file
+        fam = af.famille_nocode(path) if path else None
+        if fam is None:
+            return self.toast_cb(t("widgets/block_editor_view.py:nocode_fichier:sans"))
+        if fam == "md":
+            return self._open_md_nocode()
+        self._enregistrer_avant_ouverture()
+        if fam == "modele":
+            from .django_templates_dialog import DjangoTemplateBuilderDialog
+            root = (self.get_project_root_cb() if self.get_project_root_cb else None) or path.parent
+            DjangoTemplateBuilderDialog(self, root, log_callback=global_log, on_open_in_editor=self.load_file, ai_engine=self.ai_engine,
+                                        focus_path=path, focus_line_range=None).present()
+            return
+        texte = self._get_current_full_text()
+        bloc = {"type": "other", "name": path.name, "code": texte, "start": 0, "end": texte.count("\n")}
+        BlockCard(bloc, self._nocode_fichier_enregistre, lambda b: None, lambda *a: None, self.file_ext,
+                  ai_engine=self.ai_engine, parent_window=self)._open_nocode_dialog()
+
+    def _nocode_fichier_enregistre(self, bloc, new_code):
+        """Le no-code du fichier entier a produit `new_code` : il remplace tout le contenu du fichier ouvert (en mémoire, pas encore sur disque)."""
+        if not new_code.endswith("\n"):
+            new_code += "\n"
+        if self._mono_mode and hasattr(self, "_mono_buf"):
+            self._mono_set_text(new_code, modified=True)
+            self._modified = True
+            return self.toast_cb(t("widgets/block_editor_view.py:nocode_fichier:ok"))
+        chemin = str(self.current_file or "")
+
+        def fini(blocs):
+            self.blocks = blocs
+            self._push_state()
+            self._modified = True
+            self._render_blocks()
+            self._garde_modes_vue()
+            self.toast_cb(t("widgets/block_editor_view.py:nocode_fichier:ok"))
+            return False
+        run_async(lambda: parse_blocks(new_code, chemin), on_done=fini,
+                  on_error=lambda e: self.toast_cb(tf("widgets/block_editor_view.py:nocode_fichier:erreur", e)))
+
+    def _open_py_notebook(self, *_):
+        """Fichier Python -> notebook : chaque bloc devient une cellule de code d'un .ipynb créé à côté (jamais écrasé), ouvert dans le Notebook natif.
+        Le .py n'est pas modifié ; le texte non enregistré est pris tel qu'il est à l'écran."""
+        path = self.current_file
+        if not path or not af.est_python(path):
+            return self.toast_cb(t("widgets/block_editor_view.py:notebook:sans"))
+        texte, chemin = self._get_current_full_text(), str(path)
+
+        def fini(blocs):
+            try:
+                cible, n = af.ecrire_notebook(blocs, path)
+            except ValueError:
+                return self.toast_cb(t("widgets/block_editor_view.py:notebook:vide"))
+            except OSError as e:
+                return self.toast_cb(tf("widgets/block_editor_view.py:notebook:erreur", e))
+            from .notebook_view import NotebookDialog
+            NotebookDialog(self.get_root(), cible, self.toast_cb, lambda: path.parent).present()
+            self.toast_cb(tf("widgets/block_editor_view.py:notebook:ok", cible.name, n))
+        run_async(lambda: parse_blocks(texte, chemin), on_done=fini,
+                  on_error=lambda e: self.toast_cb(tf("widgets/block_editor_view.py:notebook:erreur", e)))
 
     def _toggle_md_preview(self, btn):
         if btn.get_active():
@@ -1537,6 +1625,7 @@ class BlockEditorView(Gtk.Box):
         is_markdown = self.file_ext in ("md", "markdown")
         self.btn_md_preview.set_visible(is_markdown)
         self.btn_md_nocode.set_visible(is_markdown)
+        self._maj_boutons_fichier()
         self.btn_css.set_visible(self.css_file is not None)
         if self.css_file:
             self.btn_css.set_tooltip_text(self.css_file.name)
@@ -1632,6 +1721,25 @@ class BlockEditorView(Gtk.Box):
                 except Exception:
                     signaler_erreur()
             self._close_tab(file_path)
+
+    def _sync_open_cards(self) -> bool:
+        """Recopie dans `block["code"]` le texte des cartes encore ouvertes en édition, SANS les refermer.
+        Sans cela, Ctrl+S / Enregistrer / Enregistrer sous / Exécuter écrivaient l'ancienne version du bloc :
+        une carte ne reporte son texte (commentaires compris) qu'à sa fermeture. Renvoie True si un bloc a changé."""
+        changed = False
+        for card in self._cards:
+            tv = getattr(card, "textview", None)
+            if not card.expanded or tv is None:
+                continue
+            buf = tv.get_buffer()
+            texte = buf.get_text(buf.get_start_iter(), buf.get_end_iter(), True)
+            if texte != card.block.get("code", ""):
+                card.block["code"] = texte
+                changed = True
+        if changed:
+            self._push_state()
+            self._modified = True
+        return changed
 
     def _save_current_editor_state(self):
         """Sauvegarde l'état de l'éditeur courant avant de changer d'onglet."""
@@ -1954,7 +2062,7 @@ class BlockEditorView(Gtk.Box):
             self._toolbar_rows.set_visible(False)
             self._c_danger_banner.set_revealed(False)
             self._c_danger_hits = []
-            for w in (self._stats_row, self.btn_css, self.btn_md_preview, self.btn_md_nocode):
+            for w in (self._stats_row, self.btn_css, self.btn_md_preview, self.btn_md_nocode, self.btn_file_nocode, self.btn_py_notebook):
                 w.set_visible(False)
         else:
             self._toolbar_rows.set_visible(not self.btn_toggle_toolbar_rows.get_active())
@@ -2232,6 +2340,7 @@ class BlockEditorView(Gtk.Box):
         is_markdown = self.file_ext in ("md", "markdown")
         self.btn_md_preview.set_visible(is_markdown)
         self.btn_md_nocode.set_visible(is_markdown)
+        self._maj_boutons_fichier()
         if not is_markdown and self.btn_md_preview.get_active():
             # Fichier changé pour un type non-Markdown : on sort de l'aperçu
             # sans redéclencher inutilement le rendu.
@@ -2742,6 +2851,7 @@ class BlockEditorView(Gtk.Box):
             e = self._mono_buf.get_end_iter()
             content = self._mono_buf.get_text(s, e, True)
         else:
+            self._sync_open_cards()
             safe = []
             for b in self.blocks:
                 code = b["code"]
@@ -2801,6 +2911,8 @@ class BlockEditorView(Gtk.Box):
         if self._media_is_open():
             return  # image/audio/vidéo/PDF : les blocs en mémoire sont ceux du fichier précédent, les écrire détruirait le média
         try:
+            if not (self._mono_mode and hasattr(self, '_mono_buf')):
+                self._sync_open_cards()   # blocs encore ouverts en édition : leur texte actuel est celui à écrire
             # En mode mono, récupérer le texte directement depuis l'éditeur unique
             if self._mono_mode and hasattr(self, '_mono_buf'):
                 s = self._mono_buf.get_start_iter()
@@ -2860,6 +2972,7 @@ class BlockEditorView(Gtk.Box):
         if self._media_is_open():
             return
         # Auto-save before running
+        self._sync_open_cards()
         if self._modified:
             self._save_file()
             if self._modified:  # enregistrement refusé par le garde-fou ou échoué : on ne lance pas une ancienne version

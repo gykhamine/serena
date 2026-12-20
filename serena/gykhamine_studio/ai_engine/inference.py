@@ -4,6 +4,7 @@ Extrait de `ai_engine.py` (scission par scripts/scinder_module.py, 1000 lignes m
 from ..erreurs import signaler_erreur
 import requests, textwrap
 from ..net_dualstack import http_url
+from ..model_rotation import llama_request_model, inference_target, endpoint_override
 from ..database import record_token_usage
 
 
@@ -45,9 +46,16 @@ def _moteur_inference_appel(cfg, payload, timeout=12000):
     (compatible OpenAI, potentiellement bien plus rapide) — de façon
     totalement transparente : même schéma d'appel, même format de réponse,
     l'utilisateur ne voit qu'un éventuel gain de vitesse."""
+    # Aiguillage à chaud (menu du compteur de tokens) : prioritaire sur tout, valable dès cette requête, sans toucher à la configuration.
+    chaud, mode_chaud = inference_target(cfg)
     externe = (cfg.get("llama_url_externe") or "").strip()
-    if externe:
-        url = externe.rstrip("/")
+    if chaud and mode_chaud != "externe":
+        url, headers = chaud, {}
+        mid = llama_request_model(cfg, port=endpoint_override()["port"] or None) if mode_chaud == "local" else ""   # port basculé = autre serveur Llama, son propre modèle
+        if mid:
+            payload = {**payload, "model": mid}
+    elif externe:
+        url = chaud or externe.rstrip("/")   # « externe » à chaud : même adresse, port changé
         url = url if url.endswith("/chat/completions") else f"{url}/chat/completions"
         headers = {"Authorization": f"Bearer {cfg.get('llama_cle_api', '')}"} if cfg.get("llama_cle_api") else {}
         if cfg.get("llama_modele_externe"):
@@ -56,6 +64,9 @@ def _moteur_inference_appel(cfg, payload, timeout=12000):
         host = cfg.get("llama_host", "127.0.0.1")
         port = cfg.get("llama_port", 8080) or 8080
         url, headers = http_url(host, port, "/v1/chat/completions"), {}
+        mid = llama_request_model(cfg)   # llama-server en mode routeur : la requête nomme le modèle actif (vide en lancement classique)
+        if mid:
+            payload = {**payload, "model": mid}
     resp = requests.post(url, json=payload, headers=headers, timeout=timeout)
     # Compteur de tokens (headerbar) : les réponses chat/completions non
     # streamées (toujours le cas ici, "stream": False) incluent un objet

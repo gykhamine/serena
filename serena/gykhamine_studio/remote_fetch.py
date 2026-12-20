@@ -82,6 +82,7 @@ def download_file_plain(url: str, dest_path: Path, timeout: int = 180) -> None:
     gérée), sinon urllib.request en repli — toujours en pur Python, donc
     ça fonctionne même sur un système minimal sans wget. Convient aussi
     bien à un fichier .py isolé (raw GitHub…) qu'à une archive ZIP."""
+    Path(dest_path).parent.mkdir(parents=True, exist_ok=True)   # dossier de destination manquant : créé automatiquement
     wget = shutil.which("wget")
     if wget:
         result = subprocess.run(
@@ -109,6 +110,7 @@ def download_file_via_torpy(url: str, dest_path: Path, timeout: int = 180) -> No
             t("remote_fetch.py:r:108:12")
         ) from exc
 
+    Path(dest_path).parent.mkdir(parents=True, exist_ok=True)   # dossier de destination manquant : créé automatiquement
     with tor_requests_session() as session:
         resp = session.get(url, timeout=timeout, stream=True)
         resp.raise_for_status()

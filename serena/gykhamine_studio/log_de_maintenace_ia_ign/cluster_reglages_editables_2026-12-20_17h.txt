@@ -1,0 +1,4 @@
+Fichiers : cluster_reglages.py (nouveau), cluster_roles.py, cluster_reseau.py, widgets/control_panel/cluster_dns_dhcp.py, widgets/django_settings_dialog.py, i18n_defaults/fr.json, en.json
+Demande : gérer la configuration des services du cluster (réglages éditables), pour les services des nœuds, le réseau et l'application Django.
+Solution : schéma unique cluster_reglages.py (types, défauts, validation stricte car les valeurs vont dans des scripts root) ; cluster_roles.plan_role / etape_rattacher lisent ces réglages au lieu de valeurs en dur (ports, dossiers, options NFS, TLS Redis, réplication PostgreSQL) ; reglages_django suit Redis (TLS/port) et le choix des lectures sur réplicas ; nouvel onglet « Services » (enregistrer, rétablir les défauts) ; le bouton de configuration d'un rôle valide et mémorise l'onglet avant d'agir. Le réseau DNS/DHCP garde son onglet « Réglages » existant.
+Vérification : syntaxe et JSON seulement, rien exécuté.

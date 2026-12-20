@@ -5,7 +5,8 @@ import threading
 import gi
 gi.require_version("Gtk", "4.0")
 gi.require_version("Gdk", "4.0")
-from gi.repository import Gtk, Gdk, GLib, Pango
+gi.require_version("Adw", "1")
+from gi.repository import Adw, Gtk, Gdk, GLib, Pango
 from ..ai_engine.chat_view import _ChatView
 from ..autonomy_agent import Agent
 from ..config import enable_window_controls, GS_ROOT_DIR
@@ -32,7 +33,7 @@ class AutonomyWindow(Gtk.Window):
         if parent: self.set_transient_for(parent)
         enable_window_controls(self, t(P + "title"))
         self._closed = False; self._busy = False
-        self.agent = Agent(load_config, start_dir() if start_dir else GS_ROOT_DIR, self._emit)
+        self.agent = Agent(load_config, start_dir() if start_dir else GS_ROOT_DIR, self._emit, self._confirmer)
         root = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6); self.set_child(root)
         bar = Gtk.Box(spacing=6, margin_start=8, margin_end=8, margin_top=6); root.append(bar)
         self._status = Gtk.Label(xalign=0, hexpand=True, ellipsize=Pango.EllipsizeMode.END); bar.append(self._status)
@@ -61,6 +62,47 @@ class AutonomyWindow(Gtk.Window):
     def _emit(self, kind, text):
         """Appelé depuis le fil de l'agent : l'affichage se fait dans le fil de la fenêtre."""
         if not self._closed: GLib.idle_add(self._line, kind, text)
+
+    # ── confirmation Oui / Non avant chaque commande et chaque écriture de fichier (autonomy_agent.Agent._autoriser) ──────────
+    def _confirmer(self, action, doit_arreter) -> bool:
+        """Appelée depuis le fil de l'agent : pose la question dans le fil GTK et attend la réponse. « Arrêter » ou la fermeture de la fenêtre = refus."""
+        if self._closed:
+            return False
+        ev, res = threading.Event(), {"ok": False, "dlg": None}
+        GLib.idle_add(self._demander, action, res, ev)
+        while not ev.wait(0.3):
+            if doit_arreter() or self._closed:
+                GLib.idle_add(self._fermer_demande, res, ev)
+                return False
+        return res["ok"]
+
+    def _demander(self, action, res, ev):
+        kind = action["kind"]
+        if kind == "bash":
+            titre, corps, detail = t(P + "ask_bash"), tf(P + "ask_cwd", action["cwd"]), action["command"]
+        else:
+            titre = t(P + ("ask_modify" if kind == "modify" else "ask_create_py" if action.get("python") else "ask_create"))
+            corps, detail = action["path"], action.get("preview", "")
+        dlg = Adw.MessageDialog(transient_for=self, heading=titre, body=corps)
+        vue = Gtk.TextView(editable=False, cursor_visible=False, monospace=True, wrap_mode=Gtk.WrapMode.WORD_CHAR, left_margin=8, right_margin=8, top_margin=6, bottom_margin=6)
+        vue.get_buffer().set_text(detail)
+        dlg.set_extra_child(Gtk.ScrolledWindow(child=vue, min_content_height=120, max_content_height=360, min_content_width=560, propagate_natural_height=True))
+        dlg.add_response("non", t(P + "ask_no")); dlg.add_response("oui", t(P + "ask_yes"))
+        dlg.set_response_appearance("oui", Adw.ResponseAppearance.SUGGESTED)
+        dlg.set_default_response("non"); dlg.set_close_response("non")   # Entrée ou fermeture = refus : jamais d'autorisation par réflexe
+
+        def repondu(d, r):
+            res["ok"] = (r == "oui"); ev.set()
+        dlg.connect("response", repondu)
+        res["dlg"] = dlg
+        dlg.present()
+        return False
+
+    def _fermer_demande(self, res, ev):
+        if res.get("dlg") is not None:
+            res["dlg"].close()
+        ev.set()
+        return False
 
     def _refresh_status(self):
         cfg = load_config()

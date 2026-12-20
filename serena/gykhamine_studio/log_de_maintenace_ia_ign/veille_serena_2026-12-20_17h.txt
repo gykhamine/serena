@@ -1,0 +1,4 @@
+Fichiers : serena_veille.py (nouveau), app/workspace.py, app/core.py, config.py, i18n_defaults/fr.json, i18n_defaults/en.json
+Demande : Serena doit surveiller en continu le dépôt GitHub de sa propre mise à jour, hors-ligne compris, et signaler tout écart avec son code. Textes en i18n.
+Solution : thread serena_veille.Veille (git ls-remote léger, puis serena_update.analyser sur nouveau commit seulement), signal unique par commit via notifier() avec bouton ouvrant la fenêtre de mise à jour ; aucune installation automatique. Réglages serena_veille_actif / serena_veille_intervalle. 8 clés i18n fr/en.
+Vérification : syntaxe (ast) et JSON seulement, rien exécuté.

@@ -25,6 +25,7 @@ from gi.repository import Gtk, Adw, GLib
 from ..config import register_token_listener, set_margins, global_log
 from ..database import get_token_usage, reset_token_usage, save_config, TOKEN_RESET_PERIOD_LABELS
 from ..async_utils import run_async, StaleGuard
+from .. import model_rotation as rot
 
 _PERIOD_KEYS = ["hour", "day", "week", "month", "never"]
 
@@ -54,9 +55,11 @@ class TokenCounterWidget(Gtk.MenuButton):
     détail (prompt/réponse, période, cumul à vie) et permet de configurer
     la fréquence de réinitialisation ou de réinitialiser manuellement."""
 
-    def __init__(self, get_config):
+    def __init__(self, get_config, get_control_panel=None):
         super().__init__()
         self._get_config = get_config
+        self._get_control_panel = get_control_panel or (lambda: None)   # le panneau de contrôle naît après ce widget : accès différé
+        self._rot_built = False
         self.add_css_class("flat")
         self.set_tooltip_text(t("widgets/token_counter.py:58:31"))
 
@@ -124,6 +127,48 @@ class TokenCounterWidget(Gtk.MenuButton):
         note.add_css_class("dim-label")
         box.append(note)
 
+        # ── Modèles IA : rotation à chaud (les menus vivent dans le panneau de contrôle, ils sont posés ici à la première ouverture) ──
+        box.append(Gtk.Separator())
+        lbl_models = Gtk.Label(label=t("token_counter.models.title"), xalign=0)
+        lbl_models.add_css_class("heading")
+        box.append(lbl_models)
+        self._rot_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
+        box.append(self._rot_box)
+
+        # ── Serveur d'inférence : bascule de port / adresse À CHAUD (jamais écrite dans la configuration) ──
+        box.append(Gtk.Separator())
+        lbl_ep = Gtk.Label(label=t("token_counter.endpoint.title"), xalign=0)
+        lbl_ep.add_css_class("heading")
+        box.append(lbl_ep)
+        self.lbl_endpoint = Gtk.Label(xalign=0, wrap=True, selectable=True)
+        self.lbl_endpoint.add_css_class("dim-label")
+        box.append(self.lbl_endpoint)
+        row_port = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
+        self.entry_port = Gtk.Entry(placeholder_text=t("token_counter.endpoint.port"), hexpand=True, input_purpose=Gtk.InputPurpose.DIGITS)
+        self.entry_port.set_max_length(5)
+        btn_port = Gtk.Button(icon_name="object-select-symbolic", tooltip_text=t("token_counter.endpoint.port_apply"))
+        self.entry_port.connect("activate", self._on_port_apply)
+        btn_port.connect("clicked", self._on_port_apply)
+        row_port.append(self.entry_port)
+        row_port.append(btn_port)
+        box.append(row_port)
+        row_addr = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
+        self.entry_addr = Gtk.Entry(placeholder_text=t("token_counter.endpoint.addr"), hexpand=True)
+        btn_addr = Gtk.Button(icon_name="object-select-symbolic", tooltip_text=t("token_counter.endpoint.addr_apply"))
+        self.entry_addr.connect("activate", self._on_addr_apply)
+        btn_addr.connect("clicked", self._on_addr_apply)
+        row_addr.append(self.entry_addr)
+        row_addr.append(btn_addr)
+        box.append(row_addr)
+        self.btn_ep_reset = Gtk.Button(label=t("token_counter.endpoint.reset"))
+        self.btn_ep_reset.connect("clicked", self._on_endpoint_reset)
+        box.append(self.btn_ep_reset)
+        note_ep = Gtk.Label(label=t("token_counter.endpoint.note"), wrap=True, xalign=0)
+        note_ep.add_css_class("caption")
+        note_ep.add_css_class("dim-label")
+        box.append(note_ep)
+        pop.connect("show", lambda *_: (self._build_rotation_rows(), self._refresh_endpoint()))   # « show » : avant le plafonnement de hauteur posé au « map »
+
         scroller = Gtk.ScrolledWindow()
         scroller.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
         scroller.set_propagate_natural_width(True)
@@ -134,6 +179,62 @@ class TokenCounterWidget(Gtk.MenuButton):
         scroller.set_child(box)
         pop.set_child(scroller)
         self.set_popover(pop)
+
+    # ── Rotation des modèles ─────────────────────────────────────────
+    def _build_rotation_rows(self):
+        """Pose les menus de modèle (Llama, Whisper, CrispASR) du panneau de contrôle, une seule fois : leur logique reste dans ControlPanel."""
+        cp = self._get_control_panel()
+        if self._rot_built or cp is None or not hasattr(cp, "_build_model_selector"):
+            return
+        self._rot_built = True
+        for kind in ("llama", "whisper", "crispasr"):
+            lbl = Gtk.Label(label=t("rotation.kind." + kind), xalign=0)
+            lbl.add_css_class("caption")
+            lbl.add_css_class("dim-label")
+            self._rot_box.append(lbl)
+            self._rot_box.append(cp._build_model_selector(kind))
+
+    # ── Bascule de port / adresse à chaud ────────────────────────────
+    def _say(self, msg: str):
+        cp = self._get_control_panel()
+        try:
+            cp.show_toast(msg)
+        except Exception:
+            pass
+        global_log(msg)
+
+    def _refresh_endpoint(self):
+        cfg = self._get_config() or {}
+        actif = rot.endpoint_active()
+        cible = rot.describe_target(cfg)
+        self.lbl_endpoint.set_label(tf("token_counter.endpoint.current_hot" if actif else "token_counter.endpoint.current", cible))
+        self.btn_ep_reset.set_sensitive(actif)
+
+    def _on_port_apply(self, *_a):
+        try:
+            port = rot.valid_port(self.entry_port.get_text())
+        except ValueError:
+            return self._say(t("token_counter.endpoint.bad_port"))
+        cur = rot.endpoint_override()
+        rot.set_endpoint(host=cur["host"], port=port)          # même adresse, autre port (une adresse complète saisie avant est remplacée)
+        self.entry_port.set_text("")
+        self.popdown()
+        self._say(tf("token_counter.endpoint.done_port", rot.describe_target(self._get_config() or {})))
+
+    def _on_addr_apply(self, *_a):
+        try:
+            ep = rot.parse_endpoint(self.entry_addr.get_text())
+        except ValueError:
+            return self._say(t("token_counter.endpoint.bad_addr"))
+        rot.set_endpoint(**ep)
+        self.entry_addr.set_text("")
+        self.popdown()
+        self._say(tf("token_counter.endpoint.done_addr", rot.describe_target(self._get_config() or {})))
+
+    def _on_endpoint_reset(self, *_a):
+        rot.clear_endpoint()
+        self.popdown()
+        self._say(t("token_counter.endpoint.done_reset"))
 
     # ── Actions ──────────────────────────────────────────────────────
     def _on_period_changed(self, combo):

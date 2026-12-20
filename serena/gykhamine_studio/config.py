@@ -2173,6 +2173,7 @@ WORK_SUBDIRS = (
     "redis", "nfs", "nginx", "coturn", "cluster_dns", "cluster_ssh", "servers", "notebook",                                   # sorties des services
     "temp", "updates",                                                                           # fichiers temporaires (tempfile + TMPDIR) ; mises à jour de projet en attente
     "media",                                                                                     # dossier média (réservé)
+    "blackops",                                                                                  # projet Django Black Ops (API du modèle de l'utilisateur)
 )
 
 
@@ -2504,6 +2505,11 @@ DEFAULT_CONFIG = {
     "llama_model_path": str(GS_ROOT_DIR / "models" / "gysingner.gguf"),   # suit le dossier de travail (derive_work_dir_paths)
     "llama_host": "",
     "llama_port": "",
+    # Rotation des modèles à chaud (model_rotation.py) : llama-server en mode routeur (--models-dir) pour changer de modèle sans redémarrer
+    "llama_rotation": True,        # False = lancement classique (-m) : un changement de modèle relance alors le serveur
+    "llama_models_max": 1,         # modèles Llama chargés en même temps par le routeur (1 = l'ancien est déchargé, RAM/VRAM d'un PC local)
+    "llama_router_model_id": "",   # identifiant du modèle actif côté routeur (champ « model » des requêtes) ; vide en lancement classique
+    "rotation_timeout": 300,       # secondes d'attente maximum d'un chargement de modèle (gros modèles)
 
     # Whisper.cpp Server (reconnaissance vocale, mode "whispercpp")
     "whisper_server_path": "/bin/whisper-server",
@@ -2552,6 +2558,8 @@ DEFAULT_CONFIG = {
     "serena_update_cible": "",   # dossier à mettre à jour ; vide = l'installation en cours (INSTALL_DIR)
     "update_omis": {},   # éléments omis volontairement des mises à jour (Serena et projet), par dossier mis à jour : {chemin: [clés]} (voir maj_choix.py)
     "serena_update_conserves": [],   # fichiers absents de la source que l'utilisateur a choisi de garder : plus proposés à la suppression
+    "serena_veille_actif": True,   # veille GitHub : signale une mise à jour de Serena dès que le dépôt réglé diffère du code installé (serena_veille.py)
+    "serena_veille_intervalle": 900,   # secondes entre deux regards sur le dépôt
 
     # Interface
     "theme": "dark",
@@ -2722,6 +2730,11 @@ DEFAULT_CONFIG = {
     
     # Virtual Environment
     "venv_name": "venv",
+    # Black Ops : serveur Django de l'API du modèle de l'utilisateur (blackops.py)
+    "blackops_dossier": "",
+    "blackops_port": 8800,
+    "blackops_demarrage_auto": True,
+    "blackops_ia_serena": False,
     "venv_path": "",
 
     # Dialog IP/QR — derniers paramètres saisis

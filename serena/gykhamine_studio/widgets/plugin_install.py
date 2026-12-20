@@ -140,19 +140,79 @@ def _install_tree(plugins_dir: Path, root: Path, name: str) -> list[str]:
     return [install_file(plugins_dir, f) for f in remote_fetch.find_py_files(root)]
 
 
+def _noter(plugins_dir: Path, noms, genre: str, valeur: str, branche: str = "", sous=None) -> None:
+    """Mémorise la source des plugins installés (addon_update.py : base de leur mise à jour)."""
+    from .addon_update import ecrire_origine
+    for n in noms:
+        ecrire_origine(Path(plugins_dir) / n, genre, valeur, branche, (sous or {}).get(n, ""))
+
+
+def _rel(d: Path, racine: Path) -> str:
+    r = Path(d).relative_to(racine).as_posix()
+    return "" if r == "." else r
+
+
+noter = _noter   # public : un appelant qui a téléchargé la source (adresse directe) y remplace le chemin temporaire par l'adresse
+
+
 def install_sources(plugins_dir: Path, sources) -> list[str]:
     """Installe fichiers .py, dossiers et archives .zip locaux. Retourne les noms des dossiers-plugins créés ([] = rien de valide)."""
     from .. import remote_fetch
     plugins_dir, installed = Path(plugins_dir), []
+    plugins_dir.mkdir(parents=True, exist_ok=True)   # dossier des plugins manquant : créé automatiquement
     for src in map(Path, sources):
+        avant = len(installed)
         if src.is_file() and src.suffix.lower() == ".zip":
             tmp = remote_fetch.extract_zip_to_temp(src, plugins_dir, f"zip_{src.stem}")
             try:
                 installed += _install_tree(plugins_dir, tmp, src.stem.lstrip("._") or "plugin")
             finally:
                 shutil.rmtree(tmp, ignore_errors=True)
+            _noter(plugins_dir, installed[avant:], "zip", str(src))
         elif src.is_file() and src.suffix == ".py" and not src.name.startswith("_"):
             installed.append(install_file(plugins_dir, src))
+            _noter(plugins_dir, installed[avant:], "fichier", str(src))
         elif src.is_dir():
             installed += _install_tree(plugins_dir, src, src.name)
+            _noter(plugins_dir, installed[avant:], "dossier", str(src))
     return installed
+
+
+def _marked_folders(root: Path) -> list[Path]:
+    """Dossiers-plugins (plugin.json + point d'entrée) d'un dépôt, les plus externes seulement."""
+    out = []
+    for d, sub, files in __import__("os").walk(root):
+        sub[:] = [s for s in sub if s not in (".git", "__pycache__", "node_modules", ".venv", "venv")]
+        if MARKER in files and entry_of(Path(d)) is not None:
+            out.append(Path(d))
+            sub.clear()
+    return out
+
+
+def install_from_github(plugins_dir: Path, text: str, via_tor: bool = False, ask_credentials: bool = True) -> list[str]:
+    """Installe le ou les plugins d'un dépôt GitHub (adresse, …/tree/<branche>/<dossier> ou « qui/dépôt »), avec ou sans git (github_source.py).
+    Un dépôt qui contient des plugin.json -> un plugin par dossier marqué ; sinon même règle qu'un dossier ou un zip (install_sources).
+    Le dossier des plugins est créé s'il manque. Retourne les noms des dossiers-plugins créés ([] = rien de valide)."""
+    from .. import github_source
+    plugins_dir = Path(plugins_dir)
+    plugins_dir.mkdir(parents=True, exist_ok=True)
+    got = github_source.fetch(text, plugins_dir, via_tor=via_tor, ask_credentials=ask_credentials)
+    try:
+        if got.path.is_file():
+            noms = install_sources(plugins_dir, [got.path])
+            _noter(plugins_dir, noms, "git", text, got.spec.ref, {n: got.spec.subdir for n in noms})   # la source est le dépôt, pas le fichier temporaire
+            return noms
+        base, noms, sous = got.spec.subdir, [], {}
+        marked = _marked_folders(got.path)
+        for d in marked:
+            n = install_folder(plugins_dir, d, (got.path.name if got.spec.subdir else got.spec.repo) if d == got.path else d.name)
+            if n:
+                noms.append(n)
+                sous[n] = "/".join(x for x in (base, _rel(d, got.path)) if x)   # chemin du plugin dans le dépôt
+        if not marked:
+            noms = _install_tree(plugins_dir, got.path, got.path.name if got.spec.subdir else got.spec.repo)
+            sous = {n: base for n in noms}
+        _noter(plugins_dir, noms, "git", text, got.spec.ref, sous)
+        return noms
+    finally:
+        got.cleanup()

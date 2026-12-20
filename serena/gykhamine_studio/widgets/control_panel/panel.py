@@ -18,6 +18,7 @@ from ..project_graph import build_global_graph, GlobalProjectGraph
 from .launchers import LaunchersMixin
 from .search import SearchMixin
 from .ai_services import AiServicesMixin
+from .model_rotation_ui import ModelRotationMixin
 from .django_commands import DjangoCommandsMixin
 from .assistance_django import AssistanceDjangoMixin
 from .docker_commands import DockerCommandsMixin
@@ -61,7 +62,7 @@ class _RevealingTerminal:
         return self._term._log(*args, **kwargs)
 
 
-class ControlPanel(ServiceStateMixin, LaunchersMixin, SearchMixin, AiServicesMixin, DjangoCommandsMixin, AssistanceDjangoMixin, DockerCommandsMixin, GitCommandsMixin, GitServerMixin, GnomeShellCommandsMixin, ServersMixin, SystemNetworkMixin, SystemDnsHostsMixin, SystemTorMixin, SystemPackagesMixin, PostgresMixin, RedisServiceMixin, CoturnServiceMixin, ClusterDnsDhcpMixin, NginxSshMixin, NfsServerMixin, NfsReplicationMixin, VenvAntimicroxMixin, PluginsMixin, DbArchivesMixin, DashboardMixin, WebkitDashboardMixin, Gtk.Box):
+class ControlPanel(ServiceStateMixin, LaunchersMixin, SearchMixin, AiServicesMixin, ModelRotationMixin, DjangoCommandsMixin, AssistanceDjangoMixin, DockerCommandsMixin, GitCommandsMixin, GitServerMixin, GnomeShellCommandsMixin, ServersMixin, SystemNetworkMixin, SystemDnsHostsMixin, SystemTorMixin, SystemPackagesMixin, PostgresMixin, RedisServiceMixin, CoturnServiceMixin, ClusterDnsDhcpMixin, NginxSshMixin, NfsServerMixin, NfsReplicationMixin, VenvAntimicroxMixin, PluginsMixin, DbArchivesMixin, DashboardMixin, WebkitDashboardMixin, Gtk.Box):
     def __init__(self, get_project_root, get_config, show_toast, terminal_panel, on_export_gyboard=None, on_open_gyboard=None, on_save_gyboard=None, on_recent_changed=None, on_open_in_editor=None, on_load_project=None, ai_engine=None, on_show_ip_qr=None, on_open_wifi=None, on_open_dashboard=None, on_open_update=None, on_open_crypto=None, on_open_console=None, on_open_wallpaper=None, on_reveal_terminal=None):
         super().__init__(orientation=Gtk.Orientation.VERTICAL, spacing=6)
         self.set_hexpand(True)
@@ -1032,6 +1033,7 @@ class ControlPanel(ServiceStateMixin, LaunchersMixin, SearchMixin, AiServicesMix
         self.btn_stop_llama.connect("clicked", self._stop_llama)
         llama_ctrl_box.append(self.btn_stop_llama)
         self.append(llama_ctrl_box)
+        self.append(self._build_ai_list("llama"))
 
         sep_whisper = Gtk.Separator(); sep_whisper.set_margin_top(8); sep_whisper.set_margin_bottom(4); self.append(sep_whisper)
         lbl_stt = Gtk.Label(label=t("widgets/control_panel.py:865:35")); lbl_stt.add_css_class("control-section-title"); lbl_stt.set_xalign(0); self.append(lbl_stt)
@@ -1053,6 +1055,7 @@ class ControlPanel(ServiceStateMixin, LaunchersMixin, SearchMixin, AiServicesMix
         self.btn_stop_whisper.connect("clicked", self._stop_whisper)
         whisper_ctrl_box.append(self.btn_stop_whisper)
         self.append(whisper_ctrl_box)
+        self.append(self._build_ai_list("whisper"))
 
         sep_crispasr = Gtk.Separator(); sep_crispasr.set_margin_top(8); sep_crispasr.set_margin_bottom(4); self.append(sep_crispasr)
         lbl_tts = Gtk.Label(label=t("widgets/control_panel.py:886:35")); lbl_tts.add_css_class("control-section-title"); lbl_tts.set_xalign(0); self.append(lbl_tts)
@@ -1074,6 +1077,7 @@ class ControlPanel(ServiceStateMixin, LaunchersMixin, SearchMixin, AiServicesMix
         self.btn_stop_crispasr.connect("clicked", self._stop_crispasr)
         crispasr_ctrl_box.append(self.btn_stop_crispasr)
         self.append(crispasr_ctrl_box)
+        self.append(self._build_ai_list("crispasr_tts"))
 
         sep6 = Gtk.Separator(); sep6.set_margin_top(8); sep6.set_margin_bottom(4); self.append(sep6)
         btn_stop_all = Gtk.Button(icon_name="media-playback-stop-symbolic"); btn_stop_all.add_css_class("ctrl-btn-stop"); btn_stop_all.connect("clicked", self._stop_all_services); self.append(btn_stop_all)

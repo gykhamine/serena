@@ -88,7 +88,7 @@ def scan_project_tree(directory: Path, show_hidden: bool) -> list:
 
         entries = []
         for entry in directory.iterdir():
-            if entry.name in IGNORED_DIRS and not (show_hidden and entry.name.startswith('.')):
+            if entry.name in IGNORED_DIRS and entry.name != "venv" and not (show_hidden and entry.name.startswith('.')):   # « venv » (créé par l'app) toujours visible, jamais parcouru
                 continue  # dossiers cachés de la liste (.git, .venv...) : visibles dès que « fichiers cachés » est actif
             if entry.name.endswith('.egg-info') and not show_hidden:
                 continue

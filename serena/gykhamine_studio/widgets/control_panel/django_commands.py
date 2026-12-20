@@ -3,7 +3,7 @@
 Extrait de `widgets/control_panel.py` (scission par scripts/scinder_module.py, 1000 lignes maximum par fichier)."""
 from ...erreurs import journaliser_erreur
 from ...i18n import t, tf
-import os, sys, re, subprocess, threading
+import os, sys, re, shlex, subprocess, threading
 from pathlib import Path
 from datetime import datetime
 import gi
@@ -54,9 +54,7 @@ class DjangoCommandsMixin:
                     if name: self.processes[name] = proc
                     REGISTRY.add(proc, str(cmd) if shell else " ".join(str(c) for c in run_cmd), "service" if name else "command", killer=self._kill_proc_tree)
                     if base: GLib.idle_add(self._set_dot, base, True)
-                    if name == "llama": GLib.idle_add(self._update_llama_status, True)
-                    if name == "whisper": GLib.idle_add(self._update_whisper_status, True)
-                    if name == "crispasr_tts": GLib.idle_add(self._update_crispasr_status, True)
+                    if base in getattr(self, "_AI_SERVICES", ()): GLib.idle_add(self._ai_scan, [base])   # serveurs de modèles : voyant, liste et état recalés sur le réel (plusieurs serveurs par type)
                     if not shell: GLib.idle_add(self.terminal._log, f"▶ {' '.join(str(c) for c in run_cmd)}")
                     err_lines, recu = [], []
                     def _read_stream(stream, sink=None):
@@ -95,9 +93,7 @@ class DjangoCommandsMixin:
                         journaliser_erreur()
                 if name: self.processes.pop(name, None)
                 if base: GLib.idle_add(lambda b=base: self._set_dot(b, any(p.poll() is None for _k, p in self._service_procs(b))) and False)
-                if name == "llama": GLib.idle_add(self._update_llama_status, False)
-                if name == "whisper": GLib.idle_add(self._update_whisper_status, False)
-                if name == "crispasr_tts": GLib.idle_add(self._update_crispasr_status, False)
+                if base in getattr(self, "_AI_SERVICES", ()): GLib.idle_add(self._ai_scan, [base])   # serveurs de modèles : voyant, liste et état recalés sur le réel (plusieurs serveurs par type)
                 if not recu:
                     GLib.idle_add(self.terminal._log, t("widgets/control_panel/django_commands.py:no_output"))
                 GLib.idle_add(self.terminal._log, f"✓ Finished (code {proc.returncode})")
@@ -106,9 +102,7 @@ class DjangoCommandsMixin:
                 GLib.idle_add(self.terminal._log, f"❌ Error: {e}")
                 if retract: GLib.idle_add(self._retract_panel)
                 if base: GLib.idle_add(self._set_dot, base, False)
-                if name == "llama": GLib.idle_add(self._update_llama_status, False)
-                if name == "whisper": GLib.idle_add(self._update_whisper_status, False)
-                if name == "crispasr_tts": GLib.idle_add(self._update_crispasr_status, False)
+                if base in getattr(self, "_AI_SERVICES", ()): GLib.idle_add(self._ai_scan, [base])   # serveurs de modèles : voyant, liste et état recalés sur le réel (plusieurs serveurs par type)
         threading.Thread(target=_thread, daemon=True).start()
 
     def _manage_path(self):
@@ -122,39 +116,39 @@ class DjangoCommandsMixin:
         mp = self._manage_path()
         if not mp: return
         self.terminal._log(f"▶ python {mp.name} {command}")
-        self._run_cmd([sys.executable, str(mp), command], cwd=str(mp.parent))
+        self._run_cmd([self._py_projet(), str(mp), command], cwd=str(mp.parent))
 
     def _run_makemigrations_merge(self, *_):
         mp = self._manage_path()
         if not mp: return
         self.terminal._log("▶ python manage.py makemigrations --merge")
-        self._run_cmd([sys.executable, str(mp), "makemigrations", "--merge", "--no-input"], cwd=str(mp.parent))
+        self._run_cmd([self._py_projet(), str(mp), "makemigrations", "--merge", "--no-input"], cwd=str(mp.parent))
 
     def _run_django_special(self, cmd: str):
         mp = self._manage_path()
         if not mp: return
         mapping = {
             # makemigrations
-            "makemigrations":           ([sys.executable, str(mp), "makemigrations"],                              "makemigrations"),
-            "makemigrations_merge":     ([sys.executable, str(mp), "makemigrations", "--merge", "--no-input"],     "makemigrations --merge"),
-            "makemigrations_check":     ([sys.executable, str(mp), "makemigrations", "--check", "--dry-run"],      "makemigrations --check"),
-            "makemigrations_dryrun":    ([sys.executable, str(mp), "makemigrations", "--dry-run"],                 "makemigrations --dry-run"),
+            "makemigrations":           ([self._py_projet(), str(mp), "makemigrations"],                              "makemigrations"),
+            "makemigrations_merge":     ([self._py_projet(), str(mp), "makemigrations", "--merge", "--no-input"],     "makemigrations --merge"),
+            "makemigrations_check":     ([self._py_projet(), str(mp), "makemigrations", "--check", "--dry-run"],      "makemigrations --check"),
+            "makemigrations_dryrun":    ([self._py_projet(), str(mp), "makemigrations", "--dry-run"],                 "makemigrations --dry-run"),
             "makemigrations_empty":     (None,                                                                      "makemigrations --empty"),  # nécessite app_label
             # migrate
-            "migrate":                  ([sys.executable, str(mp), "migrate"],                                     "migrate"),
-            "migrate_check":            ([sys.executable, str(mp), "migrate", "--check"],                          "migrate --check"),
-            "migrate_plan":             ([sys.executable, str(mp), "migrate", "--plan"],                           "migrate --plan"),
+            "migrate":                  ([self._py_projet(), str(mp), "migrate"],                                     "migrate"),
+            "migrate_check":            ([self._py_projet(), str(mp), "migrate", "--check"],                          "migrate --check"),
+            "migrate_plan":             ([self._py_projet(), str(mp), "migrate", "--plan"],                           "migrate --plan"),
             "migrate_fake":             (None,                                                                      "migrate --fake"),          # requiert app_label [migration]
             "migrate_fake_initial":     (None,                                                                      "migrate --fake-initial"),  # requiert app_label
-            "migrate_syncdb":           ([sys.executable, str(mp), "migrate", "--run-syncdb"],                     "migrate --run-syncdb"),
+            "migrate_syncdb":           ([self._py_projet(), str(mp), "migrate", "--run-syncdb"],                     "migrate --run-syncdb"),
             # sauvegarde & maintenance BDD
             "dumpdata":                 (None,                                                                      "dumpdata"),                # app(s) optionnel(s) + --output
             "loaddata":                 (None,                                                                      "loaddata"),                 # requiert un fichier de fixtures
             "sqlmigrate":               (None,                                                                      "sqlmigrate"),               # requiert app_label + migration
             "squashmigrations":         (None,                                                                      "squashmigrations"),         # requiert app_label + migration finale
-            "inspectdb":                ([sys.executable, str(mp), "inspectdb"],                                   "inspectdb"),
-            "clearsessions":            ([sys.executable, str(mp), "clearsessions"],                               "clearsessions"),
-            "diffsettings":             ([sys.executable, str(mp), "diffsettings"],                                "diffsettings"),
+            "inspectdb":                ([self._py_projet(), str(mp), "inspectdb"],                                   "inspectdb"),
+            "clearsessions":            ([self._py_projet(), str(mp), "clearsessions"],                               "clearsessions"),
+            "diffsettings":             ([self._py_projet(), str(mp), "diffsettings"],                                "diffsettings"),
             # tests du projet
             "test":                     (None,                                                                      "test"),                     # tests facultatifs + options -> boîte de dialogue
         }
@@ -261,7 +255,7 @@ class DjangoCommandsMixin:
             flags = [f for f, cb in checks if cb.get_active()]
             dlg.close()
             self.terminal._log(f"▶ python {mp.name} test --noinput" + "".join(" " + a for a in flags + labels))
-            self._run_cmd([sys.executable, str(mp), "test", "--noinput"] + flags + labels, cwd=str(mp.parent), retract=True)
+            self._run_cmd([self._py_projet(), str(mp), "test", "--noinput"] + flags + labels, cwd=str(mp.parent), retract=True)
         btn_ok.connect("clicked", _do)
         entry_tests.connect("activate", _do)
         btn_row.append(btn_cancel); btn_row.append(btn_ok)
@@ -295,7 +289,7 @@ class DjangoCommandsMixin:
         def _do(*_):
             out_name = entry_out.get_text().strip() or default_name
             dlg.close()
-            cmd_args = [sys.executable, str(mp), "dumpdata"]
+            cmd_args = [self._py_projet(), str(mp), "dumpdata"]
             apps = entry_apps.get_text().strip().split()
             cmd_args.extend(apps)
             cmd_args.extend(["--indent", "2", "--output", out_name])
@@ -330,7 +324,7 @@ class DjangoCommandsMixin:
                 path = gfile.get_path() if gfile else None
                 if path:
                     self.terminal._log(f"▶ python {mp.name} loaddata {path}")
-                    self._run_cmd([sys.executable, str(mp), "loaddata", path], cwd=str(mp.parent), retract=True)
+                    self._run_cmd([self._py_projet(), str(mp), "loaddata", path], cwd=str(mp.parent), retract=True)
             dlg.destroy()
 
         fc.connect("response", _on_response)
@@ -364,7 +358,7 @@ class DjangoCommandsMixin:
             if not app_label or not migration: return
             dlg.close()
             self.terminal._log(f"▶ python {mp.name} sqlmigrate {app_label} {migration}")
-            self._run_cmd([sys.executable, str(mp), "sqlmigrate", app_label, migration], cwd=str(mp.parent), retract=True)
+            self._run_cmd([self._py_projet(), str(mp), "sqlmigrate", app_label, migration], cwd=str(mp.parent), retract=True)
         btn_ok.connect("clicked", _do)
         entry_mig.connect("activate", _do)
         btn_row.append(btn_cancel); btn_row.append(btn_ok)
@@ -403,7 +397,7 @@ class DjangoCommandsMixin:
             if not app_label or not end_mig: return
             dlg.close()
             start_mig = entry_start.get_text().strip()
-            cmd_args = [sys.executable, str(mp), "squashmigrations", app_label]
+            cmd_args = [self._py_projet(), str(mp), "squashmigrations", app_label]
             if start_mig:
                 cmd_args.append(start_mig)
             cmd_args.append(end_mig)
@@ -446,7 +440,7 @@ class DjangoCommandsMixin:
             if mig and len(apps) != 1:  # une migration ne se désigne qu'avec UNE application
                 entry_app.grab_focus(); return
             dlg.close()
-            cmd_args, sh = self._migrate_par_application([sys.executable, str(mp), "migrate", flag], apps)
+            cmd_args, sh = self._migrate_par_application([self._py_projet(), str(mp), "migrate", flag], apps)
             log_parts = f"migrate {flag} {app_label}".rstrip()
             if mig:
                 cmd_args = list(cmd_args) + [mig]
@@ -486,7 +480,7 @@ class DjangoCommandsMixin:
             dlg.close()
             extra = ["-n", name] if name else []
             self.terminal._log(f"▶ python {mp.name} makemigrations --empty {app_label} " + " ".join(extra))
-            self._run_cmd([sys.executable, str(mp), "makemigrations", "--empty", app_label] + extra, cwd=str(mp.parent), retract=True)
+            self._run_cmd([self._py_projet(), str(mp), "makemigrations", "--empty", app_label] + extra, cwd=str(mp.parent), retract=True)
         btn_ok.connect("clicked", _do)
         entry.connect("activate", _do)
         entry_name.connect("activate", _do)
@@ -498,7 +492,7 @@ class DjangoCommandsMixin:
     def _run_interactive_command(self, command):
         mp = self._manage_path()
         if not mp: return
-        full_cmd = f"{sys.executable} {mp.name} {command}"
+        full_cmd = f"{shlex.quote(self._py_projet())} {shlex.quote(mp.name)} {command}"
         self.terminal._log(tf("widgets/control_panel/django_commands.py:r:369:27", full_cmd))
         NativeTtyTerminal(self.get_root(), f"Django: {command}", full_cmd, cwd=str(mp.parent))
 
@@ -530,7 +524,7 @@ class DjangoCommandsMixin:
             if not mp: return
             self.terminal._log(tf("widgets/control_panel/django_commands.py:r:398:31", username))
             extra_env = {"DJANGO_SUPERUSER_USERNAME": username, "DJANGO_SUPERUSER_EMAIL": email, "DJANGO_SUPERUSER_PASSWORD": pwd}
-            self._run_cmd([sys.executable, str(mp), "createsuperuser", "--noinput"], cwd=str(mp.parent), extra_env=extra_env, retract=True)
+            self._run_cmd([self._py_projet(), str(mp), "createsuperuser", "--noinput"], cwd=str(mp.parent), extra_env=extra_env, retract=True)
             dialog.destroy()
         btn_create.connect("clicked", on_create); btn_cancel.connect("clicked", lambda *_: dialog.destroy())
         buttons_as_list(content); dialog.present()

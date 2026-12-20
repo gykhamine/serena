@@ -81,6 +81,9 @@ http://127.0.0.1:47421/api/v1
   POST /control/plugins/call     {name, method, args?, kwargs?} — appelle une
                                    méthode du plugin ACTUELLEMENT OUVERT (sucre
                                    au-dessus de /windows/call, voir plus bas)
+  GET  /control/extensions                — extensions Serena (rang, état, erreurs, modifiée sur disque, conflits) + conflits en cours + fenêtres ouvertes
+  POST /control/extensions/<action> {id, delta?} — enable | disable | reload | uninstall | move (delta -1 = rang plus bas, donc moins prioritaire : le dernier rang l'emporte) ;
+                                   reload_all et refresh sans id
   POST /control/run_gy           {rel_path, sudo?}
   POST /control/compress_project
   POST /control/decompress_archive
@@ -124,6 +127,9 @@ http://127.0.0.1:47421/api/v1
   POST /ui/open_ip_qr
   POST /ui/open_new_project
   POST /ui/open_new_extension
+  POST /ui/open_install_serena_extension
+  POST /ui/open_update_addons
+  POST /ui/open_new_serena_extension
   POST /ui/open_clone
   POST /ui/focus                {panel: editor|file|control|terminal}
   GET  /ui/status
@@ -917,6 +923,31 @@ class _Handler(BaseHTTPRequestHandler):
                 return _call_method(win, meth, args, kwargs)
             return _glib_run(_do)
 
+        # ── Extensions Serena (extensions.py) : mêmes actions que la page de gestion ──────────────────
+        if method == "GET" and route == "/control/extensions":
+            return _glib_run(lambda: {"extensions": a.extensions.status(), "conflicts": a.extensions.conflicts(), "windows": [{k: w[k] for k in ("id", "kind", "name")} for w in a.extensions.windows()]})
+
+        if method == "POST" and route.startswith("/control/extensions/"):
+            action, ident = route.rsplit("/", 1)[1], (body.get("id") or "").strip()
+            if action not in ("enable", "disable", "reload", "uninstall", "move", "reload_all", "refresh"):
+                return _err("action inconnue : enable, disable, reload, uninstall, move, reload_all, refresh")
+            if not ident and action not in ("reload_all", "refresh"):
+                return _err("'id' requis (identifiant de l'extension)")
+            def _do():
+                h = a.extensions
+                if action == "move":
+                    return {"ok": h.move(ident, int(body.get("delta", 0)))}   # delta -1 : chargé plus tôt = moins prioritaire
+                if action == "uninstall":
+                    return {"ok": h.uninstall(ident)}
+                if action in ("enable", "disable"):
+                    h.set_enabled(ident, action == "enable")
+                elif action == "reload":
+                    h.load(ident)
+                else:
+                    getattr(h, action)()   # reload_all, refresh
+                return {"ok": True}
+            return _glib_run(_do)
+
         if method == "POST" and route == "/control/run_gy":
             rel = body.get("rel_path","").strip()
             sudo = body.get("sudo", False)
@@ -1072,6 +1103,9 @@ class _Handler(BaseHTTPRequestHandler):
             "/ui/open_new_project":     lambda: a._open_new_project_dialog(),
             "/ui/open_new_extension":   lambda: a._open_new_extension_dialog(),
             "/ui/open_new_plugin":      lambda: a._open_new_plugin_dialog(),
+            "/ui/open_new_serena_extension": lambda: a._open_new_serena_extension_dialog(),
+            "/ui/open_install_serena_extension": lambda: a._open_install_serena_extension_dialog(),
+            "/ui/open_update_addons": lambda: a._open_addon_update_dialog(),
             "/ui/open_clone":           lambda: a._open_clone_dialog(),
             "/ui/open_rpm":             lambda: a._open_rpm_dialog(),
             "/ui/open_rpm_maintenance": lambda: a._open_rpm_maintenance(),

@@ -16,7 +16,7 @@ gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
 from gi.repository import Adw, GLib, Gtk
 
-from ... import cluster_reseau as cr, cluster_roles as cro, cluster_ssh as cs
+from ... import cluster_reglages as cg, cluster_reseau as cr, cluster_roles as cro, cluster_ssh as cs
 from ...config import enable_window_controls, set_margins, work_subdir
 from ...database import save_config
 from ...i18n import t, tf
@@ -419,13 +419,16 @@ class ClusterDnsDhcpMixin:
 
         def _installer(n):
             noeuds = _collecter()[1]
+            regl = _roles_enregistrer()   # réglages de l'onglet « Services » : validés, mémorisés, appliqués
+            if regl is None:
+                return
             cfg = dict(self.get_config())
             sec = cro.secrets(cfg.get("cluster_secrets"))
             if sec != cfg.get("cluster_secrets"):
                 cfg["cluster_secrets"] = sec
                 save_config(cfg)
             ipi = _ip_interface(iface_sel())
-            etapes, err = cro.plan_role(n, noeuds, str(ipaddress.ip_interface(ipi).network) if ipi else "", sec, cfg)
+            etapes, err = cro.plan_role(n, noeuds, str(ipaddress.ip_interface(ipi).network) if ipi else "", sec, cfg, regl)
             if err:
                 return journal("\n".join(tf(c, *a) for c, a in err))
             u, p, d = _acces()
@@ -459,7 +462,7 @@ class ClusterDnsDhcpMixin:
                     if code or "t" not in m.split():
                         return journal(tf(_K + "promo_ko", n["nom"], m[-200:]))
                     for a in (x for x in noeuds if x.get("role") == "db-ecriture" and x["nom"] != n["nom"]):
-                        e = cro.etape_rattacher(n["ip"], cro.secrets(self.get_config().get("cluster_secrets")).get("pg_repl", ""))
+                        e = cro.etape_rattacher(n["ip"], cro.secrets(self.get_config().get("cluster_secrets")).get("pg_repl", ""), self.get_config().get("cluster_reglages_roles"))
                         c2, m2 = cs.executer(d, a["ip"], u, (["sudo", "-n"] if u != "root" else []) + e["cmd"], p, 600, e["entree"])
                         journal(tf(_K + ("cle_ok" if c2 == 0 else "cle_ko"), a["nom"], m2[-200:]))
                     GLib.idle_add(_fin)
@@ -508,6 +511,73 @@ class ClusterDnsDhcpMixin:
         acces.append(Gtk.ScrolledWindow(vexpand=True, child=liste_a))
         carnet.append_page(acces, tab_label_box("network-server-symbolic", t(_K + "onglet_acces")))
         carnet.connect("switch-page", lambda _c, page, _n: _maj_acces() if page is acces else None)
+
+        # Services : réglages éditables de chaque rôle (schéma, valeurs par défaut et contrôles : cluster_reglages.py)
+        regl_roles = self.get_config().get("cluster_reglages_roles") or {}
+        champs_srv = {}
+        srv = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+        set_margins(srv, 16)
+        srv.append(Gtk.Label(label=t(_K + "aide_services"), xalign=0, wrap=True, css_classes=["dim-label"]))
+        grille_s = Gtk.Grid(column_spacing=10, row_spacing=8)
+        lg = 0
+        for section in cg.SECTIONS:
+            grille_s.attach(Gtk.Label(label=t(cg.P + "s_" + section), xalign=0, css_classes=["heading"], margin_top=8), 0, lg, 2, 1)
+            lg += 1
+            valeurs = cg.lire(regl_roles, section)
+            for cle, typ, defaut, contr in cg.SCHEMA[section]:
+                if typ == "bool":
+                    w = Gtk.Switch(active=bool(valeurs[cle]), halign=Gtk.Align.START)
+                elif typ == "choix":
+                    w = Gtk.DropDown.new_from_strings(list(contr))
+                    w.set_selected(list(contr).index(valeurs[cle]))
+                else:
+                    w = Gtk.Entry(text=str(valeurs[cle]), hexpand=True)
+                w.set_tooltip_text(tf(cg.P + "defaut", str(defaut)))
+                champs_srv[(section, cle)] = (typ, contr, w)
+                grille_s.attach(Gtk.Label(label=t(cg.P + f"l_{section}_{cle}"), xalign=0), 0, lg, 1, 1)
+                grille_s.attach(w, 1, lg, 1, 1)
+                lg += 1
+        srv.append(Gtk.ScrolledWindow(vexpand=True, child=grille_s))
+
+        def _roles_valeurs():
+            sortie = {}
+            for (section, cle), (typ, contr, w) in champs_srv.items():
+                v = w.get_active() if typ == "bool" else list(contr)[w.get_selected()] if typ == "choix" else w.get_text().strip()
+                sortie.setdefault(section, {})[cle] = v
+            return sortie
+
+        def _roles_enregistrer(*_a):
+            """Valide (cluster_reglages.valider) puis mémorise ; None si une valeur est refusée (rien n'est écrit)."""
+            v = _roles_valeurs()
+            err = cg.valider(v)
+            lbl_etat.set_text("\n".join(tf(c, *a) for c, a in err) if err else t(_K + "services_ok"))
+            lbl_etat.set_css_classes(["error"] if err else ["success"])
+            if err:
+                return None
+            cfg = dict(self.get_config())
+            cfg["cluster_reglages_roles"] = v
+            save_config(cfg)
+            self.get_config()["cluster_reglages_roles"] = v   # la config vivante suit (Django, installation des rôles)
+            return v
+
+        def _roles_defauts(*_a):
+            for (section, cle), (typ, contr, w) in champs_srv.items():
+                d = cg.defauts(section)[cle]
+                if typ == "bool":
+                    w.set_active(bool(d))
+                elif typ == "choix":
+                    w.set_selected(list(contr).index(d))
+                else:
+                    w.set_text(str(d))
+        barre_srv = Gtk.Box(spacing=8, halign=Gtk.Align.START)
+        b_srv_ok = Gtk.Button(icon_name="document-save-symbolic", css_classes=["suggested-action"], tooltip_text=t(_K + "t_services_enregistrer"))
+        b_srv_ok.connect("clicked", _roles_enregistrer)
+        b_srv_def = Gtk.Button(icon_name="edit-undo-symbolic", tooltip_text=t(_K + "t_services_defauts"))
+        b_srv_def.connect("clicked", _roles_defauts)
+        barre_srv.append(b_srv_ok)
+        barre_srv.append(b_srv_def)
+        srv.append(barre_srv)
+        carnet.append_page(srv, tab_label_box("preferences-other-symbolic", t(_K + "onglet_services")))
         contenu.append(carnet)
 
         # Barre d'actions

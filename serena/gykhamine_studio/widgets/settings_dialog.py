@@ -120,6 +120,8 @@ class SettingsDialog(Gtk.Window):
         auto_ia_row.set_active(config.get("ia_autonomie_complete", False)); self._rows["ia_autonomie_complete"] = auto_ia_row; grp_ext.add(auto_ia_row)
         noinst_row = Adw.SwitchRow(title=t("widgets/settings_dialog.py:autonomie:noinstall_title")); noinst_row.set_subtitle(t("widgets/settings_dialog.py:autonomie:noinstall_sub"))
         noinst_row.set_active(config.get("ia_autonomie_interdire_installation", True)); self._rows["ia_autonomie_interdire_installation"] = noinst_row; grp_ext.add(noinst_row)
+        confirm_row = Adw.SwitchRow(title=t("widgets/settings_dialog.py:autonomie:confirm_title")); confirm_row.set_subtitle(t("widgets/settings_dialog.py:autonomie:confirm_sub"))
+        confirm_row.set_active(config.get("ia_autonomie_demander_confirmation", True)); self._rows["ia_autonomie_demander_confirmation"] = confirm_row; grp_ext.add(confirm_row)
             
         grp_ports = Adw.PreferencesGroup(title=t("widgets/settings_dialog.py:58:48")); page.add(grp_ports)
         auto_port = Adw.SwitchRow(title=t("widgets/settings_dialog.py:59:41")); auto_port.set_active(config.get("auto_find_free_port", True)); self._rows["auto_find_free_port"] = auto_port; grp_ports.add(auto_port)

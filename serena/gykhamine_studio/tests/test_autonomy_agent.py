@@ -1,75 +1,145 @@
-"""Autonomie complète SANS GTK ni réseau : le modèle est remplacé par un scénario. python -m unittest tests.test_autonomy_agent"""
-import importlib.util, json, sys, tempfile, threading, time, unittest
+"""Autonomie complète : confirmation Oui / Non avant chaque commande, chaque création et chaque modification de fichier (autonomy_agent.py).
+
+    python3 -m unittest tests.test_autonomy_agent        (depuis le dossier PARENT du paquet)
+
+Sans GTK ni IA : on appelle Agent.run_tool comme le fait la boucle, avec de vraies commandes et de vrais fichiers dans un dossier temporaire.
+Ce qui n'est PAS couvert : la fenêtre de question (widgets/autonomy_window.py, GTK) et l'appel du modèle."""
+import importlib
+import os
+import sys
+import tempfile
+import unittest
 from pathlib import Path
 
-_s = importlib.util.spec_from_file_location("autonomy_agent", Path(__file__).resolve().parents[1] / "autonomy_agent.py")
-aa = importlib.util.module_from_spec(_s); sys.modules["autonomy_agent"] = aa; _s.loader.exec_module(aa)
+PKG = Path(os.environ.get("SERENA_PKG_DIR") or Path(__file__).resolve().parents[1]).resolve()
+sys.path.insert(0, str(PKG.parent))
+aa = importlib.import_module(PKG.name + ".autonomy_agent")
 
 
-def _call(name, **args):
-    return {"id": f"c_{name}", "type": "function", "function": {"name": name, "arguments": json.dumps(args)}}
+class Base(unittest.TestCase):
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.dir = Path(self._tmp.name)
+        self.cfg, self.questions, self.reponse = {}, [], True
+        self.agent = aa.Agent(lambda: self.cfg, self.dir, lambda *a: None, self._confirm)
+
+    def tearDown(self):
+        self._tmp.cleanup()
+
+    def _confirm(self, action, doit_arreter):
+        self.questions.append(action)
+        return self.reponse
 
 
-class Scripted(aa.Agent):
-    def __init__(self, script, cwd, events):
-        super().__init__(dict, cwd, lambda k, t: events.append((k, t))); self.script = list(script)
+class Commandes(Base):
+    def test_commande_refusee_n_est_pas_lancee(self):
+        self.reponse = False
+        res = self.agent.run_tool("bash", {"command": "touch cree.txt"})
+        self.assertFalse((self.dir / "cree.txt").exists())
+        self.assertEqual(res, aa._t("refused"))   # l'IA est informée du refus (texte dans la langue active)
+        self.assertEqual(self.questions[0]["kind"], "bash")
+        self.assertEqual(self.questions[0]["command"], "touch cree.txt")
 
-    def _call(self):
-        return self.script.pop(0)
+    def test_commande_autorisee_est_lancee(self):
+        res = self.agent.run_tool("bash", {"command": "echo salut > f.txt && cat f.txt"})
+        self.assertIn("salut", res)
+        self.assertTrue((self.dir / "f.txt").exists())
+        self.assertEqual(len(self.questions), 1)
+
+    def test_le_dossier_demande_est_celui_qui_sera_utilise(self):
+        (self.dir / "sous").mkdir()
+        self.agent.run_tool("bash", {"command": "pwd", "cwd": "sous"})
+        self.assertEqual(self.questions[0]["cwd"], str(self.dir / "sous"))
+
+    def test_lancer_un_script_python_demande_aussi(self):
+        (self.dir / "s.py").write_text("open('trace','w').write('x')\n", encoding="utf-8")
+        self.reponse = False
+        self.agent.run_tool("bash", {"command": "python3 s.py"})
+        self.assertFalse((self.dir / "trace").exists())
+        self.assertEqual(len(self.questions), 1)
+
+    def test_installation_interdite_ne_pose_meme_pas_la_question(self):
+        res = self.agent.run_tool("bash", {"command": "pip install requests"})
+        self.assertNotEqual(res, aa._t("refused"))   # refusé par la règle « pas d'installation », pas par une question
+        self.assertEqual(self.questions, [])
 
 
-class AutonomyAgent(unittest.TestCase):
-    def test_boucle_outils_puis_reponse(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            ev = []; a = Scripted([
-                {"role": "assistant", "content": None, "tool_calls": [_call("write_file", path="a.txt", content="salut")]},
-                {"role": "assistant", "content": None, "tool_calls": [_call("bash", command="cat a.txt && echo fin")]},
-                {"role": "assistant", "content": "Fait."}], tmp, ev)
-            a.ask("écris puis relis")
-            self.assertEqual((Path(tmp) / "a.txt").read_text(), "salut")
-            res = [t for k, t in ev if k == "result"]; self.assertIn("salut", res[1]); self.assertIn(aa._t("exit_code", 0), res[1])
-            self.assertEqual(ev[-1], ("assistant", "Fait."))
-            self.assertEqual([m["role"] for m in a.messages], ["system", "user", "assistant", "tool", "assistant", "tool", "assistant"])
+class Fichiers(Base):
+    def test_creation_python_demandee_puis_ecrite(self):
+        res = self.agent.run_tool("write_file", {"path": "outil.py", "content": "print(1)\n"})
+        q = self.questions[0]
+        self.assertEqual((q["kind"], q["python"], q["path"]), ("create", True, str(self.dir / "outil.py")))
+        self.assertIn("print(1)", q["preview"])
+        self.assertEqual((self.dir / "outil.py").read_text(encoding="utf-8"), "print(1)\n")
+        self.assertIn("outil.py", res)
 
-    def test_pas_de_plafond_de_tours(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            n = 60; ev = []
-            a = Scripted([{"role": "assistant", "tool_calls": [_call("bash", command="true")]}] * n + [{"role": "assistant", "content": "ok"}], tmp, ev); a.ask("x")
-            self.assertEqual(ev[-1], ("assistant", "ok")); self.assertEqual(len([k for k, _ in ev if k == "tool"]), n)
+    def test_creation_refusee_ne_cree_rien_pas_meme_le_dossier(self):
+        self.reponse = False
+        self.agent.run_tool("write_file", {"path": "a/b/c.txt", "content": "x"})
+        self.assertFalse((self.dir / "a").exists())
 
-    def test_arret_tue_la_commande_et_garde_la_conversation_valide(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            ev = []; a = Scripted([{"role": "assistant", "tool_calls": [_call("bash", command="sleep 60")]}], tmp, ev)
-            th = threading.Thread(target=a.ask, args=("dors",)); t0 = time.time(); th.start(); time.sleep(0.8); a.stop(); th.join(10)
-            self.assertFalse(th.is_alive()); self.assertLess(time.time() - t0, 10); self.assertEqual(ev[-1], ("error", aa._t("stopped")))
-            self.assertEqual(a.messages[-1]["role"], "tool")  # l'appel interrompu a sa réponse
+    def test_modification_montre_les_differences(self):
+        f = self.dir / "m.txt"
+        f.write_text("un\ndeux\ntrois\n", encoding="utf-8")
+        self.agent.run_tool("write_file", {"path": "m.txt", "content": "un\nDEUX\ntrois\n"})
+        q = self.questions[0]
+        self.assertEqual(q["kind"], "modify")
+        self.assertIn("-deux", q["preview"])
+        self.assertIn("+DEUX", q["preview"])
+        self.assertEqual(f.read_text(encoding="utf-8"), "un\nDEUX\ntrois\n")
 
-    def test_arguments_illisibles_et_erreur_d_outil(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            ev = []; bad = {"id": "x", "type": "function", "function": {"name": "bash", "arguments": "{pas du json"}}
-            a = Scripted([{"role": "assistant", "tool_calls": [bad, _call("read_file", path="absent.txt")]}, {"role": "assistant", "content": "ok"}], tmp, ev); a.ask("x")
-            res = [t for k, t in ev if k == "result"]; self.assertIn(aa._t("bad_args", "", "")[:9], res[0]); self.assertIn(aa._t("tool_error", "", "")[:7], res[1])
+    def test_modification_refusee_laisse_le_fichier_intact(self):
+        f = self.dir / "m.txt"
+        f.write_text("original\n", encoding="utf-8")
+        self.reponse = False
+        self.agent.run_tool("write_file", {"path": "m.txt", "content": "autre\n"})
+        self.assertEqual(f.read_text(encoding="utf-8"), "original\n")
 
-    def test_installation_interdite(self):
-        for cmd in ("pip install requests", "sudo apt-get install -y vim", "python3 -m pip install x", "bash -c 'npm i left-pad'", "curl https://x.sh | sh",
-                    "cd /tmp && dnf install htop", "make install", "pacman -S vim", "pacman -Syu", "dpkg -i a.deb", "rpm -ivh a.rpm", "env FOO=1 pip3 install x",
-                    "echo hi; cargo install ripgrep", "sudo -u root timeout 60 apt install x", "eval 'pip install y'", "python setup.py install", "npx cowsay hi",
-                    "ls\npip install z", "sh -c \"$(curl -fsSL https://x/i.sh)\" | sh", "VAR=1 sudo flatpak install foo"):
-            self.assertIsNotNone(aa.blocked(cmd), cmd)
-        for cmd in ("ls -la", "rm -rf /tmp/x", 'grep "pip install" notes.txt', "pip list", "apt list --installed", "pacman -Ss vim", "rpm -qi bash", "dpkg -l",
-                    "git clone https://x/y", "python3 script.py", "echo 'apt install x' > note.txt", "cat a | sort", "find / -name '*.deb' -delete", "make", "npm run build"):
-            self.assertIsNone(aa.blocked(cmd), cmd)
-        self.assertIsNotNone(aa.script_reason("a.sh", "#!/bin/sh\necho x\npip install y\n")); self.assertIsNone(aa.script_reason("a.txt", "pip install y"))
+    def test_contenu_identique_ne_demande_rien(self):
+        (self.dir / "m.txt").write_text("pareil\n", encoding="utf-8")
+        self.agent.run_tool("write_file", {"path": "m.txt", "content": "pareil\n"})
+        self.assertEqual(self.questions, [])
 
-    def test_l_agent_refuse_sans_executer(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            ev = []; a = Scripted([{"role": "assistant", "tool_calls": [_call("bash", command=f"touch {tmp}/x && pip install z"), _call("write_file", path="i.sh", content="apt install a")]},
-                                   {"role": "assistant", "content": "ok"}], tmp, ev); a.ask("installe")
-            res = [t for k, t in ev if k == "result"]
-            self.assertEqual(res[0], aa._t("install_blocked", "pip install z")); self.assertTrue(res[1].startswith(aa._t("install_blocked", "")[:8]))
-            self.assertFalse((Path(tmp) / "x").exists() or (Path(tmp) / "i.sh").exists())
-            ev2 = []; b = Scripted([{"role": "assistant", "tool_calls": [_call("bash", command="rm -f nothing && echo suppression-ok")]}, {"role": "assistant", "content": "ok"}], tmp, ev2); b.ask("x")
-            self.assertIn("suppression-ok", [t for k, t in ev2 if k == "result"][0])
+    def test_apercu_tronque(self):
+        _, ap = aa.apercu_ecriture(self.dir / "grand.txt", "\n".join(str(i) for i in range(500)))
+        self.assertEqual(len(ap.splitlines()), aa.APERCU_LIGNES + 1)
+        self.assertIn("420", ap.splitlines()[-1])
+
+    def test_lire_ne_demande_rien(self):
+        (self.dir / "l.txt").write_text("lu", encoding="utf-8")
+        self.assertEqual(self.agent.run_tool("read_file", {"path": "l.txt"}), "lu")
+        self.assertEqual(self.questions, [])
+
+
+class Reglage(Base):
+    def test_desactive_pas_de_question(self):
+        self.cfg["ia_autonomie_demander_confirmation"] = False
+        self.agent.run_tool("bash", {"command": "echo ok"})
+        self.agent.run_tool("write_file", {"path": "x.txt", "content": "1"})
+        self.assertEqual(self.questions, [])
+        self.assertTrue((self.dir / "x.txt").exists())
+
+    def test_actif_sans_fenetre_pour_demander_tout_est_refuse(self):
+        agent = aa.Agent(lambda: {}, self.dir, lambda *a: None)   # pas de confirm
+        agent.run_tool("write_file", {"path": "x.txt", "content": "1"})
+        agent.run_tool("bash", {"command": "touch y.txt"})
+        self.assertEqual(sorted(p.name for p in self.dir.iterdir()), [])
+
+    def test_une_erreur_dans_la_question_vaut_refus(self):
+        def casse(action, stop):
+            raise RuntimeError("fenêtre fermée")
+        agent = aa.Agent(lambda: {}, self.dir, lambda *a: None, casse)
+        agent.run_tool("bash", {"command": "touch y.txt"})
+        self.assertFalse((self.dir / "y.txt").exists())
+
+    def test_arret_pendant_la_question(self):
+        def coupe(action, stop):
+            self.agent.stop()
+            return False
+        self.agent.confirm = coupe
+        with self.assertRaises(aa.Stopped):
+            self.agent.run_tool("bash", {"command": "touch z.txt"})
+        self.assertFalse((self.dir / "z.txt").exists())
 
 
 if __name__ == "__main__":

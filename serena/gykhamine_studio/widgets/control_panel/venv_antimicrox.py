@@ -4,6 +4,7 @@ Extrait de `widgets/control_panel.py` (scission par scripts/scinder_module.py, 1
 from ...erreurs import signaler_erreur
 from ...i18n import t, tf
 import sys, re, subprocess, threading, shutil
+from ... import venv_projet
 from pathlib import Path
 import gi
 from ...i18n import t, tf
@@ -20,19 +21,57 @@ class VenvAntimicroxMixin:
     """Méthodes de ControlPanel : environnements virtuels et manettes AntiMicroX."""
 
     def _run_venv_create(self, *_):
+        try:
+            self._run_venv_create_impl()
+        except Exception as e:   # une exception dans un handler GTK est avalée : on la montre dans le terminal du panneau
+            signaler_erreur()
+            self.terminal._log(tf("widgets/control_panel/venv_antimicrox.py:r:38:54", f"{type(e).__name__}: {e}"))
+            self.show_toast(t("widgets/control_panel/venv_antimicrox.py:r:39:51"))
+
+    @staticmethod
+    def _venv_complet(venv_path):
+        """Vrai si le dossier contient un environnement virtuel utilisable (pyvenv.cfg + interpréteur)."""
+        return venv_projet.est_complet(venv_path)
+
+    # Le venv du projet ÉTEND l'environnement du système (--system-site-packages) : voir venv_projet.py.
+    def _venv_dir(self):
+        """<projet>/<venv_name>, ou None sans projet ouvert."""
+        root = self.get_project_root()
+        return venv_projet.dossier_venv(root, self.get_config()) if root else None
+
+    def _py_projet(self) -> str:
+        """Interpréteur du projet : son venv s'il est complet, sinon celui de Serena."""
+        return venv_projet.python_projet(self.get_project_root(), self.get_config())
+
+    def _outil_projet(self, nom: str) -> list:
+        """Commande d'un outil Python (gunicorn, uvicorn) pour le projet : venv d'abord, PATH en repli."""
+        return venv_projet.outil_projet(self.get_project_root(), self.get_config(), nom)
+
+    def _outil_dispo(self, nom: str) -> bool:
+        return venv_projet.outil_disponible(self.get_project_root(), self.get_config(), nom)
+
+    def _run_venv_create_impl(self):
         root = self.get_project_root()
         if not root: return self.show_toast(t("widgets/control_panel/venv_antimicrox.py:22:45"))
         cfg = self.get_config()
-        venv_name = cfg.get("venv_name", "venv")
-        venv_path = root / venv_name
+        venv_path = venv_projet.dossier_venv(root, cfg)
+        venv_name = venv_path.name
 
         def _do_create():
             self.terminal._log(tf("widgets/control_panel/venv_antimicrox.py:r:29:31", venv_name))
             def _thread():
                 try:
-                    GLib.idle_add(self.terminal._log, f"▶ python3 -m venv {venv_name}")
-                    subprocess.run([sys.executable, "-m", "venv", str(venv_path)], check=True)
+                    GLib.idle_add(self.terminal._log, f"python3 -m venv --system-site-packages {venv_name}")
+                    py = venv_projet.python_base()   # gscode compilé (Nuitka) : sys.executable relancerait gscode, pas Python
+                    clear = ["--clear"] if (venv_path.exists() and root.resolve() in venv_path.resolve().parents) else []   # jamais hors du projet, jamais le projet lui-même
+                    for extra in (clear, ["--copies", *clear]):   # partition sans liens symboliques (FAT, exFAT, NTFS) : 2e essai avec des copies
+                        r = subprocess.run(venv_projet.commande_creation(py, venv_path, *extra), capture_output=True, text=True)   # étend le système : on n'installe que ce qui manque
+                        if r.returncode == 0:
+                            break
+                    else:
+                        raise RuntimeError((r.stderr or r.stdout).strip()[-400:] or f"code {r.returncode}")   # la vraie raison s'affiche dans le terminal
                     GLib.idle_add(self._set_dot, "venv_create", True)
+                    GLib.idle_add(self._pip_env_refresh, True)   # la page Pip propose aussitôt ce venv
                     GLib.idle_add(self.show_toast, tf("widgets/control_panel/venv_antimicrox.py:r:35:51", venv_name))
                     GLib.idle_add(self.terminal._log, "=== OK ===")
                 except Exception as e:
@@ -40,7 +79,7 @@ class VenvAntimicroxMixin:
                     GLib.idle_add(self.show_toast, t("widgets/control_panel/venv_antimicrox.py:r:39:51"))
             threading.Thread(target=_thread, daemon=True).start()
 
-        if not venv_path.exists():
+        if not venv_path.exists() or not self._venv_complet(venv_path):   # absent ou resté à moitié créé après un échec : pas de confirmation
             _do_create()
             return
 
@@ -72,10 +111,11 @@ class VenvAntimicroxMixin:
         root = self.get_project_root()
         if not root: return self.show_toast(t("widgets/control_panel/venv_antimicrox.py:44:45"))
         cfg = self.get_config()
-        venv_name = cfg.get("venv_name", "venv")
-        venv_path = root / venv_name
-        if not venv_path.exists():
+        venv_path = venv_projet.dossier_venv(root, cfg)
+        venv_name = venv_path.name
+        if not self._venv_complet(venv_path):   # absent ou resté à moitié créé
             return self.show_toast(tf("widgets/control_panel/venv_antimicrox.py:50:37", venv_name))
+        venv_projet.etendre_systeme(venv_path)   # venv d'avant : on le rend extension du système
         dialog = Gtk.Dialog(title=t("widgets/control_panel.py:5570:35"), transient_for=self.get_root())
         self._arm_dialog(dialog)
         enable_window_controls(dialog, t("widgets/control_panel/venv_antimicrox.py:v:80:39"))
@@ -96,10 +136,8 @@ class VenvAntimicroxMixin:
         def on_install(*_):
             pkg = entry_pkg.get_text().strip()
             if not pkg: return
-            pip_path = str(venv_path / "bin" / "pip")
-            if not Path(pip_path).exists(): pip_path = str(venv_path / "Scripts" / "pip.exe")
             self.terminal._log(tf("ui.078", pkg))
-            cmd = f"{pip_path} install {pkg}"
+            cmd = venv_projet.commande_installation(venv_path, pkg)   # chemins et arguments protégés (espaces, >=, <…)
             NativeTtyTerminal(self.get_root(), f"Pip Install: {pkg}", cmd, cwd=str(root))
             dialog.destroy()
         btn_install.connect("clicked", on_install)
@@ -393,16 +431,7 @@ class VenvAntimicroxMixin:
             return
 
         # Utilise le pip du venv du projet s'il existe, sinon celui de l'interpréteur courant
-        pip_cmd = [sys.executable, "-m", "pip"]
-        root = self.get_project_root()
-        if root:
-            cfg = self.get_config()
-            venv_path = root / cfg.get("venv_name", "venv")
-            venv_python = venv_path / "bin" / "python"
-            if not venv_python.exists():
-                venv_python = venv_path / "Scripts" / "python.exe"
-            if venv_python.exists():
-                pip_cmd = [str(venv_python), "-m", "pip"]
+        pip_cmd = [self._py_projet(), "-m", "pip"]   # venv du projet s'il est complet (il étend le système), sinon Serena
 
         self.terminal._log(tf("widgets/control_panel/venv_antimicrox.py:407:25", len(packages), folder_path))
         self.show_toast(tf("widgets/control_panel/venv_antimicrox.py:387:26", len(packages)))
@@ -427,8 +456,8 @@ class VenvAntimicroxMixin:
         root = self.get_project_root()
         if not root: return self.show_toast(t("widgets/control_panel/venv_antimicrox.py:406:45"))
         cfg = self.get_config()
-        venv_name = cfg.get("venv_name", "venv")
-        venv_path = root / venv_name
+        venv_path = venv_projet.dossier_venv(root, cfg)
+        venv_name = venv_path.name
         if not venv_path.exists():
             return self.show_toast(tf("widgets/control_panel/venv_antimicrox.py:412:37", venv_name))
 
@@ -454,7 +483,8 @@ class VenvAntimicroxMixin:
                 return
             self.terminal._log(tf("ui.079", venv_name))
             try:
-                shutil.rmtree(venv_path)
+                venv_path.unlink() if venv_path.is_symlink() else shutil.rmtree(venv_path)   # lien symbolique : on retire le lien, jamais sa cible
+                self._pip_env_refresh()
                 self.show_toast(tf("widgets/control_panel/venv_antimicrox.py:418:30", venv_name))
                 self.terminal._log("=== OK ===")
             except Exception as e:
@@ -467,16 +497,20 @@ class VenvAntimicroxMixin:
         root = self.get_project_root()
         if not root: return self.show_toast(t("widgets/control_panel/venv_antimicrox.py:424:45"))
         cfg = self.get_config()
-        venv_name = cfg.get("venv_name", "venv")
-        venv_path = root / venv_name
-        if not venv_path.exists():
+        venv_path = venv_projet.dossier_venv(root, cfg)
+        venv_name = venv_path.name
+        if not self._venv_complet(venv_path) or not (venv_path / "bin" / "activate").exists():   # absent, à moitié créé ou sans script d'activation
             return self.show_toast(tf("widgets/control_panel/venv_antimicrox.py:430:37", venv_name))
+        venv_projet.etendre_systeme(venv_path)
         self.terminal._log(tf("widgets/control_panel/venv_antimicrox.py:log:473:27", venv_name))
-        activate_script = str(venv_path / "bin" / "activate")
-        if not Path(activate_script).exists():
-            activate_script = str(venv_path / "Scripts" / "activate.bat")
-        cmd = f"bash --init-file {activate_script}"
+        cmd = venv_projet.commande_activation(venv_path)   # .bashrc conservé, chemins protégés
         self._venv_term = NativeTtyTerminal(self.get_root(), tf("widgets/control_panel/venv_antimicrox.py:v:478:61", venv_name), cmd, cwd=str(root))
+        self._set_dot("venv_activate", True)   # veilleuse allumée tant que le shell du venv tourne
+        def _eteindre(term, *_):   # éteinte à la fermeture, sauf si un shell plus récent a pris la place
+            if getattr(self, "_venv_term", None) in (None, term):
+                self._venv_term = None
+                self._set_dot("venv_activate", False)
+        self._venv_term.connect("destroy", _eteindre)
 
     def _run_venv_deactivate_dummy(self, *_):
         term = getattr(self, "_venv_term", None)

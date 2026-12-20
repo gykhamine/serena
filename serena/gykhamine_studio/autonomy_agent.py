@@ -3,9 +3,12 @@ avec appels d'outils) reçoit l'accès complet à l'ordinateur : exécuter des c
 
 Aucune limite arbitraire : pas de plafond de tours, pas de délai imposé aux commandes, sorties renvoyées en entier. Seul le bouton « Arrêter » interrompt
 (il tue la commande en cours et coupe la boucle). La configuration est celle de l'IA externe des paramètres (llama_url_externe, llama_modele_externe,
-llama_cle_api) ; l'interrupteur `ia_autonomie_complete` des paramètres autorise ce mode. python -m unittest tests.test_autonomy_agent"""
+llama_cle_api) ; l'interrupteur `ia_autonomie_complete` des paramètres autorise ce mode.
+CONFIRMATION (réglage `ia_autonomie_demander_confirmation`, actif par défaut) : avant chaque commande, chaque création et chaque modification de fichier, `confirm(action, doit_arreter)`
+(fournie par la fenêtre) demande Oui / Non ; sans réponse positive rien n'est fait et l'IA en est informée. Lire un fichier ne demande rien. Réglage actif mais aucune
+fonction `confirm` : tout est refusé (jamais d'action silencieuse). python -m unittest tests.test_autonomy_agent"""
 from __future__ import annotations
-import getpass, json, os, platform, re, shlex, signal, subprocess, time
+import difflib, getpass, json, os, platform, re, shlex, signal, subprocess, time
 from pathlib import Path
 
 def _t(name: str, *args) -> str:
@@ -166,6 +169,27 @@ def script_reason(path: str, text: str):
     return None
 
 
+APERCU_LIGNES = 80   # lignes montrées dans la demande (création : début du fichier ; modification : différences)
+
+
+def apercu_ecriture(path: Path, content: str) -> tuple[str, str]:
+    """(« create » | « modify » | « same », aperçu) de l'écriture que l'IA demande. Modification : différences (diff unifié) ; création : début du contenu."""
+    content = str(content)
+    if path.is_file():
+        try:
+            avant = path.read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            avant = ""
+        if avant == content:
+            return "same", _t("preview_nochange")
+        lignes = list(difflib.unified_diff(avant.splitlines(), content.splitlines(), str(path), str(path), lineterm="", n=2))
+        kind = "modify"
+    else:
+        lignes, kind = content.splitlines(), "create"
+    plus = len(lignes) - APERCU_LIGNES
+    return kind, "\n".join(lignes[:APERCU_LIGNES]) + (("\n" + _t("preview_more", plus)) if plus > 0 else "")
+
+
 class Stopped(Exception):
     """Interruption demandée par l'utilisateur."""
 
@@ -187,8 +211,9 @@ class Agent:
     """Une conversation : `ask(texte)` bloque jusqu'à la fin du travail (à lancer dans un thread) ; `emit(type, texte)` reçoit
     « assistant », « tool » (appel), « result » (sortie), « error » ; `stop()` interrompt depuis un autre thread."""
 
-    def __init__(self, get_config, cwd, emit):
+    def __init__(self, get_config, cwd, emit, confirm=None):
         self.get_config = get_config; self.cwd = str(cwd); self.emit = emit
+        self.confirm = confirm   # confirm(action: dict, doit_arreter: callable) -> bool, appelée depuis le fil de l'agent (peut bloquer) ; voir _autoriser
         self.messages: list[dict] = []; self._stop = False; self._proc = None; self.reset()
 
     def reset(self):
@@ -196,6 +221,23 @@ class Agent:
 
     def _no_install(self) -> bool:
         return bool((self.get_config() or {}).get("ia_autonomie_interdire_installation", True))  # actif par défaut
+
+    def _confirmation_active(self) -> bool:
+        return bool((self.get_config() or {}).get("ia_autonomie_demander_confirmation", True))  # actif par défaut
+
+    def _autoriser(self, action: dict) -> bool:
+        """Oui / Non de l'utilisateur pour cette action. Pas de réponse positive (refus, erreur, pas de fenêtre pour demander) = non. Arrêt demandé pendant la question : Stopped."""
+        if not self._confirmation_active():
+            return True
+        ok = False
+        if self.confirm is not None:
+            try:
+                ok = bool(self.confirm(action, lambda: self._stop))
+            except Exception:
+                ok = False
+        if self._stop:
+            raise Stopped()
+        return ok
 
     def stop(self):
         self._stop = True
@@ -251,13 +293,19 @@ class Agent:
             if name == "bash":
                 if self._no_install() and (why := blocked(str(args["command"]))):
                     return _t("install_blocked", why)
+                cwd = str(self._path(args["cwd"])) if args.get("cwd") else self.cwd
+                if not self._autoriser({"kind": "bash", "command": str(args["command"]), "cwd": cwd}):
+                    return _t("refused")
                 return self._bash(args["command"], args.get("cwd"), args.get("timeout"))
             if name == "read_file":
                 return self._path(args["path"]).read_text(encoding="utf-8", errors="replace")
             if name == "write_file":
                 if self._no_install() and (why := script_reason(args["path"], str(args["content"]))):
                     return _t("install_blocked", why)
-                p = self._path(args["path"]); p.parent.mkdir(parents=True, exist_ok=True); p.write_text(str(args["content"]), encoding="utf-8")
+                p = self._path(args["path"]); kind, apercu = apercu_ecriture(p, args["content"])
+                if kind != "same" and not self._autoriser({"kind": kind, "path": str(p), "preview": apercu, "python": p.suffix.lower() in (".py", ".pyw")}):
+                    return _t("refused")
+                p.parent.mkdir(parents=True, exist_ok=True); p.write_text(str(args["content"]), encoding="utf-8")
                 return _t("written", p)
             return _t("unknown_tool", name)
         except Stopped:

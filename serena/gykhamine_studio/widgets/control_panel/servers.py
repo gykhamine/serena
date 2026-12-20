@@ -173,7 +173,7 @@ class ServersMixin:
         self._record_active_server(session.project_root, free_port, kind="Dev Server",
                                     url=f"http://127.0.0.1:{free_port}")
         self.terminal._log(tf("ui.057", free_port, http_url('127.0.0.1', free_port, '/')))
-        self._run_cmd([sys.executable, str(mp), "runserver", hostport(any_host(), free_port)], cwd=str(mp.parent), name=f"runserver_{free_port}")  # un process par port : deux projets peuvent tourner ensemble (le voyant lit toujours « runserver »)
+        self._run_cmd([self._py_projet(), str(mp), "runserver", hostport(any_host(), free_port)], cwd=str(mp.parent), name=f"runserver_{free_port}")  # un process par port : deux projets peuvent tourner ensemble (le voyant lit toujours « runserver »)
 
     def _resolve_ssl_paths(self, cfg):
         """Chemins de certificat déjà générés par _generate_ssl / réactivés
@@ -241,7 +241,7 @@ class ServersMixin:
             for port in lb_ports:
                 self._record_active_server(session.project_root, port, kind="Gunicorn",
                                             url=f"{scheme}://127.0.0.1:{port}")
-                self._run_cmd(["gunicorn", "--bind", hostport(any_host(), port), "--workers", "2", wsgi] + ssl_args,
+                self._run_cmd([*self._outil_projet("gunicorn"), "--bind", hostport(any_host(), port), "--workers", "2", wsgi] + ssl_args,
                               cwd=str(mp.parent), name=f"gunicorn_{port}")
             self.gunicorn_port_label.set_text(tf("widgets/control_panel.py:1560:48", ", ".join(str(p) for p in lb_ports)))
             return
@@ -262,7 +262,7 @@ class ServersMixin:
         if ":80" in bind_addr or ":443" in bind_addr:
             self.terminal._log(t("ui.059"))
 
-        cmd = ["gunicorn", "--bind", bind_addr, "--workers", "2", wsgi] + ssl_args
+        cmd = [*self._outil_projet("gunicorn"), "--bind", bind_addr, "--workers", "2", wsgi] + ssl_args
 
         try:
             _gport = int(bind_addr.rsplit(":", 1)[-1])
@@ -286,7 +286,7 @@ class ServersMixin:
         if not session: return
         mp = self._manage_path()
         if not mp: return
-        if not shutil.which("uvicorn"):
+        if not self._outil_dispo("uvicorn"):
             self.terminal._log(t("widgets/control_panel/servers.py:r:287:31"))
             self.show_toast(t("widgets/control_panel/servers.py:uvicorn:missing"))
             return
@@ -311,7 +311,7 @@ class ServersMixin:
             for port in lb_ports:
                 self._record_active_server(session.project_root, port, kind="Uvicorn",
                                             url=f"{scheme}://127.0.0.1:{port}")
-                self._run_cmd(["uvicorn", asgi, "--host", any_host(), "--port", str(port)] + ssl_args,
+                self._run_cmd([*self._outil_projet("uvicorn"), asgi, "--host", any_host(), "--port", str(port)] + ssl_args,
                               cwd=str(mp.parent), name=f"uvicorn_{port}")
             self.uvicorn_port_label.set_text(tf("widgets/control_panel/servers.py:uvicorn:port_label", ", ".join(str(p) for p in lb_ports)))
             return
@@ -327,7 +327,7 @@ class ServersMixin:
         self._record_active_server(session.project_root, free_port, kind="Uvicorn",
                                     url=f"{scheme}://127.0.0.1:{free_port}")
         self.terminal._log(f"▶ Uvicorn → {hostport(any_host(), free_port)} ({asgi})" + (" 🔒" if cert_path else ""))
-        self._run_cmd(["uvicorn", asgi, "--host", any_host(), "--port", str(free_port)] + ssl_args,
+        self._run_cmd([*self._outil_projet("uvicorn"), asgi, "--host", any_host(), "--port", str(free_port)] + ssl_args,
                       cwd=str(mp.parent), name="uvicorn")
 
     def _start_gunicorn_and_expose_tor(self, *_):
@@ -679,10 +679,7 @@ class ServersMixin:
             self._onion_scheme = "https" if onion_port == "443" else "http"
             onion_label = "🧅🔒 Tor (.onion, HTTPS)" if self._onion_scheme == "https" else "🧅 Tor (.onion)"
             urls.append((onion_label, f"{self._onion_scheme}://{self._onion_address}"))
-        if self.processes.get("llama"):
-            urls.append(("Llama.cpp", http_url(cfg.get('llama_host'), cfg.get('llama_port') or '8080')))
-        if self.processes.get("whisper"):
-            urls.append(("Whisper.cpp", http_url(cfg.get('whisper_host'), cfg.get('whisper_port') or '8081')))
+        urls.extend(self._ai_active_urls())   # un lien par serveur Llama / Whisper actif (plusieurs en parallèle, un par port)
         return urls
 
     def _show_open_browser_dialog(self, *_):

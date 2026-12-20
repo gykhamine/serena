@@ -26,6 +26,7 @@ from ..popover_borne import borner_popover
 import ast
 from ..i18n import t, tf, t_const
 from .nocode.node_row import ranger_actions_sous
+from .nocode.ligne_adaptative import LigneAdaptative
 
 import gi
 gi.require_version("Gtk", "4.0")
@@ -202,7 +203,7 @@ class LogicEditorLevel(Gtk.Box):
         if node.kind != "leaf":
             bloc_mot_cle(wrapper)
 
-        header = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
+        header = LigneAdaptative(spacing=6)   # une ligne si la place suffit, sinon en colonne : type, champs, contenu
         _kind_glyph = _KIND_ICON.get(node.kind, "▫️").replace("\ufe0f", "")
         _kind_icon_name = EMOJI_ICON_MAP.get(_kind_glyph)
         header.append(

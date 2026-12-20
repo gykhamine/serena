@@ -1670,6 +1670,14 @@ textview, textview text, sourceview, sourceview text,
 .ctrl-type-outil { background-color: rgba(87,179,106,0.18) !important; border-top: 3px solid #57b36a; }
 .ctrl-tile.ctrl-type-outil:hover { background-color: rgba(87,179,106,0.32) !important; border-color: #57b36a; }
 .ctrl-type-utilitaire { background-color: rgba(166,123,209,0.18) !important; border-top: 3px solid #a67bd1; }
+.hub-type-serena { background-color: rgba(224,176,48,0.18) !important; border-top: 3px solid #e0b030; }
+.hub-type-plugin { background-color: rgba(166,123,209,0.18) !important; border-top: 3px solid #a67bd1; }
+.hub-type-extension { background-color: rgba(230,145,56,0.18) !important; border-top: 3px solid #e69138; }
+.hub-type-gtk { background-color: rgba(91,157,217,0.18) !important; border-top: 3px solid #5b9dd9; }
+.hub-type-django { background-color: rgba(87,179,106,0.18) !important; border-top: 3px solid #57b36a; }
+.hub-type-api { background-color: rgba(217,98,91,0.18) !important; border-top: 3px solid #d9625b; }
+.hub-type-blackops { background-color: rgba(46,204,154,0.18) !important; border-top: 3px solid #2ecc9a; }
+.hub-type-projet { background-color: rgba(138,146,154,0.18) !important; border-top: 3px solid #8a929a; }
 .ctrl-tile.ctrl-type-utilitaire:hover { background-color: rgba(166,123,209,0.32) !important; border-color: #a67bd1; }
 
 /* ── Recherche de bouton (Control Panel) ─────────────────── */

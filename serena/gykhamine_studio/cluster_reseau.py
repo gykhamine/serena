@@ -202,21 +202,24 @@ def lire_baux(texte: str) -> list:
     return sorted(baux, key=lambda b: _cle_ip(b["ip"]))
 
 
-def reglages_django(cfg: dict, noeuds: list, base: dict | None = None) -> dict:
+def reglages_django(cfg: dict, noeuds: list, base: dict | None = None, reglages_roles: dict | None = None) -> dict:
     """Champs de l'éditeur de settings Django (clés de `DjangoSettingsEditorDialog._rows`) pour passer par les noms de
     rôle du cluster ; {} si aucun nœud `db-ecriture` ni `redis`. Le routeur et les caches sont générés par l'éditeur.
     `base` : configuration de Studio — nom, utilisateur et mot de passe de la base, port Redis (sinon l'éditeur garderait
-    ses valeurs d'exemple une fois la synchronisation coupée)."""
+    ses valeurs d'exemple une fois la synchronisation coupée). `reglages_roles` : réglages éditables des services (cluster_reglages) — lectures sur
+    les réplicas (auto/oui/non), TLS et port de Redis tels que le nœud redis les écoute réellement."""
+    from . import cluster_reglages as cg
     dom, roles, r = cfg["domaine"].strip().lower(), {n.get("role") for n in noeuds}, {}
+    dj = cg.lire(reglages_roles, "django")
     if "db-ecriture" in roles:
-        r.update(pg_sync=False, pg_host=f"db-ecriture.{dom}", pg_split="db-lecture" in roles)
+        r.update(pg_sync=False, pg_host=f"db-ecriture.{dom}", pg_split=("db-lecture" in roles) if dj["pg_split"] == "auto" else dj["pg_split"] == "oui")
         if "db-lecture" in roles:
             r["pg_replica_hosts"] = f"db-lecture.{dom}"
         r.update({d: str(base[s]) for d, s in (("pg_name", "pg_db_name"), ("pg_user", "pg_db_user"), ("pg_password", "pg_db_password")) if (base or {}).get(s)})
     if "redis" in roles:
-        r.update(redis_sync=False, redis_host=f"redis.{dom}", redis_tls=True)   # le rôle redis n'ouvre que le TLS (port clair à 0)
-        if (base or {}).get("redis_port"):
-            r["redis_port"] = str(base["redis_port"])
+        rr = cg.lire(reglages_roles, "redis")
+        tls = rr["port_clair"] == 0   # port clair fermé (défaut) : seul le TLS écoute
+        r.update(redis_sync=False, redis_host=f"redis.{dom}", redis_tls=tls, redis_port=str(rr["tls_port"] if tls else rr["port_clair"]))
     return r
 
 

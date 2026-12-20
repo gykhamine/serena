@@ -44,6 +44,8 @@ from .deploy_guide import BrowserGuideMixin  # assistant de déploiement (à cô
 from .embedded_browser_cache import build_clear_cache_button  # effacer le cache, sessions au choix
 from ..navigation_identity import apply_firefox_identity
 from ..reprise_session import derniere_page, reprise_site
+from .. import profils_navigateur as _profils  # profils de connexion (plusieurs comptes Google…), un par session
+from .profils_navigateur_ui import build_profiles_button
 from ..remote_fetch import is_onion_url, system_tor_socks_available
 from ..net_dualstack import probe_scheme
 from ..ui_icons import tab_label_box, icon_button
@@ -136,6 +138,7 @@ def test_url(text: str, base: str = _TEST_FALLBACK) -> str:
 # Session persistante partagée (une seule pour tout le process)
 _persistent_session = None
 _tor_session = None
+_profile_sessions = {}   # slug -> NetworkSession des profils autres que le principal (le principal reste _persistent_session)
 
 
 def _keep_session_cookies(cm):
@@ -262,7 +265,33 @@ def _dossier_session(d: Path) -> Path:
     return d
 
 
+def _get_profile_session(slug):
+    """Session WebKit du profil `slug` (autre que le principal) : ses propres cookies/stockage, gardés comme ceux du profil principal."""
+    if slug in _profile_sessions or _WEBKIT is None:
+        return _profile_sessions.get(slug)
+    try:
+        d_data, d_cache = _profils.dossiers(_work_browser(), slug)
+        data, cache = _dossier_session(d_data), _dossier_session(d_cache)
+        session = _WEBKIT.NetworkSession.new(str(data), str(cache))
+        _persist_cookies(session, data, keep_session=True)
+        try:
+            session.set_persistent_credential_storage_enabled(True)
+        except Exception:
+            signaler_erreur()
+        _profile_sessions[slug] = session
+    except Exception as e:
+        global_log(tf("profils.log.session", slug, e))
+    return _profile_sessions.get(slug)
+
+
 def _get_persistent_session():
+    actif = _profils.actif(_work_browser())
+    if actif != _profils.DEFAUT:   # profil choisi par l'utilisateur : sa propre session (jamais repli sur le principal : les comptes ne se mélangent pas)
+        return _get_profile_session(actif)
+    return _get_default_session()  # profil principal : exactement comme avant
+
+
+def _get_default_session():
     global _persistent_session
     if _persistent_session is not None or _WEBKIT is None:
         return _persistent_session
@@ -497,6 +526,10 @@ class EmbeddedBrowser(BrowserHomeMixin, BrowserTestMixin, BrowserDownloadsMixin,
         self._emails_btn.panneau.definir_contenu(em_scroll)
         self._emails_btn.panneau.a_louverture(lambda: self._refresh_emails_menu())
 
+        # Profils de connexion (plusieurs comptes Google, etc.) : chaque profil a sa propre session ; le choix est partagé avec Deeper
+        self._profiles_btn = build_profiles_button()
+        _profils.abonner(self._on_profil_change)
+
         # Recherche dans la page
         btn_find = Gtk.Button(icon_name="system-search-symbolic")
         btn_find.set_tooltip_text(t("widgets/embedded_browser.py:281:35"))
@@ -573,7 +606,7 @@ class EmbeddedBrowser(BrowserHomeMixin, BrowserTestMixin, BrowserDownloadsMixin,
         self._tools_btn, self._tools_panel = build_tools_sidebar([
             ("grp_page", [btn_new_tab, btn_open_file, btn_home, btn_find, btn_zoom_out, self._zoom_label, btn_zoom_in, btn_fs, btn_hide]),
             ("grp_saved", [self._bookmarks_btn, btn_add_bm, self._history_btn, self._downloads_btn]),
-            ("grp_tools", [self._links_btn, btn_guide, btn_deeper, btn_mail, self._emails_btn, self._test_btn]),
+            ("grp_tools", [self._links_btn, btn_guide, btn_deeper, btn_mail, self._emails_btn, self._profiles_btn, self._test_btn]),
             ("grp_privacy", [self._btn_tor, self._btn_loc, self._clear_cache_btn]),
         ], close_on=(btn_new_tab, btn_open_file, btn_find, btn_fs, btn_hide, btn_deeper, btn_mail, btn_add_bm, btn_guide),
             )   # chaque BoutonSousPanneau relit son contenu à l'ouverture (panneau.a_louverture), plus de popover
@@ -1188,6 +1221,12 @@ window.addEventListener('error',function(e){try{h.postMessage(JSON.stringify({l:
                 wv.connect(_sig, lambda _w, on=_on: self.set_page_fullscreen(on) or True)
             except Exception:
                 signaler_erreur()
+
+    def _on_profil_change(self, _slug):
+        """Profil de connexion changé (ici ou dans Deeper) : chaque onglet est recréé dans la session du nouveau profil (URL, ordre et onglet actif gardés).
+        En mode Tor on ne touche à rien : le nouveau profil sert dès le retour en session normale (_swap_tor(False) relit le profil actif)."""
+        if getattr(self, "_nb", None) is not None and not self._btn_tor.get_active():
+            self._swap_webview(_get_persistent_session())
 
     def _swap_webview(self, session=None):
         """Recrée chaque onglet dans la session donnée (bascule Tor) : URL, ordre, onglet actif gardés."""

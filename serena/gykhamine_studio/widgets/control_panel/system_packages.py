@@ -220,10 +220,7 @@ class SystemPackagesMixin:
         env_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
         env_box.append(Gtk.Label(label=t("widgets/control_panel.py:3108:40"), xalign=0))
         self.combo_pip_env = Gtk.ComboBoxText()
-        self.combo_pip_env.append_text(t("widgets/control_panel/system_packages.py:g:214:39"))
-        if self.get_config().get("venv_path"): 
-            self.combo_pip_env.append_text(f"Venv: {Path(self.get_config()['venv_path']).name}")
-        self.combo_pip_env.set_active(0)
+        self._pip_env_refresh()   # « système » + le venv du projet s'il existe (il étend le système)
         env_box.append(self.combo_pip_env)
         
         btn_ref = Gtk.Button(icon_name="view-list-symbolic"); btn_ref.connect("clicked", lambda *_: self._list_pip_packages())
@@ -265,8 +262,24 @@ class SystemPackagesMixin:
         GLib.idle_add(self._list_pip_packages)
         return box
 
+    def _pip_env_refresh(self, choisir_venv=False):
+        """Entrées du sélecteur d'environnement : le système, et « Venv: <nom> » dès que le venv du projet est complet (réglage venv_name). La
+        sélection est conservée ; `choisir_venv` (venv qui vient d'être créé) bascule dessus."""
+        combo = getattr(self, "combo_pip_env", None)
+        if combo is None: return False
+        from ... import venv_projet
+        d = self._venv_dir()
+        present = bool(d and venv_projet.est_complet(d))
+        avant = combo.get_active()
+        combo.remove_all()
+        combo.append_text(t("widgets/control_panel/system_packages.py:g:214:39"))
+        if present: combo.append_text(f"Venv: {d.name}")
+        combo.set_active(1 if present and (choisir_venv or avant == 1) else 0)
+        return False
+
     def _list_pip_packages(self):
         """Liste les paquets pip installés"""
+        self._pip_env_refresh()   # le venv a pu être créé/supprimé depuis
         # Nettoyer la liste actuelle
         while child := self.listbox_pip.get_first_child():
             self.listbox_pip.remove(child)
@@ -322,11 +335,12 @@ class SystemPackagesMixin:
 
     def _get_pip_cmd_prefix(self):
         """Retourne la commande pip appropriée (système ou venv)"""
-        is_venv = self.combo_pip_env.get_active() == 1
-        if is_venv and self.get_config().get("venv_path"):
-            venv_path = Path(self.get_config()["venv_path"])
-            pip_path = venv_path / "bin" / "pip"
-            if pip_path.exists():
+        from ... import venv_projet
+        d = self._venv_dir()
+        if self.combo_pip_env.get_active() == 1 and d and venv_projet.est_complet(d):
+            venv_projet.etendre_systeme(d)   # le venv étend le système : ses paquets s'ajoutent à ceux du système
+            pip_path = venv_projet.pip_venv(d)
+            if pip_path:
                 return [str(pip_path)]
         return ["pip3"]
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Génère plugin_template/GTK.md et GTK.en.md : dictionnaire GTK « élément -> code » copié dans chaque plugin créé.
+"""Génère plugin_template/GTK.md et GTK.en.md (et leur variante serena_extension_template/) : dictionnaire GTK « élément -> code » copié dans chaque plugin et chaque extension créés.
 
 Pour compléter le dictionnaire : ajouter une ligne `Élément ¦ FR ¦ EN ¦ code` dans la section voulue (ou une recette dans RECIPES),
 puis relancer : python3 scripts/generer_gtk_dictionnaire.py
@@ -765,10 +765,32 @@ def render(lang):
     return "\n".join(o) + "\n", total
 
 
+# Le dictionnaire est écrit pour les plugins ; la copie du gabarit d'extension (serena_extension_template/) en reprend les phrases qui parlent du plugin.
+_POUR_EXTENSION = {
+    "fr": (("dans ce plugin", "dans cette extension"),
+           ("Le plugin de base (`window.py`, `view.py`) montre ces éléments en action ; l'API de l'hôte est dans `README.md`.",
+            "`features/ui.py` montre un bouton en action ; l'API d'extension est dans `README.md`."),
+           ("Un plugin reçoit sa fenêtre parente de l'application : on crée des",
+            "Une extension ou un plugin s'appuie sur la fenêtre de l'application (`api.window`) : on crée des")),
+    "en": (("in this plugin:", "in this extension:"),
+           ("The base plugin (`window.py`, `view.py`) shows these elements in action; the host API is in `README.en.md`.",
+            "`features/ui.py` shows a button in action; the extension API is in `README.en.md`."),
+           ("A plugin receives its parent window from the host: create",
+            "An extension or plugin builds on the application window (`api.window`): create")),
+}
+
+
+def pour_extension(txt: str, lang: str) -> str:
+    for a, b in _POUR_EXTENSION[lang]:
+        txt = txt.replace(a, b)
+    return txt
+
+
 if __name__ == "__main__":
     from pathlib import Path
-    cible = Path(__file__).resolve().parent.parent / "plugin_template"
+    racine = Path(__file__).resolve().parent.parent
     for lang, name in (("fr", "GTK.md"), ("en", "GTK.en.md")):
         txt, n = render(lang)
-        (cible / name).write_text(txt, encoding="utf-8")
+        (racine / "plugin_template" / name).write_text(txt, encoding="utf-8")
+        (racine / "serena_extension_template" / name).write_text(pour_extension(txt, lang), encoding="utf-8")   # variante : le texte parle d'extension
         print(name, n, "entrées", len(txt) // 1024, "Ko")

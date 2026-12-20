@@ -31,8 +31,13 @@ def _wipe(folder) -> None:
 def clear_session(key: str, with_data: bool, done) -> None:
     """Vide le cache de la session `key` (+ cookies et données de sites si `with_data`) ; done(ok) est rappelé ensuite."""
     from . import embedded_browser as eb
+    from .. import profils_navigateur as pn
     _, attr, cache_dir, data_dir = _SESSIONS[key]
-    session, flags = getattr(eb, attr), getattr(eb._WEBKIT, "WebsiteDataTypes", None)
+    session = getattr(eb, attr)
+    actif = pn.actif(eb._work_browser())
+    if key == "normal" and actif != pn.DEFAUT:   # un autre profil de connexion est actif : c'est SA session qu'on vide, jamais celle du profil principal
+        session, (cache_dir, data_dir) = eb._profile_sessions.get(actif), pn.chemins_relatifs(actif)
+    flags = getattr(eb._WEBKIT, "WebsiteDataTypes", None)
     if session is not None:
         try:
             types = 0

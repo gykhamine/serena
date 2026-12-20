@@ -63,6 +63,8 @@ KNOWN_EVENTS = [
     "project.opened",
     "editor.tab_opened",
     "editor.tab_closed",
+    "window.opened",   # plugin ou interface GTK de projet ouvert : data {id, kind, name}
+    "window.closed",
 ]
 
 

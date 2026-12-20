@@ -878,10 +878,24 @@ class ShellMixin:
     def _open_project_update_dialog(self, project_root):
         """Bouton « Mettre à jour le projet » du gestionnaire de fichiers : même dialogue et même moteur (updater.py)
         que le panneau de contrôle, mais la cible est le dossier du projet ouvert, pas l'installation de Serena."""
+        # Projet ouvert depuis un .gyboard : le dossier cible est son extraction en mémoire ; la mise à jour doit donc finir DANS le .gyboard
+        # (recompression immédiate, mot de passe conservé). Projet ouvert depuis un dossier : mise à jour directe du dossier, comme Serena.
+        en_gyboard = bool(getattr(self, "_gyboard_source_path", None) and getattr(self, "_gyboard_workdir", None)
+                          and Path(project_root).resolve() == Path(self._gyboard_workdir).resolve())
+        if en_gyboard:
+            try:   # les modifications non écrites de l'éditeur ne doivent pas être écrasées ni perdues
+                self.editor_view._save_current_editor_state()
+                if self.editor_view._modified:
+                    self.editor_view._save_file()
+            except Exception:
+                global_log(tf("app/shell.py:maj_gyboard_editeur", self._gyboard_source_path.name))
+
         def _apres(dossier):
             self._show_toast(tf("app/shell.py:g:649:16", dossier))
             if self.project_root and Path(dossier).resolve() == Path(self.project_root).resolve():
                 self.file_panel.load_project(self.project_root, self.config)   # l'arbre reflète les fichiers mis à jour
+                if en_gyboard and self.project_root == self._gyboard_workdir:
+                    self._save_to_gyboard()   # le .gyboard d'origine reçoit la mise à jour tout de suite (pas seulement à l'autosave de 60 s)
         UpdateDialog(parent=self.win, config=self.config, on_installed=_apres, target_dir=project_root)
 
     # ── NAVIGATION STACK PRINCIPAL (ide / browser / settings / dialogues) ──

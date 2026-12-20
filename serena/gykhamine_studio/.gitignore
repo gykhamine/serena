@@ -1,0 +1,29 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.coverage
+
+# Fichiers temporaires / sauvegardes d'éditeur
+*.bak
+*.orig
+*.rej
+*.swp
+*~
+.DS_Store
+Thumbs.db
+*.tmp
+
+# Journaux et données d'exécution (vivent dans le dossier de travail, jamais dans le dépôt)
+*.log
+logs/
+*.db
+*.sqlite3
+
+# Binaires compilés (bouton « Déployer ») et archives
+*.so
+build/
+dist/
+*.zip

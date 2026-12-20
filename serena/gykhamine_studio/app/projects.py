@@ -132,6 +132,8 @@ class ProjectsMixin:
             self._show_toast(tf("app/projects.py:projet_gtk:err", conf["entree"], type(e).__name__, e)); return False
         self._projet_gtk_win = win
         win.present()  # routé dans le stack comme un plugin (config._defer_native_show)
+        from ..extensions import annoncer_fenetre
+        annoncer_fenetre(win, "projet_gtk", Path(self.project_root).name)   # atteignable par les extensions (api.on_window), comme un plugin
         return self._projet_gtk_montrer()
 
     def _projet_gtk_lancer_separe(self, *_):
@@ -713,6 +715,29 @@ class ProjectsMixin:
         """Dialog « Créer un plugin » (assisté) : plugin complet prêt à exécuter + README de l'API ; voir widgets/plugin_creator.py."""
         from ..widgets import plugin_creator
         plugin_creator.open_dialog(self)
+
+    def _open_new_serena_extension_dialog(self, *_):
+        """Dialog « Créer une extension Serena » (assisté) : extension complète prête à exécuter (journal de session) + README du contrat des extensions ;
+        voir widgets/extension_creator.py. (Les extensions GNOME Shell ont leur propre dialogue : _open_new_extension_dialog.)"""
+        from ..widgets import extension_creator
+        extension_creator.open_dialog(self)
+
+    def _open_manage_serena_extensions_dialog(self, *_):
+        """Dialog « Gérer les extensions Serena » : activer, désactiver, recharger à chaud, désinstaller, ordre de priorité ; voir widgets/extension_manager_dialog.py."""
+        from ..widgets import extension_manager_dialog
+        extension_manager_dialog.open_dialog(self)
+
+    def _open_install_serena_extension_dialog(self, *_):
+        """Dialog « Installer une extension Serena » : fichier .py, zip, dossier, adresse distante ou dépôt GitHub (avec ou sans git) ;
+        voir widgets/extension_install_dialog.py."""
+        from ..widgets import extension_install_dialog
+        extension_install_dialog.open_dialog(self)
+
+    def _open_addon_update_dialog(self, *_):
+        """Dialog « Mettre à jour les plugins et les extensions » : même processus que la mise à jour de Serena, depuis la source mémorisée à l'installation ;
+        voir widgets/addon_update_dialog.py."""
+        from ..widgets import addon_update_dialog
+        addon_update_dialog.open_dialog(self)
 
     def _open_clone_dialog(self, *_):
         """Dialog de clonage — à défaut d'un dépôt git (GitHub ou une autre

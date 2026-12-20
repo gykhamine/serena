@@ -215,7 +215,7 @@ class WebkitDashboardMixin:
             try:
                 env = os.environ.copy(); env["PYTHONUNBUFFERED"] = "1"
                 try:
-                    proc = subprocess.run([sys.executable, str(mp), "shell", "-c", script],
+                    proc = subprocess.run([self._py_projet(), str(mp), "shell", "-c", script],
                                            cwd=str(mp.parent), capture_output=True, text=True, env=env, timeout=90)
                 except subprocess.TimeoutExpired:
                     global_log(t("widgets/control_panel/webkit_dashboard.py:log:209:31"))

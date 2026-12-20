@@ -82,13 +82,15 @@ class UpdateDialog(Gtk.Dialog):
         self._build_github_tab()
         if not self._target:   # l'installation initiale concerne Serena, pas un projet déjà ouvert
             self._build_install_tab()
+        if self._target:   # mode projet : la cible est imposée (dossier du projet / de travail), seule la SOURCE se choisit
+            for e, b in ((self._gb_dst_entry, self._gb_dst_btn), (self._gh_dst_entry, self._gh_dst_btn)):
+                e.set_editable(False); e.set_can_focus(False); b.set_visible(False)
 
-        # ── Barre de progression + log bas ──
-        bottom = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
-        set_margins(bottom, 8)
+        # ── Journal : son propre onglet (plus de zone écrasée en bas par le défilement) ; seule la barre de progression reste sous les onglets ──
         self._progress = Gtk.ProgressBar()
         self._progress.set_visible(False)
-        bottom.append(self._progress)
+        set_margins(self._progress, 8)
+        content.append(self._progress)
 
         self._log_store = Gtk.ListStore(str)
         self._log_view  = Gtk.TreeView(model=self._log_store, enable_grid_lines=Gtk.TreeViewGridLines.HORIZONTAL)
@@ -96,11 +98,13 @@ class UpdateDialog(Gtk.Dialog):
         self._log_view.append_column(
             Gtk.TreeViewColumn("", Gtk.CellRendererText(), text=0))
         sw_log = Gtk.ScrolledWindow()
-        sw_log.set_min_content_height(80)
-        sw_log.set_vexpand(False)
+        sw_log.set_vexpand(True)
+        sw_log.set_hexpand(True)
         sw_log.set_child(self._log_view)
-        bottom.append(sw_log)
-        content.append(bottom)
+        self._log_tab_lbl = Gtk.Label(label=t("widgets/update_dialog.py:tab_log"))
+        self._log_page = sw_log
+        self._nb.append_page(sw_log, self._log_tab_lbl)
+        self._nb.connect("switch-page", self._on_switch_page)
 
         self.present()
 
@@ -114,15 +118,18 @@ class UpdateDialog(Gtk.Dialog):
 
         # Source : sélecteur de fichier .gyboard
         row_src = Gtk.Box(spacing=8)
-        lbl = Gtk.Label(label=t("widgets/update_dialog.py:93:31")); lbl.set_xalign(0)
+        lbl = Gtk.Label(label=t("widgets/update_dialog.py:lbl_src")); lbl.set_xalign(0)
         lbl.set_width_chars(18)
         self._gb_path_entry = Gtk.Entry()
         self._gb_path_entry.set_hexpand(True)
-        self._gb_path_entry.set_placeholder_text(t("widgets/update_dialog.py:97:50"))
+        self._gb_path_entry.set_placeholder_text(t("widgets/update_dialog.py:ph_src"))
         btn_browse = Gtk.Button(icon_name="view-more-symbolic")
         btn_browse.set_tooltip_text(t("widgets/update_dialog.py:98:39"))
         btn_browse.connect("clicked", self._browse_gyboard)
-        row_src.append(lbl); row_src.append(self._gb_path_entry); row_src.append(btn_browse)
+        btn_browse_dir = Gtk.Button(icon_name="folder-open-symbolic")   # dossier comme source, comme la mise à jour de Serena
+        btn_browse_dir.set_tooltip_text(t("widgets/update_dialog.py:tip_browse_src_dir"))
+        btn_browse_dir.connect("clicked", self._browse_gyboard_dir)
+        row_src.append(lbl); row_src.append(self._gb_path_entry); row_src.append(btn_browse); row_src.append(btn_browse_dir)
         box.append(row_src)
 
         # Mot de passe (si chiffré)
@@ -147,6 +154,7 @@ class UpdateDialog(Gtk.Dialog):
         btn_dst = Gtk.Button(icon_name="folder-open-symbolic")
         btn_dst.set_tooltip_text(t("widgets/update_dialog.py:tip_browse_dst"))
         btn_dst.connect("clicked", self._browse_install_dir_gb)
+        self._gb_dst_btn = btn_dst
         row_dst.append(lbl3); row_dst.append(self._gb_dst_entry); row_dst.append(btn_dst)
         box.append(row_dst)
 
@@ -217,6 +225,7 @@ class UpdateDialog(Gtk.Dialog):
         btn_dst = Gtk.Button(icon_name="folder-open-symbolic")
         btn_dst.set_tooltip_text(t("widgets/update_dialog.py:tip_browse_dst"))
         btn_dst.connect("clicked", self._browse_install_dir_gh)
+        self._gh_dst_btn = btn_dst
         row_dst.append(lbl3); row_dst.append(self._gh_dst_entry); row_dst.append(btn_dst)
         box.append(row_dst)
 
@@ -364,7 +373,13 @@ class UpdateDialog(Gtk.Dialog):
                 it = self._log_store.iter_nth_child(None, n - 1)
                 self._log_view.scroll_to_cell(
                     self._log_store.get_path(it), None, False, 0, 0)
+            if self._nb.get_current_page() != self._nb.page_num(self._log_page):
+                self._log_tab_lbl.set_text(t("widgets/update_dialog.py:tab_log") + " •")   # nouveau message : l'onglet l'indique
         GLib.idle_add(_do)
+
+    def _on_switch_page(self, _nb, page, _num):
+        if page is self._log_page:
+            self._log_tab_lbl.set_text(t("widgets/update_dialog.py:tab_log"))
 
     def _set_busy(self, busy: bool):
         self._progress.set_visible(busy)
@@ -411,6 +426,17 @@ class UpdateDialog(Gtk.Dialog):
             except Exception:
                 signaler_erreur()
         self._open_file_dialog(cb)
+
+    def _browse_gyboard_dir(self, *_):
+        def cb(dlg, res):
+            try:
+                f = dlg.select_folder_finish(res)
+                self._gb_path_entry.set_text(f.get_path())
+            except GLib.Error:
+                return   # choix annulé
+            except Exception:
+                signaler_erreur()
+        self._open_folder_dialog(cb, t("widgets/update_dialog.py:tip_browse_src_dir"))
 
     def _browse_install_dir_gb(self, *_):
         def cb(dlg, res):

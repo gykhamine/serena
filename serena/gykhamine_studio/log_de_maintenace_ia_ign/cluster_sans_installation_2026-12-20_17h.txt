@@ -1,0 +1,4 @@
+Fichiers : cluster_roles.py, i18n_defaults/fr.json, i18n_defaults/en.json
+Demande : aucune installation sur les nœuds du cluster, tout est déjà dans l'environnement.
+Solution : _paquets ne lance plus dnf install mais rpm -q (vérification de présence, arrêt avec le nom du paquet manquant) ; libellés fr/en passés de « installer » à « configurer ».
+Vérification : syntaxe et JSON seulement, rien exécuté.

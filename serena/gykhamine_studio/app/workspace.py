@@ -111,7 +111,8 @@ class WorkspaceMixin:
         courant et les variables de l'onglet ne sont pas modifiés ; dossier de travail = dossier du script."""
         if not path: return
         self._show_toast(tf("app/workspace.py:66:27", path.name))
-        lancement = f"{shlex.quote(sys.executable)} -u {shlex.quote(str(path))}"
+        from .. import venv_projet   # interpréteur du projet : son venv (qui étend le système) s'il existe
+        lancement = f"{shlex.quote(venv_projet.python_projet(getattr(self, 'project_root', None), self.config))} -u {shlex.quote(str(path))}"
         if os.geteuid() != 0:
             # Toujours en ROOT (demande explicite) : sudo (mot de passe saisi dans la barre du terminal si besoin). sudo nettoie
             # l'environnement : l'affichage et le marqueur d'instance gscode (pas de reboot d'une instance imbriquée) sont transmis.
@@ -355,6 +356,23 @@ class WorkspaceMixin:
         """Panneau à côté du logo (⋯, avec la création de projet ; visible pour tous) : met à jour Serena en un clic depuis la source réglée, puis la relance ; zip/dossier/Git en options avancées (widgets/serena_update_dialog.py)."""
         from ..widgets.serena_update_dialog import SerenaUpdateDialog
         SerenaUpdateDialog(self).present()
+
+    def _open_serena_hub(self, *_):
+        """Panneau à côté du logo : Serena Hub — dépôts publics de gykhamine à explorer avant d'installer (widgets/serena_hub_dialog.py)."""
+        from ..widgets import serena_hub_dialog
+        serena_hub_dialog.open_dialog(self)
+
+    def _veille_serena_signal(self, resume):
+        """Appelé par serena_veille.Veille (thread d'arrière-plan) quand le dépôt GitHub de Serena diffère du code installé : revient sur le thread GTK."""
+        GLib.idle_add(self._veille_serena_afficher, resume)
+
+    def _veille_serena_afficher(self, resume):
+        """Signale la mise à jour (notification système + bouton qui ouvre la fenêtre de mise à jour de Serena) ; l'installation reste au choix de l'utilisateur."""
+        from ..notifications import notifier
+        msg = tf("serena_veille.py:disponible", resume["nouveaux"], resume["modifies"], resume["supprimes"])
+        global_log(msg)
+        notifier(msg, bouton=t("serena_veille.py:voir"), cb=self._open_serena_update)
+        return False
 
     def _open_env_mount(self, *_):
         """Barre système : éditeur du dossier de travail et de la partition du .env de démarrage (widgets/env_mount_dialog.py)."""

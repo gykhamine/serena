@@ -104,6 +104,8 @@ ACTION_ICONS: dict[str, tuple[str, str]] = {
     "preview_toggle":      ("view-reveal-symbolic", "Afficher/masquer l'aperçu rendu"),
     "count_files":         ("text-x-generic-symbolic", "Nombre de fichiers"),
     "count_dirs":          ("folder-symbolic", "Nombre de dossiers"),
+    "fichier_nocode":      ("applications-development-symbolic", "ui_icons.py:fichier_nocode"),   # tout le fichier ouvert en no-code
+    "py_notebook":         ("view-list-ordered-symbolic", "ui_icons.py:py_notebook"),         # fichier Python -> notebook, un bloc = une cellule
     "md_open_nocode":      ("document-edit-symbolic",
                              "Ouvrir tout le fichier dans le constructeur No Code (édition + enregistrement)"),
 

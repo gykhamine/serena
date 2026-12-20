@@ -8,6 +8,7 @@ from ..config import global_log, get_graphical_session_user
 from ..database import is_port_in_use, find_free_port
 from ..i18n import tf
 from ..net_dualstack import url_host
+from .. import model_rotation
 from ..i18n import t
 
 
@@ -23,6 +24,9 @@ _whisper_host_port = (None, None)  # (host, port) réellement utilisés par ce p
 _whisper_lock = threading.Lock()
 
 
+_whisper_model = ""            # modèle réellement chargé par ce processus (pour un changement de modèle à chaud)
+
+
 def _ensure_whisper_server(cfg: dict) -> tuple[str, int, str]:
     """S'assure qu'un serveur whisper.cpp (whisper-server) tourne et renvoie
     (host, port, erreur). Gère les conflits de port *au moment de l'inférence*
@@ -32,7 +36,7 @@ def _ensure_whisper_server(cfg: dict) -> tuple[str, int, str]:
     configuré (comme le fait déjà l'app pour Django/Gunicorn/llama.cpp), au
     lieu d'échouer sèchement. Le serveur déjà lancé par l'app est réutilisé
     tant qu'il répond, pour éviter d'en relancer un à chaque dictée."""
-    global _whisper_proc, _whisper_host_port
+    global _whisper_proc, _whisper_host_port, _whisper_model
     bin_path = (cfg.get("whisper_server_path") or "").strip()
     model_path = (cfg.get("whisper_model_path") or "").strip()
     if not bin_path or not model_path:
@@ -51,7 +55,15 @@ def _ensure_whisper_server(cfg: dict) -> tuple[str, int, str]:
         if _whisper_proc and _whisper_proc.poll() is None:
             h, p = _whisper_host_port
             if p and is_port_in_use(p, host=host):
-                return h, p, None
+                if not _whisper_model or _whisper_model == model_path:
+                    return h, p, None
+                # Modèle changé dans les réglages : rechargement à chaud (POST /load), le serveur n'est pas coupé.
+                # Échec -> on retombe sur la relance ci-dessous.
+                res = model_rotation.swap("whisper", {**cfg, "whisper_host": h, "whisper_port": str(p)}, model_path)
+                if res.ok:
+                    _whisper_model = model_path
+                    return h, p, None
+                global_log(res.message)
             # Le process existe encore mais n'écoute plus (crash silencieux) :
             # on le nettoie et on relance ci-dessous.
             try:
@@ -105,6 +117,7 @@ def _ensure_whisper_server(cfg: dict) -> tuple[str, int, str]:
             return None, None, t("ai_engine/stt.py:v:102:31")
 
         _whisper_host_port = (host, port)
+        _whisper_model = model_path
         return host, port, None
 
 
