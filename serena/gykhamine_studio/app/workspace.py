@@ -16,6 +16,8 @@ from ..process_registry import REGISTRY
 from ..database import load_config, save_config, get_last_work_dir, save_last_work_dir, carry_token_usage
 from ..widgets.live_web_editor import LiveWebEditorDialog
 from ..widgets.conf_dialog import ConfDialog
+from ..widgets.parametres_dialog import demander_parametres
+from ..parametres_script import analyser
 
 
 class WorkspaceMixin:
@@ -105,14 +107,21 @@ class WorkspaceMixin:
         self._show_toast(tf("app/workspace.py:61:27", path.name))
         self._open_file_for_edit(path)
 
-    def _run_python_file(self, path: Path):
+    def _run_python_file(self, path: Path, args=None):
         """Exécute le script dans le VRAI terminal intégré (pty) : sortie affichée en direct (python -u) et
         input() / mots de passe / invites reçoivent la saisie de la barre du terminal. Sous-shell : le dossier
         courant et les variables de l'onglet ne sont pas modifiés ; dossier de travail = dossier du script."""
         if not path: return
+        if args is None:   # le script attend des paramètres : formulaire d'abord, qui rappelle cette méthode
+            infos = analyser(path)
+            if infos:
+                self._show_ide()
+                return demander_parametres(self.win, path, infos, lambda a: self._run_python_file(path, a))
         self._show_toast(tf("app/workspace.py:66:27", path.name))
         from .. import venv_projet   # interpréteur du projet : son venv (qui étend le système) s'il existe
         lancement = f"{shlex.quote(venv_projet.python_projet(getattr(self, 'project_root', None), self.config))} -u {shlex.quote(str(path))}"
+        if args:
+            lancement += " " + shlex.join(args)
         if os.geteuid() != 0:
             # Toujours en ROOT (demande explicite) : sudo (mot de passe saisi dans la barre du terminal si besoin). sudo nettoie
             # l'environnement : l'affichage et le marqueur d'instance gscode (pas de reboot d'une instance imbriquée) sont transmis.

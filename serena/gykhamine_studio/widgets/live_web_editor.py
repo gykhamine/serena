@@ -304,7 +304,19 @@ class LiveWebEditorDialog(Gtk.Window):
             current = None
         if current:
             self._url_entry.set_text(current)
-            self._follow_local_page(current)
+            # Jamais dans le rappel WebKit : reconstruire l'éditeur au milieu d'une navigation peut tuer le process.
+            self._uri_a_suivre = current
+            if not getattr(self, "_suivi_programme", False):
+                self._suivi_programme = True
+                GLib.idle_add(self._suivre_apres_navigation)
+
+    def _suivre_apres_navigation(self):
+        self._suivi_programme = False
+        try:
+            self._follow_local_page(self._uri_a_suivre)   # seule la dernière adresse compte (redirections)
+        except Exception:
+            signaler_erreur()
+        return False
 
     def _follow_local_page(self, uri: str):
         """Développement LOCAL statique seulement : naviguer dans l'aperçu vers une autre page HTML du projet (file://, ou

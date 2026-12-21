@@ -11100,5 +11100,14 @@
   "widgets/autonomy_window.py:ask_yes": "Allow",
   "widgets/autonomy_window.py:ask_no": "Deny",
   "widgets/settings_dialog.py:autonomie:confirm_title": "Ask before acting (commands and files)",
-  "widgets/settings_dialog.py:autonomie:confirm_sub": "Before every command and every file creation or change, a window asks Yes / No. Reading a file asks nothing. If you turn this off, the AI acts without asking."
+  "widgets/settings_dialog.py:autonomie:confirm_sub": "Before every command and every file creation or change, a window asks Yes / No. Reading a file asks nothing. If you turn this off, the AI acts without asking.",
+  "parametres:titre": "Parameters for {0}",
+  "parametres:commande": "Command",
+  "parametres:defaut": "(default)",
+  "parametres:si_vide": "If empty: {0}",
+  "parametres:plusieurs": "Several values separated by spaces",
+  "parametres:libres": "Extra arguments (optional)",
+  "parametres:requis": "Required field: {0}",
+  "parametres:invalide": "Invalid value: {0}",
+  "parametres:lancer": "Run"
 }

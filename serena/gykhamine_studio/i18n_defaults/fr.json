@@ -11100,5 +11100,14 @@
   "widgets/autonomy_window.py:ask_yes": "Autoriser",
   "widgets/autonomy_window.py:ask_no": "Refuser",
   "widgets/settings_dialog.py:autonomie:confirm_title": "Demander avant d'agir (commandes et fichiers)",
-  "widgets/settings_dialog.py:autonomie:confirm_sub": "Avant chaque commande, chaque création et chaque modification de fichier, une fenêtre demande Oui / Non. Lire un fichier ne demande rien. Si tu désactives, l'IA agit sans demander."
+  "widgets/settings_dialog.py:autonomie:confirm_sub": "Avant chaque commande, chaque création et chaque modification de fichier, une fenêtre demande Oui / Non. Lire un fichier ne demande rien. Si tu désactives, l'IA agit sans demander.",
+  "parametres:titre": "Paramètres de {0}",
+  "parametres:commande": "Commande",
+  "parametres:defaut": "(par défaut)",
+  "parametres:si_vide": "Si vide : {0}",
+  "parametres:plusieurs": "Plusieurs valeurs séparées par des espaces",
+  "parametres:libres": "Arguments supplémentaires (facultatif)",
+  "parametres:requis": "Champ obligatoire : {0}",
+  "parametres:invalide": "Valeur invalide : {0}",
+  "parametres:lancer": "Lancer"
 }
