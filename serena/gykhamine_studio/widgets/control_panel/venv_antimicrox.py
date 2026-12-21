@@ -503,6 +503,14 @@ class VenvAntimicroxMixin:
         venv_name = venv_path.name
         if not self._venv_complet(venv_path) or not (venv_path / "bin" / "activate").exists():   # absent, à moitié créé ou sans script d'activation
             return self.show_toast(tf("widgets/control_panel/venv_antimicrox.py:430:37", venv_name))
+        vivant = getattr(self, "_venv_term", None)
+        if vivant is not None and getattr(vivant, "is_running", False):   # shell déjà ouvert : on y revient tel qu'il était
+            from ... import dialog_manager as _dm
+            from ...config import bring_stack_dialog_to_front
+            entree = next((e for e in _dm.list_minimized() if e["window"] is vivant), None)
+            if entree is not None: _dm.restore(entree)
+            elif not bring_stack_dialog_to_front(vivant): vivant.present()
+            return
         venv_projet.etendre_systeme(venv_path)
         self.terminal._log(tf("widgets/control_panel/venv_antimicrox.py:log:473:27", venv_name))
         cmd = venv_projet.commande_activation(venv_path)   # .bashrc conservé, chemins protégés
@@ -516,6 +524,7 @@ class VenvAntimicroxMixin:
             ecrire("[venv] ÉCHEC à l'ouverture du shell :\n" + traceback.format_exc())
             signaler_erreur()
             return
+        term.keep_on_close = True   # ✕ / Échap réduisent le TTY au lieu de le tuer ; seul « éteindre » l'arrête
         self._venv_term = term
         self._set_dot("venv_activate", True)   # veilleuse allumée tant que le shell du venv tourne
         ecrire(f"[venv] shell lancé (PID {term.pid}), commande : {cmd}")
@@ -542,7 +551,13 @@ class VenvAntimicroxMixin:
         term = getattr(self, "_venv_term", None)
         if term is not None:
             try:
-                term.close(); self._venv_term = None  # ferme le shell du venv (process tty tué proprement)
+                # Gtk.Window.close() est ignoré sur la fenêtre native masquée d'une page du stack : le shell ne s'arrêtait donc jamais.
+                from ...config import close_routed
+                from ... import dialog_manager as _dm
+                term._gy_force_close = True
+                for e in [e for e in _dm.list_minimized() if e["window"] is term]: _dm.discard(e)
+                if term.is_running: close_routed(term)   # close-request -> _close_terminal() : SIGKILL du shell, destroy -> veilleuse éteinte
+                self._venv_term = None; self._set_dot("venv_activate", False)
                 self.terminal._log(t("widgets/control_panel/venv_antimicrox.py:r:485:35")); self.show_toast(t("widgets/control_panel/venv_antimicrox.py:r:485:81")); return
             except Exception as exc:
                 self.terminal._log(tf("widgets/control_panel/venv_antimicrox.py:r:487:35", type(exc).__name__, exc))

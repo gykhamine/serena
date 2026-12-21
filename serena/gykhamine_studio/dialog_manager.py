@@ -137,6 +137,7 @@ def discard(entry: dict):
     except ValueError:
         signaler_erreur()
     window = entry["window"]
+    window._gy_force_close = True   # fermeture demandée explicitement : un terminal « keep_on_close » doit vraiment s'arrêter
     from .config import _close_hidden_window
     try:
         (getattr(window, "_gy_close", None) or _close_hidden_window)(window)

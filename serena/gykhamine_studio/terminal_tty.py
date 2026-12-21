@@ -145,7 +145,18 @@ class NativeTtyTerminal(Gtk.Window):
         """Quel que soit le déclencheur (Échap, bouton de secours dans le
         contenu, bouton de la barre de titre...), on passe toujours par
         _close_terminal() pour ne jamais laisser le processus tty tourner
-        en arrière-plan une fois la fenêtre fermée."""
+        en arrière-plan une fois la fenêtre fermée.
+
+        Exception : un terminal marqué `keep_on_close` (shell du venv) n'est
+        PAS tué par ✕ / Échap : il est réduit (barre des réduits), le shell
+        continue et on le retrouve exactement où on l'avait laissé. Seuls
+        `_gy_force_close` (bouton « éteindre », ✕ de la barre des réduits)
+        ou la fin du shell le détruisent vraiment."""
+        if getattr(self, "keep_on_close", False) and not getattr(self, "_gy_force_close", False) and self.is_running:
+            from . import dialog_manager as _dm
+            if not any(e["window"] is self for e in _dm.list_minimized()):
+                _dm.minimize(self, str(self.get_title() or "TTY"))
+            return True
         self._close_terminal()
         return True
 
