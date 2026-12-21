@@ -2861,6 +2861,10 @@ class BlockEditorView(Gtk.Box):
             content = "".join(safe)
         if not self._garde_ecriture(content, dest):
             return
+        from ..gy_machine import assurer_ecriture
+        _ok, _msg = assurer_ecriture(dest)
+        if not _ok:
+            return self.toast_cb(_msg)
         try:
             dest.write_text(content, encoding="utf-8")
             self.toast_cb(tf("widgets/block_editor_view.py:1928:28", dest.name))
@@ -2934,6 +2938,10 @@ class BlockEditorView(Gtk.Box):
             # Garde-fou AVANT toute écriture (et avant la sauvegarde .bak : un refus ne laisse aucun fichier résiduel)
             if not self._garde_ecriture(new_content, self.current_file):
                 return
+            from ..gy_machine import assurer_ecriture   # dossier en lecture seule (live) : remonté automatiquement avant d'écrire
+            _ok, _msg = assurer_ecriture(self.current_file)
+            if not _ok:
+                return self.toast_cb(_msg)
             timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
             # Backup uniquement pour les fichiers du projet, pas les fichiers indépendants
             project_root = self.get_project_root_cb() if self.get_project_root_cb else None

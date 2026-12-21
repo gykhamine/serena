@@ -516,6 +516,9 @@ class NotebookView(Gtk.Box):
 
     def save(self, *_, then=None):
         if not self.path: return self.save_as(then=then)
+        from ..gy_machine import assurer_ecriture   # dossier en lecture seule (live) : remonté automatiquement avant d'écrire
+        _ok, _msg = assurer_ecriture(self.path)
+        if not _ok: return self._toast(_msg)
         try:
             nbc.save_notebook(self.collect(), self.path); self.modified = False; self._title(); self._toast(tf("widgets/notebook_view.py:saved", self.path.name))
             if then: then()

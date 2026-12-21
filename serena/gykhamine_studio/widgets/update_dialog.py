@@ -204,6 +204,7 @@ class UpdateDialog(Gtk.Dialog):
         lbl = Gtk.Label(label=t("widgets/update_dialog.py:163:31")); lbl.set_xalign(0); lbl.set_width_chars(18)
         self._gh_url_entry = Gtk.Entry()
         self._gh_url_entry.set_hexpand(True)
+        self._gh_url_entry.set_text((self.config.get("project_update_repo") or "").strip())   # mémorisé, comme serena_update_repo
         self._gh_url_entry.set_placeholder_text(t("widgets/update_dialog.py:166:49"))
         row_url.append(lbl); row_url.append(self._gh_url_entry)
         box.append(row_url)
@@ -211,7 +212,7 @@ class UpdateDialog(Gtk.Dialog):
         row_branch = Gtk.Box(spacing=8)
         lbl2 = Gtk.Label(label=t("widgets/update_dialog.py:171:32")); lbl2.set_xalign(0); lbl2.set_width_chars(18)
         self._gh_branch_entry = Gtk.Entry()
-        self._gh_branch_entry.set_text("main")
+        self._gh_branch_entry.set_text((self.config.get("project_update_branch") or "").strip())   # vide = branche par défaut du dépôt (comme Serena)
         self._gh_branch_entry.set_hexpand(True)
         row_branch.append(lbl2); row_branch.append(self._gh_branch_entry)
         box.append(row_branch)
@@ -549,10 +550,14 @@ class UpdateDialog(Gtk.Dialog):
 
     def _diff_github(self, *_):
         url    = self._gh_url_entry.get_text().strip()
-        branch = self._gh_branch_entry.get_text().strip() or "main"
+        branch = self._gh_branch_entry.get_text().strip()   # vide : git clone sans --branch, comme la mise à jour de Serena
         dst    = self._gh_dst_entry.get_text().strip()
         if not url or not dst:
             self._log(t("widgets/update_dialog.py:r:468:22")); return
+        try:
+            self.config.update({"project_update_repo": url, "project_update_branch": branch}); save_config(self.config)
+        except Exception:
+            signaler_erreur()
         self._set_busy(True)
         self._gh_apply_btn.set_sensitive(False)
         self._gh_orph.vider()
@@ -598,7 +603,7 @@ class UpdateDialog(Gtk.Dialog):
 
     def _lancer_github(self, supprimer: list, omettre: set):
         url    = self._gh_url_entry.get_text().strip()
-        branch = self._gh_branch_entry.get_text().strip() or "main"
+        branch = self._gh_branch_entry.get_text().strip()   # vide : git clone sans --branch, comme la mise à jour de Serena
         dst    = self._gh_dst_entry.get_text().strip()
         omis   = maj_choix.omis_de(self.config, dst) | set(omettre)
         self._gh_apply_btn.set_sensitive(False)

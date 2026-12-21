@@ -34,7 +34,7 @@ _ICONS = {  # une icône par commande, jamais deux fois la même (contexte propr
     "fetch": "emblem-synchronizing-symbolic", "pull": "go-down-symbolic", "pull_rebase": "network-receive-symbolic",
     "pull_from": "folder-remote-symbolic", "push": "go-up-symbolic", "push_upstream": "network-transmit-symbolic",
     "push_force": "dialog-warning-symbolic", "push_tags": "go-top-symbolic", "push_to": "send-to-symbolic",
-    "config_set": "preferences-system-symbolic", "submodule_update": "application-x-addon-symbolic", "gc": "edit-clear-symbolic",
+    "config_set": "preferences-system-symbolic", "token_replace": "dialog-password-symbolic", "submodule_update": "application-x-addon-symbolic", "gc": "edit-clear-symbolic",
 }
 _GROUPS = (
     ("sub:etat", ("status", "log", "diff", "diff_staged", "show", "show_commit", "branches", "remotes", "stashes", "tags", "reflog", "blame", "grep")),
@@ -43,7 +43,7 @@ _GROUPS = (
                       "rebase_continue", "tag_new", "tag_delete", "cherry_pick", "revert")),
     ("sub:distant", ("clone", "init", "create_remote", "remote_add", "remote_url", "remote_remove", "fetch", "pull", "pull_rebase", "pull_from", "push", "push_upstream",
                      "push_force", "push_tags", "push_to")),
-    ("sub:outils", ("config_list", "config_set", "submodule_update", "gc")),
+    ("sub:outils", ("config_list", "config_set", "submodule_update", "gc", "token_replace")),   # 5e bouton : remplacer le jeton
 )
 
 
@@ -78,6 +78,10 @@ class GitCommandsMixin:
     def _run_git(self, key):
         if key == "create_remote":
             return self._create_remote_repo()
+        if key == "config_set":
+            return self._git_identity_dialog()   # nom / e-mail en champs dédiés : plus besoin de taper « user.name » soi-même
+        if key == "token_replace":
+            return self._git_token_dialog()
         if git_support.SPEC[key][1]:
             return self._ask_git(key)  # le texte du dialogue prévient quand la commande détruit des données (restore, branch -D)
         if key in git_support.DESTRUCTIVE:
@@ -140,6 +144,108 @@ class GitCommandsMixin:
             self._git_exec(key, text, True)
         self._git_dialog(tf(_P + "ask_titre", t(_P + "tip:" + key)), t(_P + "ask:" + key),
                          git_support.remembered(cache, root, key) if need == "words" else "", _go, key)
+
+    def _git_global(self, git, *args):
+        """git avec le même HOME que le reste de l'appli (git_support) ; (ok, sortie)."""
+        import os, subprocess
+        try:
+            r = subprocess.run([git, *args], capture_output=True, text=True, timeout=15, env={**os.environ, "HOME": str(git_support._home())})
+            return r.returncode == 0, (r.stdout or r.stderr).strip()
+        except (OSError, subprocess.SubprocessError) as e:
+            return False, str(e)
+
+    def _form_dialog(self, title, fields, on_ok):
+        """Dialogue à plusieurs champs. fields = [(étiquette, valeur initiale, secret)] ; on_ok(valeurs) -> None si accepté (le dialogue se
+        ferme), sinon True pour le garder ouvert (saisie refusée). Retourne la liste des Gtk.Entry (pour le préremplissage dynamique)."""
+        dlg = Gtk.Dialog(title=title, transient_for=self.get_root())
+        self._arm_dialog(dlg)
+        dlg.set_resizable(False); dlg.set_default_size(-1, -1)
+        enable_window_controls(dlg, title)
+        box = dlg.get_content_area(); box.set_spacing(8); set_margins(box, 12)
+        entries = []
+        for label, value, secret in fields:
+            box.append(Gtk.Label(label=label, xalign=0, wrap=True))
+            e = Gtk.PasswordEntry(show_peek_icon=True) if secret else Gtk.Entry()
+            e.set_hexpand(True)
+            if value: e.set_text(value)
+            e.connect("changed", lambda w: w.remove_css_class("error"))
+            box.append(e); entries.append(e)
+        btn_row = Gtk.Box(spacing=6); btn_row.set_halign(Gtk.Align.END)
+        btn_cancel = Gtk.Button(icon_name="window-close-symbolic"); btn_cancel.connect("clicked", lambda *_: dlg.close())
+        btn_cancel.set_tooltip_text(t("widgets/control_panel.py:1269:39"))
+        btn_ok = Gtk.Button(css_classes=["suggested-action"], icon_name="emblem-ok-symbolic")
+        btn_ok.set_tooltip_text(t("widgets/control_panel.py:1270:35"))
+
+        def _do(*_):
+            if not on_ok([e.get_text().strip() for e in entries], entries):
+                dlg.close()
+        btn_ok.connect("clicked", _do)
+        entries[-1].connect("activate", _do)
+        btn_row.append(btn_cancel); btn_row.append(btn_ok)
+        box.append(btn_row)
+        buttons_as_list(box)
+        dlg.present()
+        return entries
+
+    def _git_identity_dialog(self):
+        """Réglages globaux de Git : l'utilisateur ne donne que son nom et son e-mail (user.name / user.email sont posés par l'appli).
+        Un 3e champ facultatif garde l'ancien usage « clé valeur » pour tout autre réglage."""
+        git = shutil.which("git")
+        if not git:
+            return self.terminal._log(t(_P + "absent"))
+        nom = self._git_global(git, "config", "--global", "--get", "user.name")[1] or ""
+        mail = self._git_global(git, "config", "--global", "--get", "user.email")[1] or ""
+
+        def _ok(vals, entries):
+            n, m, autre = vals
+            reglages = [("user.name", n), ("user.email", m)]
+            if autre:
+                import shlex as _sh
+                try: mots = _sh.split(autre)
+                except ValueError: mots = autre.split()
+                if len(mots) < 2:
+                    entries[2].add_css_class("error"); return True
+                reglages.append((mots[0], " ".join(mots[1:])))
+            if not any(v for _k, v in reglages):
+                entries[0].add_css_class("error"); return True
+            for cle, val in reglages:
+                if not val: continue
+                ok, sortie = self._git_global(git, "config", "--global", cle, val)
+                self.terminal._log(tf(_P + "identite_ok", cle, val) if ok else tf(_P + "identite_err", cle, sortie))
+            return None
+        self._form_dialog(t(_P + "identite_titre"), [(t(_P + "identite_nom"), nom, False), (t(_P + "identite_email"), mail, False),
+                                                      (t(_P + "identite_autre"), "", False)], _ok)
+
+    def _git_token_dialog(self):
+        """Remplace le jeton d'un hôte (GitHub, GitLab…) en un seul dialogue : hôte, utilisateur (préremplis d'après la connexion déjà
+        enregistrée) et nouveau jeton. Même fichier que toutes les commandes git (git_support.save_token) : prise en compte aussitôt."""
+        git = shutil.which("git") or "git"
+        logins = git_support.list_logins()
+        host0, user0 = (logins[0] if logins else ("github.com", ""))
+        entries = None
+
+        def _ok(vals, ents):
+            host, user, token = vals
+            try:
+                git_support.save_token(host, user, token)
+            except ValueError:
+                for e, v in zip(ents, vals):
+                    if not v: e.add_css_class("error")
+                if all(vals): ents[2].add_css_class("error")   # champs remplis mais refusés : le jeton (espaces) ou l'hôte est en cause
+                self.terminal._log(t(_P + "token_invalide"))
+                return True
+            git_support.ensure_global_helper(git)
+            self.terminal._log(tf(_P + "token_ok", user, host.lower()))
+            return None
+        entries = self._form_dialog(t(_P + "token_titre"), [(t(_P + "token_host"), host0, False), (t(_P + "token_user"), user0, False),
+                                                            (t(_P + "token_new"), "", True)], _ok)
+
+        def _host_change(e):   # hôte modifié : l'utilisateur déjà connu pour cet hôte est proposé
+            trouve = git_support.token_for(e.get_text())
+            if trouve and not entries[1].get_text().strip():
+                entries[1].set_text(trouve[0])
+        entries[0].connect("changed", _host_change)
+        entries[2].grab_focus()   # l'essentiel : coller le nouveau jeton
 
     def _git_dialog(self, title, label, text, on_ok, key=None):
         """Dialogue commun : `text` None = simple confirmation, sinon un champ (prérempli par `text`). Saisie refusée par build() : champ en erreur, le dialogue reste."""

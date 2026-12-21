@@ -292,3 +292,23 @@ def lever_verrou(path) -> tuple[bool, tuple[str, str] | None]:
         return False, ("gy_machine.py:log:unlock_fail", "not writable by user")
     except Exception as e:
         return False, ("gy_machine.py:log:unlock_fail", str(e))
+
+
+def assurer_ecriture(chemin) -> tuple[bool, str]:
+    """Avant d'ENREGISTRER un fichier (éditeur, enregistrer sous, notebook, fichier texte) : si le dossier qui le porte est en lecture
+    seule (média live /run/initramfs/live, clé remise en lecture seule...), le remonte en lecture-écriture automatiquement
+    (lever_verrou : root direct, sinon sudo -n, sinon pkexec) — comme la mise à jour et l'éditeur du .env. Vérifié à CHAQUE enregistrement :
+    un disque repassé en lecture seule entre-temps est remonté de nouveau. Dossier déjà inscriptible : un simple test, rien n'est touché.
+    Retourne (ok, message lisible si échec). Ne lève jamais."""
+    try:
+        d = Path(chemin).expanduser().parent
+        if d.is_dir() and _peut_ecrire(d):
+            return True, ""
+        ok, info = lever_verrou(d)
+        if ok:
+            return True, ""
+        from .i18n import tf
+        return False, tf(info[0], info[1]) if info else "read-only"
+    except Exception as e:
+        journaliser_erreur()
+        return False, str(e)

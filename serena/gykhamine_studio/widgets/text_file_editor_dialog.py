@@ -117,6 +117,11 @@ class TextFileEditorDialog(Gtk.Window):
 
     def _save(self, *_):
         text = self._text()
+        from ..gy_machine import assurer_ecriture   # dossier en lecture seule (live) : remonté automatiquement avant d'écrire
+        _ok, _msg = assurer_ecriture(self._path)
+        if not _ok:
+            self._toast(_msg)
+            return
         try:
             self._path.parent.mkdir(parents=True, exist_ok=True)
             self._path.write_text(text, encoding="utf-8")
