@@ -271,10 +271,11 @@ class SystemPackagesMixin:
         d = self._venv_dir()
         present = bool(d and venv_projet.est_complet(d))
         avant = combo.get_active()
+        avait_venv = len(combo.get_model()) > 1   # « système » n'est un choix de la personne que si le venv était proposé
         combo.remove_all()
         combo.append_text(t("widgets/control_panel/system_packages.py:g:214:39"))
         if present: combo.append_text(f"Venv: {d.name}")
-        combo.set_active(1 if present and (choisir_venv or avant == 1) else 0)
+        combo.set_active(1 if present and (choisir_venv or not avait_venv or avant == 1) else 0)
         return False
 
     def _list_pip_packages(self):

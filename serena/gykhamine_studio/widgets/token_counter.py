@@ -82,7 +82,7 @@ class TokenCounterWidget(Gtk.MenuButton):
     # ── UI ────────────────────────────────────────────────────────────
     def _build_popover(self):
         pop = Gtk.Popover()
-        borner_popover(pop)   # ne dépasse jamais la fenêtre
+        borner_popover(pop, suivre=True)   # suit la taille de la fenêtre, se ferme au clic à côté
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
         set_margins(box, 0)
         box.set_size_request(300, -1)

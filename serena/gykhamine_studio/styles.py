@@ -603,8 +603,8 @@ paned > separator, paned > .pane-separator {
 }
 
 /* ── Status indicators ─────────────────── */
-.status-dot-off { color: #3a3e43; }
-.status-dot-on  { color: #2ecc71; }
+.status-dot-off { color: rgb(138, 143, 152); }
+.status-dot-on  { color: rgb(34, 180, 90); }
 
 /* ── Voyant mainteneur/production : bordure du bouton logo (headerbar) ──
    Rouge = mainteneur (système persistant, aucune restriction) ; vert = live

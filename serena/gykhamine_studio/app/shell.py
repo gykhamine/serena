@@ -685,6 +685,9 @@ class ShellMixin:
         un dialogue ouvert par le panneau est RÉDUIT (page conservée, barre des réduits), jamais fermé ; autre vue = intouchée."""
         page = self._main_stack.get_visible_child()
         win = getattr(page, "_gy_stack_window", None)
+        from ..terminal_tty import NativeTtyTerminal
+        if isinstance(win, NativeTtyTerminal):
+            return  # un shell interactif (venv, pip install, Django, SSH) vient de s'ouvrir : on le laisse à l'écran
         if force and win is not None and getattr(page, "_gy_panel", None) == "controlpanel":
             from .. import dialog_manager
             dialog_manager.minimize(win)

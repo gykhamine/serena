@@ -132,7 +132,7 @@ class DashboardMixin:
             box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
             box.append(Gtk.Image(icon_name=_icon_for_card(card, title), pixel_size=32))
             box.append(Gtk.Label(label=title, css_classes=["ctrl-tile-title"], wrap=True,
-                                 justify=Gtk.Justification.CENTER))
+                                 justify=Gtk.Justification.CENTER, max_width_chars=16))   # un titre long passe à la ligne, il n'élargit pas les colonnes
             tile = Gtk.Button(css_classes=["ctrl-tile", "ctrl-type-" + _type_for_card(title)], hexpand=True, child=box, tooltip_text=tf("widgets/control_panel/dashboard.py:29:97", _count_buttons(card)))
             tile.set_halign(Gtk.Align.FILL); tile.set_valign(Gtk.Align.FILL); tile.set_vexpand(True)  # aucune taille fixe : la tuile suit la largeur
             tile.connect("clicked", lambda _b, c=card: self._open_section(c))
@@ -143,10 +143,22 @@ class DashboardMixin:
         self._dash_back = Gtk.Button(icon_name="view-grid-symbolic", halign=Gtk.Align.START, css_classes=["flat"],
                                      tooltip_text=t("widgets/control_panel/dashboard.py:33:51"))
         self._dash_back.connect("clicked", lambda *_: self._show_dashboard())
+        self._dash_flow.add_tick_callback(self._adapt_dash_columns)
         self.prepend(self._dash_flow)
         self.prepend(self._dash_legend)
         self.prepend(self._dash_back)
         self._show_dashboard()
+
+    def _adapt_dash_columns(self, flow, _clock):
+        """5 tuiles par ligne dès que le panneau est assez large ; le nombre ne dépend que de sa largeur, jamais du contenu."""
+        width = self.get_width()
+        if width > 0:
+            cols = max(2, min(5, width // 170))
+            if flow.get_max_children_per_line() != cols or flow.get_min_children_per_line() != cols:
+                flow.set_max_children_per_line(max(cols, flow.get_min_children_per_line()))
+                flow.set_min_children_per_line(cols)
+                flow.set_max_children_per_line(cols)
+        return True
 
     def _show_dashboard(self):
         self._dash_flow.set_visible(True); self._dash_legend.set_visible(True)

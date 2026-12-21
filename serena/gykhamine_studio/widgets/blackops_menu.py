@@ -16,6 +16,7 @@ from ..config import set_margins, enable_window_controls, start_in_work_dir
 from ..database import save_config
 from ..erreurs import signaler_erreur
 from ..i18n import t, tf
+from ..popover_borne import borner_popover
 
 P = blackops.P
 
@@ -24,6 +25,7 @@ class BlackOpsMenu:
     def __init__(self, get_parent, get_config, show_toast):
         self._parent, self._cfg, self._toast = get_parent, get_config, show_toast
         pop = Gtk.Popover()
+        borner_popover(pop)   # ne dépasse jamais la fenêtre, se ferme au clic à côté
         col = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
         for icone, cle, cb in (("media-playback-start-symbolic", "lancer", self.lancer),
                                ("emblem-system-symbolic", "configurer", self.configurer),
