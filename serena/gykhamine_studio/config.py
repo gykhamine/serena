@@ -464,6 +464,7 @@ def _log_swallowed(where: str, trace: bool = False):
     import sys
     import traceback
     e = sys.exc_info()[1]
+    _STACK_HOST["derniere_erreur"] = f"{where} : {type(e).__name__}: {e}\n{traceback.format_exc()}"
     global_log(f"[canal stack] {where} : {type(e).__name__}: {e}")
     if trace:
         global_log(traceback.format_exc())

@@ -8,7 +8,7 @@ Plusieurs serveurs d'un même type peuvent tourner en parallèle (un par port, v
 la configuration), `_rotate_model(kind, path, port=…)` n'importe quel autre."""
 from pathlib import Path
 
-from gi.repository import Gtk
+from gi.repository import Gtk, Pango
 
 from ... import model_rotation as rot
 from ... import ai_instances as ai
@@ -36,6 +36,18 @@ class ModelRotationMixin:
         drop = Gtk.DropDown(model=Gtk.StringList.new([]), hexpand=True, tooltip_text=t("rotation.tooltip." + kind))
         btn = Gtk.Button(icon_name="view-refresh-symbolic", tooltip_text=t("rotation.refresh"))
         btn.add_css_class("ctrl-btn")
+        # nom de modèle long : abrégé au milieu (« … »), il n'élargit jamais le panneau ni le pop-up
+        fabrique = Gtk.SignalListItemFactory()
+        fabrique.connect("setup", lambda _f, item: item.set_child(
+            Gtk.Label(xalign=0, ellipsize=Pango.EllipsizeMode.MIDDLE, width_chars=12, max_width_chars=36)))
+
+        def _lier(_f, item):
+            nom = item.get_item().get_string()
+            item.get_child().set_label(nom)
+            item.get_child().set_tooltip_text(nom)
+
+        fabrique.connect("bind", _lier)
+        drop.set_factory(fabrique)
         st[kind] = {"drop": drop, "paths": [], "silent": False}
         drop.connect("notify::selected", self._on_model_picked, kind)
         drop.connect("map", lambda *_: self._refresh_model_list(kind))       # panneau affiché : liste toujours à jour

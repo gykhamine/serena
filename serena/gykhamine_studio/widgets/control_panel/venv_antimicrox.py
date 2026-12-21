@@ -1,6 +1,8 @@
 """venv_antimicrox — environnements virtuels et manettes AntiMicroX.
 
 Extrait de `widgets/control_panel.py` (scission par scripts/scinder_module.py, 1000 lignes maximum par fichier)."""
+import time
+import traceback
 from ...erreurs import signaler_erreur
 from ...i18n import t, tf
 import sys, re, subprocess, threading, shutil
@@ -11,7 +13,7 @@ from ...i18n import t, tf
 gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
 from gi.repository import Gtk, Adw, GLib
-from ...config import global_log, set_margins, enable_window_controls
+from ...config import global_log, set_margins, enable_window_controls, _STACK_HOST
 from ..responsive import buttons_as_list
 from ...terminal_tty import NativeTtyTerminal
 from ...database import get_manette_profiles, save_manette_profile
@@ -504,13 +506,37 @@ class VenvAntimicroxMixin:
         venv_projet.etendre_systeme(venv_path)
         self.terminal._log(tf("widgets/control_panel/venv_antimicrox.py:log:473:27", venv_name))
         cmd = venv_projet.commande_activation(venv_path)   # .bashrc conservé, chemins protégés
-        self._venv_term = NativeTtyTerminal(self.get_root(), tf("widgets/control_panel/venv_antimicrox.py:v:478:61", venv_name), cmd, cwd=str(root))
+        # Diagnostic : ouverture, échec et fermeture du shell sont écrits dans le terminal du bas
+        # (self.terminal._term : écriture directe, sans retour automatique vers l'écran principal)
+        ecrire, debut = self.terminal._term._log, time.monotonic()
+        _STACK_HOST.pop("derniere_erreur", None)
+        try:
+            term = NativeTtyTerminal(self.get_root(), tf("widgets/control_panel/venv_antimicrox.py:v:478:61", venv_name), cmd, cwd=str(root))
+        except Exception:
+            ecrire("[venv] ÉCHEC à l'ouverture du shell :\n" + traceback.format_exc())
+            signaler_erreur()
+            return
+        self._venv_term = term
         self._set_dot("venv_activate", True)   # veilleuse allumée tant que le shell du venv tourne
-        def _eteindre(term, *_):   # éteinte à la fermeture, sauf si un shell plus récent a pris la place
-            if getattr(self, "_venv_term", None) in (None, term):
+        ecrire(f"[venv] shell lancé (PID {term.pid}), commande : {cmd}")
+        # Canal principal ou fenêtre séparée ? (et pourquoi)
+        if getattr(term, "_gy_stack_slot", None) is not None:
+            ecrire("[venv] affichage : page de la fenêtre principale")
+        else:
+            ecrire("[venv] affichage : FENÊTRE SÉPARÉE. Canal principal disponible : "
+                   f"{bool(_STACK_HOST.get('make_slot'))}. Erreur : {_STACK_HOST.get('derniere_erreur', 'aucune signalée')}")
+
+        def _eteindre(ferme, *_):   # éteinte à la fermeture, sauf si un shell plus récent a pris la place
+            try:
+                code = getattr(getattr(ferme, "_reg", None), "returncode", None)
+                texte = ferme.buf.get_text(ferme.buf.get_start_iter(), ferme.buf.get_end_iter(), False).strip()
+                ecrire(f"[venv] shell fermé après {time.monotonic() - debut:.1f} s, code {code}. Dernières lignes :\n{texte[-800:]}")
+            except Exception:
+                signaler_erreur()
+            if getattr(self, "_venv_term", None) in (None, ferme):
                 self._venv_term = None
                 self._set_dot("venv_activate", False)
-        self._venv_term.connect("destroy", _eteindre)
+        term.connect("destroy", _eteindre)
 
     def _run_venv_deactivate_dummy(self, *_):
         term = getattr(self, "_venv_term", None)

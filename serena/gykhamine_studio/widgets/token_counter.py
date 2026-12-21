@@ -21,7 +21,7 @@ from ..popover_borne import borner_popover
 import gi
 gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
-from gi.repository import Gtk, Adw, GLib
+from gi.repository import Gtk, Adw, GLib, Pango
 from ..config import register_token_listener, set_margins, global_log
 from ..database import get_token_usage, reset_token_usage, save_config, TOKEN_RESET_PERIOD_LABELS
 from ..async_utils import run_async, StaleGuard
@@ -144,7 +144,7 @@ class TokenCounterWidget(Gtk.MenuButton):
         self.lbl_endpoint.add_css_class("dim-label")
         box.append(self.lbl_endpoint)
         row_port = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
-        self.entry_port = Gtk.Entry(placeholder_text=t("token_counter.endpoint.port"), hexpand=True, input_purpose=Gtk.InputPurpose.DIGITS)
+        self.entry_port = Gtk.Entry(placeholder_text=t("token_counter.endpoint.port"), hexpand=True, width_chars=8, input_purpose=Gtk.InputPurpose.DIGITS)
         self.entry_port.set_max_length(5)
         btn_port = Gtk.Button(icon_name="object-select-symbolic", tooltip_text=t("token_counter.endpoint.port_apply"))
         self.entry_port.connect("activate", self._on_port_apply)
@@ -153,7 +153,7 @@ class TokenCounterWidget(Gtk.MenuButton):
         row_port.append(btn_port)
         box.append(row_port)
         row_addr = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
-        self.entry_addr = Gtk.Entry(placeholder_text=t("token_counter.endpoint.addr"), hexpand=True)
+        self.entry_addr = Gtk.Entry(placeholder_text=t("token_counter.endpoint.addr"), hexpand=True, width_chars=8)
         btn_addr = Gtk.Button(icon_name="object-select-symbolic", tooltip_text=t("token_counter.endpoint.addr_apply"))
         self.entry_addr.connect("activate", self._on_addr_apply)
         btn_addr.connect("clicked", self._on_addr_apply)
@@ -167,6 +167,16 @@ class TokenCounterWidget(Gtk.MenuButton):
         note_ep.add_css_class("caption")
         note_ep.add_css_class("dim-label")
         box.append(note_ep)
+        # Tout le texte passe à la ligne : la largeur vient de la fenêtre, jamais du texte le plus long
+        enfant = box.get_first_child()
+        while enfant is not None:
+            if isinstance(enfant, Gtk.Label):
+                enfant.set_wrap(True)
+                enfant.set_wrap_mode(Pango.WrapMode.WORD_CHAR)
+                enfant.set_max_width_chars(36)
+            enfant = enfant.get_next_sibling()
+        lbl_reset = Gtk.Label(label=self.btn_ep_reset.get_label(), wrap=True, justify=Gtk.Justification.CENTER, max_width_chars=30)
+        self.btn_ep_reset.set_child(lbl_reset)
         pop.connect("show", lambda *_: (self._build_rotation_rows(), self._refresh_endpoint()))   # « show » : avant le plafonnement de hauteur posé au « map »
 
         scroller = Gtk.ScrolledWindow()

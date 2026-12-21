@@ -449,6 +449,12 @@ def key_bytes(name, char, shift, ctrl, alt, app_cursor=False):
 # ═══════════════════════════════════════════════════════════════════════
 #  Affichage dans un Gtk.TextBuffer (aucune autre structure de la fenêtre n'est touchée)
 # ═══════════════════════════════════════════════════════════════════════
+def _ligne(buf, n: int):
+    """Position au début de la ligne n. GTK 4 renvoie (trouvé, position), GTK 3 la position seule."""
+    r = buf.get_iter_at_line(n)
+    return r[1] if isinstance(r, tuple) else r
+
+
 class TermBufferView:
     """Reflète un TermEmulator dans un Gtk.TextBuffer : historique (lignes sorties par le haut) puis écran courant.
     Seules les lignes modifiées sont réécrites ; couleurs/attributs via des Gtk.TextTag créés à la demande.
@@ -512,11 +518,11 @@ class TermBufferView:
     def _put(self, line, text, runs, spans=()):
         """Remplace le contenu de la ligne `line` (sans toucher au saut de ligne)."""
         buf = self.buf
-        start = buf.get_iter_at_line(line); end = start.copy()
+        start = _ligne(buf, line); end = start.copy()
         if not end.ends_line(): end.forward_to_line_end()
         buf.delete(start, end)
-        start = buf.get_iter_at_line(line); buf.insert(start, text)
-        base = buf.get_iter_at_line(line).get_offset()
+        start = _ligne(buf, line); buf.insert(start, text)
+        base = _ligne(buf, line).get_offset()
         for a, b, key in runs:
             for name in self._tags(key):
                 buf.apply_tag_by_name(name, buf.get_iter_at_offset(base + a), buf.get_iter_at_offset(base + b))
@@ -533,7 +539,7 @@ class TermBufferView:
     def _rebuild(self):
         """Réécrit tout l'écran (taille, écran alternatif, défilement) sous l'historique."""
         buf, e = self.buf, self.emu
-        start = buf.get_iter_at_line(self.sb_n) if self.sb_n < buf.get_line_count() else buf.get_end_iter()
+        start = _ligne(buf, self.sb_n) if self.sb_n < buf.get_line_count() else buf.get_end_iter()
         buf.delete(start, buf.get_end_iter())
         buf.insert(buf.get_end_iter(), "\n" * (e.rows - 1))
         for y in range(e.rows): self._put(self.sb_n + y, *self._row(e.grid[y], y))
@@ -546,13 +552,13 @@ class TermBufferView:
         if (e.cx, e.cy) != self._pos: self._pos = (e.cx, e.cy); self.blink_on = True   # curseur déplacé : allumé pendant la frappe
         if e.sb_cleared:
             e.sb_cleared = False
-            if self.sb_n: buf.delete(buf.get_start_iter(), buf.get_iter_at_line(self.sb_n)); self.sb_n = 0
+            if self.sb_n: buf.delete(buf.get_start_iter(), _ligne(buf, self.sb_n)); self.sb_n = 0
         old = e.take_scrollback()
         if old:
-            at = buf.get_iter_at_line(self.sb_n)
-            for r in old: buf.insert(at, "\n"); at = buf.get_iter_at_line(self.sb_n + 1); self.sb_n += 1; self._put(self.sb_n - 1, *self._row(r))
+            for r in old:   # position relue à chaque tour : _put() modifie le buffer et périme les positions précédentes
+                buf.insert(_ligne(buf, self.sb_n), "\n"); self.sb_n += 1; self._put(self.sb_n - 1, *self._row(r))
             excess = self.sb_n - e.max_sb
-            if excess > 0: buf.delete(buf.get_start_iter(), buf.get_iter_at_line(excess)); self.sb_n -= excess
+            if excess > 0: buf.delete(buf.get_start_iter(), _ligne(buf, excess)); self.sb_n -= excess
         if e.scrolled or buf.get_line_count() != self.sb_n + e.rows:
             e.scrolled = False; self._rebuild()
         else:
@@ -560,7 +566,7 @@ class TermBufferView:
             for y in sorted(rows):
                 if 0 <= y < e.rows: self._put(self.sb_n + y, *self._row(e.grid[y], y))
             self._last_cy = e.cy
-        return buf.get_iter_at_line(self.sb_n).get_offset()
+        return _ligne(buf, self.sb_n).get_offset()
 
     def refresh(self, view, force=False):
         """update() + liens cliquables + défilement vers le bas (seulement si on y était, ou `force`) ; `view` = le Gtk.TextView."""
@@ -617,9 +623,25 @@ def pty_write(fd, data, on_error=None):
 
 def measure(view):
     """(largeur, hauteur) d'une cellule de la police du Gtk.TextView, en pixels."""
+    import math
     from gi.repository import Pango
     lay = view.create_pango_layout("M" * 40)
-    return lay.get_size()[0] / Pango.SCALE / 40, lay.get_size()[1] / Pango.SCALE   # hauteur fractionnaire : N lignes ne dépassent jamais la zone
+    cw, ch = lay.get_size()[0] / Pango.SCALE / 40, lay.get_size()[1] / Pango.SCALE
+    # Le Gtk.TextView arrondit chaque ligne au pixel ENTIER supérieur : avec la hauteur fractionnaire de Pango, N lignes calculées
+    # débordent de la zone de N x (arrondi - fraction) px. En petite fenêtre l'écart tient dans le padding ; en plein écran (50+ lignes)
+    # il fait défiler le contenu vers le bas et rogne les premières lignes. On prend donc la hauteur réelle d'une ligne du TextView.
+    ch = float(math.ceil(ch - 1e-3))
+    try:
+        b = view.get_buffer()
+        if b.get_line_count() >= 2:
+            def _it(n):
+                r = b.get_iter_at_line(n)
+                return r[1] if isinstance(r, tuple) else r
+            real = view.get_iter_location(_it(1)).y - view.get_iter_location(_it(0)).y
+            if real > 0: ch = max(ch, float(real))
+    except Exception:
+        pass
+    return cw, ch
 
 
 def event_bytes(keyval, state, app_cursor):

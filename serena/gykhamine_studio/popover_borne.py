@@ -61,14 +61,18 @@ def _appliquer(popover) -> None:
         sw.set_propagate_natural_height(True)
         sw.set_child(child)
         popover.set_child(sw)
-    sw.set_policy(Gtk.PolicyType.AUTOMATIC, Gtk.PolicyType.AUTOMATIC)
+    contenu = sw.get_child()
+    mini = contenu.measure(Gtk.Orientation.HORIZONTAL, -1)[0] if contenu is not None else 0
+    # jamais de barre horizontale, sauf contenu physiquement incompressible et plus large que la fenêtre
+    sw.set_policy(Gtk.PolicyType.AUTOMATIC if mini > lw else Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
     orig = getattr(sw, "_gy_orig", None)   # réglages de l'appelant, mémorisés (-1 = aucun)
     if orig is None:
         orig = sw._gy_orig = (sw.get_min_content_width(), sw.get_min_content_height(), sw.get_max_content_height())
     min_l, min_h, max_h = orig
     if getattr(popover, "_gy_suivre", False):   # le popover grandit et rétrécit avec la fenêtre
         fen_l = lw + 2 * _MARGE
-        min_l = min(lw, max(300, min(560, int(fen_l * 0.28))))
+        min_l = min(lw, max(360, min(560, int(fen_l * 0.3))))
+        sw.set_overlay_scrolling(False)   # la barre verticale a sa propre place, elle ne recouvre rien
         max_l, max_h = min_l, min(lh, _place_autour(popover, lh))
     else:
         max_l, max_h = lw, lh if max_h <= 0 else min(max_h, lh)
@@ -125,7 +129,13 @@ def _suivre_fenetre(popover) -> None:
             popover.present()   # repositionne et redimensionne la surface du popover
         return False
 
+    taille = [(racine.get_width(), racine.get_height())]
+
     def _redim(*_a):
+        actuelle = (racine.get_width(), racine.get_height())
+        if actuelle == taille[0]:
+            return   # la fenêtre n'a pas changé : le popover ne bouge pas
+        taille[0] = actuelle
         if not getattr(popover, "_gy_attente", 0):
             popover._gy_attente = GLib.idle_add(_recalculer)   # après la mise en page de la fenêtre
 
