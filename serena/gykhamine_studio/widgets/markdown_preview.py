@@ -24,6 +24,7 @@ gi.require_version("Gtk", "4.0")
 from gi.repository import Gtk, GLib, Pango
 
 from ..async_utils import run_async, StaleGuard
+from ..html_sure import nettoyer_html, balise_autorisee, url_sure
 
 # ─────────────────────────────────────────────────────────────────────────
 #  CSS façon GitHub (feuille originale, pas une copie du CSS de github.com)
@@ -126,7 +127,9 @@ HTML_TEMPLATE = """<!DOCTYPE html>
 #  Conversion Markdown → HTML
 # ─────────────────────────────────────────────────────────────────────────
 def md_to_html(text: str) -> str:
-    """Convertit du texte Markdown en fragment HTML (body uniquement)."""
+    """Convertit du texte Markdown en fragment HTML (body uniquement).
+    Ordre : 1. python-markdown (`markdown`) s'il est installé ; 2. markdown-it-py (`markdown_it`, déjà présent sur beaucoup de systèmes, y compris
+    les live : rendu CommonMark comme GitHub, HTML des README compris) ; 3. le convertisseur interne, sans dépendance."""
     try:
         import markdown as _pymarkdown
         return _pymarkdown.markdown(
@@ -138,7 +141,14 @@ def md_to_html(text: str) -> str:
             extension_configs={"codehilite": {"guess_lang": False}},
         )
     except Exception:
-        # python-markdown absent (ou erreur) : convertisseur interne.
+        pass
+    try:
+        from markdown_it import MarkdownIt
+        # html=True : le HTML d'un README (<p align="center">, <img>, <details>…) est rendu au lieu d'être écrit en texte. Le résultat passe ensuite
+        # par le filtre de html_sure (jamais de script, d'attribut on*, d'adresse javascript:) : le texte vient d'internet.
+        moteur = MarkdownIt("commonmark", {"html": True}).enable(["table", "strikethrough"])
+        return nettoyer_html(moteur.render(text))
+    except Exception:
         return _fallback_markdown(text)
 
 
@@ -154,15 +164,43 @@ _LINK_RE = re.compile(r"\[([^\]]+)\]\(([^)\s]+)(?:\s+\"[^\"]*\")?\)")
 _STRIKE_RE = re.compile(r"~~([^~\n]+)~~")
 
 
+_BALISE_RE = re.compile(r"</?[A-Za-z][^<>]*>")
+_COMMENTAIRE_RE = re.compile(r"<!--.*?-->", re.S)
+
+
+def _adresse(brut_echappe: str, image: bool = False) -> str:
+    """Adresse d'un lien ou d'une image Markdown (déjà échappée par _esc) : vérifiée (jamais javascript:), puis prête pour un attribut HTML."""
+    u = url_sure(_html.unescape(brut_echappe), image=image)
+    return _html.escape(u if u is not None else "#", quote=True)
+
+
 def _inline(s: str) -> str:
+    # HTML en ligne (<img>, <a>, <br>, <b>, <kbd>…) : les balises autorisées sont mises de côté, nettoyées, puis remises APRÈS l'échappement du texte.
+    # Sans cela tout le HTML d'un README s'affichait en brut.
+    s = _COMMENTAIRE_RE.sub("", s)
+    gardees = []
+
+    def _met_de_cote(m):
+        propre = balise_autorisee(m.group(0))
+        if propre is None:
+            return m.group(0)   # non autorisée : restera du texte, échappé ci-dessous
+        gardees.append(propre)
+        return f"\x00{len(gardees) - 1}\x00"
+
+    s = _BALISE_RE.sub(_met_de_cote, s)
     s = _esc(s)
-    s = _IMG_RE.sub(lambda m: f'<img alt="{m.group(1)}" src="{m.group(2)}">', s)
-    s = _LINK_RE.sub(lambda m: f'<a href="{m.group(2)}">{m.group(1)}</a>', s)
+    s = _IMG_RE.sub(lambda m: f'<img alt="{_html.escape(_html.unescape(m.group(1)), quote=True)}" src="{_adresse(m.group(2), True)}">', s)
+    s = _LINK_RE.sub(lambda m: f'<a href="{_adresse(m.group(2))}">{m.group(1)}</a>', s)
     s = _INLINE_CODE_RE.sub(lambda m: f"<code>{m.group(1)}</code>", s)
     s = _BOLD_RE.sub(lambda m: f"<strong>{m.group(1) or m.group(2)}</strong>", s)
     s = _STRIKE_RE.sub(lambda m: f"<del>{m.group(1)}</del>", s)
     s = _ITALIC_RE.sub(lambda m: f"<em>{m.group(1) or m.group(2)}</em>", s)
-    return s
+    return re.sub(r"\x00(\d+)\x00", lambda m: gardees[int(m.group(1))], s)
+
+
+# Début d'un bloc HTML (comme CommonMark/GitHub) : la ligne commence par une balise de bloc ; le bloc va jusqu'à la ligne vide.
+_HTML_BLOC_RE = re.compile(r"^ {0,3}</?(?:div|p|h[1-6]|table|thead|tbody|tfoot|tr|td|th|caption|details|summary|center|ul|ol|li|dl|dt|dd|blockquote|hr|"
+                           r"picture|figure|figcaption|section|article|aside|header|footer|nav|pre)(?=[\s/>]|$)", re.I)
 
 
 def _is_table_separator(line: str) -> bool:
@@ -215,6 +253,29 @@ def _fallback_markdown(text: str) -> str:
             i += 1  # saute la ``` de fermeture
             cls = f' class="language-{lang}"' if lang else ""
             out.append(f"<pre><code{cls}>{_esc(chr(10).join(code_lines))}</code></pre>")
+            continue
+
+        # Commentaire HTML <!-- … --> (sur une ou plusieurs lignes) : supprimé
+        if re.match(r"^ {0,3}<!--", line):
+            flush_para()
+            while i < n:
+                fini = "-->" in lines[i]
+                i += 1
+                if fini:
+                    break
+            continue
+
+        # Bloc HTML (<p align="center">, <div>, <table>, <details>…) : rendu comme tel après nettoyage, jamais échappé en texte
+        if _HTML_BLOC_RE.match(line):
+            flush_para()
+            bloc = []
+            pre = re.match(r"^ {0,3}<pre\b", line, re.I) is not None
+            while i < n and (pre or lines[i].strip()):
+                bloc.append(lines[i])
+                i += 1
+                if pre and "</pre>" in bloc[-1].lower():
+                    break
+            out.append(nettoyer_html("\n".join(bloc)))
             continue
 
         # Titre ATX

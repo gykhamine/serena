@@ -31,6 +31,10 @@ try:
         _f.write("\n===== lancement %s =====\n" % datetime.now().isoformat(timespec="seconds"))
         os.dup2(_f.fileno(), 2)
         faulthandler.enable(file=_f, all_threads=True)
+    else:
+        # Lancée depuis un terminal : un plantage natif (segfault WebKit/GTK) affiche maintenant la pile Python au lieu de « Segmentation fault » seul.
+        import faulthandler
+        faulthandler.enable(all_threads=True)
 except Exception:
     pass
 

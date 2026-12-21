@@ -193,7 +193,9 @@ class FilePanel(FileOperationsMixin, SelectionMenuMixin, FileSearchMixin, Gtk.Bo
         btn_deploy = Gtk.Button(icon_name="package-x-generic-symbolic"); btn_deploy.set_tooltip_text(t("widgets/file_panel/panel.py:168:40")); btn_deploy.add_css_class("flat"); btn_deploy.add_css_class("nav-icon-btn"); btn_deploy.connect("clicked", self._open_deploy_compile)
         # 📖 Livre de docstrings : les docstrings du projet en forme de livre, un clic ouvre le fichier dans l'éditeur (widgets/file_panel/livre_dialog.py)
         btn_livre = Gtk.Button(icon_name="accessories-dictionary-symbolic"); btn_livre.set_tooltip_text(t("widgets/file_panel/panel.py:livre_docstrings")); btn_livre.add_css_class("flat"); btn_livre.add_css_class("nav-icon-btn"); btn_livre.connect("clicked", self._open_livre)
-        for i, b in enumerate((btn_files, btn_recent, btn_workdir, btn_new, btn_import, self.btn_hidden, self.btn_refresh, self.btn_select_mode, btn_clean, btn_pycache, btn_export_tree, btn_forget, btn_github, btn_build, btn_deploy, btn_update, btn_livre)):
+        # 🗂️ Serena Hub : ajoute le dossier deploy/ (hub.json + description.txt) au projet, avant sa mise sur GitHub (voir deploy_hub.py)
+        btn_hub_deploy = Gtk.Button(icon_name="folder-download-symbolic"); btn_hub_deploy.set_tooltip_text(t("widgets/file_panel/panel.py:deploy_hub_tip")); btn_hub_deploy.add_css_class("flat"); btn_hub_deploy.add_css_class("nav-icon-btn"); btn_hub_deploy.connect("clicked", self._ajouter_deploy_hub)
+        for i, b in enumerate((btn_files, btn_recent, btn_workdir, btn_new, btn_import, self.btn_hidden, self.btn_refresh, self.btn_select_mode, btn_clean, btn_pycache, btn_export_tree, btn_forget, btn_github, btn_build, btn_deploy, btn_update, btn_livre, btn_hub_deploy)):
             nav_bar.attach(b, i % 5, i // 5, 1, 1)
         _arrow = collapse_toggle(nav_bar); _arrow.set_hexpand(True)  # boutons du panneau masqués au démarrage
         self.append(_arrow)
@@ -320,6 +322,30 @@ class FilePanel(FileOperationsMixin, SelectionMenuMixin, FileSearchMixin, Gtk.Bo
             return
         from .livre_dialog import show_livre_dialog
         show_livre_dialog(self.get_root(), self.project_root, self.on_open_in_editor or self.on_file_select)
+
+    def _ajouter_deploy_hub(self, *_):
+        """Ajoute <projet>/deploy/ (fiche du Serena Hub) : hub.json pré-rempli + description.txt, sans rien écraser (deploy_hub.py).
+        hub.json s'ouvre ensuite dans l'éditeur pour être configuré ; logo.png et captures se déposent à la main dans deploy/."""
+        if not self.project_root:
+            self._show_toast(t("widgets/file_panel/panel.py:213:30"))
+            self._retract_files()
+            return
+        from ... import deploy_hub
+        try:
+            res = deploy_hub.creer(self.project_root)
+        except (OSError, ValueError) as e:
+            self._show_toast(tf("widgets/file_panel/panel.py:deploy_hub_erreur", e))
+            return
+        self._refresh_tree()
+        if res["crees"]:
+            self._show_toast(tf("widgets/file_panel/panel.py:deploy_hub_ok", ", ".join(res["crees"])))
+        else:
+            self._show_toast(t("widgets/file_panel/panel.py:deploy_hub_deja"))
+        if res["ignore"]:
+            self._show_toast(t("widgets/file_panel/panel.py:deploy_hub_gitignore"))
+        cible = res["dossier"] / "hub.json"
+        if cible.is_file():
+            (self.on_open_in_editor or self.on_file_select)(cible)
 
     def _open_deploy_compile(self, *_):
         if not self.project_root:
@@ -798,5 +824,5 @@ from .retract import origine as _origine
 for _nom in ("_create_new_file", "_show_import_folders", "_show_import_dialog", "_on_import_files_selected", "_show_import_dest_dialog",
              "_bulk_delete", "_bulk_move", "_on_bulk_move_dest", "_create_file_in_dir", "_rename_item", "_delete_item",
              "_show_open_with_dialog", "_on_fiche_clicked", "_open_deeper_github", "_open_native_build", "_open_livre",
-             "_open_deploy_compile"):
+             "_open_deploy_compile", "_ajouter_deploy_hub"):
     setattr(FilePanel, _nom, _origine(getattr(FilePanel, _nom)))

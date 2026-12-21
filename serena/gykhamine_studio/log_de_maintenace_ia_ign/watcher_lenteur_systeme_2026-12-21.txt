@@ -1,0 +1,6 @@
+
+Fichiers : watcher.py
+Demande : tout le système ralentit (curseur de la souris saccadé), Serena seule application lancée ; conserver la fluidité globale.
+Cause : FileWatcher relisait TOUT le projet (rglob + 2 stat par fichier) chaque seconde, venv, .git, node_modules et __pycache__ compris (le venv vit dans le projet depuis le 20/12) ; thread Python en concurrence avec GTK + lectures disque continues + rafraîchissements d'arbre en rafale.
+Solution : _instantane() (os.walk avec élagage des mêmes dossiers que l'arbre de fichiers, un seul stat par fichier) utilisé pour le scan initial et la boucle ; regard toutes les 3 s au lieu de 1 s ; même contrat (FileWatcher, start/stop, callback).
+Vérification : syntaxe (ast) + test isolé de _instantane (dossiers ignorés, détection d'ajout/modification) ; GTK non lancé, à confirmer par l'utilisateur.

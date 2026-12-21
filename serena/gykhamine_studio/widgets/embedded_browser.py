@@ -143,16 +143,36 @@ _profile_sessions = {}   # slug -> NetworkSession des profils autres que le prin
 
 def _keep_session_cookies(cm):
     """Cookies de session (sans date d'expiration) : WebKit les jette à la fermeture, d'où les reconnexions. Ils reçoivent un an : la
-    connexion est gardée tant que le site l'accepte (sinon il la refuse et on se reconnecte). Les cookies datés ne sont jamais retouchés."""
+    connexion est gardée tant que le site l'accepte (sinon il la refuse et on se reconnecte). Les cookies datés ne sont jamais retouchés.
+    ANTI-TEMPÊTE : chaque add_cookie() déclenche à son tour « changed ». Avant, chaque « changed » relançait aussitôt get_all_cookies() puis
+    un add_cookie() par cookie : cascade de rappels réentrants dans le processus d'interface de WebKit à chaque navigation. Maintenant un
+    seul passage, différé de 1,5 s, quel que soit le nombre de « changed » reçus entre-temps (le passage suivant ne trouve plus rien à faire)."""
+    attente = [0]
+
+    def _fini(src, res):
+        try:
+            src.add_cookie_finish(res)   # termine proprement l'opération asynchrone
+        except Exception:
+            pass
+
     def _done(src, res):
         try:
             for c in src.get_all_cookies_finish(res):
                 if c.get_expires() is None:
                     c.set_max_age(31536000)
-                    src.add_cookie(c, None, lambda *_: None)
+                    src.add_cookie(c, None, _fini)
         except Exception as e:
             global_log(tf("widgets/embedded_browser.py:log:keep_cookies", e))
-    cm.connect("changed", lambda m: m.get_all_cookies(None, _done))
+
+    def _plus_tard():
+        attente[0] = 0
+        try:
+            cm.get_all_cookies(None, _done)
+        except Exception as e:
+            global_log(tf("widgets/embedded_browser.py:log:keep_cookies", e))
+        return False
+
+    cm.connect("changed", lambda m: attente[0] or attente.__setitem__(0, GLib.timeout_add(1500, _plus_tard)))
 
 
 def _filet_cookies(cm, fichier: Path):
@@ -224,9 +244,12 @@ def _persist_cookies(session, data_dir: Path, keep_session=False):
         getter = getattr(session, "get_cookie_manager", None) or session.get_website_data_manager().get_cookie_manager
         cm = getter()
         cm.set_persistent_storage(str(data_dir / "cookies.sqlite"), _WEBKIT.CookiePersistentStorage.SQLITE)
-        if keep_session:
-            _keep_session_cookies(cm)
-        _filet_cookies(cm, data_dir / "cookies_filet.json")
+        if os.environ.get("GSC_COOKIES_SIMPLES") == "1":
+            global_log("GSC_COOKIES_SIMPLES=1 : cookies de session prolongés et copie JSON désactivés (SQLite WebKit seul).")
+        else:
+            if keep_session:
+                _keep_session_cookies(cm)
+            _filet_cookies(cm, data_dir / "cookies_filet.json")
         try:
             session.set_itp_enabled(False)   # la prévention de traçage de WebKit purge cookies/stockage de sites : Firefox ne le fait pas ainsi
         except Exception:
@@ -1034,7 +1057,7 @@ class EmbeddedBrowser(BrowserHomeMixin, BrowserTestMixin, BrowserDownloadsMixin,
         if uri and not getattr(self, "_url_user_edit", False):
             self._set_url_text(uri)
         self._update_security_icon(uri)
-        self._sync_nav_buttons()  # navigation dans une SPA (pushState) : l'URI change sans load-changed
+        GLib.idle_add(self._sync_nav_buttons_idle)  # SPA (pushState) : l'URI change sans load-changed ; différé, hors du rappel WebKit
 
     def _update_security_icon(self, uri):
         if not uri:
@@ -1051,15 +1074,23 @@ class EmbeddedBrowser(BrowserHomeMixin, BrowserTestMixin, BrowserDownloadsMixin,
             self._security_icon.set_visible(False)
 
     def _on_favicon_changed(self, wv, *_):
-        """Icône de l'onglet = favicon du site ; sans favicon, retour à l'icône contextuelle."""
-        img = getattr(wv, "_gs_icon", None)
-        if img is None:
-            return
-        tex = wv.get_favicon()
-        if tex is not None:
-            img.set_from_paintable(tex)
-        else:
-            img.set_from_icon_name("web-browser-symbolic")
+        """Icône de l'onglet = favicon du site ; sans favicon, retour à l'icône contextuelle.
+        La lecture se fait HORS de l'émission du signal (idle) : on ne rappelle pas WebKit depuis son propre rappel de navigation."""
+        GLib.idle_add(self._maj_favicon, wv)
+
+    def _maj_favicon(self, wv):
+        try:
+            img = getattr(wv, "_gs_icon", None)
+            if img is None:
+                return False
+            tex = wv.get_favicon()
+            if tex is not None:
+                img.set_from_paintable(tex)
+            else:
+                img.set_from_icon_name("web-browser-symbolic")
+        except Exception:
+            signaler_erreur()
+        return False
 
     def _on_title_changed(self, wv, *_):
         try:
@@ -1082,6 +1113,10 @@ class EmbeddedBrowser(BrowserHomeMixin, BrowserTestMixin, BrowserDownloadsMixin,
         except Exception:
             return
         self._progress.set_fraction(frac)
+
+    def _sync_nav_buttons_idle(self):
+        self._sync_nav_buttons()
+        return False
 
     def _sync_nav_buttons(self, *_):
         """Précédent / Suivant actifs seulement s'il existe une page avant / après dans l'historique de l'onglet affiché."""

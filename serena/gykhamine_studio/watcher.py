@@ -1,12 +1,33 @@
 """Module généré automatiquement depuis gy.py"""
 from .erreurs import signaler_erreur
-import time, threading
+import os, time, threading
 from pathlib import Path
 import gi
 from .i18n import tf
 gi.require_version("GLib", "2.0")
 from gi.repository import GLib
 from .config import global_log
+
+
+# Dossiers jamais parcourus (mêmes que l'arbre de fichiers : widgets/file_panel/tree_scan.py::IGNORED_DIRS) : venv, .git, caches…
+_IGNORES = {"__pycache__", "node_modules", ".git", ".venv", "venv", ".mypy_cache", ".pytest_cache", ".tox", "dist", "build", ".eggs"}
+_PERIODE = 3.0  # secondes entre deux regards (1 s relisait tout le projet en continu et ralentissait tout le système)
+
+
+def _instantane(racine):
+    """{chemin: mtime} des fichiers du projet, en élaguant les dossiers ignorés (un venv = des dizaines de milliers de fichiers)."""
+    out = {}
+    for cur, dirs, files in os.walk(racine):
+        dirs[:] = [d for d in dirs if d not in _IGNORES and not d.endswith(".egg-info")]
+        for f in files:
+            if f.endswith((".bak", ".tmp")):
+                continue
+            chemin = os.path.join(cur, f)
+            try:
+                out[chemin] = os.stat(chemin).st_mtime
+            except OSError:
+                pass
+    return out
 
 #  FILE WATCHER - Amélioré avec détection fine et debounce
 # ═══════════════════════════════════════════════════════════════════════
@@ -36,14 +57,8 @@ class FileWatcher(threading.Thread):
         self.snapshot = {}
         if self.root_path.exists():
             try:
-                for p in self.root_path.rglob('*'):
-                    if p.is_file():
-                        try:
-                                if p.suffix not in ('.bak', '.tmp'):
-                                    self.snapshot[str(p)] = p.stat().st_mtime
-                        except (PermissionError, OSError):
-                            signaler_erreur()
-            except (PermissionError, OSError) as e:
+                self.snapshot = _instantane(self.root_path)
+            except OSError as e:
                 global_log(tf("watcher.py:log:45:27", e))
 
     def _schedule_refresh(self):
@@ -69,35 +84,18 @@ class FileWatcher(threading.Thread):
         # le thread dédié du watcher, jamais sur le thread GTK principal.
         self._update_snapshot()
         while self.running:
-            time.sleep(1.0)  # Check every second (faster response)
+            time.sleep(_PERIODE)
             if not self.running:
                 break
             if not self.root_path.exists():
                 continue
             
-            current_files = {}
-            changed = False
             try:
-                for p in self.root_path.rglob('*'):
-                    if p.is_file():
-                        try:
-                            if p.suffix in ('.bak', '.tmp'):
-                                continue
-                            mtime = p.stat().st_mtime
-                            current_files[str(p)] = mtime
-                            old_mtime = self.snapshot.get(str(p))
-                            if old_mtime is None or old_mtime != mtime:
-                                changed = True
-                        except (PermissionError, OSError):
-                            signaler_erreur()
-            except (PermissionError, OSError):
+                current_files = _instantane(self.root_path)
+            except OSError:
                 signaler_erreur()
-            
-            # Check for deleted files
-            if set(current_files.keys()) != set(self.snapshot.keys()):
-                changed = True
-            
-            if changed:
+                continue
+            if current_files != self.snapshot:   # fichier ajouté, supprimé ou modifié
                 self.snapshot = current_files
                 self._schedule_refresh()
 
