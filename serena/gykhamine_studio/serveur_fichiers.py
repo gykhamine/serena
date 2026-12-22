@@ -10,6 +10,7 @@ from __future__ import annotations
 import hashlib
 import hmac
 import html
+import importlib.util
 import io
 import ipaddress
 import json
@@ -584,6 +585,35 @@ def decoder(donnees: bytes) -> tuple[str, str, bytes]:
         return donnees.decode("latin-1"), "latin-1", b""
 
 
+def _charger_palette():
+    spec = importlib.util.spec_from_file_location("_gy_palette", Path(__file__).parent / "widgets" / "nocode" / "syntax_palette.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+_PALETTE = _charger_palette()
+_LANGAGES = {".py": "python", ".pyw": "python", ".js": "js", ".mjs": "js", ".cjs": "js", ".jsx": "js", ".ts": "ts",
+             ".tsx": "ts", ".c": "c", ".h": "c", ".cpp": "cpp", ".cc": "cpp", ".hpp": "cpp"}
+
+
+def _colorer(texte: str, nom: str) -> str:
+    """HTML échappé du code, coloré comme dans Serena ; texte simple si pas d'analyseur ou fichier trop gros."""
+    jetons = _PALETTE.tokenize(texte, _LANGAGES.get(Path(nom).suffix.lower())) if len(texte) < 120000 else None
+    if jetons is None:
+        return html.escape(texte)
+    return "".join(f'<span class="gy-{g}">{html.escape(t)}</span>' if g in _PALETTE.PALETTE else html.escape(t)
+                   for g, t in jetons)
+
+
+def _css_code() -> str:
+    def regles(clair):
+        return "".join(f".gy-{g}{{color:{_PALETTE.lisible(c, clair)}}}" for g, c in _PALETTE.PALETTE.items())
+    return (regles(True) + "@media(prefers-color-scheme:dark){" + regles(False) + "}"
+            + ".gy-comment,.gy-builtin{font-style:italic}#fe{font:14px monospace;white-space:pre;overflow:auto;"
+              "max-height:70vh;border:1px solid #8886;border-radius:.5em;padding:.7em;margin:.4em 0}")
+
+
 _PAGE = """<!doctype html><html><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>__TITRE__</title><link rel="icon" href="/logo.png"><style>
 img{display:block;width:96px;height:96px;object-fit:contain;margin:0 auto}.nom{text-align:center;font-size:1.6em;font-weight:bold;margin:.2em 0 0}h1{text-align:center}
@@ -599,7 +629,7 @@ progress{width:100%}#a{margin:.6em 0}#a label,#a summary{overflow-wrap:anywhere;
 #w{position:fixed;left:.5em;right:.5em;bottom:.5em;margin:0 auto;max-width:30em;z-index:8;display:flex;gap:.7em;align-items:center;background:#222e;color:#fff;padding:.8em;border-radius:.5em;overflow-wrap:anywhere}
 #w i{flex:none;width:1.4em;height:1.4em;border:.22em solid #fff5;border-top-color:#fff;border-radius:50%;animation:tourne .8s linear infinite}@keyframes tourne{to{transform:rotate(360deg)}}body{padding-bottom:5em}
 @media(prefers-reduced-motion:reduce){.menu,#sb,#ma{transition:none}}
-#n{position:fixed;top:.5em;left:.5em;right:.5em;margin:0 auto;max-width:30em;background:#1b6e3a;color:#fff;padding:.8em;border-radius:.5em;white-space:pre-wrap;overflow-wrap:anywhere;max-height:40vh;overflow:auto;z-index:9}#n.err{background:#a12a2a}</style></head><body>
+#n{position:fixed;top:.5em;left:.5em;right:.5em;margin:0 auto;max-width:30em;background:#1b6e3a;color:#fff;padding:.8em;border-radius:.5em;white-space:pre-wrap;overflow-wrap:anywhere;max-height:40vh;overflow:auto;z-index:9}#n.err{background:#a12a2a}__CSS_CODE__</style></head><body>
 __LOGO__
 <div class="nom">Serena</div>
 <h1>__TITRE__</h1><p>__DESTINATION__ : <b>__DOSSIER__</b></p>
@@ -616,7 +646,7 @@ const T=__JS__,$=i=>document.getElementById(i);
 function memoire(v){try{if(v===undefined)return localStorage.getItem("code")||"";localStorage.setItem("code",v)}catch(e){return ""}}
 $("c").value=location.hash.slice(1)||memoire();
 let minuterie;
-function noter(texte,ok=true,duree=0){clearTimeout(minuterie);const n=$("n");if(duree)minuterie=setTimeout(()=>n.hidden=true,duree);n.textContent=texte;n.className=ok?"":"err";n.hidden=false;if(navigator.vibrate)navigator.vibrate(ok?200:[100,80,100])}
+function noter(texte,ok=true,duree=ok?4000:8000){clearTimeout(minuterie);const n=$("n");minuterie=setTimeout(()=>n.hidden=true,duree);n.textContent=texte;n.className=ok?"":"err";n.hidden=false;if(navigator.vibrate)navigator.vibrate(ok?200:[100,80,100])}
 $("n").onclick=()=>$("n").hidden=true;
 const cartes=[...document.querySelectorAll("[data-onglet]")];
 function deplier(bouton,menu,oui){menu.classList.toggle("ouvert",oui);bouton.setAttribute("aria-expanded",oui)}
@@ -767,8 +797,7 @@ if($("fp")){let dossier="",ouvert=null,vise=null,lien=null;
  addEventListener("keydown",e=>{if(e.key=="Escape")lateral(false)});
  const essayer=async f=>{try{await f()}catch(e){dire(typeof e=="string"?e:T.echec,false)}};
  const bouton=(texte,action)=>{const b=document.createElement("button");b.type="button";b.textContent=texte;b.onclick=action;return b};
- const modifie=()=>ouvert&&$("fe").value!=ouvert.texte;
- const fermer=()=>{if(modifie()&&!confirm(T.fp_abandonner))return false;ouvert=null;$("fz").hidden=true;return true};
+ const fermer=()=>{ouvert=null;$("fz").hidden=true};
  const ouverts=new Set();
  const niveau=async(d,boite,prof)=>{const c=await appel("/fichiers",{chemin:d}),m=new Set(c.modifies||[]),pre=d?d+"/":"";boite.replaceChildren();
   const ligne=(texte,marque,action)=>{const b=bouton(texte+(marque?"  "+marque:""),action);b.className="ln"+(marque?" mod":"");b.style.paddingLeft=(.4+prof)+"em";boite.append(b);return b};
@@ -777,28 +806,24 @@ if($("fp")){let dossier="",ouvert=null,vise=null,lien=null;
     if(ouverts.delete(chemin)){sous.replaceChildren()}else{ouverts.add(chemin);dossier=chemin;await niveau(chemin,sous,prof+1)}
     $("fd").textContent="/"+dossier;b.textContent=b.textContent.replace(/^./,ouverts.has(chemin)?"▾":"▸")}));
    boite.append(sous);if(ouverts.has(chemin)){b.textContent=b.textContent.replace("▸","▾");await niveau(chemin,sous,prof+1)}}
-  for(const [n,taille,url] of c.fichiers)ligne(n,m.has(n)?"M":"",()=>{if(!fermer())return;vise=pre+n;lien=[url,n];editer(pre+n)}).dataset.chemin=pre+n;
+  for(const [n,taille,url] of c.fichiers)ligne(n,m.has(n)?"M":"",()=>{fermer();vise=pre+n;lien=[url,n];editer(pre+n)}).dataset.chemin=pre+n;
   if(!boite.children.length)boite.textContent=T.fp_vide};
  const montrer=(d="")=>essayer(async()=>{if(!q.value){$("fn").hidden=true;return}dossier=d;await niveau("",$("fl"),0);$("fn").hidden=false;$("fd").textContent="/"+d});
- const editer=chemin=>essayer(async()=>{const c=await appel("/lire",{chemin});$("fe").value=c.texte;
-  ouvert={chemin,texte:$("fe").value,empreinte:c.empreinte};$("ft").textContent=chemin;$("fz").hidden=false;lateral(false);$("fz").scrollIntoView()});
- $("fs").onclick=()=>essayer(async()=>{const texte=$("fe").value,c=await appel("/ecrire",{chemin:ouvert.chemin,mode:"editer",empreinte:ouvert.empreinte},texte);
-  ouvert.texte=texte;ouvert.empreinte=c.empreinte;dire(T.fp_enregistre+" : "+ouvert.chemin);await niveau("",$("fl"),0)});
+ const editer=chemin=>essayer(async()=>{const c=await appel("/lire",{chemin});$("fe").innerHTML=c.html;$("fe").scrollTo(0,0);
+  ouvert={chemin,texte:c.texte};$("ft").textContent=chemin;$("fz").hidden=false;lateral(false);$("fz").scrollIntoView()});
   $("fx").onclick=fermer;
  $("fdl").onclick=()=>{const a=document.createElement("a");a.href=lien[0];a.download=lien[1];a.click()};
  $("frp").onclick=()=>{$("fr").value="";$("fr").click()};
- const zone=$("fe");
- $("fcp").onclick=async()=>{const d=zone.selectionStart,f=zone.selectionEnd,texte=d<f?zone.value.slice(d,f):zone.value;
-  try{await navigator.clipboard.writeText(texte)}catch(e){if(d==f)zone.select();zone.focus();const ok=document.execCommand("copy");zone.setSelectionRange(d,f);if(!ok)return dire(T.echec,false)}dire(T.fp_copie)};
- $("fcl").onclick=async()=>{try{const texte=await navigator.clipboard.readText();zone.focus();zone.setRangeText(texte,zone.selectionStart,zone.selectionEnd,"end")}catch(e){zone.focus();dire(T.fp_coller_aide,false)}};
+ $("fcp").onclick=async()=>{const sel=getSelection(),choix=$("fe").contains(sel.anchorNode)?sel.toString():"";
+  try{await navigator.clipboard.writeText(choix||ouvert.texte)}catch(e){if(!choix)sel.selectAllChildren($("fe"));if(!document.execCommand("copy"))return dire(T.echec,false)}dire(T.fp_copie)};
  $("fr").onchange=()=>{const f=$("fr").files[0];if(f&&confirm(T.fp_confirmer+"\\n"+vise+"  <  "+f.name))essayer(async()=>{
   await appel("/ecrire",{chemin:vise,mode:"remplacer"},f);dire(T.fp_remplace+" : "+vise);ouvert=null;$("fz").hidden=true;await montrer(dossier)})};
  $("fb").onclick=()=>{$("fi").value="";$("fi").click()};
  $("fi").onchange=()=>essayer(async()=>{const noms=[];
   try{for(const f of [...$("fi").files]){const c=await appel("/ecrire",{chemin:joindre(f.name),mode:"importer"},f);noms.push(c.nom)}}
   finally{await montrer(dossier)}dire(T.fp_importe+" : "+noms.join(", "))});
- let choisi=q.value;q.onchange=()=>{if(!fermer()){q.value=choisi;return}choisi=q.value;ouverts.clear();montrer()};
- addEventListener("beforeunload",e=>{if(modifie())e.preventDefault()});if($("c").value)montrer();$("c").addEventListener("change",()=>{if(!ouvert)montrer(dossier)})}
+ q.onchange=()=>{fermer();ouverts.clear();montrer()};
+ if($("c").value)montrer();$("c").addEventListener("change",()=>{if(!ouvert)montrer(dossier)})}
 </script></body></html>"""
 
 
@@ -1003,7 +1028,7 @@ class _Requete(BaseHTTPRequestHandler):
                     texte = decoder(donnees)[0]
                 except ValueError:
                     return refuser(415, "non_texte")
-                return json_({"texte": texte, "empreinte": empreinte(donnees)})
+                return json_({"texte": texte, "html": _colorer(texte, cible.name), "empreinte": empreinte(donnees)})
             if mode == "importer":      # le nom reçu est nettoyé ; le dossier doit exister
                 cible = dans_projet(racine, chemin.rpartition("/")[0])
                 if not cible.is_dir():
@@ -1289,7 +1314,7 @@ class ServeurDepot:
         return trouves
 
     def page(self) -> str:
-        page = _PAGE
+        page = _PAGE.replace("__CSS_CODE__", _css_code())
         cibles = [] if self.public or not self.appliquer else list(self.cibles())
         x = {k: html.escape(self.textes["maj_" + k]) for k in ("case", "cible", "choisir_cible", "consigne")}
         options = "".join(f'<option value="{html.escape(n)}">{html.escape(n)}</option>' for n in cibles)
@@ -1340,10 +1365,9 @@ class ServeurDepot:
             f'<button id="fb" type="button">{x["importer"]}</button><div id="fl"></div></div></aside>'
             f'<div id="fz" hidden><p><b id="ft"></b></p>'
             f'<button id="fa" type="button" aria-expanded="false" aria-controls="fm">⋮ {y["actions"]}</button><div class="menu" id="fm"><div>'
-            f'<button id="fs" type="button">{x["enregistrer"]}</button><button id="fcp" type="button">{x["copier"]}</button><button id="fcl" type="button">{x["coller"]}</button>'
-            f'<button id="fdl" type="button">{x["telecharger"]}</button><button id="frp" type="button">{x["remplacer"]}</button><button id="fx" type="button">{x["annuler"]}</button></div></div>'
-            '<textarea id="fe" rows="20" spellcheck="false" autocapitalize="off" autocomplete="off" '
-            'style="width:100%;box-sizing:border-box;font:14px monospace;white-space:pre"></textarea></div>'
+            f'<button id="fcp" type="button">{x["copier"]}</button>'
+            f'<button id="fdl" type="button">{x["telecharger"]}</button><button id="frp" type="button">{x["remplacer"]}</button><button id="fx" type="button">{y["fermer"]}</button></div></div>'
+            '<pre id="fe" tabindex="0"></pre></div>'
             '<input id="fi" type="file" multiple hidden><input id="fr" type="file" hidden></details>'))
         for cle in ("titre", "destination", "code", "choisir", "envoyer", "telecharger", "afficher", "menu"):
             page = page.replace(f"__{cle.upper()}__", html.escape(self.textes[cle]))
