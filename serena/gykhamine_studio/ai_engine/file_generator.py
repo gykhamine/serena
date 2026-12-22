@@ -5,6 +5,7 @@ import threading
 from ..ui_icons import tab_label_box
 from pathlib import Path
 import gi
+from .. import authors
 from ..i18n import t, tf, t_prompt
 gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
@@ -201,7 +202,7 @@ class FileAIGeneratorDialog(Gtk.Window):
         else:
             context_block = ""
 
-        system_prompt = prompt_systeme("Système: génération de fichier", fichier=fname)
+        system_prompt = prompt_systeme("Système: génération de fichier", fichier=fname) + authors.contexte_ia()
 
         user_message = t_prompt("ai_engine/file_generator.py:prompt:instruction", context_block, instruction)
 

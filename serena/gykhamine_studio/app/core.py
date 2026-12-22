@@ -273,6 +273,7 @@ class GykhamineStudioApp(ServersMixin, ShellMixin, NetworkMixin, ProjectsMixin, 
         pop = Gtk.Popover(); col = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
         borner_popover(pop)   # ne dépasse jamais la fenêtre
         for icon, key, cb, css in (
+            (None, "app/core.py:mon_profil", self._open_profil, None),
             ("folder-open-symbolic", "app.py:166:37", self._open_project_dialog, "suggested-action"),
             ("document-new-symbolic", "app/core.py:423:42", self._open_new_project_dialog, None),
             ("folder-new-symbolic", "app/core.py:creer_dossier", self._open_new_folder_project_dialog, None),
@@ -281,6 +282,7 @@ class GykhamineStudioApp(ServersMixin, ShellMixin, NetworkMixin, ProjectsMixin, 
             ("application-x-addon-symbolic", "app/core.py:creer_extension_serena", self._open_new_serena_extension_dialog, None),
             ("folder-download-symbolic", "app/core.py:installer_extension_serena", self._open_install_serena_extension_dialog, None),
             (None, "app/core.py:gerer_extensions_serena", self._open_manage_serena_extensions_dialog, None),
+            (None, "app/core.py:preparer_deploy_hub", self._preparer_deploy_hub, None),
             ("software-update-available-symbolic", "app/core.py:maj_plugins_extensions", self._open_addon_update_dialog, None),
             ("edit-copy-symbolic", "app.py:172:36", self._open_clone_dialog, None),
             ("folder-open-symbolic", "app.py:107:47", self._open_gyboard_dialog, None),

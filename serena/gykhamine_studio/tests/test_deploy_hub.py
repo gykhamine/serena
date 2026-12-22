@@ -26,7 +26,7 @@ class DeployHub(unittest.TestCase):
 
     def test_cree_hub_json_et_description(self):
         r = dh.creer(self.p)
-        self.assertEqual(r["crees"], ["hub.json", "description.txt"])
+        self.assertEqual(r["crees"], ["hub.json", "description.txt", "LISEZMOI.md"])
         self.assertEqual(r["presents"], [])
         meta = json.loads((self.p / "deploy" / "hub.json").read_text(encoding="utf-8"))
         self.assertEqual(meta["nom"], "mon_projet")
@@ -38,7 +38,8 @@ class DeployHub(unittest.TestCase):
     def test_lisible_par_le_hub(self):
         """Ce qui est écrit doit être exactement ce que serena_hub.fiche() sait relire (via un dépôt simulé par ce dossier)."""
         dh.creer(self.p)
-        hub._brut = lambda depot, chemin, via_tor: (self.p / chemin).read_bytes() if (self.p / chemin).is_file() else None
+        self.addCleanup(setattr, hub, "_brut", hub._brut)
+        hub._brut = lambda depot, chemin, via_tor, src=None: (self.p / chemin).read_bytes() if (self.p / chemin).is_file() else None
         f = hub.fiche("mon_projet")
         self.assertEqual(f["nom"], "mon_projet")
         self.assertEqual(f["type"], "projet")
@@ -48,7 +49,7 @@ class DeployHub(unittest.TestCase):
         (self.p / "deploy").mkdir()
         (self.p / "deploy" / "hub.json").write_text('{"nom": "Mon nom"}', encoding="utf-8")
         r = dh.creer(self.p)
-        self.assertEqual(r["crees"], ["description.txt"])
+        self.assertEqual(r["crees"], ["description.txt", "LISEZMOI.md"])
         self.assertEqual(r["presents"], ["hub.json"])
         self.assertEqual((self.p / "deploy" / "hub.json").read_text(encoding="utf-8"), '{"nom": "Mon nom"}')
 

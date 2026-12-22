@@ -25,7 +25,7 @@ from ..erreurs import journaliser_erreur
 from ..popover_borne import borner_popover
 import ast
 from ..i18n import t, tf, t_const
-from .nocode.node_row import ranger_actions_sous
+from .nocode.node_row import ranger_actions_sous, empiler
 from .nocode.ligne_adaptative import LigneAdaptative
 
 import gi
@@ -384,6 +384,7 @@ class LogicEditorLevel(Gtk.Box):
                     rm = Gtk.Button(icon_name="user-trash-symbolic")
                     rm.set_tooltip_text(t("widgets/logic_editor_widget.py:154:43"))
                     rm.add_css_class("flat")
+                    rm.set_halign(Gtk.Align.START)
                     rm.connect("clicked", lambda w, n=node: self._remove_branch(n, "elif"))
                     wrapper.append(rm)
                     continue
@@ -430,7 +431,7 @@ class LogicEditorLevel(Gtk.Box):
                 rm.add_css_class("flat")
                 rm.connect("clicked", lambda w, n=node, k=key: self._remove_branch(n, k))
                 header_row.append(rm)
-                wrapper.append(header_row)
+                wrapper.append(empiler(header_row))
                 sub_level = LogicEditorLevel(
                     blist, self._notify, self.depth + 1, self.request_dependency,
                     var_entries=self.var_entries, var_syntax=self.var_syntax,
@@ -497,8 +498,6 @@ class LogicEditorLevel(Gtk.Box):
                 default_e.connect("changed", lambda w, idx=i:
                                    self._on_param_field_edited(node, idx, "default", w.get_text()))
                 row.append(default_e)
-            else:
-                row.append(Gtk.Box(hexpand=True))
 
             up_btn = Gtk.Button(icon_name="go-up-symbolic")
             up_btn.set_tooltip_text(t("widgets/logic_editor_widget.py:485:37"))
@@ -516,9 +515,10 @@ class LogicEditorLevel(Gtk.Box):
             rm_btn.connect("clicked", lambda w, idx=i: self._on_param_removed(node, idx))
             row.append(rm_btn)
 
-            box.append(row)
+            box.append(empiler(row))
 
         add_btn = Gtk.Button(icon_name="list-add-symbolic")
+        add_btn.set_halign(Gtk.Align.START)
         add_btn.set_tooltip_text(t("widgets/logic_editor_widget.py:503:34"))
         add_btn.add_css_class("flat")
         add_btn.connect("clicked", lambda w: self._on_param_added(node))
@@ -740,7 +740,7 @@ class LogicEditorLevel(Gtk.Box):
             rm_btn.set_tooltip_text(t("widgets/logic_editor_widget.py:719:37"))
             rm_btn.connect("clicked", lambda w, idx=i: self._on_decorator_removed(node, idx))
             header.append(rm_btn)
-            dec_box.append(header)
+            dec_box.append(empiler(header))
 
             # §1 « arguments de décorateur » : plus un champ code libre
             # (« args ») — une ligne par argument (positionnel/mot-clé),
@@ -781,8 +781,9 @@ class LogicEditorLevel(Gtk.Box):
                 rm_arg.connect("clicked", lambda w, idx=i, jdx=j:
                                 self._on_decorator_arg_removed(node, idx, jdx))
                 arow.append(rm_arg)
-                args_wrap.append(arow)
+                args_wrap.append(empiler(arow))
             add_arg_btn = Gtk.Button(icon_name="list-add-symbolic")
+            add_arg_btn.set_halign(Gtk.Align.START)
             add_arg_btn.set_tooltip_text(t("widgets/logic_editor_widget.py:764:42"))
             add_arg_btn.add_css_class("flat")
             add_arg_btn.connect("clicked", lambda w, idx=i: self._on_decorator_arg_added(node, idx))
@@ -791,6 +792,7 @@ class LogicEditorLevel(Gtk.Box):
 
             box.append(dec_box)
         add_btn = Gtk.Button(icon_name="list-add-symbolic")
+        add_btn.set_halign(Gtk.Align.START)
         add_btn.set_tooltip_text(t("widgets/logic_editor_widget.py:772:34"))
         add_btn.add_css_class("flat")
         add_btn.connect("clicked", lambda w: self._on_decorator_added(node))
@@ -912,8 +914,9 @@ class LogicEditorLevel(Gtk.Box):
             rm_btn.set_tooltip_text(t("widgets/logic_editor_widget.py:889:37"))
             rm_btn.connect("clicked", lambda w, idx=i: self._on_base_removed(node, idx))
             row.append(rm_btn)
-            box.append(row)
+            box.append(empiler(row))
         add_btn = Gtk.Button(icon_name="list-add-symbolic")
+        add_btn.set_halign(Gtk.Align.START)
         add_btn.set_tooltip_text(t("widgets/logic_editor_widget.py:894:34"))
         add_btn.add_css_class("flat")
         add_btn.connect("clicked", lambda w: self._on_base_added(node))

@@ -97,7 +97,7 @@ def meme_depot(valeur: str, adresse: str) -> bool:
         a, b = github_source.parse(valeur), github_source.parse(adresse)
     except Exception:   # noqa: BLE001 — une source illisible ne correspond à rien
         return False
-    return (a.owner.lower(), a.repo.lower()) == (b.owner.lower(), b.repo.lower())
+    return (a.host, a.owner.lower(), a.repo.lower()) == (b.host, b.owner.lower(), b.repo.lower())   # même nom chez un autre fournisseur = autre dépôt
 
 
 def projet_par_nom(racine: Path, depot: str) -> Path | None:
@@ -114,12 +114,12 @@ def _sha(octets: bytes) -> str:
     return hashlib.sha256(octets).hexdigest()
 
 
-def empreintes_depot(depot: str, via_tor: bool = False) -> dict[str, str]:
+def empreintes_depot(depot: str, via_tor: bool = False, source=None) -> dict[str, str]:
     """{chemin relatif: sha256} des fichiers de référence que le dépôt possède (réseau : à appeler hors du fil de l'interface)."""
     from . import serena_hub
     out = {}
     for rel in REFERENCES:
-        brut = serena_hub._brut(depot, rel, via_tor)
+        brut = serena_hub._brut(depot, rel, via_tor, *([source] if source else []))
         if brut is not None:
             out[rel] = _sha(brut)
     return out

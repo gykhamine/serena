@@ -76,6 +76,7 @@ from .nocode.node_row import build_node_row
 from .nocode.content_editor import ContentSourceEditor
 from .nocode.syntax_palette import colorier_element
 from .nocode.template_markup import node_markup, GENRES
+from .nocode.syntax_palette import poser_markup
 from .autosize_text import autosize_textview
 
 
@@ -768,7 +769,7 @@ class DjangoTemplateBuilderDialog(Gtk.Window):
         btn = Gtk.Button()
         btn.set_has_frame(False)
         set_icon_label(btn, icon, label_text.replace("⚡", "dyn "), ellipsize=True)
-        btn.get_child().get_last_child().set_markup(node_markup(node))
+        poser_markup(btn.get_child().get_last_child(), lambda n=node: node_markup(n))
         btn.connect("clicked", self._on_select_node, node)
 
         editable = node.kind in ("element", "django_block", "django_tag")
@@ -832,9 +833,9 @@ class DjangoTemplateBuilderDialog(Gtk.Window):
             self._detail_box.remove(child)
             child = nxt
 
-        self._detail_box.append(Gtk.Label(
-            label=node_markup(node), use_markup=True, xalign=0, wrap=True,
-            css_classes=["control-section-title"]))
+        titre = Gtk.Label(xalign=0, wrap=True, css_classes=["control-section-title"])
+        poser_markup(titre, lambda: node_markup(node))
+        self._detail_box.append(titre)
         self._detail_box.append(Gtk.Label(
             label=tf("widgets/django_templates_dialog.py:836:20", node.line) + (f"–{node.end_line}" if node.end_line else ""),
             xalign=0, css_classes=["dim-label"]))

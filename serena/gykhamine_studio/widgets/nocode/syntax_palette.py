@@ -14,6 +14,7 @@ Langages sans analyseur (CSS, HTML, shell...) : tokenize() rend None et l'appela
 """
 from __future__ import annotations
 
+import colorsys
 import html
 import re
 import weakref
@@ -139,22 +140,58 @@ def tokenize(text: str, lang):
     return out
 
 
+FOND = {True: "#ffffff", False: "#1a1c1f"}   # fond des champs et pastilles no-code : blanc / sombre, jamais un aplat de couleur
+CONTRASTE_MIN = 7.0                          # rapport WCAG AAA : lisible même sur un écran médiocre ou vu de biais
+
+
+def contraste(a: str, b: str) -> float:
+    """Rapport de contraste WCAG entre deux couleurs « #rrggbb » (1 = invisible, 21 = noir sur blanc)."""
+    def lum(h):
+        r, g, v = (c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4 for c in (int(h[i:i + 2], 16) / 255 for i in (1, 3, 5)))
+        return 0.2126 * r + 0.7152 * g + 0.0722 * v
+    x, y = sorted((lum(a), lum(b)), reverse=True)
+    return (x + 0.05) / (y + 0.05)
+
+
+def lisible(c: str, clair: bool) -> str:
+    """La même teinte, foncée (thème clair) ou éclaircie (thème sombre) jusqu'au contraste voulu avec le fond."""
+    teinte, lum, sat = colorsys.rgb_to_hls(*(int(c[i:i + 2], 16) / 255 for i in (1, 3, 5)))
+    while contraste(c, FOND[clair]) < CONTRASTE_MIN and 0.0 < lum < 1.0:
+        lum = max(0.0, lum - 0.02) if clair else min(1.0, lum + 0.02)
+        c = "#%02x%02x%02x" % tuple(round(v * 255) for v in colorsys.hls_to_rgb(teinte, lum, sat))
+    return c
+
+
 def couleur(genre: str):
-    """Couleur d'un élément selon le thème du système : PALETTE en sombre, la même teinte assombrie en clair (jamais plus
-    claire que 0,42 : lisible sur blanc). Repli sur PALETTE si le thème n'est pas lisible (tests hors GTK)."""
+    """Couleur d'un élément selon le thème du système : teinte de PALETTE ajustée pour rester lisible sur le fond.
+    Thème illisible (tests hors GTK) : thème sombre."""
     c = PALETTE.get(genre)
     try:
-        from ...styles_unifie import est_clair, _clair
-        return _clair(c, texte=True) if c and est_clair() else c
+        from ...styles_unifie import est_clair
+        clair = est_clair()
     except Exception:  # noqa: BLE001
-        return c
+        clair = False
+    return lisible(c, clair) if c else c
 
 
 _TAGS = weakref.WeakKeyDictionary()   # tag -> genre : permet de recolorier les tampons déjà ouverts au changement de thème
 
 
+_ETIQUETTES = weakref.WeakSet()   # étiquettes Pango colorées : leurs couleurs sont écrites dans le balisage, il faut le refaire
+
+
+def poser_markup(etiquette, fabrique) -> None:
+    """Balisage coloré qui SUIT le thème : `fabrique()` le reconstruit à chaque bascule clair / sombre."""
+    etiquette._gy_markup = fabrique
+    _ETIQUETTES.add(etiquette)
+    etiquette.set_markup(fabrique())
+
+
 def appliquer_theme() -> None:
-    """Thème du système changé : recolore tous les tags d'éléments existants."""
+    """Thème du système changé : recolore les tags d'éléments et les étiquettes déjà affichées."""
+    for etiquette in list(_ETIQUETTES):
+        if etiquette._gy_markup:
+            etiquette.set_markup(etiquette._gy_markup())
     for tag, genre in list(_TAGS.items()):
         tag.set_property("foreground", couleur(genre))
 
@@ -261,14 +298,15 @@ def colorier_tampon(buf, lang) -> None:
 
 
 def css(clair: bool = False) -> str:
-    """CSS des classes « gy-el-<genre> » + pastilles d'expression alignées sur la palette (priorité utilisateur)."""
-    if clair:
-        from ...styles_unifie import _clair   # import tardif (module testable hors GTK)
-    pal = {k: (_clair(c, texte=True) if clair else c) for k, c in PALETTE.items()}
+    """CSS des classes « gy-el-<genre> » + pastilles d'expression (priorité utilisateur). Les pastilles ont TOUTES le fond neutre
+    du thème : la couleur ne porte que sur le texte et le filet, jamais sur un aplat qui avalerait le texte."""
+    pal = {k: lisible(c, clair) for k, c in PALETTE.items()}
+    fond, texte, discret = FOND[clair], ("#000000" if clair else "#ffffff"), ("#3f4348" if clair else "#c3c8cf")
     r = "".join(f".gy-el-{k}, .gy-el-{k} text {{ color: {c}; }}\n" for k, c in pal.items())
-    for pastille, genre in (("variable", "variable"), ("value", "constant"), ("operator", "operator"),
-                            ("connector", "keyword"), ("modifier", "keyword")):
-        c = pal[genre]
-        r += f".nocode-chip-{pastille} {{ color: {c}; border-color: {c}; }}\n"
+    for pastille, c in (("variable", pal["variable"]), ("value", texte), ("operator", texte),
+                        ("connector", pal["keyword"]), ("modifier", pal["keyword"])):
+        r += f".nocode-chip-{pastille} {{ background-color: {fond}; color: {c}; border: 1px solid {c}; }}\n"
+    r += f".nocode-chip-row {{ background-color: {fond}; }}\n"
+    r += f".nocode-chip-empty, .nocode-field-empty {{ background-color: {fond}; color: {discret}; border-color: {discret}; }}\n"
     r += f".gy-bloc-kw {{ border-left: 3px solid {pal['keyword']}; }}\n"
     return r

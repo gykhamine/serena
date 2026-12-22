@@ -195,7 +195,8 @@ class Stopped(Exception):
 
 
 def system_prompt(cwd, no_install=True) -> str:
-    return _t("system", platform.system(), platform.release(), platform.machine(), getpass.getuser(), Path.home(), cwd) + ("\n" + _t("no_install_rule") if no_install else "")
+    from . import authors
+    return _t("system", platform.system(), platform.release(), platform.machine(), getpass.getuser(), Path.home(), cwd) + ("\n" + _t("no_install_rule") if no_install else "") + authors.contexte_ia()
 
 
 def _short(args: dict) -> str:

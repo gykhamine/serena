@@ -1,0 +1,407 @@
+"""file_server — échange de fichiers avec un téléphone ou un autre PC (remplace le Bluetooth) : envoi et téléchargement."""
+import shutil, subprocess, tempfile, threading
+from pathlib import Path
+import gi
+gi.require_version("Gtk", "4.0")
+from gi.repository import Gtk, GLib, Gio
+
+from ...erreurs import signaler_erreur
+from ...i18n import t, tf
+from ...serveur_fichiers import ServeurDepot, TEXTES, PORT, LOGO, chemins_certificat, contexte_tls, dossier_personnel, telechargements, ZONES, lister, preparer_partage, ajouter_au_bac, exporter_projet
+from ...config import set_margins, enable_window_controls, get_graphical_session_user, work_subdir
+from ...database import save_config, get_recent_projects
+from ...ui_icons import tab_label_box
+
+DUREE = 2 * 3600   # arrêt automatique : un port ne reste pas ouvert par oubli
+
+_OUVRIR_FIREWALLD = """firewall-cmd --state >/dev/null 2>&1 || exit 3
+zones=$(firewall-cmd --get-active-zones | grep -v '^[[:space:]]' | awk '{{print $1}}')
+[ -n "$zones" ] || zones=$(firewall-cmd --get-default-zone)
+for z in $zones; do
+  firewall-cmd -q --zone="$z" --query-port={port}/tcp && continue
+  firewall-cmd -q --zone="$z" --add-port={port}/tcp --timeout={duree} && echo "$z"
+done"""
+
+
+_CHOIX = {"dossier": ("telechargements", "personnel", "projet"), "protocole": ("http", "https"),
+          "acces": ("local", "public")}
+
+
+def _png_qr(donnees: str):
+    """Image PNG du QR code : module « qrcode », sinon commande « qrencode », sinon None."""
+    with tempfile.NamedTemporaryFile(suffix=".png", delete=False) as f:
+        chemin = f.name
+    try:
+        import qrcode
+        qrcode.make(donnees).save(chemin, format="PNG")
+        return chemin
+    except ImportError:
+        if not shutil.which("qrencode"):
+            return None
+    r = subprocess.run(["qrencode", "-o", chemin, "-s", "8", donnees], capture_output=True, timeout=15)
+    return chemin if r.returncode == 0 else None
+
+
+def _k(cle):
+    return t("serveur_fichiers:" + cle)
+
+
+def _dossiers_partage() -> dict:
+    """<dossier de travail>/exports/serveur_fichiers/{projets,bac}."""
+    return {z: work_subdir("exports", "serveur_fichiers", z) for z in ZONES}
+
+
+class FileServerMixin:
+    """Méthodes de ControlPanel : serveur de fichiers (activer / arrêter, dossier de destination, pare-feu)."""
+
+    _depot = None
+    _depot_parefeu = None      # ("firewalld", [zones]) ou ("ufw", []) : seulement ce que NOUS avons ouvert
+    _depot_minuterie = 0
+    _depot_demarrage = False
+
+    _depot_ui = None
+    _depot_export = False      # un export de projet est en cours
+
+    def _build_file_server_section(self):
+        sep = Gtk.Separator(); sep.set_margin_top(8); sep.set_margin_bottom(4); self.append(sep)
+        titre = Gtk.Label(label=_k("section"), xalign=0); titre.add_css_class("control-section-title"); self.append(titre)
+        self._add_custom_service_row("serveur_fichiers", _k("service"), self._open_file_server_window, self._run_file_server_stop)
+
+    def _depot_reglage(self, cle) -> str:
+        v = self.get_config().get("serveur_fichiers_" + cle)
+        return v if v in _CHOIX[cle] else _CHOIX[cle][0]
+
+    def _open_file_server_window(self, *_):
+        self._term_armed = 0.0      # la fenêtre reste au premier plan (pas de retour au terminal)
+        dialog = Gtk.Dialog(title=_k("section"), transient_for=self.get_root()); dialog.add_css_class("rounded-dialog")
+        dialog.set_default_size(520, 640)
+        enable_window_controls(dialog, _k("section"))
+        boite = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+        set_margins(boite, 16)
+        if LOGO.is_file():
+            logo = Gtk.Image.new_from_file(str(LOGO)); logo.set_pixel_size(96); boite.append(logo)
+        ui = {}
+        for cle, choix in _CHOIX.items():
+            boite.append(Gtk.Label(label=_k(cle), xalign=0))
+            dd = Gtk.DropDown.new_from_strings([_k(c) for c in choix])
+            actuel = self._depot_reglage(cle)
+            dd.set_selected(choix.index(actuel) if actuel in choix else 0)
+            dd.connect("notify::selected", lambda w, _p, c=cle, v=choix: self._depot_choisir(c, v[w.get_selected()]))
+            boite.append(dd)
+            ui[cle] = dd
+        ui["avis"] = Gtk.Label(label=_k("avis_public"), wrap=True, xalign=0)
+        boite.append(ui["avis"])
+        rangee = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8, homogeneous=True)
+        rangee._gy_no_reflow = True
+        for nom, icone, action, classe in (("demarrer", "media-playback-start-symbolic", self._run_file_server_start, "suggested-action"),
+                                           ("eteindre", "media-playback-stop-symbolic", self._run_file_server_stop, "destructive-action")):
+            btn = Gtk.Button(); btn.set_child(tab_label_box(icone, _k(nom))); btn.add_css_class(classe)
+            btn.connect("clicked", action)
+            rangee.append(btn)
+            ui[nom] = btn
+        boite.append(rangee)
+        ui["qr"] = Gtk.Picture(); ui["qr"].set_size_request(240, 240); ui["qr"].set_halign(Gtk.Align.CENTER)
+        boite.append(ui["qr"])
+        ui["info"] = Gtk.Label(wrap=True, selectable=True, justify=Gtk.Justification.CENTER)
+        boite.append(ui["info"])
+        self._depot_section_partage(dialog, boite, ui)
+        defil = Gtk.ScrolledWindow(vexpand=True, hexpand=True)
+        defil.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
+        defil.set_child(boite)
+        dialog.get_content_area().append(defil)
+        self._depot_ui = ui
+        self._depot_afficher()
+        self._depot_lister()
+        dialog.present()
+
+    # ── À télécharger : projets exportés en ZIP et fichiers du bac ──────────
+    def _depot_section_partage(self, dialog, boite, ui):
+        boite.append(Gtk.Separator())
+        titre = Gtk.Label(label=_k("partage"), xalign=0); titre.add_css_class("control-section-title"); boite.append(titre)
+
+        projets = self._depot_projets()
+        ui["projet_choix"] = Gtk.DropDown.new_from_strings([f"{p.name}  —  {p.parent}" for p in projets] or [_k("aucun_projet")])
+        ui["projet_choix"].set_sensitive(bool(projets))
+        boite.append(ui["projet_choix"])
+        ui["exporter"] = Gtk.Button()
+        ui["exporter"].set_child(tab_label_box("package-x-generic-symbolic", _k("exporter")))
+        ui["exporter"].set_sensitive(bool(projets) and not self._depot_export)
+        ui["exporter"].connect("clicked", lambda *_: self._depot_exporter(projets[ui["projet_choix"].get_selected()]))
+        boite.append(ui["exporter"])
+
+        ajouter = Gtk.Button()
+        ajouter.set_child(tab_label_box("list-add-symbolic", _k("ajouter_bac")))
+        ajouter.connect("clicked", lambda *_: self._depot_choisir_fichiers(dialog))
+        boite.append(ajouter)
+
+        for zone in ZONES:
+            boite.append(Gtk.Label(label=_k("page_" + zone), xalign=0))
+            ui["liste_" + zone] = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
+            boite.append(ui["liste_" + zone])
+
+    def _depot_projets(self) -> list:
+        """Projet actif en premier, puis les projets déjà ouverts."""
+        chemins = [self.get_project_root()] + list(get_recent_projects(self.get_config()))
+        return list(dict.fromkeys(Path(c).resolve() for c in chemins if c and Path(c).is_dir()))
+
+    def _depot_lister(self):
+        """Remplit les listes de la fenêtre avec ce que l'autre appareil peut télécharger."""
+        ui = self._depot_ui
+        if not ui:
+            return False
+        for zone, dossier in _dossiers_partage().items():
+            cadre = ui["liste_" + zone]
+            while (enfant := cadre.get_first_child()) is not None:
+                cadre.remove(enfant)
+            fichiers = lister(dossier)
+            if not fichiers:
+                vide = Gtk.Label(label=_k("page_vide"), xalign=0); vide.add_css_class("dim-label"); cadre.append(vide)
+            for nom, taille in fichiers:
+                ligne = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+                texte = Gtk.Label(label=f"{nom}  ({taille / 1048576:.1f} Mo)", xalign=0, hexpand=True, wrap=True)
+                ligne.append(texte)
+                retirer = Gtk.Button.new_from_icon_name("user-trash-symbolic")
+                retirer.set_tooltip_text(_k("retirer"))
+                retirer.connect("clicked", lambda _b, p=Path(dossier) / nom: self._depot_retirer(p))
+                ligne.append(retirer)
+                cadre.append(ligne)
+        return False
+
+    def _depot_retirer(self, chemin):
+        """Retire la copie mise à disposition (l'original et le projet ne sont pas touchés)."""
+        try:
+            chemin.unlink(missing_ok=True)
+        except OSError as exc:
+            self.show_toast(tf("serveur_fichiers:erreur", exc))
+        self._depot_lister()
+
+    def _depot_choisir_fichiers(self, parent):
+        selecteur = Gtk.FileDialog(title=_k("ajouter_bac"))
+        try:
+            personnel = dossier_personnel(get_graphical_session_user()[1])
+            selecteur.set_initial_folder(Gio.File.new_for_path(str(personnel)))
+        except Exception:
+            signaler_erreur()
+        selecteur.open_multiple(parent, None, self._depot_fichiers_choisis)
+
+    def _depot_fichiers_choisis(self, selecteur, resultat):
+        try:
+            fichiers = selecteur.open_multiple_finish(resultat)
+        except GLib.Error:
+            return      # annulé
+        chemins = [fichiers.get_item(i).get_path() for i in range(fichiers.get_n_items())]
+        bac = _dossiers_partage()["bac"]
+
+        def _travail():
+            for chemin in filter(None, chemins):
+                try:
+                    cible = ajouter_au_bac(chemin, bac)
+                    GLib.idle_add(self._depot_disponible, cible)
+                except Exception as exc:
+                    GLib.idle_add(self._depot_signaler, exc)
+        threading.Thread(target=_travail, daemon=True).start()
+
+    def _depot_exporter(self, projet):
+        if self._depot_export:
+            return
+        self._depot_export = True
+        if self._depot_ui:
+            self._depot_ui["exporter"].set_sensitive(False)
+        self.show_toast(tf("serveur_fichiers:export_en_cours", projet.name))
+        dossier = _dossiers_partage()["projets"]
+
+        def _travail():
+            try:
+                cible = exporter_projet(projet, preparer_partage(dossier))
+                GLib.idle_add(self._depot_disponible, cible)
+            except Exception as exc:
+                GLib.idle_add(self._depot_signaler, exc)
+            finally:
+                GLib.idle_add(self._depot_export_fini)
+        threading.Thread(target=_travail, daemon=True).start()
+
+    def _depot_export_fini(self):
+        self._depot_export = False
+        if self._depot_ui:
+            self._depot_ui["exporter"].set_sensitive(True)
+        return False
+
+    def _depot_disponible(self, chemin):
+        message = tf("serveur_fichiers:disponible", Path(chemin).name)
+        self.show_toast(message); self.terminal._log(message)
+        self._depot_lister()
+        return False
+
+    def _depot_signaler(self, exc):
+        message = tf("serveur_fichiers:erreur", exc)
+        self.show_toast(message); self.terminal._log(message)
+        return False
+
+    def _depot_choisir(self, cle, valeur):
+        cfg = dict(self.get_config())
+        cfg["serveur_fichiers_" + cle] = valeur
+        save_config(cfg)
+        self._depot_afficher()
+
+    def _depot_afficher(self):
+        """Met la fenêtre de gestion à l'état réel (arrêté, démarrage, actif)."""
+        ui, depot = self._depot_ui, self._depot
+        if not ui:
+            return
+        libre = not depot and not self._depot_demarrage
+        for cle in _CHOIX:
+            ui[cle].set_sensitive(libre)
+        ui["demarrer"].set_sensitive(libre)
+        ui["eteindre"].set_sensitive(depot is not None)
+        ui["avis"].set_visible(self._depot_reglage("acces") == "public")
+        if not depot:
+            ui["info"].set_label(_k("demarrage" if self._depot_demarrage else "arrete"))
+            ui["qr"].set_visible(False)
+            return
+        texte = tf("serveur_fichiers:actif", depot.url, depot.code, depot.dossier)
+        if depot.https:
+            texte += "\n" + _k("avis_certificat")
+        image = None
+        try:
+            image = _png_qr(f"{depot.url}#{depot.code}")
+        except Exception:
+            signaler_erreur()
+        if image:
+            ui["qr"].set_filename(image)
+        else:
+            texte += "\n" + _k("qr_absent")
+        ui["qr"].set_visible(bool(image))
+        ui["info"].set_label(texte)
+
+    def _depot_dossier(self):
+        choix = self._depot_reglage("dossier")
+        if choix == "projet":
+            return self._require_project()
+        personnel = dossier_personnel(get_graphical_session_user()[1])   # ~ de l'utilisateur, pas /root
+        return personnel if choix == "personnel" else telechargements(personnel)
+
+    def _run_file_server_start(self, *_):
+        if self._depot or self._depot_demarrage:
+            self.show_toast(_k("deja")); return
+        try:
+            dossier = self._depot_dossier()
+            if dossier is None:
+                return
+            port = int(self.get_config().get("serveur_fichiers_port") or PORT)
+            certificats = None
+            if self._depot_reglage("protocole") == "https":
+                certificats = chemins_certificat(self.get_config())
+                if not certificats:
+                    self.show_toast(_k("ssl_manquant")); self.terminal._log(_k("ssl_manquant"))
+                    if self._depot_ui:
+                        self._depot_ui["info"].set_label(_k("ssl_manquant"))
+                    return
+            depot = ServeurDepot(
+                dossier, port, {k: _k("page_" + k) for k in TEXTES},
+                sur_recu=lambda p: GLib.idle_add(self._depot_recu, str(p)),
+                sur_erreur=lambda e: GLib.idle_add(self.terminal._log, tf("serveur_fichiers:erreur", e)),
+                public=self._depot_reglage("acces") == "public",
+                partages={z: preparer_partage(d) for z, d in _dossiers_partage().items()})
+        except (OSError, ValueError, subprocess.SubprocessError) as exc:
+            self.show_toast(tf("serveur_fichiers:erreur", exc))
+            self.terminal._log(tf("serveur_fichiers:erreur", exc)); return
+        self._depot_demarrage = True
+        self._depot_afficher()
+
+        def _travail():
+            if certificats:
+                try:
+                    depot.chiffrer(contexte_tls(*certificats, self._depot_lire_protege))
+                except Exception as exc:
+                    GLib.idle_add(self._depot_echec, depot, exc)
+                    return
+            try:
+                ouvert = self._depot_ouvrir_port(depot.port)
+            except Exception:
+                signaler_erreur()
+                ouvert = None
+            GLib.idle_add(self._depot_pret, depot, ouvert)
+        threading.Thread(target=_travail, daemon=True).start()
+
+    def _depot_lire_protege(self, chemin) -> bytes:
+        r = self._sudo_run(["sudo", "cat", str(chemin)], capture_output=True, text=True)
+        if r.returncode != 0:
+            raise PermissionError(r.stderr.strip()[-200:] or str(chemin))
+        return r.stdout.encode()
+
+    def _depot_echec(self, depot, exc):
+        depot.fermer()
+        self._depot_demarrage = False
+        message = tf("serveur_fichiers:erreur", exc)
+        self.show_toast(message); self.terminal._log(message)
+        self._depot_afficher()
+        if self._depot_ui:
+            self._depot_ui["info"].set_label(message)
+        return False
+
+    def _depot_log(self, message):
+        GLib.idle_add(self.terminal._log, message)
+
+    def _depot_ouvrir_port(self, port: int):
+        """Ouverture temporaire ; avec ou sans pare-feu, le serveur démarre."""
+        if shutil.which("firewall-cmd"):
+            r = self._sudo_run(["sudo", "sh", "-c", _OUVRIR_FIREWALLD.format(port=port, duree=DUREE)],
+                               capture_output=True, text=True)
+            if r.returncode == 3:
+                self._depot_log(_k("parefeu_inactif")); return None
+            if r.returncode != 0:
+                self._depot_log(tf("serveur_fichiers:parefeu_refus", port)); return None
+            zones = r.stdout.split()
+            return ("firewalld", zones) if zones else None
+        if shutil.which("ufw"):
+            r = self._sudo_run(["sudo", "ufw", "allow", f"{port}/tcp"], capture_output=True, text=True)
+            if r.returncode != 0:
+                self._depot_log(tf("serveur_fichiers:parefeu_refus", port)); return None
+            return None if "Skipping" in r.stdout else ("ufw", [])
+        self._depot_log(_k("parefeu_absent"))
+        return None
+
+    def _depot_pret(self, depot, ouvert):
+        self._depot_demarrage = False
+        depot.demarrer()
+        self._depot, self._depot_parefeu = depot, ouvert
+        self._depot_minuterie = GLib.timeout_add_seconds(DUREE, self._depot_expire)
+        self.terminal._log(tf("serveur_fichiers:actif", depot.url, depot.code, depot.dossier))
+        self._set_dot("serveur_fichiers", True)
+        self._depot_afficher()
+        return False
+
+    def _depot_recu(self, chemin):
+        self.terminal._log(tf("serveur_fichiers:recu", chemin))
+        self.show_toast(tf("serveur_fichiers:recu", Path(chemin).name))
+        return False
+
+    def _depot_expire(self):
+        self._depot_minuterie = 0
+        self._run_file_server_stop()
+        return False
+
+    def _run_file_server_stop(self, *_):
+        depot, ouvert = self._depot, self._depot_parefeu
+        if not depot:
+            return
+        self._depot = self._depot_parefeu = None
+        if self._depot_minuterie:
+            GLib.source_remove(self._depot_minuterie)
+            self._depot_minuterie = 0
+        self._set_dot("serveur_fichiers", False)
+        self._depot_afficher()
+
+        def _travail():
+            try:
+                depot.arreter()
+                if ouvert and ouvert[0] == "firewalld":
+                    cmd = "; ".join(f"firewall-cmd -q --zone='{z}' --remove-port={depot.port}/tcp"
+                                    for z in ouvert[1] if z.replace("-", "").replace("_", "").isalnum())
+                    self._sudo_run(["sudo", "sh", "-c", cmd])
+                elif ouvert:
+                    self._sudo_run(["sudo", "ufw", "delete", "allow", f"{depot.port}/tcp"])
+                self._depot_log(_k("arrete"))
+            except Exception:
+                signaler_erreur()
+        threading.Thread(target=_travail, daemon=True).start()

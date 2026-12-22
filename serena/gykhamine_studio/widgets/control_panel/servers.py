@@ -530,6 +530,7 @@ class ServersMixin:
         return _stop
 
     def _stop_all_services(self, *_):
+        self._run_file_server_stop()
         bases = ({re.sub(r"_\d+$", "", k) for k in list(self.processes)} - set(self._AI_SERVICES)) | set(self._SERVICE_PATTERNS)
         bases = {b for b in bases if b in self._SERVICE_PATTERNS or self._service_procs(b)}  # ignore gy_*, etc.
         for base in sorted(bases):

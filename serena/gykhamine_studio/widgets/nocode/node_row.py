@@ -113,49 +113,67 @@ def build_node_row(icon: str, content: Gtk.Widget, *,
     return wrapper
 
 
-_ACTION_ICONES = {"go-up-symbolic", "go-down-symbolic", "user-trash-symbolic", "edit-copy-symbolic"}
+_ACTION_ICONES = {"go-up-symbolic", "go-down-symbolic", "user-trash-symbolic", "edit-copy-symbolic",
+                  "view-refresh-symbolic", "bookmark-new-symbolic"}
 _CALC_ICONE = "accessories-calculator-symbolic"
 
 
+def empiler(ligne) -> Gtk.Box:
+    """Enveloppe une ligne de champs : champs serrés à gauche, boutons de la ligne juste dessous."""
+    boite = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
+    c = ligne.get_first_child()
+    while c is not None:
+        c.set_hexpand(False)
+        c = c.get_next_sibling()
+    boite.append(ligne)
+    ranger_actions_sous(boite, ligne)
+    return boite
+
+
 def ranger_actions_sous(wrapper, header) -> None:
-    """Range les boutons d'action d'une ligne (calculatrice des champs, ▲ ▼ ⧉ 🗑) dans une rangée PROPRE sous l'en-tête de la
-    ligne, comme la barre d'un bloc de notebook, au lieu de les laisser collés au coin droit : en affichage portrait, la
-    ligne n'est plus encombrée et les boutons restent sous l'élément qu'ils pilotent. Les boutons gardent leurs
-    signaux/popovers : ils sont seulement déplacés (aucun texte ajouté). Sans bouton à déplacer, ne fait rien."""
+    """Range les boutons d'une ligne (▲ ▼ ⧉ 🗑, remplacer, décorateurs) sous la ligne concernée. La calculatrice
+    reste sous SON champ (jamais regroupée avec les autres : plus d'icônes en double sans repère)."""
     try:
         from gi.repository import Gtk as _Gtk
-        pris = []
 
         def _icone(w):
             try: return w.get_icon_name()
             except Exception: return None
 
-        enfant = header.get_first_child()
-        while enfant is not None:   # boutons posés directement dans l'en-tête (et groupe « node-action-group » de build_node_row)
-            if isinstance(enfant, (_Gtk.Button, _Gtk.MenuButton)) and _icone(enfant) in (_ACTION_ICONES | {_CALC_ICONE}):
-                pris.append(enfant)
-            elif isinstance(enfant, _Gtk.Box) and enfant.has_css_class("node-action-group"):
-                pris.append(enfant)
-            enfant = enfant.get_next_sibling()
+        enfants, c = [], header.get_first_child()
+        while c is not None:
+            enfants.append(c)
+            c = c.get_next_sibling()
 
-        def _calculs(w):   # calculatrice d'un champ d'expression, quelle que soit sa profondeur dans l'en-tête
-            c = w.get_first_child()
-            while c is not None:
-                if isinstance(c, _Gtk.MenuButton) and _icone(c) == _CALC_ICONE:
-                    if c not in pris: pris.append(c)
-                elif c not in pris:
-                    _calculs(c)
-                c = c.get_next_sibling()
-        _calculs(header)
+        pris, precedent = [], None
+        for w in enfants:
+            est_bouton = isinstance(w, (_Gtk.Button, _Gtk.MenuButton))
+            if est_bouton and _icone(w) == _CALC_ICONE and isinstance(precedent, (_Gtk.Entry, _Gtk.Box)):
+                avant = precedent.get_prev_sibling()   # calculatrice posée à côté d'une saisie : passe sous elle
+                colonne = _Gtk.Box(orientation=_Gtk.Orientation.VERTICAL, spacing=2)
+                colonne.set_valign(_Gtk.Align.START)
+                header.remove(precedent)
+                header.remove(w)
+                colonne.append(precedent)
+                w.set_halign(_Gtk.Align.START)
+                colonne.append(w)
+                header.insert_child_after(colonne, avant)
+                precedent = None
+                continue
+            if (est_bouton and _icone(w) in _ACTION_ICONES) or (
+                    isinstance(w, _Gtk.Box) and w.has_css_class("node-action-group")):
+                pris.append(w)
+            else:
+                w.set_valign(_Gtk.Align.START)
+            precedent = w
         if not pris: return
-        pris.sort(key=lambda w: 0 if _icone(w) == _CALC_ICONE else 1)   # calculatrice d'abord, puis ▲ ▼ ⧉ 🗑 (tri stable)
         actions = _Gtk.Box(orientation=_Gtk.Orientation.HORIZONTAL, spacing=2)
         actions.add_css_class("node-actions-sous")
         actions.set_halign(_Gtk.Align.START)
         actions.set_margin_start(4)
+        actions._gy_no_reflow = True
         for w in pris:
-            parent = w.get_parent()
-            if parent is not None: parent.remove(w)
+            header.remove(w)
             actions.append(w)
         wrapper.insert_child_after(actions, header)
     except Exception:

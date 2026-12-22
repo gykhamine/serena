@@ -7,6 +7,7 @@ import re, threading
 from ..ui_icons import tab_label_box
 from pathlib import Path
 import gi
+from .. import authors
 from ..i18n import t, tf
 gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
@@ -245,7 +246,7 @@ class ProjectGeneratorDialog(Gtk.Window):
         self.chat.set_busy(True)
         self._clear_file_list()
 
-        system_prompt = prompt_systeme("Système: générateur de projet complet")
+        system_prompt = prompt_systeme("Système: générateur de projet complet") + authors.contexte_ia()
 
         def _thread():
             cfg = self.ai_engine.get_config()
@@ -514,6 +515,7 @@ class ProjectGeneratorDialog(Gtk.Window):
 
         def _work():
             created, replaced, errors = [], [], []
+            neuf = not dest_root.is_dir() or not any(dest_root.iterdir())   # projet CRÉÉ ici : il reçoit la fiche Authors/
             for f in _snapshot:
                 file_path = dest_root / f["path"]
                 try:
@@ -526,6 +528,8 @@ class ProjectGeneratorDialog(Gtk.Window):
                     created.append(f["path"])
                 except Exception as e:
                     errors.append(f"{f['path']} : {e}")
+            if neuf and created:
+                authors.ajouter_au_projet(dest_root)
             return created, replaced, errors
 
         def _on_done(result):

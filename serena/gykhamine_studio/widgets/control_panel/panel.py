@@ -33,6 +33,7 @@ from .system_packages import SystemPackagesMixin
 from .postgres import PostgresMixin
 from .redis_service import RedisServiceMixin
 from .coturn_service import CoturnServiceMixin
+from .file_server import FileServerMixin
 from .cluster_dns_dhcp import ClusterDnsDhcpMixin
 from .nginx_ssh import NginxSshMixin
 from .nfs_server import NfsServerMixin
@@ -62,7 +63,7 @@ class _RevealingTerminal:
         return self._term._log(*args, **kwargs)
 
 
-class ControlPanel(ServiceStateMixin, LaunchersMixin, SearchMixin, AiServicesMixin, ModelRotationMixin, DjangoCommandsMixin, AssistanceDjangoMixin, DockerCommandsMixin, GitCommandsMixin, GitServerMixin, GnomeShellCommandsMixin, ServersMixin, SystemNetworkMixin, SystemDnsHostsMixin, SystemTorMixin, SystemPackagesMixin, PostgresMixin, RedisServiceMixin, CoturnServiceMixin, ClusterDnsDhcpMixin, NginxSshMixin, NfsServerMixin, NfsReplicationMixin, VenvAntimicroxMixin, PluginsMixin, DbArchivesMixin, DashboardMixin, WebkitDashboardMixin, Gtk.Box):
+class ControlPanel(ServiceStateMixin, LaunchersMixin, SearchMixin, AiServicesMixin, ModelRotationMixin, DjangoCommandsMixin, AssistanceDjangoMixin, DockerCommandsMixin, GitCommandsMixin, GitServerMixin, GnomeShellCommandsMixin, ServersMixin, SystemNetworkMixin, SystemDnsHostsMixin, SystemTorMixin, SystemPackagesMixin, PostgresMixin, RedisServiceMixin, CoturnServiceMixin, FileServerMixin, ClusterDnsDhcpMixin, NginxSshMixin, NfsServerMixin, NfsReplicationMixin, VenvAntimicroxMixin, PluginsMixin, DbArchivesMixin, DashboardMixin, WebkitDashboardMixin, Gtk.Box):
     def __init__(self, get_project_root, get_config, show_toast, terminal_panel, on_export_gyboard=None, on_open_gyboard=None, on_save_gyboard=None, on_recent_changed=None, on_open_in_editor=None, on_load_project=None, ai_engine=None, on_show_ip_qr=None, on_open_wifi=None, on_open_dashboard=None, on_open_update=None, on_open_crypto=None, on_open_console=None, on_open_wallpaper=None, on_reveal_terminal=None):
         super().__init__(orientation=Gtk.Orientation.VERTICAL, spacing=6)
         self.set_hexpand(True)
@@ -794,6 +795,8 @@ class ControlPanel(ServiceStateMixin, LaunchersMixin, SearchMixin, AiServicesMix
         sep_coturn = Gtk.Separator(); sep_coturn.set_margin_top(8); sep_coturn.set_margin_bottom(4); self.append(sep_coturn)
         lbl_coturn = Gtk.Label(label=t("widgets/control_panel/panel.py:g:754:37")); lbl_coturn.add_css_class("control-section-title"); lbl_coturn.set_xalign(0); self.append(lbl_coturn)
         self._add_custom_service_row("coturn", t("widgets/control_panel/panel.py:r:777:47"), self._run_coturn_start, self._run_coturn_stop)
+
+        self._build_file_server_section()
 
         sep_cd = Gtk.Separator(); sep_cd.set_margin_top(8); sep_cd.set_margin_bottom(4); self.append(sep_cd)
         lbl_cd = Gtk.Label(label=t("cluster_dns_dhcp.py:section")); lbl_cd.add_css_class("control-section-title"); lbl_cd.set_xalign(0); self.append(lbl_cd)

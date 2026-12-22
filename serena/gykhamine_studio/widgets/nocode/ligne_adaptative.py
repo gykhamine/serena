@@ -80,7 +80,6 @@ class _Disposition(Gtk.LayoutManager):
         libre = max(0, largeur) - self.spacing * (n - 1)
         larg = [nat for _c, _mn, nat, _e in ligne]
         mins = [mn for _c, mn, _nat, _e in ligne]
-        exp = [e for _c, _mn, _nat, e in ligne]
         total = sum(larg)
         if total > libre:   # trop large : on rogne d'abord les plus compressibles, jamais sous leur minimum
             manque = total - libre
@@ -90,11 +89,6 @@ class _Disposition(Gtk.LayoutManager):
                 manque -= prise
                 if manque <= 0:
                     break
-        elif total < libre and any(exp):
-            part = (libre - total) // sum(1 for e in exp if e)
-            for i, e in enumerate(exp):
-                if e:
-                    larg[i] += part
         return larg
 
     def do_measure(self, widget, orientation, for_size):

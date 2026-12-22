@@ -47,7 +47,7 @@ gi.require_version("GtkSource", "5")
 from gi.repository import Gtk, GObject, Pango, Gdk, GtkSource
 from ..parser import resolve_gtksource_language, pick_gtksource_dark_scheme
 from .nocode.syntax_palette import colorier_tampon
-from .nocode.syntax_palette import markup
+from .nocode.syntax_palette import markup, poser_markup
 
 # ── Opérateurs — listes FERMÉES, adaptées par langage (§2.2.2) : jamais
 # un opérateur inventé qui n'existe pas réellement dans le langage choisi
@@ -248,16 +248,16 @@ def _grouped_var_choices(declared_vars: list | None):
     locals_ = [v for v in declared_vars if v.scope == "local"]
     out: list[tuple[str, str]] = []
 
-    def _add_group(icon: str, refs: list):
+    def _add_group(suffixe: str, refs: list):   # du texte, pas d'icône
         seen = set()
         for ref in refs:
             if ref.name in seen:
                 continue
             seen.add(ref.name)
-            out.append((f"{icon} {ref.name}", ref.name))
+            out.append((ref.name + suffixe, ref.name))
 
-    _add_group("🌐", globals_)
-    _add_group("📍", locals_)
+    _add_group(" (" + t("widgets/expression_builder.py:globale") + ")", globals_)
+    _add_group("", locals_)
     return out
 
 
@@ -777,19 +777,23 @@ class NoCodeExpressionField(Gtk.Box):
                  get_declared_vars=None, hexpand: bool = False,
                  placeholder_text: str | None = None, tooltip: str | None = None,
                  **_ignored):
-        super().__init__(orientation=Gtk.Orientation.HORIZONTAL, spacing=4)
-        self.set_hexpand(hexpand)
+        # valeur en haut, calculatrice juste dessous ; jamais étiré jusqu'au bord droit
+        super().__init__(orientation=Gtk.Orientation.VERTICAL, spacing=2)
+        self.set_hexpand(False)
+        self.set_halign(Gtk.Align.START)
+        self.set_valign(Gtk.Align.START)
         self._text = text or ""
         self._placeholder = placeholder_text
         self._language = language
         self._get_declared_vars = get_declared_vars
 
-        self._preview_slot = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, hexpand=hexpand)
+        self._preview_slot = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, halign=Gtk.Align.START)
         self.append(self._preview_slot)
         self._update_preview()
 
         self._btn = Gtk.MenuButton(icon_name="accessories-calculator-symbolic")
         self._btn.add_css_class("flat")
+        self._btn.set_halign(Gtk.Align.START)
         self._btn.set_tooltip_text(tooltip or t("widgets/expression_builder.py:g:739:46"))
         self._popover = Gtk.Popover()
         self._popover.connect("map", self._rebuild_popover)
@@ -818,9 +822,9 @@ class NoCodeExpressionField(Gtk.Box):
             # pastille "valeur" unique — jamais du texte de code affiché
             # sans pastille autour, mais on ne prétend pas la décomposer.
             pastille = _chip(self._text, "value")
-            balisage = markup(vers_affichage(self._text, self._language), self._language)
-            if balisage is not None:
-                pastille.set_markup(balisage)
+            affiche, langage = vers_affichage(self._text, self._language), self._language
+            if markup(affiche, langage) is not None:
+                poser_markup(pastille, lambda: markup(affiche, langage))
             self._preview_slot.append(pastille)
 
     def get_text(self) -> str:

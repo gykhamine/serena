@@ -1,4 +1,4 @@
-"""serena_hub_dialog — « Serena Hub » : les dépôts publics de gykhamine en cartes (5 par page), puis le README du dépôt choisi (logique : serena_hub.py).
+"""serena_hub_dialog — « Serena Hub » : les dépôts publics de la source choisie (GitHub, GitLab, Gitea, Git simple ; gykhamine par défaut) en cartes (5 par page), puis le README du dépôt choisi (logique : serena_hub.py).
 
 Page 1 : cartes colorées selon le type (hub.json du dossier deploy/ du dépôt) avec image, version, développeur, description. Page 2 : le README rendu
 par le moteur Markdown de l'app (markdown_preview). « Installer » choisit l'installateur existant d'après le type : serena -> mise à jour de Serena
@@ -21,7 +21,7 @@ from gi.repository import Adw, Gdk, GLib, Gtk, Pango
 
 from .. import github_source, hub_installes as hi, serena_hub as hub, serena_update as maj
 from ..async_utils import run_async
-from ..config import enable_window_controls, get_projects_root, set_margins
+from ..config import enable_window_controls, get_projects_root, set_margins, work_subdir
 from ..erreurs import signaler_erreur
 from ..i18n import t, tf
 from .markdown_preview import MarkdownPreviewView
@@ -36,31 +36,98 @@ class SerenaHubDialog(Gtk.Window):
         self.set_default_size(820, 640)
         if app.win:
             self.set_transient_for(app.win)
-        enable_window_controls(self, tf(K + "titre", hub.COMPTE))
+        enable_window_controls(self, t(K + "titre_hub"))
+        self.fichier_sources = work_subdir("conf") / "hub_sources.json"
+        self.sources, self.choisie = hub.sources_charger(self.fichier_sources)
         root = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
         set_margins(root, 12)
         haut = Gtk.Box(spacing=8)
-        haut.append(Gtk.Label(label=tf(K + "titre", hub.COMPTE), xalign=0, hexpand=True, css_classes=["title-3"]))
+        haut.append(Gtk.Label(label=t(K + "titre_hub"), xalign=0, hexpand=True, css_classes=["title-3"]))
         self.tor = Gtk.CheckButton(label=t(K + "tor"))
-        btn_actu = Gtk.Button(icon_name="view-refresh-symbolic", tooltip_text=t(K + "actualiser"))
+        btn_actu = Gtk.Button(label=t(K + "actualiser"))
         haut.append(self.tor); haut.append(btn_actu)
         self.etat = Gtk.Label(xalign=0, wrap=True, selectable=True)
         self.stack = Gtk.Stack(vexpand=True)
         self.stack.add_named(self._page_cartes(), "cartes")
         self.stack.add_named(self._page_depot(), "depot")
-        for w in (haut, self.stack, self.etat):
+        for w in (haut, *self._barre_sources(), self.stack, self.etat):
             root.append(w)
         self.set_child(root)
-        btn_actu.connect("clicked", lambda *_: self._charger())
+        btn_actu.connect("clicked", lambda *_: (hub.oublier_clones(), self._charger()))
         self._charger()
+
+    # ── source : fournisseur et compte ──────────────────────────────────────────────────────────────────────────
+    @property
+    def source(self):
+        return self.sources[self.choisie]
+
+    def _barre_sources(self):
+        barre = Gtk.Box(spacing=8)
+        barre.append(Gtk.Label(label=t(K + "source")))
+        self.liste_sources = Gtk.DropDown(model=Gtk.StringList.new([s.libelle() for s in self.sources]), hexpand=True)
+        self.liste_sources.set_selected(self.choisie)
+        ajouter = Gtk.ToggleButton(label=t(K + "ajouter_source"))
+        self.btn_retirer = Gtk.Button(label=t(K + "retirer_source"), sensitive=self.choisie > 0)
+        for w in (self.liste_sources, ajouter, self.btn_retirer):
+            barre.append(w)
+
+        saisie = Gtk.Box(spacing=8)
+        genre = Gtk.DropDown.new_from_strings(["GitHub", "GitLab", "Gitea / Forgejo", t(K + "git_simple")])
+        hote = Gtk.Entry(text=hub.HOTES["github"], placeholder_text=t(K + "serveur"))
+        compte = Gtk.Entry(placeholder_text=t(K + "compte"), hexpand=True)
+        ouvrir = Gtk.Button(label=t(K + "ouvrir"), css_classes=["suggested-action"])
+        for w in (genre, hote, compte, ouvrir):
+            saisie.append(w)
+        volet = Gtk.Revealer(child=saisie)
+        ajouter.connect("toggled", lambda b: volet.set_reveal_child(b.get_active()))
+
+        def changer_genre(*_):
+            g = hub.GENRES[genre.get_selected()]
+            hote.set_text(hub.HOTES[g]); hote.set_visible(g != "git")
+            compte.set_placeholder_text(t(K + ("adresses" if g == "git" else "compte")))
+        genre.connect("notify::selected", changer_genre)
+
+        def valider(*_):
+            try:
+                s = hub.source(hub.GENRES[genre.get_selected()], hote.get_text(), compte.get_text())
+            except ValueError as e:
+                return self.etat.set_text(str(e))
+            if s not in self.sources:
+                self.sources.append(s)
+                self.liste_sources.get_model().append(s.libelle())
+            ajouter.set_active(False)
+            self.liste_sources.set_selected(self.sources.index(s))
+        ouvrir.connect("clicked", valider)
+        compte.connect("activate", valider)
+
+        def choisir(*_):
+            i = self.liste_sources.get_selected()
+            if i >= len(self.sources):
+                return
+            self.choisie = i
+            self.btn_retirer.set_sensitive(i > 0)
+            hub.sources_enregistrer(self.fichier_sources, self.sources, i)
+            self.stack.set_visible_child_name("cartes")
+            self._charger()
+        self.liste_sources.connect("notify::selected", choisir)
+
+        def retirer(*_):
+            i = self.choisie
+            if i > 0:
+                del self.sources[i]
+                self.liste_sources.set_selected(0)
+                self.liste_sources.get_model().remove(i)
+                hub.sources_enregistrer(self.fichier_sources, self.sources, 0)
+        self.btn_retirer.connect("clicked", retirer)
+        return barre, volet
 
     # ── page 1 : cartes, 5 par page ─────────────────────────────────────────────────────────────────────────────
     def _page_cartes(self):
         page = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
         self.cartes = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
         nav = Gtk.Box(spacing=8, halign=Gtk.Align.CENTER)
-        self.btn_prec = Gtk.Button(icon_name="go-previous-symbolic", tooltip_text=t(K + "precedente"))
-        self.btn_suiv = Gtk.Button(icon_name="go-next-symbolic", tooltip_text=t(K + "suivante"))
+        self.btn_prec = Gtk.Button(label=t(K + "precedente"))
+        self.btn_suiv = Gtk.Button(label=t(K + "suivante"))
         self.lbl_page = Gtk.Label()
         for w in (self.btn_prec, self.lbl_page, self.btn_suiv):
             nav.append(w)
@@ -72,9 +139,12 @@ class SerenaHubDialog(Gtk.Window):
 
     def _charger(self):
         self.etat.set_text(t(K + "chargement"))
-        self.fiches.clear()
-        tor, jeton = self.tor.get_active(), self._nouveau_jeton()
-        run_async(lambda: hub.depots(tor), lambda n: jeton == self._jeton and (setattr(self, "noms", n), self._aller(0)), self._erreur)
+        self.fiches, self.noms = {}, []
+        self._afficher([])
+        self.btn_prec.set_sensitive(False); self.btn_suiv.set_sensitive(False)
+        self.etat.set_text(t(K + "chargement"))
+        tor, jeton, src = self.tor.get_active(), self._nouveau_jeton(), self.source
+        run_async(lambda: hub.depots(tor, src), lambda n: jeton == self._jeton and (setattr(self, "noms", n), self._aller(0)), self._erreur)
 
     def _aller(self, page):
         self.page = max(0, min(page, (len(self.noms) - 1) // hub.PAR_PAGE))
@@ -83,8 +153,8 @@ class SerenaHubDialog(Gtk.Window):
         self.btn_prec.set_sensitive(self.page > 0)
         self.btn_suiv.set_sensitive((self.page + 1) * hub.PAR_PAGE < len(self.noms))
         self.etat.set_text(t(K + "chargement"))
-        tor, jeton = self.tor.get_active(), self._nouveau_jeton()
-        run_async(lambda: [self.fiches.get(n) or self.fiches.setdefault(n, hub.fiche(n, tor)) for n in lot],
+        tor, jeton, src, fiches = self.tor.get_active(), self._nouveau_jeton(), self.source, self.fiches
+        run_async(lambda: [fiches.get(n) or fiches.setdefault(n, hub.fiche(n, tor, src)) for n in lot],
                   lambda f: jeton == self._jeton and self._afficher(f), self._erreur)
 
     def _afficher(self, fiches):
@@ -128,7 +198,7 @@ class SerenaHubDialog(Gtk.Window):
     def _page_depot(self):
         page = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
         barre = Gtk.Box(spacing=8)
-        retour = Gtk.Button(icon_name="go-previous-symbolic", tooltip_text=t(K + "retour"))
+        retour = Gtk.Button(label=t(K + "retour"))
         self.lbl_depot = Gtk.Label(xalign=0, hexpand=True, css_classes=["heading"])
         self.statut_depot = Gtk.Label(css_classes=["dim-label"])
         self.btn_inst = Gtk.Button(css_classes=["suggested-action"])
@@ -155,8 +225,8 @@ class SerenaHubDialog(Gtk.Window):
 
         def fini(txt):
             if jeton == self._jeton:
-                self.md.set_markdown(txt or t(K + "sans_readme"), hub.base_brute(f["depot"])); self.etat.set_text("")
-        run_async(lambda: hub.readme(f["depot"], tor), fini, self._erreur)
+                self.md.set_markdown(txt or t(K + "sans_readme"), hub.base_brute(f["depot"], f["source"])); self.etat.set_text("")
+        run_async(lambda: hub.readme(f["depot"], tor, f["source"]), fini, self._erreur)
 
         def montrer(images):
             if jeton != self._jeton or not images:
@@ -167,7 +237,7 @@ class SerenaHubDialog(Gtk.Window):
                 self.galerie.append(img)
             self.vitrine.set_visible(True)
         if f["captures"]:
-            run_async(lambda: hub.captures(f["depot"], f["captures"], tor), montrer, self._erreur)
+            run_async(lambda: hub.captures(f["depot"], f["captures"], tor, f["source"]), montrer, self._erreur)
 
     # ── bouton unique : Installer -> (installé) Vérifier la mise à jour -> (différences) Mettre à jour ───────────────
     def _cabler(self, f, statut, action):
@@ -183,6 +253,11 @@ class SerenaHubDialog(Gtk.Window):
 
         def clic(*_):
             action.set_sensitive(False)
+            if etat["mode"] != "verifier" and not f["source"].officielle:   # code d'un tiers : accord explicite avant d'installer ou de mettre à jour
+                return self._confirmer_tiers(f, executer, reprise)
+            executer()
+
+        def executer():
             if etat["mode"] == "installer":
                 fait = lambda: (self._memoriser(f), regler("verifier", t(K + "installe")))
                 self._ressemblance(f, lambda: self._installer(f, fait, reprise), lambda: regler("verifier", t(K + "installe")), reprise)
@@ -198,11 +273,12 @@ class SerenaHubDialog(Gtk.Window):
         d, ty, cfg = f["depot"], f["type"], self.app.config or {}
         if ty == "serena":
             return maj.INSTALL_DIR
-        m = hi.memorise(d, hi.chemin_cache())
+        src = f["source"]
+        m = hi.memorise(hub.cle(d, src), hi.chemin_cache())
         if ty in ("plugin", "extension"):
             from . import addon_update
             from .plugin_loader import get_plugins_dir
-            adr = hub.adresse(d)
+            adr = hub.adresse(d, src)
             return next((a for a in addon_update.lister(get_plugins_dir(cfg), self.app.extensions.root()) if a.kind == ty and (
                 (a.origine and a.origine.get("genre") == "git" and hi.meme_depot(a.origine.get("valeur", ""), adr))
                 or (m and a.dossier.resolve() == m.resolve()))), None)
@@ -212,7 +288,7 @@ class SerenaHubDialog(Gtk.Window):
             from .. import blackops
             c = blackops.dossier(cfg)
             return c if blackops.trouver_manage(c) else None
-        return hi.projet_par_nom(get_projects_root(cfg.get("work_dir")), d)
+        return hi.projet_par_nom(get_projects_root(cfg.get("work_dir")), d) if src.officielle else None   # un simple nom ne prouve rien chez un tiers
 
     def _candidats(self, f):
         """Dossiers déjà présents qui pourraient être ce dépôt installé sous un autre nom."""
@@ -230,15 +306,33 @@ class SerenaHubDialog(Gtk.Window):
     def _memoriser(self, f):
         """Après une installation par le hub : le dossier est mis en cache (les plugins et extensions ont déjà leur source mémorisée)."""
         ty, cfg = f["type"], self.app.config or {}
-        if ty in ("serena", "plugin", "extension"):
+        if ty != "blackops":   # projets : mémorisés par _importer_projet (lui seul sait dans quel dossier) ; plugins, extensions : source notée
             return
-        if ty == "blackops":
-            from .. import blackops
-            p = blackops.dossier(cfg)
-        else:
-            p = Path(get_projects_root(cfg.get("work_dir"))) / f["depot"]
+        from .. import blackops
+        p = blackops.dossier(cfg)
         if p.is_dir():
-            hi.associer(f["depot"], ty, p, hi.chemin_cache())
+            hi.associer(hub.cle(f["depot"], f["source"]), ty, p, hi.chemin_cache())
+
+    def _dossier_projet(self, f):
+        """<projets>/<dépôt> ; chez un tiers, si ce nom est pris : <dépôt>-<compte>."""
+        base = Path(get_projects_root(self.app.config.get("work_dir")))
+        dest = base / f["depot"]
+        src = f["source"]
+        if not src.officielle:
+            memo = hi.memorise(hub.cle(f["depot"], src), hi.chemin_cache())
+            if memo:
+                return memo
+            if dest.is_dir() and any(dest.iterdir()):
+                suffixe = "git" if src.genre == "git" else src.compte.replace("/", "-")
+                dest = base / f"{f['depot']}-{suffixe}"
+        return dest
+
+    def _confirmer_tiers(self, f, oui, non):
+        dlg = Adw.MessageDialog(transient_for=self, heading=t(K + "tiers_titre"), body=tf(K + "tiers_corps", hub.adresse(f["depot"], f["source"])))
+        dlg.add_response("non", t(K + "meme_annuler")); dlg.add_response("oui", t(K + "tiers_oui"))
+        dlg.set_default_response("non"); dlg.set_close_response("non")
+        dlg.connect("response", lambda d, r: (d.close(), oui() if r == "oui" else non()))
+        dlg.present()
 
     # ── « Installer » : d'abord, un dossier existant ressemble-t-il à ce dépôt ? ─────────────────────────────────────
     def _ressemblance(self, f, lancer, deja, reprise):
@@ -246,7 +340,8 @@ class SerenaHubDialog(Gtk.Window):
         if f["type"] == "serena":
             return lancer()
         cache, tor = hi.chemin_cache(), self.tor.get_active()
-        cands, ecarte = self._candidats(f), hi.refuses(f["depot"], hi.chemin_cache())
+        k = hub.cle(f["depot"], f["source"])
+        cands, ecarte = self._candidats(f), hi.refuses(k, cache)
         if not any(str(Path(c).resolve()) not in ecarte for c in cands):
             return lancer()
         self.etat.set_text(t(K + "ressemblance"))
@@ -256,7 +351,7 @@ class SerenaHubDialog(Gtk.Window):
             if r is None:
                 return lancer()
             self._demander(f, r[0], r[1], cache, lancer, deja, reprise)
-        run_async(lambda: hi.plus_ressemblant(hi.empreintes_depot(f["depot"], tor), cands, ecarte), fini,
+        run_async(lambda: hi.plus_ressemblant(hi.empreintes_depot(f["depot"], tor, f["source"]), cands, ecarte), fini,
                   lambda e: (self._erreur(e), reprise()))
 
     def _demander(self, f, dossier, n, cache, lancer, deja, reprise):
@@ -268,13 +363,13 @@ class SerenaHubDialog(Gtk.Window):
         def rep(d, r):
             d.close()
             if r == "oui":
-                hi.associer(f["depot"], f["type"], dossier, cache)
+                hi.associer(hub.cle(f["depot"], f["source"]), f["type"], dossier, cache)
                 if f["type"] in ("plugin", "extension"):   # sans source mémorisée, pas de comparaison possible : on la note
                     from . import addon_update
-                    addon_update.lire_origine(dossier) or addon_update.ecrire_origine(dossier, "git", hub.adresse(f["depot"]))
+                    addon_update.lire_origine(dossier) or addon_update.ecrire_origine(dossier, "git", hub.adresse(f["depot"], f["source"]))
                 deja()
             elif r == "non":
-                hi.refuser(f["depot"], dossier, cache)
+                hi.refuser(hub.cle(f["depot"], f["source"]), dossier, cache)
                 lancer()
             else:
                 reprise()
@@ -290,7 +385,7 @@ class SerenaHubDialog(Gtk.Window):
             return SimpleNamespace(plan=m.plan, cible=loc.dossier, nettoyer=m.nettoyer, addon=m)
         tmp = Path(tempfile.mkdtemp(prefix=".__hub_maj_"))
         try:
-            got = github_source.fetch(hub.adresse(f["depot"]), tmp, via_tor=tor, ask_credentials=ask)
+            got = github_source.fetch(hub.adresse(f["depot"], f["source"]), tmp, via_tor=tor, ask_credentials=ask)
             plan = maj.analyser("dossier", str(got.path), "", loc, projet=f["type"] != "serena")
             if f["type"] != "serena":
                 plan.supprimes.clear()   # le hub ne supprime rien (Serena : sa fenêtre trie et confirme les suppressions)
@@ -351,7 +446,7 @@ class SerenaHubDialog(Gtk.Window):
     # ── « Installer » : l'installateur existant qui correspond au type (ok() / ko() : bouton remis en état) ────────
     def _installer(self, f, ok, ko):
         d = f["depot"]
-        adr, tor, ask = hub.adresse(d), self.tor.get_active(), (self.app.config or {}).get("git_clone_ask_credentials", True)
+        adr, tor, ask = hub.adresse(d, f["source"]), self.tor.get_active(), (self.app.config or {}).get("git_clone_ask_credentials", True)
         erreur = lambda e: (self._erreur(e), ko())
         if f["type"] == "serena":
             ko()
@@ -376,7 +471,7 @@ class SerenaHubDialog(Gtk.Window):
             return run_async(lambda: extension_install.install_from_github(racine, adr, via_tor=tor, ask_credentials=ask), fini, erreur)
         if f["type"] == "blackops":
             return self._installer_blackops(adr, tor, ask, ok, erreur)
-        self._importer_projet(d, adr, tor, ask, ok, ko, erreur)   # gtk, django, api, projet : un dossier de projet ouvert dans l'éditeur
+        self._importer_projet(f, adr, tor, ask, ok, ko, erreur)   # gtk, django, api, projet : un dossier de projet ouvert dans l'éditeur
 
     def _installer_blackops(self, adr, tor, ask, ok, erreur):
         """Projet Django Black Ops : installé dans SON dossier (réglage « Black Ops > Configurer », défaut <dossier de travail>/blackops).
@@ -397,13 +492,13 @@ class SerenaHubDialog(Gtk.Window):
             return cible
         run_async(travail, lambda c: (self.etat.set_text(tf(K + "ok_blackops", str(c))), ok()), erreur)
 
-    def _importer_projet(self, d, adr, tor, ask, ok, ko, erreur):
+    def _importer_projet(self, f, adr, tor, ask, ok, ko, erreur):
         parent = get_projects_root(self.app.config.get("work_dir"))
 
         def travail():
             got = github_source.fetch(adr, parent, via_tor=tor, ask_credentials=ask)
             try:
-                dest = Path(parent) / d
+                dest = self._dossier_projet(f)
                 if dest.is_dir() and not any(dest.iterdir()):
                     dest.rmdir()   # un dossier vide n'est pas une installation (hub_installes.projet_par_nom) : on installe dedans
                 if dest.exists():
@@ -415,6 +510,7 @@ class SerenaHubDialog(Gtk.Window):
 
         def fini(dest):
             if self.app._load_project(dest):
+                hi.associer(hub.cle(f["depot"], f["source"]), f["type"], dest, hi.chemin_cache())
                 self.app.file_panel.stack.set_visible_child_name("files")
                 self.etat.set_text(tf(K + "ok_projet", str(dest)))
                 ok()

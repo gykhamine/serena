@@ -67,6 +67,8 @@ def parse(text: str) -> Spec:
             host, path, original = first.lower(), rest, ""
     host = host[4:] if host.startswith("www.") else host
     parts = [p for p in path.strip("/").split("/") if p]
+    if len(parts) == 1 and original.rstrip("/").endswith(".git"):   # serveur Git simple : dépôt à la racine (https://serveur/outil.git)
+        return Spec(host, "", parts[0][:-4], clone_url=original.rstrip("/"))
     if not host or len(parts) < 2:
         raise ValueError(tf(K + "adresse", s))
     marker = next((i for i, p in enumerate(parts) if p in ("tree", "blob", "-")), None) if host != "github.com" else (2 if len(parts) > 2 and parts[2] in ("tree", "blob") else None)

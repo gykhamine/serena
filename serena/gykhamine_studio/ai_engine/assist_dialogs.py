@@ -4,6 +4,7 @@ Extrait de `ai_engine.py` (scission par scripts/scinder_module.py, 1000 lignes m
 import re, threading, subprocess, os, traceback
 from ..ui_icons import tab_label_box
 import gi
+from .. import authors
 from ..i18n import t
 from ..i18n import tf, t_prompt
 gi.require_version("Gtk", "4.0")
@@ -645,7 +646,7 @@ class BusinessProcessDialog(Gtk.Window):
                         t_prompt("ai_engine/assist_dialogs.py:prompt:contexte_demande"),
                         problem,
                         mode="business_process",
-                        custom_role=selected_role_prompt
+                        custom_role=selected_role_prompt + authors.contexte_ia()
                     )
                     if result is None:
                         raise ConnectionError(t("ai_engine/assist_dialogs.py:r:649:46"))

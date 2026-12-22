@@ -578,6 +578,13 @@ def add_param(node: "LogicNode", index: int | None, name: str = "param",
     ``None``) — passe par get_params/set_params, jamais par une
     signature texte entière."""
     params = get_params(node)
+    pris, base, n = {p["name"] for p in params}, name, 2
+    while name in pris:
+        name, n = f"{base}{n}", n + 1
+    avant = params if index is None else params[:index]
+    if default is None and kind in ("pos", "pos_only") and any(
+            p["default"] is not None and p["kind"] in ("pos", "pos_only") for p in avant):
+        default = "None"
     new_param = {"name": name, "annotation": annotation, "default": default, "kind": kind}
     if index is None or index >= len(params):
         params.append(new_param)

@@ -159,7 +159,7 @@ class ParamListEditor(Gtk.Box):
             box.append(rest_btn)
 
         name = Gtk.Entry(text=row.name, placeholder_text=t("widgets/param_list_widget.py:158:58"),
-                          hexpand=True)
+                          width_chars=18)
         colorier_element(name, "variable")
         name.connect("changed", lambda w, r=row: self._set(r, "name", w.get_text()))
         box.append(name)
@@ -184,8 +184,8 @@ class ParamListEditor(Gtk.Box):
         # bords plutôt qu'absents (même choix que l'arbre de structure).
         return build_node_row(
             "🔧", box,
-            on_move_up=lambda i=index: self._move(i, -1),
-            on_move_down=lambda i=index: self._move(i, 1),
+            on_move_up=(lambda i=index: self._move(i, -1)) if len(self.rows) > 1 else None,
+            on_move_down=(lambda i=index: self._move(i, 1)) if len(self.rows) > 1 else None,
             on_delete=lambda i=index: self._delete(i),
             delete_tooltip=t("widgets/param_list_widget.py:r:185:27"),
             up_sensitive=index > 0, down_sensitive=index < len(self.rows) - 1)

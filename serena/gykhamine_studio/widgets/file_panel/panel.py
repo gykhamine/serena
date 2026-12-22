@@ -330,9 +330,11 @@ class FilePanel(FileOperationsMixin, SelectionMenuMixin, FileSearchMixin, Gtk.Bo
             self._show_toast(t("widgets/file_panel/panel.py:213:30"))
             self._retract_files()
             return
-        from ... import deploy_hub
+        from ... import authors, deploy_hub
+        profil = authors.charger()
+        authors.ajouter_au_projet(self.project_root, profil)
         try:
-            res = deploy_hub.creer(self.project_root)
+            res = deploy_hub.creer(self.project_root, authors.nom_complet(profil))
         except (OSError, ValueError) as e:
             self._show_toast(tf("widgets/file_panel/panel.py:deploy_hub_erreur", e))
             return

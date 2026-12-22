@@ -258,6 +258,7 @@ def open_dialog(app) -> None:
         _maj_cible()
         _msg(tf(K + "ok_cree", nom))
         if app._load_project(path):
+            app._ajouter_auteur(path)
             app.file_panel.stack.set_visible_child_name("files")
             app._show_toast(tf(K + "ok_cree", nom))
 

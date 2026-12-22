@@ -44,7 +44,7 @@ gi.require_version("GtkSource", "5")
 from gi.repository import Gtk, GObject, GtkSource, Gdk, Pango
 
 from .text_escape import vers_affichage, vers_source
-from .syntax_palette import markup, colorier_tampon
+from .syntax_palette import markup, colorier_tampon, poser_markup
 from ...parser import resolve_gtksource_language, pick_gtksource_dark_scheme
 
 
@@ -243,12 +243,14 @@ class NoCodeSyntaxEntry(Gtk.Box):
             affiche = vers_affichage(text, self._lang)
             balisage = markup(affiche, self._lang)   # chaque élément dans sa couleur ; None = langage sans analyseur
             if balisage is None:
+                self._indicator_label._gy_markup = None
                 self._indicator_label.set_use_markup(False)   # set_markup l'a peut-être activé : « < » et « & » du code resteraient lus comme du balisage
                 self._indicator_label.set_label(affiche)
             else:
-                self._indicator_label.set_markup(balisage)
+                poser_markup(self._indicator_label, lambda a=affiche, l=self._lang: markup(a, l))
             self._indicator.remove_css_class("nocode-field-empty")
         else:
+            self._indicator_label._gy_markup = None
             self._indicator_label.set_use_markup(False)
             self._indicator_label.set_label(f"— {self._placeholder or t('widgets/nocode/syntax_entry.py:253:63')} —")
             self._indicator.add_css_class("nocode-field-empty")

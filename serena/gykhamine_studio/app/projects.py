@@ -612,6 +612,7 @@ class ProjectsMixin:
 
             def _on_success(path):
                 if self._load_project(path):
+                    self._ajouter_auteur(path)
                     self.file_panel.stack.set_visible_child_name("files")
                     self._show_toast(tf("app/projects.py:352:39", name))
 
@@ -623,6 +624,24 @@ class ProjectsMixin:
         btn_ok.connect("clicked", _do_create)
         entry_name.connect("activate", _do_create)
         dlg.present()
+
+    def _ajouter_auteur(self, path):
+        """Projet CRÉÉ par Serena : fiche de l'auteur dans Authors/ (facultatif, voir authors.py), puis arbre rafraîchi."""
+        from .. import authors
+        if authors.ajouter_au_projet(path):
+            self.file_panel._refresh_tree()
+
+    def _open_profil(self, *_):
+        """Dialog « Mon profil » ; voir widgets/profil_dialog.py."""
+        from ..widgets import profil_dialog
+        profil_dialog.open_dialog(self)
+
+    def _preparer_deploy_hub(self, *_):
+        """Menu « Préparer le déploiement Serena Hub » : dossier deploy/ du projet ouvert (même action que dans l'explorateur)."""
+        if not self.project_root:
+            return self._show_toast(t("widgets/file_panel/panel.py:213:30"))
+        self.file_panel.stack.set_visible_child_name("files")
+        self.file_panel._ajouter_deploy_hub()
 
     def _open_new_folder_project_dialog(self, *_):
         """Dialog « Créer un projet » : crée seulement un dossier vide dans le dossier des projets (aucune structure, contrairement
@@ -657,6 +676,7 @@ class ProjectsMixin:
             self._fin(dlg)
             if self._load_project(path):
                 self.file_panel.stack.set_visible_child_name("files")
+                self._ajouter_auteur(path)
                 self._show_toast(tf(P + "ok", name))
 
         btn_ok.connect("clicked", _do_create)
@@ -705,6 +725,7 @@ class ProjectsMixin:
             self._fin(dlg)
             if self._load_project(path):
                 self.file_panel.stack.set_visible_child_name("files")
+                self._ajouter_auteur(path)
                 self._show_toast(tf(P + "ok", nom))
 
         btn_ok.connect("clicked", _do_create)

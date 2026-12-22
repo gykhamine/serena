@@ -322,6 +322,7 @@ class HtmlContentLevel(Gtk.Box):
             box.append(row)
         add_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
         add_b = Gtk.Button(icon_name="list-add-symbolic", tooltip_text=t("widgets/html_content_editor_widget.py:308:72"), css_classes=["flat"])
+        add_b.set_halign(Gtk.Align.START)
         add_b.connect("clicked", lambda *_a, n=node, p=popover: self._add_attr(n, p))
         pick_b = Gtk.Button(icon_name="view-grid-symbolic", css_classes=["flat"])
         pick_b.set_tooltip_text(t("widgets/html_content_editor_widget.py:311:33"))
