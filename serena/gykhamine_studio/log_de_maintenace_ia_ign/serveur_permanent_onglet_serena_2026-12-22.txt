@@ -1,0 +1,4 @@
+Fichiers : serveur_fichiers.py, widgets/control_panel/file_server.py, widgets/serena_update_dialog.py, app/core.py, i18n_defaults/fr.json et en.json
+Demande : onglet Serena sur la page (vérifier / mettre à jour depuis le dépôt Git) ; le serveur de fichiers garde son état et son code après redémarrage de Serena ou du système ; plus d'arrêt après 2 h ; code réinitialisable depuis Serena.
+Solution : état dans <dossier de travail>/conf/serveur_fichiers_etat.json (0600), reprise au démarrage sans fenêtre de mot de passe, règle firewalld permanente, onglet Serena (hors accès public), redémarrage commun redemarrer_serena().
+Code à 8 chiffres. Le redémarrage après reboot suppose que Serena se lance au démarrage. GTK, pare-feu et reboot non testés.

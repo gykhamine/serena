@@ -24,6 +24,26 @@ _K = "widgets/serena_update_dialog.py:"
 _GENRES = ("zip", "dossier", "git")
 
 
+def redemarrer_serena(app):
+    """Arrête proprement les serveurs et terminaux puis relance Serena (sans fermeture de l'application, donc sans reboot)."""
+    for serveur in (app.plugin_api_server, app.project_update_server):
+        try:
+            if serveur:
+                serveur.stop()
+        except Exception:
+            signaler_erreur()
+
+    def fermer_puis_relancer():
+        try:
+            fermer_terminaux()
+        except Exception:
+            signaler_erreur()  # la mise à jour est appliquée : on redémarre quand même
+        GLib.idle_add(maj.redemarrer)
+
+    threading.Thread(target=fermer_puis_relancer, daemon=True).start()
+    return False
+
+
 class SerenaUpdateDialog(Gtk.Window):
     def __init__(self, app):
         super().__init__()
@@ -272,22 +292,7 @@ class SerenaUpdateDialog(Gtk.Window):
         self._travail(t(_K + "applying"), lambda: maj.appliquer(plan), fini)
 
     def _redemarrer(self):
-        for serveur in (self.app.plugin_api_server, self.app.project_update_server):
-            try:
-                if serveur:
-                    serveur.stop()
-            except Exception:
-                signaler_erreur()
-
-        def fermer_puis_relancer():
-            try:
-                fermer_terminaux()
-            except Exception:
-                signaler_erreur()  # la mise à jour est appliquée : on redémarre quand même
-            GLib.idle_add(maj.redemarrer)
-
-        threading.Thread(target=fermer_puis_relancer, daemon=True).start()
-        return False
+        return redemarrer_serena(self.app)
 
     def _fermer(self, *_):
         if self._occupe:

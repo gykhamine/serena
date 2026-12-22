@@ -29,7 +29,8 @@ from pathlib import Path
 from urllib.parse import parse_qs, quote, unquote, urlsplit
 
 PORT = 8899
-ESSAIS_TOTAL = 100         # accès public : au-delà, plus aucun envoi (nouveau code au redémarrage)
+ESSAIS_TOTAL = 100         # accès public : au-delà, plus aucun envoi (jusqu'au redémarrage du serveur)
+LONGUEUR_CODE = 8          # code permanent (gardé entre deux démarrages, réinitialisable depuis Serena)
 CONNEXIONS_MAX = 16
 LOGO = Path(__file__).resolve().parent / "icon" / "serena_logo.png"
 ESSAIS_MAX = 10            # codes faux avant blocage d'un appareil (jusqu'à l'arrêt du serveur)
@@ -40,7 +41,10 @@ TEXTES = {"titre": "Envoyer des fichiers", "code": "Code affiché sur l'ordinate
           "envoyer": "Envoyer", "recu": "Reçu", "refus": "Code refusé", "echec": "Échec", "destination": "Destination",
           "telecharger": "À télécharger", "afficher": "Afficher la liste", "projets": "Projets", "bac": "Fichiers",
           "vide": "Rien à télécharger",
-          "git_message": "Message du commit", "git_commit": "Commit", "git_push": "Push", "git_cours": "En cours…", "git_ok": "Réussi", "git_refuse": "Action refusée : accès public ou projet changé",
+          "git_message": "Message du commit", "git_commit": "Commit", "git_push": "Push", "git_cours": "En cours…", "git_ok": "Réussi", "git_refuse": "Action refusée : accès public ou projet non exposé",
+          "git_cible": "Projet Git", "git_choisir": "Choisissez le projet",
+          "serena_verifier": "Vérifier la mise à jour", "serena_maj": "Mettre Serena à jour", "serena_sans_git": "La source de mise à jour de Serena n'est pas un dépôt Git",
+          "serena_redemarre": "Serena redémarre, la page se rechargera", "serena_occupe": "Une opération est déjà en cours",
           "maj_case": "Ce zip est une mise à jour de projet",
           "maj_cible": "Cible de la mise à jour",
           "maj_choisir_cible": "Choisissez le projet à mettre à jour",
@@ -173,6 +177,29 @@ def _reserver(dossier: Path, nom: str) -> Path:
             return cible
         except FileExistsError:
             n += 1
+
+
+def nouveau_code() -> str:
+    return f"{secrets.randbelow(10**LONGUEUR_CODE):0{LONGUEUR_CODE}d}"
+
+
+def lire_etat(fichier) -> dict:
+    """État retenu du serveur (actif, code, port, pare-feu) ; {} si absent ou illisible."""
+    try:
+        etat = json.loads(Path(fichier).read_text(encoding="utf-8"))
+        return etat if isinstance(etat, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def ecrire_etat(fichier, **champs) -> None:
+    """Fusionne `champs` dans l'état ; écriture atomique, lisible par le seul propriétaire (le code est un jeton d'accès)."""
+    fichier = Path(fichier)
+    etat = {**lire_etat(fichier), **champs}
+    fd, temp = tempfile.mkstemp(prefix=".etat-", dir=fichier.parent)   # créé en 0600
+    with os.fdopen(fd, "w", encoding="utf-8") as sortie:
+        json.dump(etat, sortie)
+    os.replace(temp, fichier)
 
 
 def lister(dossier) -> list[tuple[str, int]]:
@@ -336,9 +363,13 @@ __LOGO__
 <details class="carte" open data-onglet="__ENVOYER__"><summary>__ENVOYER__</summary><form id="f">
 <label for="x">__CHOISIR__</label><input id="x" type="file" multiple required>__MAJ__<button id="b">__ENVOYER__</button></form>
 <ul id="l"></ul></details>__GIT__
+__SERENA__
 <details class="carte" open data-onglet="__TELECHARGER__"><summary>__TELECHARGER__</summary><button id="v" type="button">__AFFICHER__</button><div id="t"></div></details><script>
-const T=__JS__,$=i=>document.getElementById(i);$("c").value=location.hash.slice(1);
-function noter(texte,ok=true){const n=$("n");n.textContent=texte;n.className=ok?"":"err";n.hidden=false;if(navigator.vibrate)navigator.vibrate(ok?200:[100,80,100])}
+const T=__JS__,$=i=>document.getElementById(i);
+function memoire(v){try{if(v===undefined)return localStorage.getItem("code")||"";localStorage.setItem("code",v)}catch(e){return ""}}
+$("c").value=location.hash.slice(1)||memoire();
+let minuterie;
+function noter(texte,ok=true,duree=0){clearTimeout(minuterie);const n=$("n");if(duree)minuterie=setTimeout(()=>n.hidden=true,duree);n.textContent=texte;n.className=ok?"":"err";n.hidden=false;if(navigator.vibrate)navigator.vibrate(ok?200:[100,80,100])}
 $("n").onclick=()=>$("n").hidden=true;
 const cartes=[...document.querySelectorAll("[data-onglet]")];
 function onglet(i){cartes.forEach((c,j)=>{c.hidden=i!=j;$("o").children[j].setAttribute("aria-selected",i==j)})}
@@ -411,11 +442,12 @@ async function appliquer(){
   const d=await r.json();
   s.textContent=T.maj_ecrits+" : "+d.applied_files.length+", "+T.maj_supprimes+" : "+d.deleted_files.length+(d.committed?", "+T.maj_commit:"")+(d.git_output?"\\n"+d.git_output:"");s.style.whiteSpace="pre-wrap";noter(s.textContent)
  }catch(e){s.textContent=typeof e=="string"?e:T.echec;noter(s.textContent,false)}}
-async function git(action){const s=$("gr");$("commit").disabled=$("push").disabled=true;s.textContent=T.git_cours;
- try{const r=await fetch("/git?action="+action+"&projet="+encodeURIComponent($("g").dataset.projet),{method:"POST",headers:{"X-Code":$("c").value.trim()},body:$("gm").value});
-  const texte=await r.text();s.textContent=r.status==403?T.refus:(r.ok?T.git_ok:T.echec)+"\\n"+texte;noter(action+" : "+s.textContent,r.ok)
- }catch(e){s.textContent=T.echec;noter(s.textContent,false)}$("commit").disabled=$("push").disabled=false}
-if($("g")){$("commit").onclick=()=>git("commit");$("push").onclick=()=>git("push")}
+async function git(action){const s=$("gr"),q=$("gq"),projet=q.value;if(!projet)return noter(T.git_choisir,false,4000);
+ $("n").hidden=true;q.disabled=$("commit").disabled=$("push").disabled=true;s.textContent=T.git_cours;
+ try{const r=await fetch("/git?action="+action+"&projet="+encodeURIComponent(projet),{method:"POST",headers:{"X-Code":$("c").value.trim()},body:$("gm").value});
+  const texte=await r.text();s.textContent=r.status==403?T.refus:(r.ok?T.git_ok:T.echec)+"\\n"+texte;noter(projet+" — "+action+" : "+s.textContent,r.ok,r.ok?5000:12000)
+ }catch(e){s.textContent=T.echec;noter(s.textContent,false,12000)}q.disabled=$("commit").disabled=$("push").disabled=false}
+if($("g")){$("gq").onchange=()=>{$("gr").textContent="";$("n").hidden=true};$("commit").onclick=()=>git("commit");$("push").onclick=()=>git("push")}
 $("f").onsubmit=async e=>{e.preventDefault();$("b").disabled=true;
  if($("m")&&$("m").checked){await appliquer();$("b").disabled=false;return}
  for(const f of [...$("x").files])if(!await un(f))break;$("b").disabled=false};
@@ -423,6 +455,7 @@ function dire(texte){const p=document.createElement("p");p.textContent=texte;$("
 async function liste(){
  try{const r=await fetch("/liste",{method:"POST",headers:{"X-Code":$("c").value.trim()}});
   if(!r.ok)return dire(r.status==403?T.refus:T.echec);
+  memoire($("c").value.trim());
   const d=await r.json();$("t").replaceChildren();
   for(const z of ["projets","bac"]){if(!d[z].length)continue;
    const h=document.createElement("h3"),u=document.createElement("ul");h.textContent=T[z];
@@ -432,6 +465,14 @@ async function liste(){
    $("t").append(h,u)}
   if(!$("t").children.length)dire(T.vide)
  }catch(e){dire(T.echec)}}
+async function serena(action){const s=$("sr"),b=[$("sv"),$("sm")];b.forEach(x=>x.disabled=true);s.textContent=T.git_cours;
+ try{const r=await fetch("/serena?action="+action,{method:"POST",headers:{"X-Code":$("c").value.trim()}});
+  if(r.status==403)throw T.refus;const d=await r.json();s.textContent=d.texte;
+  if(r.ok)memoire($("c").value.trim());
+  if(d.redemarre){noter(T.serena_redemarre,true);await new Promise(ok=>setTimeout(ok,6000));
+   for(;;){try{if((await fetch("/",{cache:"no-store"})).ok)break}catch(e){}await new Promise(ok=>setTimeout(ok,3000))}location.reload();return}
+ }catch(e){s.textContent=typeof e=="string"?e:T.echec}b.forEach(x=>x.disabled=false)}
+if($("s")){$("sv").onclick=()=>serena("verifier");$("sm").onclick=()=>serena("maj")}
 $("v").onclick=liste;if($("c").value)liste();
 </script></body></html>"""
 
@@ -515,7 +556,7 @@ class _Requete(BaseHTTPRequestHandler):
             if not self._code_bon():
                 return self._repondre(403)
             return self._repondre(200, json.dumps(depot.contenu()).encode(), "application/json")
-        if url.path not in ("/envoi", "/maj", "/git"):
+        if url.path not in ("/envoi", "/maj", "/git", "/serena"):
             return self._repondre(404)
         try:
             taille = int(self.headers.get("Content-Length", ""))
@@ -529,6 +570,9 @@ class _Requete(BaseHTTPRequestHandler):
         if url.path == "/git":
             q = parse_qs(url.query)
             return self._git(taille, q.get("action", [""])[0], q.get("projet", [""])[0])
+        if url.path == "/serena":
+            self._vider(taille)
+            return self._serena(parse_qs(url.query).get("action", [""])[0])
         if url.path == "/maj":
             return self._mettre_a_jour(taille, parse_qs(url.query).get("projet", [""])[0])
         temp = None
@@ -577,10 +621,10 @@ class _Requete(BaseHTTPRequestHandler):
             self._repondre(500, str(exc).encode())
 
     def _git(self, taille: int, action: str, nom: str):
-        """Commit ou push du projet ouvert ; renvoie la sortie de git. Jamais en accès public."""
+        """Commit ou push du projet exposé choisi sur la page ; renvoie la sortie de git. Jamais en accès public."""
         depot = self.server.depot
-        projet = depot.projet()
-        if depot.public or projet is None or projet.name != nom or action not in ("commit", "push") or taille > 10000:
+        projet = depot.cibles().get(nom)      # même règle que la mise à jour : seuls les projets exposés
+        if depot.public or not depot.git or projet is None or action not in ("commit", "push") or taille > 10000:
             self._vider(taille)
             return self._repondre(409, depot.textes["git_refuse"].encode())
         try:
@@ -589,6 +633,24 @@ class _Requete(BaseHTTPRequestHandler):
         except Exception as exc:
             depot.sur_erreur(exc)
             self._repondre(500, str(exc).encode())
+
+    def _serena(self, action: str):
+        """Vérifie ou met à jour Serena. Jamais en accès public ; une seule opération à la fois."""
+        depot = self.server.depot
+        statut, reponse = 409, {"texte": depot.textes["serena_occupe"]}
+        if depot.public or not depot.serena or action not in ("verifier", "maj"):
+            reponse = {"texte": depot.textes["git_refuse"]}
+        elif not depot.serena_git():
+            reponse = {"texte": depot.textes["serena_sans_git"]}
+        elif depot.serena_verrou.acquire(blocking=False):
+            try:
+                statut, reponse = 200, depot.serena(action)
+            except Exception as exc:
+                depot.sur_erreur(exc)
+                statut, reponse = 500, {"texte": str(exc)}
+            finally:
+                depot.serena_verrou.release()
+        self._repondre(statut, json.dumps(reponse).encode(), "application/json")
 
     def _vider(self, taille: int):
         """Lit (sans garder) un envoi refusé, pour que le navigateur reçoive la réponse au lieu d'une coupure."""
@@ -636,8 +698,10 @@ class ServeurDepot:
     def __init__(self, dossier, port: int = PORT, textes: dict | None = None,
                  sur_recu=lambda p: None, sur_erreur=lambda e: None,
                  public: bool = False, partages: dict | None = None,
-                 projet=lambda: None, appliquer=None, git=None):
+                 projet=lambda: None, appliquer=None, git=None,
+                 code: str = "", serena=None, serena_git=lambda: False):
         self.projet, self.appliquer, self.git = projet, appliquer, git
+        self.serena, self.serena_git, self.serena_verrou = serena, serena_git, threading.Lock()
         self.dossier = Path(dossier).resolve()
         if not self.dossier.is_dir():
             raise NotADirectoryError(str(self.dossier))
@@ -646,8 +710,7 @@ class ServeurDepot:
         self.public, self.https = public, False
         self.partages = {z: Path(d) for z, d in (partages or {}).items() if z in ZONES}
         self._secret = secrets.token_bytes(32)     # signe les liens de téléchargement, jusqu'à l'arrêt du serveur
-        longueur = 8 if public else 6
-        self.code = f"{secrets.randbelow(10**longueur):0{longueur}d}"
+        self.code = code if len(code) == LONGUEUR_CODE and code.isdigit() else nouveau_code()
         self.essais: dict[str, int] = {}
         for p in [*range(port, port + 20), 0]:   # port occupé : le suivant
             try:
@@ -701,18 +764,31 @@ class ServeurDepot:
             f'<select id="q"><option value="">{x["choisir_cible"]}</option>{options}</select>'
             f'<details class="carte" open><summary>{x["consigne"]}</summary><div id="a"></div></details><p id="r" role="status"></p></div>')
         page = page.replace("__MAJ__", bloc)
-        projet = None if self.public or not self.git else self.projet()
-        x = {k: html.escape(self.textes["git_" + k]) for k in ("message", "commit", "push")}
-        page = page.replace("__GIT__", "" if projet is None else (
-            f'<details class="carte" open id="g" data-projet="{html.escape(projet.name)}" data-onglet="{html.escape(projet.name)}"><summary>{html.escape(projet.name)}</summary>'
+        exposes = {} if self.public or not self.git else self.cibles()
+        ouvert = self.projet() if exposes else None
+        x = {k: html.escape(self.textes["git_" + k]) for k in ("message", "commit", "push", "cible", "choisir")}
+        liste = "".join(f'<option value="{html.escape(n)}"{" selected" if ouvert and d == ouvert.resolve() else ""}>{html.escape(n)}</option>'
+                        for n, d in exposes.items())
+        page = page.replace("__GIT__", "" if not exposes else (
+            f'<details class="carte" open id="g" data-onglet="Git"><summary>Git</summary>'
+            f'<label for="gq">{x["cible"]}</label><select id="gq"><option value="">{x["choisir"]}</option>{liste}</select>'
             f'<label for="gm">{x["message"]}</label><input id="gm">'
             f'<button id="commit" type="button">{x["commit"]}</button><button id="push" type="button">{x["push"]}</button>'
             '<pre id="gr" role="status" style="white-space:pre-wrap;overflow-wrap:anywhere"></pre></details>'))
+        onglet = ""
+        if self.serena and not self.public:
+            git = self.serena_git()
+            actif = "" if git else " disabled"
+            x = {k: html.escape(self.textes["serena_" + k]) for k in ("verifier", "maj", "sans_git")}
+            onglet = (f'<details class="carte" open id="s" data-onglet="Serena"><summary>Serena</summary>'
+                      f'<button id="sv" type="button"{actif}>{x["verifier"]}</button><button id="sm" type="button"{actif}>{x["maj"]}</button>'
+                      f'<p id="sr" role="status" style="white-space:pre-wrap;overflow-wrap:anywhere">{"" if git else x["sans_git"]}</p></details>')
+        page = page.replace("__SERENA__", onglet)
         for cle in ("titre", "destination", "code", "choisir", "envoyer", "telecharger", "afficher"):
             page = page.replace(f"__{cle.upper()}__", html.escape(self.textes[cle]))
         js = json.dumps({k: self.textes[k] for k in ("recu", "refus", "echec", "projets", "bac", "vide", "maj_analyse", "maj_illisible", "maj_choisir", "maj_choisir_cible", "maj_vide",
                                                     "maj_cours", "maj_ecrits", "maj_supprimes", "maj_commit",
-                                                    "git_cours", "git_ok")}).replace("<", "\\u003c")
+                                                    "git_cours", "git_ok", "git_choisir", "serena_redemarre")}).replace("<", "\\u003c")
         page = page.replace("__LOGO__", '<img src="/logo.png" alt="Serena">' if LOGO.is_file() else "")
         page = page.replace("__LONGUEUR__", str(len(self.code)))
         return page.replace("__JS__", js).replace("__DOSSIER__", html.escape(self.dossier.name))

@@ -1,0 +1,4 @@
+Fichiers : serveur_fichiers.py, i18n_defaults/fr.json, i18n_defaults/en.json
+Demande : le Git de la page du dépôt de fichiers ne visait que le projet ouvert ; il doit viser le projet choisi parmi les projets exposés (comme la mise à jour). La notification Git restait affichée.
+Solution : liste des projets exposés (cibles()) dans le bloc Git, projet ouvert présélectionné s'il est exposé ; route /git limitée à ces projets ; notification Git masquée seule (5 s en succès, 12 s en échec).
+Vérification : voir tests du serveur de fichiers et essai sur dépôts git réels ; GTK et téléphone non testés, à confirmer par l'utilisateur.

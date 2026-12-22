@@ -7,21 +7,20 @@ from gi.repository import Gtk, GLib, Gio
 
 from ...erreurs import signaler_erreur
 from ...project_update_server import apply_update
-from ... import git_support
+from ... import git_support, maj_choix, serena_update
+from ..serena_update_dialog import redemarrer_serena
 from ...i18n import t, tf
-from ...serveur_fichiers import ServeurDepot, TEXTES, PORT, LOGO, chemins_certificat, contexte_tls, dossier_personnel, telechargements, ZONES, lister, preparer_partage, ajouter_au_bac, exporter_projet
+from ...serveur_fichiers import ServeurDepot, TEXTES, PORT, LOGO, chemins_certificat, contexte_tls, dossier_personnel, telechargements, ZONES, lister, preparer_partage, ajouter_au_bac, exporter_projet, lire_etat, ecrire_etat, nouveau_code
 from ...config import set_margins, enable_window_controls, get_graphical_session_user, work_subdir
 from ...database import save_config, get_recent_projects
 from ...ui_icons import tab_label_box
-
-DUREE = 2 * 3600   # arrêt automatique : un port ne reste pas ouvert par oubli
 
 _OUVRIR_FIREWALLD = """firewall-cmd --state >/dev/null 2>&1 || exit 3
 zones=$(firewall-cmd --get-active-zones | grep -v '^[[:space:]]' | awk '{{print $1}}')
 [ -n "$zones" ] || zones=$(firewall-cmd --get-default-zone)
 for z in $zones; do
   firewall-cmd -q --zone="$z" --query-port={port}/tcp && continue
-  firewall-cmd -q --zone="$z" --add-port={port}/tcp --timeout={duree} && echo "$z"
+  firewall-cmd -q --zone="$z" --add-port={port}/tcp && firewall-cmd -q --permanent --zone="$z" --add-port={port}/tcp && echo "$z"
 done"""
 
 
@@ -48,6 +47,18 @@ def _k(cle):
     return t("serveur_fichiers:" + cle)
 
 
+def _fichier_etat() -> Path:
+    return work_subdir("conf") / "serveur_fichiers_etat.json"
+
+
+def _source_serena(cfg):
+    """(dépôt, branche, cible) si la mise à jour de Serena est réglée sur un dépôt Git, sinon None."""
+    depot = (cfg.get("serena_update_repo") or "").strip()
+    if cfg.get("serena_update_source") != "git" or not depot:
+        return None
+    return depot, (cfg.get("serena_update_branch") or "").strip(), (cfg.get("serena_update_cible") or "").strip() or serena_update.INSTALL_DIR
+
+
 def _dossiers_partage() -> dict:
     """<dossier de travail>/exports/serveur_fichiers/{projets,bac}."""
     return {z: work_subdir("exports", "serveur_fichiers", z) for z in ZONES}
@@ -58,7 +69,6 @@ class FileServerMixin:
 
     _depot = None
     _depot_parefeu = None      # ("firewalld", [zones]) ou ("ufw", []) : seulement ce que NOUS avons ouvert
-    _depot_minuterie = 0
     _depot_demarrage = False
 
     _depot_ui = None
@@ -102,6 +112,8 @@ class FileServerMixin:
             rangee.append(btn)
             ui[nom] = btn
         boite.append(rangee)
+        reinit = Gtk.Button(); reinit.set_child(tab_label_box("view-refresh-symbolic", _k("reinit_code")))
+        reinit.connect("clicked", self._depot_reinitialiser_code); boite.append(reinit)
         ui["qr"] = Gtk.Picture(); ui["qr"].set_size_request(240, 240); ui["qr"].set_halign(Gtk.Align.CENTER)
         boite.append(ui["qr"])
         ui["info"] = Gtk.Label(wrap=True, selectable=True, justify=Gtk.Justification.CENTER)
@@ -282,14 +294,55 @@ class FileServerMixin:
         personnel = dossier_personnel(get_graphical_session_user()[1])   # ~ de l'utilisateur, pas /root
         return personnel if choix == "personnel" else telechargements(personnel)
 
-    def _run_file_server_start(self, *_):
+    def _depot_reinitialiser_code(self, *_):
+        """Nouveau jeton : les appareils qui avaient l'ancien doivent saisir celui-ci."""
+        code = nouveau_code()
+        ecrire_etat(_fichier_etat(), code=code)
+        if self._depot:
+            self._depot.code = code
+            self._depot.essais.clear()
+        self.show_toast(_k("code_reinitialise"))
+        self._depot_afficher()
+
+    def _depot_reprendre(self, essais=20):
+        """Au démarrage de Serena : relance le serveur s'il était actif, sans aucune fenêtre de mot de passe."""
+        if self._depot or self._depot_demarrage or not lire_etat(_fichier_etat()).get("actif"):
+            return False
+        if self._depot_reglage("dossier") == "projet" and not self.get_project_root() and essais:
+            GLib.timeout_add_seconds(3, self._depot_reprendre, essais - 1)   # le projet n'est pas encore rouvert
+            return False
+        self._run_file_server_start(reprise=True)
+        return False
+
+    def _depot_serena(self, action):
+        """Vérifier / mettre à jour Serena depuis la page (fil du serveur). Aucun fichier absent de la source n'est supprimé."""
+        cfg = self.app_principale.config
+        depot, branche, cible = _source_serena(cfg)
+        plan = serena_update.analyser("git", depot, branche, cible, list(cfg.get("serena_update_conserves") or []), maj_choix.omis_de(cfg, cible))
+        try:
+            if plan.vide:
+                return {"texte": _k("serena_a_jour")}
+            resume = tf("serena_veille.py:disponible", len(plan.nouveaux), len(plan.modifies), len(plan.supprimes))
+            if action == "verifier":
+                return {"texte": resume}
+            serena_update.appliquer(plan)
+            courante = serena_update.est_installation_courante(plan.cible)
+        finally:
+            plan.nettoyer()
+        GLib.idle_add(self.terminal._log, resume)
+        if courante:   # le temps d'envoyer la réponse à la page
+            GLib.timeout_add(1500, redemarrer_serena, self.app_principale)
+        return {"texte": _k("serena_appliquee"), "redemarre": courante}
+
+    def _run_file_server_start(self, *_, reprise=False):
         if self._depot or self._depot_demarrage:
             self.show_toast(_k("deja")); return
         try:
             dossier = self._depot_dossier()
             if dossier is None:
                 return
-            port = int(self.get_config().get("serveur_fichiers_port") or PORT)
+            etat = lire_etat(_fichier_etat())
+            port = int(etat.get("port") or self.get_config().get("serveur_fichiers_port") or PORT)
             certificats = None
             if self._depot_reglage("protocole") == "https":
                 certificats = chemins_certificat(self.get_config())
@@ -304,6 +357,9 @@ class FileServerMixin:
                 sur_erreur=lambda e: GLib.idle_add(self.terminal._log, tf("serveur_fichiers:erreur", e)),
                 public=self._depot_reglage("acces") == "public",
                 git=self._depot_git,
+                code=str(etat.get("code") or ""),
+                serena=self._depot_serena,
+                serena_git=lambda: _source_serena(self.app_principale.config) is not None,
                 projet=lambda: Path(r) if (r := self.get_project_root()) else None,
                 appliquer=self._depot_appliquer,
                 partages={z: preparer_partage(d) for z, d in _dossiers_partage().items()})
@@ -316,20 +372,26 @@ class FileServerMixin:
         def _travail():
             if certificats:
                 try:
-                    depot.chiffrer(contexte_tls(*certificats, self._depot_lire_protege))
+                    depot.chiffrer(contexte_tls(*certificats, lambda c: self._depot_lire_protege(c, reprise)))
                 except Exception as exc:
                     GLib.idle_add(self._depot_echec, depot, exc)
                     return
             try:
-                ouvert = self._depot_ouvrir_port(depot.port)
+                ouvert = self._depot_ouvrir_port(depot.port, reprise)
             except Exception:
                 signaler_erreur()
                 ouvert = None
             GLib.idle_add(self._depot_pret, depot, ouvert)
         threading.Thread(target=_travail, daemon=True).start()
 
-    def _depot_lire_protege(self, chemin) -> bytes:
-        r = self._sudo_run(["sudo", "cat", str(chemin)], capture_output=True, text=True)
+    def _depot_root(self, argv, silencieux):
+        """Commande root ; `silencieux` (reprise au démarrage) : `sudo -n` seul, jamais de fenêtre de mot de passe."""
+        if silencieux:
+            return subprocess.run(["sudo", "-n", *argv[1:]], capture_output=True, text=True, timeout=60)
+        return self._sudo_run(argv, capture_output=True, text=True)
+
+    def _depot_lire_protege(self, chemin, silencieux=False) -> bytes:
+        r = self._depot_root(["sudo", "cat", str(chemin)], silencieux)
         if r.returncode != 0:
             raise PermissionError(r.stderr.strip()[-200:] or str(chemin))
         return r.stdout.encode()
@@ -347,11 +409,10 @@ class FileServerMixin:
     def _depot_log(self, message):
         GLib.idle_add(self.terminal._log, message)
 
-    def _depot_ouvrir_port(self, port: int):
-        """Ouverture temporaire ; avec ou sans pare-feu, le serveur démarre."""
+    def _depot_ouvrir_port(self, port: int, silencieux=False):
+        """Ouverture gardée jusqu'à « Éteindre » ; avec ou sans pare-feu, le serveur démarre."""
         if shutil.which("firewall-cmd"):
-            r = self._sudo_run(["sudo", "sh", "-c", _OUVRIR_FIREWALLD.format(port=port, duree=DUREE)],
-                               capture_output=True, text=True)
+            r = self._depot_root(["sudo", "sh", "-c", _OUVRIR_FIREWALLD.format(port=port)], silencieux)
             if r.returncode == 3:
                 self._depot_log(_k("parefeu_inactif")); return None
             if r.returncode != 0:
@@ -359,7 +420,7 @@ class FileServerMixin:
             zones = r.stdout.split()
             return ("firewalld", zones) if zones else None
         if shutil.which("ufw"):
-            r = self._sudo_run(["sudo", "ufw", "allow", f"{port}/tcp"], capture_output=True, text=True)
+            r = self._depot_root(["sudo", "ufw", "allow", f"{port}/tcp"], silencieux)
             if r.returncode != 0:
                 self._depot_log(tf("serveur_fichiers:parefeu_refus", port)); return None
             return None if "Skipping" in r.stdout else ("ufw", [])
@@ -369,8 +430,10 @@ class FileServerMixin:
     def _depot_pret(self, depot, ouvert):
         self._depot_demarrage = False
         depot.demarrer()
+        etat = lire_etat(_fichier_etat())
+        ouvert = ouvert or (etat.get("parefeu") if etat.get("port") == depot.port else None)   # port déjà ouvert par nous avant le redémarrage
+        ecrire_etat(_fichier_etat(), actif=True, code=depot.code, port=depot.port, parefeu=ouvert)
         self._depot, self._depot_parefeu = depot, ouvert
-        self._depot_minuterie = GLib.timeout_add_seconds(DUREE, self._depot_expire)
         self.terminal._log(tf("serveur_fichiers:actif", depot.url, depot.code, depot.dossier))
         self._set_dot("serveur_fichiers", True)
         self._depot_afficher()
@@ -404,19 +467,12 @@ class FileServerMixin:
         self.show_toast(tf("serveur_fichiers:recu", Path(chemin).name))
         return False
 
-    def _depot_expire(self):
-        self._depot_minuterie = 0
-        self._run_file_server_stop()
-        return False
-
     def _run_file_server_stop(self, *_):
         depot, ouvert = self._depot, self._depot_parefeu
         if not depot:
             return
         self._depot = self._depot_parefeu = None
-        if self._depot_minuterie:
-            GLib.source_remove(self._depot_minuterie)
-            self._depot_minuterie = 0
+        ecrire_etat(_fichier_etat(), actif=False, parefeu=None)   # arrêt demandé : pas de reprise ; le code est gardé
         self._set_dot("serveur_fichiers", False)
         self._depot_afficher()
 
@@ -424,7 +480,7 @@ class FileServerMixin:
             try:
                 depot.arreter()
                 if ouvert and ouvert[0] == "firewalld":
-                    cmd = "; ".join(f"firewall-cmd -q --zone='{z}' --remove-port={depot.port}/tcp"
+                    cmd = "; ".join(f"firewall-cmd -q --zone='{z}' --remove-port={depot.port}/tcp; firewall-cmd -q --permanent --zone='{z}' --remove-port={depot.port}/tcp"
                                     for z in ouvert[1] if z.replace("-", "").replace("_", "").isalnum())
                     self._sudo_run(["sudo", "sh", "-c", cmd])
                 elif ouvert:

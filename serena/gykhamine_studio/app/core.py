@@ -804,6 +804,7 @@ class GykhamineStudioApp(ServersMixin, ShellMixin, NetworkMixin, ProjectsMixin, 
         self._veille_serena = serena_veille.demarrer(self, self._veille_serena_signal)
         from .. import automation   # automatisation de démarrage (éditeur no-code) : script généré, lancé une fois la fenêtre prête
         GLib.timeout_add_seconds(3, lambda: automation.startup(self) or False)
+        GLib.timeout_add_seconds(4, self.control_panel._depot_reprendre)   # serveur de fichiers actif avant le redémarrage : repris
 
         # ── API backend pour plugins avancés ──────────────────────────
         # Activation persistée séparément du mode d'exposition : le toggle
