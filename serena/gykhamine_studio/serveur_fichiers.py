@@ -64,7 +64,28 @@ TEXTES = {"titre": "Envoyer des fichiers", "code": "Code affiché sur l'ordinate
           "installer_cours": "Installation…",
           "installer_ok": "Projet installé et exposé",
           "installer_non_expose": "Projet installé, mais non exposé",
-          "installer_refuse": "Installation refusée : accès public ou zip invalide"}
+          "installer_refuse": "Installation refusée : accès public ou zip invalide",
+          "fp_titre": "Fichiers du projet",
+          "fp_projet": "Projet",
+          "fp_choisir": "Choisissez le projet",
+          "fp_parent": "Dossier parent",
+          "fp_importer": "Importer ici",
+          "fp_remplacer": "Remplacer",
+          "fp_editer": "Éditer",
+          "fp_enregistrer": "Enregistrer",
+          "fp_annuler": "Fermer l'éditeur",
+          "fp_vide": "Dossier vide",
+          "fp_confirmer": "Remplacer ce fichier ?",
+          "fp_abandonner": "Abandonner les modifications non enregistrées ?",
+          "fp_enregistre": "Enregistré",
+          "fp_importe": "Importé",
+          "fp_remplace": "Remplacé",
+          "fp_refuse": "Refusé : accès public, projet non exposé ou fichier non accessible",
+          "fp_non_texte": "Fichier binaire : il ne s'édite pas comme un texte (utilisez Télécharger ou Remplacer)",
+          "fp_telecharger": "Télécharger",
+          "fp_encodage": "Un caractère n'existe pas dans l'encodage de ce fichier, rien n'est écrit",
+          "fp_conflit": "Le fichier a changé sur l'ordinateur : rouvrez-le",
+          "fp_python": "Code Python invalide, rien n'est écrit"}
 ZONES = ("projets", "bac")     # ce qui se télécharge : un dossier par zone
 # À la racine du projet : un chemin par ligne, relatif au projet, à ne pas exporter (le fichier lui-même ne l'est jamais).
 FICHIER_EXCLUSIONS = "serena_excludes.txt"
@@ -409,6 +430,62 @@ def installer_projet(archive, projets, nom: str = "", secours: str = "projet") -
     return cible
 
 
+def dans_projet(racine, relatif: str) -> Path:
+    """Chemin du projet que la page peut voir et écrire. Refuse (ValueError) : caché (dont « .. » et .git), __pycache__,
+    exclu de l'export (serena_excludes.txt) et tout ce qui passe par un lien symbolique."""
+    parties = [p for p in relatif.split("/") if p not in ("", ".")]
+    exclus = lire_exclusions(racine)
+    if any(p.startswith(".") or p == "__pycache__" or "\0" in p or "/".join(parties[:i + 1]) in exclus
+           for i, p in enumerate(parties)):
+        raise ValueError(relatif)
+    chemin = Path(racine).resolve().joinpath(*parties)
+    if chemin.resolve() != chemin:
+        raise ValueError(relatif)
+    return chemin
+
+
+def contenu_dossier(racine, relatif: str) -> dict:
+    """Un niveau du projet : {"dossiers": [nom], "fichiers": [(nom, taille)]}."""
+    dossiers, fichiers = [], []
+    with os.scandir(dans_projet(racine, relatif)) as entrees:
+        for e in entrees:
+            try:
+                dans_projet(racine, f"{relatif}/{e.name}")
+            except ValueError:
+                continue
+            if e.is_dir(follow_symlinks=False):
+                dossiers.append(e.name)
+            elif e.is_file(follow_symlinks=False):
+                fichiers.append((e.name, e.stat(follow_symlinks=False).st_size))
+    return {"dossiers": sorted(dossiers, key=str.lower), "fichiers": sorted(fichiers, key=lambda x: x[0].lower())}
+
+
+def empreinte(donnees: bytes) -> str:
+    return hashlib.sha256(donnees).hexdigest()
+
+
+def decoder(donnees: bytes) -> tuple[str, str, bytes]:
+    """(texte, codec, BOM) d'un fichier texte, quelle que soit sa taille : UTF-8, UTF-16 avec BOM, sinon Windows-1252
+    ou Latin-1. ValueError si le fichier est binaire."""
+    for bom, codec in ((b"\xef\xbb\xbf", "utf-8"), (b"\xff\xfe", "utf-16-le"), (b"\xfe\xff", "utf-16-be")):
+        if donnees.startswith(bom):
+            texte = donnees[len(bom):].decode(codec)
+            if "\0" in texte:
+                raise ValueError("binaire")
+            return texte, codec, bom
+    if b"\0" in donnees:
+        raise ValueError("binaire")
+    try:
+        return donnees.decode("utf-8"), "utf-8", b""
+    except UnicodeDecodeError:
+        if re.search(rb"[\x01-\x08\x0e-\x1a\x1c-\x1f]", donnees):
+            raise ValueError("binaire") from None
+    try:
+        return donnees.decode("cp1252"), "cp1252", b""
+    except UnicodeDecodeError:
+        return donnees.decode("latin-1"), "latin-1", b""
+
+
 _PAGE = """<!doctype html><html><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>__TITRE__</title><link rel="icon" href="/logo.png"><style>
 img{display:block;width:96px;height:96px;object-fit:contain;margin:0 auto}h1{text-align:center}
@@ -426,7 +503,7 @@ __LOGO__
 <details class="carte" open data-onglet="__ENVOYER__"><summary>__ENVOYER__</summary><form id="f">
 <label for="x">__CHOISIR__</label><input id="x" type="file" multiple required>__MAJ____INSTALLER__<button id="b">__ENVOYER__</button></form>
 <ul id="l"></ul></details>__GIT__
-__SERENA__
+__FP____SERENA__
 <details class="carte" open data-onglet="__TELECHARGER__"><summary>__TELECHARGER__</summary><button id="v" type="button">__AFFICHER__</button><div id="t"></div></details><script>
 const T=__JS__,$=i=>document.getElementById(i);
 function memoire(v){try{if(v===undefined)return localStorage.getItem("code")||"";localStorage.setItem("code",v)}catch(e){return ""}}
@@ -548,6 +625,37 @@ async function serena(action){const s=$("sr"),b=[$("sv"),$("sm")];b.forEach(x=>x
  }catch(e){s.textContent=typeof e=="string"?e:T.echec}b.forEach(x=>x.disabled=false)}
 if($("s")){$("sv").onclick=()=>serena("verifier");$("sm").onclick=()=>serena("maj")}
 $("v").onclick=liste;if($("c").value)liste();
+if($("fp")){let dossier="",ouvert=null,vise=null;
+ const q=$("fq"),dire=(t,ok=true)=>noter(t,ok,ok?4000:12000),joindre=n=>dossier?dossier+"/"+n:n;
+ async function appel(route,params,corps){
+  const r=await fetch(route+"?"+new URLSearchParams({projet:q.value,...params}),{method:"POST",headers:{"X-Code":$("c").value.trim()},body:corps});
+  if(!r.ok)throw r.status==403?T.refus:await r.text()||T.echec;memoire($("c").value.trim());return r.json()}
+ const essayer=async f=>{try{await f()}catch(e){dire(typeof e=="string"?e:T.echec,false)}};
+ const bouton=(texte,action)=>{const b=document.createElement("button");b.type="button";b.textContent=texte;b.onclick=action;return b};
+ const modifie=()=>ouvert&&$("fe").value!=ouvert.texte;
+ const fermer=()=>{if(modifie()&&!confirm(T.fp_abandonner))return false;ouvert=null;$("fz").hidden=true;$("fn").hidden=false;return true};
+ const montrer=(d="")=>essayer(async()=>{$("fl").replaceChildren();$("fn").hidden=true;if(!q.value)return;
+  const c=await appel("/fichiers",{chemin:d});dossier=d;$("fn").hidden=false;$("fd").textContent="/"+d;$("fu").disabled=!d;
+  for(const n of c.dossiers)$("fl").append(bouton(n+"/",()=>montrer(joindre(n))));
+  for(const [n,taille,url] of c.fichiers){const bloc=document.createElement("div"),p=document.createElement("p"),nav=document.createElement("nav");bloc.className="carte";
+   p.textContent=n+" ("+(taille/1024).toFixed(1)+" Ko)";
+   nav.append(bouton(T.fp_telecharger,()=>{const a=document.createElement("a");a.href=url;a.download=n;a.click()}),bouton(T.fp_remplacer,()=>{vise=joindre(n);$("fr").value="";$("fr").click()}),bouton(T.fp_editer,()=>editer(joindre(n))));
+   bloc.append(p,nav);$("fl").append(bloc)}
+  if(!$("fl").children.length)$("fl").textContent=T.fp_vide});
+ const editer=chemin=>essayer(async()=>{const c=await appel("/lire",{chemin});$("fe").value=c.texte;
+  ouvert={chemin,texte:$("fe").value,empreinte:c.empreinte};$("ft").textContent=chemin;$("fn").hidden=true;$("fz").hidden=false});
+ $("fs").onclick=()=>essayer(async()=>{const texte=$("fe").value,c=await appel("/ecrire",{chemin:ouvert.chemin,mode:"editer",empreinte:ouvert.empreinte},texte);
+  ouvert.texte=texte;ouvert.empreinte=c.empreinte;dire(T.fp_enregistre+" : "+ouvert.chemin)});
+ $("fx").onclick=()=>{if(fermer())montrer(dossier)};
+ $("fr").onchange=()=>{const f=$("fr").files[0];if(f&&confirm(T.fp_confirmer+"\\n"+vise+"  <  "+f.name))essayer(async()=>{
+  await appel("/ecrire",{chemin:vise,mode:"remplacer"},f);dire(T.fp_remplace+" : "+vise);await montrer(dossier)})};
+ $("fb").onclick=()=>{$("fi").value="";$("fi").click()};
+ $("fi").onchange=()=>essayer(async()=>{const noms=[];
+  try{for(const f of [...$("fi").files]){const c=await appel("/ecrire",{chemin:joindre(f.name),mode:"importer"},f);noms.push(c.nom)}}
+  finally{await montrer(dossier)}dire(T.fp_importe+" : "+noms.join(", "))});
+ $("fu").onclick=()=>montrer(dossier.split("/").slice(0,-1).join("/"));
+ let choisi=q.value;q.onchange=()=>{if(!fermer()){q.value=choisi;return}choisi=q.value;montrer()};
+ addEventListener("beforeunload",e=>{if(modifie())e.preventDefault()});if($("c").value)montrer();$("c").addEventListener("change",()=>{if(!ouvert)montrer(dossier)})}
 </script></body></html>"""
 
 
@@ -595,8 +703,27 @@ class _Requete(BaseHTTPRequestHandler):
         dossier = depot.partages.get(zone)
         if dossier is None or nom not in {n for n, _taille in lister(dossier)}:
             return self._repondre(404)
+        self._envoyer_fichier(Path(dossier) / nom, nom)
+
+    def _telecharger_projet(self):
+        """GET /p?projet=&chemin=&j=<jeton> : n'importe quel fichier visible d'un projet exposé. Jamais en accès public."""
+        depot = self.server.depot
+        q = {k: v[0] for k, v in parse_qs(urlsplit(self.path).query).items()}
+        projet, chemin = q.get("projet", ""), q.get("chemin", "")
+        if depot.public or not secrets.compare_digest(q.get("j", "").encode(), depot.jeton("p:" + projet, chemin).encode()):
+            return self._repondre(403)
+        racine = depot.cibles().get(projet)
         try:
-            fichier = os.fdopen(os.open(Path(dossier) / nom, os.O_RDONLY | os.O_NOFOLLOW), "rb")
+            cible = dans_projet(racine, chemin) if racine else None
+        except (OSError, ValueError):
+            cible = None
+        if cible is None or not cible.is_file():
+            return self._repondre(404)
+        self._envoyer_fichier(cible, cible.name)
+
+    def _envoyer_fichier(self, chemin: Path, nom: str):
+        try:
+            fichier = os.fdopen(os.open(chemin, os.O_RDONLY | os.O_NOFOLLOW), "rb")
         except OSError:
             return self._repondre(404)
         with fichier:
@@ -615,6 +742,8 @@ class _Requete(BaseHTTPRequestHandler):
             return self._repondre(403)
         if urlsplit(self.path).path.startswith("/f/"):
             return self._telecharger()
+        if urlsplit(self.path).path == "/p":
+            return self._telecharger_projet()
         if urlsplit(self.path).path == "/logo.png" and LOGO.is_file():
             return self._repondre(200, LOGO.read_bytes(), "image/png")
         if urlsplit(self.path).path != "/":
@@ -630,7 +759,7 @@ class _Requete(BaseHTTPRequestHandler):
             if not self._code_bon():
                 return self._repondre(403)
             return self._repondre(200, json.dumps(depot.contenu()).encode(), "application/json")
-        if url.path not in ("/envoi", "/maj", "/git", "/serena", "/installer"):
+        if url.path not in ("/envoi", "/maj", "/git", "/serena", "/installer", "/fichiers", "/lire", "/ecrire"):
             return self._repondre(404)
         try:
             taille = int(self.headers.get("Content-Length", ""))
@@ -641,6 +770,8 @@ class _Requete(BaseHTTPRequestHandler):
         if not self._code_bon():
             self._vider(taille)
             return self._repondre(403)
+        if url.path in ("/fichiers", "/lire", "/ecrire"):
+            return self._fichier_projet(url.path, taille, {k: v[0] for k, v in parse_qs(url.query).items()})
         if url.path == "/git":
             q = parse_qs(url.query)
             return self._git(taille, q.get("action", [""])[0], q.get("projet", [""])[0])
@@ -679,6 +810,113 @@ class _Requete(BaseHTTPRequestHandler):
                 self._repondre(500)
             except OSError:
                 pass  # l'appareil a déjà coupé la connexion
+        finally:
+            if temp and os.path.exists(temp):
+                os.unlink(temp)
+
+    def _fichier_projet(self, route: str, taille: int, q: dict):
+        """Liste, lit ou écrit un fichier d'un projet exposé. Jamais en accès public."""
+        depot = self.server.depot
+        racine = depot.cibles().get(q.get("projet", ""))
+        chemin, mode, temp = q.get("chemin", ""), q.get("mode", ""), None
+
+        def refuser(statut, motif):
+            self._vider(taille)
+            self._repondre(statut, depot.textes["fp_" + motif].encode())
+
+        def json_(donnees):
+            self._repondre(200, json.dumps(donnees, ensure_ascii=False).encode(errors="replace"), "application/json")
+
+        try:
+            if depot.public or racine is None:
+                return refuser(409, "refuse")
+            if route == "/fichiers":
+                self._vider(taille)
+                contenu = contenu_dossier(racine, chemin)
+                projet, base = q.get("projet", ""), "".join(x + "/" for x in chemin.split("/") if x not in ("", "."))
+                contenu["fichiers"] = [
+                    (n, t, f"/p?projet={quote(projet, safe='')}&chemin={quote(base + n, safe='', errors='surrogateescape')}"
+                           f"&j={depot.jeton('p:' + projet, base + n)}") for n, t in contenu["fichiers"]]
+                return self._repondre(200, json.dumps(contenu).encode(), "application/json")
+            cible = dans_projet(racine, chemin)
+            if route == "/lire":
+                self._vider(taille)
+                if not cible.is_file():
+                    return refuser(409, "refuse")
+                donnees = cible.read_bytes()
+                try:
+                    texte = decoder(donnees)[0]
+                except ValueError:
+                    return refuser(415, "non_texte")
+                return json_({"texte": texte, "empreinte": empreinte(donnees)})
+            if mode == "importer":      # le nom reçu est nettoyé ; le dossier doit exister
+                cible = dans_projet(racine, chemin.rpartition("/")[0])
+                if not cible.is_dir():
+                    return refuser(409, "refuse")
+                dossier, nom = cible, nom_sur(chemin)
+                dans_projet(racine, f"{chemin.rpartition('/')[0]}/{nom}")
+            elif mode in ("remplacer", "editer") and cible.is_file():
+                dossier, nom = cible.parent, cible.name
+            else:
+                return refuser(409, "refuse")
+            if shutil.disk_usage(dossier).free < taille + MARGE_DISQUE:
+                self._vider(taille)
+                return self._repondre(507)
+            fd, temp = tempfile.mkstemp(prefix=".envoi-", suffix=".part", dir=dossier)
+            with os.fdopen(fd, "wb") as sortie:
+                reste = taille
+                while reste:
+                    bloc = self.rfile.read(min(BLOC, reste))
+                    if not bloc:
+                        raise ConnectionError("envoi interrompu")
+                    sortie.write(bloc)
+                    reste -= len(bloc)
+            taille = 0      # corps lu : un refus n'a plus rien à vider
+            with depot.ecriture:
+                if mode == "editer":
+                    ancien = cible.read_bytes()
+                    if empreinte(ancien) != q.get("empreinte"):
+                        return refuser(409, "conflit")
+                    try:
+                        ancien_texte, codec, bom = decoder(ancien)
+                    except ValueError:
+                        return refuser(415, "non_texte")
+                    texte = Path(temp).read_bytes().decode("utf-8").replace("\r\n", "\n")
+                    if "\r\n" in ancien_texte:      # le navigateur rend des fins de ligne Unix
+                        texte = texte.replace("\n", "\r\n")
+                    try:
+                        donnees = bom + texte.encode(codec)
+                    except UnicodeEncodeError:
+                        return refuser(422, "encodage")
+                    if cible.suffix == ".py":
+                        try:
+                            compile(donnees if codec == "utf-8" else texte, nom, "exec")
+                        except (SyntaxError, ValueError) as exc:
+                            detail = f" (ligne {exc.lineno})" if getattr(exc, "lineno", None) else ""
+                            return self._repondre(422, (depot.textes["fp_python"] + detail).encode())
+                    Path(temp).write_bytes(donnees)
+                if mode == "importer":
+                    cible = _reserver(dossier, nom)
+                    os.chmod(temp, 0o644)
+                    rendre_au_proprietaire(temp, dossier)
+                else:           # droits et propriétaire du fichier remplacé
+                    os.chmod(temp, stat.S_IMODE(cible.stat().st_mode))
+                    rendre_au_proprietaire(temp, cible)
+                nouvelle = empreinte(Path(temp).read_bytes()) if mode == "editer" else ""
+                os.replace(temp, cible)
+            try:
+                depot.sur_modifie(racine, cible.relative_to(racine.resolve()).as_posix())
+            except Exception as exc:        # le fichier est écrit : la page doit le savoir
+                depot.sur_erreur(exc)
+            json_({"nom": cible.name, "empreinte": nouvelle})
+        except ValueError:
+            refuser(409, "refuse")
+        except Exception as exc:
+            depot.sur_erreur(exc)
+            try:
+                self._repondre(500, str(exc).encode())
+            except OSError:
+                pass
         finally:
             if temp and os.path.exists(temp):
                 os.unlink(temp)
@@ -816,7 +1054,8 @@ class ServeurDepot:
                  public: bool = False, partages: dict | None = None,
                  projet=lambda: None, appliquer=None, git=None,
                  code: str = "", serena=None, serena_git=lambda: False,
-                 projets=None, sur_installe=lambda p: None):
+                 projets=None, sur_installe=lambda p: None, sur_modifie=lambda racine, fichier: None):
+        self.sur_modifie, self.ecriture = sur_modifie, threading.Lock()
         self.projets, self.sur_installe = projets, sur_installe
         self.projet, self.appliquer, self.git = projet, appliquer, git
         self.serena, self.serena_git, self.serena_verrou = serena, serena_git, threading.Lock()
@@ -907,12 +1146,26 @@ class ServeurDepot:
                       f'<button id="sv" type="button"{actif}>{x["verifier"]}</button><button id="sm" type="button"{actif}>{x["maj"]}</button>'
                       f'<p id="sr" role="status" style="white-space:pre-wrap;overflow-wrap:anywhere">{"" if git else x["sans_git"]}</p></details>')
         page = page.replace("__SERENA__", onglet)
+        noms = [] if self.public else list(self.cibles())
+        x = {k[3:]: html.escape(v) for k, v in self.textes.items() if k.startswith("fp_")}
+        options = "".join(f'<option value="{html.escape(n)}">{html.escape(n)}</option>' for n in noms)
+        choix = x["choisir"]
+        page = page.replace("__FP__", "" if not noms else (
+            f'<details class="carte" open id="fp" data-onglet="{x["titre"]}"><summary>{x["titre"]}</summary>'
+            f'<label for="fq">{x["projet"]}</label><select id="fq">{"" if len(noms) == 1 else f"<option value={chr(34) * 2}>{choix}</option>"}{options}</select>'
+            f'<div id="fn" hidden><p><b id="fd"></b></p><button id="fu" type="button">{x["parent"]}</button>'
+            f'<button id="fb" type="button">{x["importer"]}</button><div id="fl"></div></div>'
+            f'<div id="fz" hidden><p><b id="ft"></b></p><textarea id="fe" rows="20" spellcheck="false" autocapitalize="off" autocomplete="off" '
+            'style="width:100%;box-sizing:border-box;font:14px monospace;white-space:pre"></textarea>'
+            f'<button id="fs" type="button">{x["enregistrer"]}</button><button id="fx" type="button">{x["annuler"]}</button></div>'
+            '<input id="fi" type="file" multiple hidden><input id="fr" type="file" hidden></details>'))
         for cle in ("titre", "destination", "code", "choisir", "envoyer", "telecharger", "afficher"):
             page = page.replace(f"__{cle.upper()}__", html.escape(self.textes[cle]))
         js = json.dumps({k: self.textes[k] for k in ("recu", "refus", "echec", "projets", "bac", "vide", "maj_analyse", "maj_illisible", "maj_choisir", "maj_choisir_cible", "maj_vide",
                                                     "maj_cours", "maj_ecrits", "maj_supprimes", "maj_commit",
                                                     "git_cours", "git_ok", "git_choisir", "serena_redemarre",
-                                                    "installer_cours", "installer_ok", "installer_non_expose")}).replace("<", "\\u003c")
+                                                    "installer_cours", "installer_ok", "installer_non_expose",
+                                                    *(k for k in self.textes if k.startswith("fp_")))}).replace("<", "\\u003c")
         page = page.replace("__LOGO__", '<img src="/logo.png" alt="Serena">' if LOGO.is_file() else "")
         page = page.replace("__LONGUEUR__", str(len(self.code)))
         return page.replace("__JS__", js).replace("__DOSSIER__", html.escape(self.dossier.name))

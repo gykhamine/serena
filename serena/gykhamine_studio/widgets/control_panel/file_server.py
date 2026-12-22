@@ -6,7 +6,7 @@ gi.require_version("Gtk", "4.0")
 from gi.repository import Gtk, GLib, Gio
 
 from ...erreurs import signaler_erreur
-from ...project_update_server import apply_update
+from ...project_update_server import apply_update, signaler_ecriture
 from ... import git_support, maj_choix, serena_update
 from ..serena_update_dialog import redemarrer_serena
 from ...i18n import t, tf
@@ -362,6 +362,7 @@ class FileServerMixin:
                 serena_git=lambda: _source_serena(self.app_principale.config) is not None,
                 projet=lambda: Path(r) if (r := self.get_project_root()) else None,
                 appliquer=self._depot_appliquer,
+                sur_modifie=self._depot_modifie,
                 projets=work_subdir("projects"),
                 sur_installe=lambda p: GLib.idle_add(self._depot_installe, str(p)),
                 partages={z: preparer_partage(d) for z, d in _dossiers_partage().items()})
@@ -467,6 +468,11 @@ class FileServerMixin:
             GLib.idle_add(self.terminal._log, r["git_output"])
         GLib.idle_add(lambda: (self.terminal._log(message), self.show_toast(message), False)[-1])
         return r
+
+    def _depot_modifie(self, racine, fichier):
+        """Fichier importé, remplacé ou édité depuis la page (fil du serveur)."""
+        signaler_ecriture(self.app_principale, racine, [fichier])
+        GLib.idle_add(self._depot_recu, str(racine / fichier))
 
     def _depot_recu(self, chemin):
         self.terminal._log(tf("serveur_fichiers:recu", chemin))

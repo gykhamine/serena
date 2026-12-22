@@ -382,6 +382,15 @@ def stage_file_update(root: Path, rel: Path, data: bytes) -> Path:
             zf.writestr(n, b)
     return stage_update(root, buf.getvalue())
 
+def signaler_ecriture(a, root: Path, ecrits: list, supprimes=()):
+    """Après des écritures directes dans `root` : événement, onglet ouvert rechargé, arbre des fichiers rafraîchi."""
+    a.event_bus.emit("project.updated", {"path": str(root), "files": list(ecrits), "deleted": list(supprimes)})
+    for f in ecrits:  # l'onglet ouvert ne doit pas garder l'ancien contenu (un enregistrement écraserait la mise à jour)
+        _reload_editor_if_open(a, (root / f).resolve())
+    _glib_fire(lambda: a.file_panel._refresh_tree_idle()
+               if hasattr(a.file_panel, "_refresh_tree_idle") else None)
+
+
 def apply_update(a, root: Path, data: "bytes | None" = None, message: str = "", author: str = "") -> dict:
     """Chemin UNIQUE d'application d'un ZIP au projet (/project/apply et bouton « Mise à jour » de
     Deeper). Sans `data` : applique puis consomme le `.update` en attente. Bloquant (git) → hors thread GTK."""
@@ -390,11 +399,7 @@ def apply_update(a, root: Path, data: "bytes | None" = None, message: str = "", 
     applied, deleted = _apply_zip_update(root, p.read_bytes() if data is None else data, maj_choix.omis_de(a.config, root))
     if data is None:
         p.unlink(missing_ok=True)
-    a.event_bus.emit("project.updated", {"path": str(root), "files": applied, "deleted": deleted})
-    for f in applied:  # l'onglet ouvert ne doit pas garder l'ancien contenu (un enregistrement écraserait la mise à jour)
-        _reload_editor_if_open(a, (root / f).resolve())
-    _glib_fire(lambda: a.file_panel._refresh_tree_idle()
-               if hasattr(a.file_panel, "_refresh_tree_idle") else None)
+    signaler_ecriture(a, root, applied, deleted)
     committed, git_output = _commit_projet(root, message, author)
     return {"applied_files": applied, "deleted_files": deleted, "committed": committed,
             "commit_message": message if committed else None, "git_output": git_output}
