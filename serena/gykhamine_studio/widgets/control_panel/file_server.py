@@ -440,11 +440,15 @@ class FileServerMixin:
         return False
 
     def _depot_git(self, racine, action, message):
-        """Commit / push demandé par la page (fil du serveur) : commandes du panneau ; la même sortie va au terminal et à la page."""
+        """Commit (suivi du push s'il réussit) ou push seul, demandé par la page (fil du serveur) ; la même sortie va au terminal et à la page."""
         if action == "push":
             code, sortie = git_support.commande(racine, "push", quiet=True)
         else:
             code, sortie = git_support.commande(racine, "commit_all", message or _k("page_maj_message"))
+            # commit réussi, ou rien à valider (la mise à jour par zip a déjà fait le commit) : on pousse
+            if not code or git_support.run(shutil.which("git") or "git", str(racine), ["status", "--porcelain"]) == (0, ""):
+                code, envoi = git_support.commande(racine, "push", quiet=True)
+                sortie += "\n" + envoi
         aide = git_support.diagnostic(sortie) if code else None
         if aide:
             sortie += "\n" + t("widgets/control_panel/git_commands.py:hint:" + aide)

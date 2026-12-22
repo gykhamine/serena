@@ -11132,7 +11132,7 @@
   "serveur_fichiers:page_refus": "wrong code",
   "serveur_fichiers:page_echec": "failed",
   "serveur_fichiers:page_git_message": "Commit message",
-  "serveur_fichiers:page_git_commit": "Commit",
+  "serveur_fichiers:page_git_commit": "Commit and Push",
   "serveur_fichiers:page_git_push": "Push",
   "serveur_fichiers:page_git_cours": "Running…",
   "serveur_fichiers:page_git_ok": "Done",

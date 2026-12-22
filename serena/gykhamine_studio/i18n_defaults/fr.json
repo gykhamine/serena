@@ -11132,7 +11132,7 @@
   "serveur_fichiers:page_refus": "code refusé",
   "serveur_fichiers:page_echec": "échec",
   "serveur_fichiers:page_git_message": "Message du commit",
-  "serveur_fichiers:page_git_commit": "Commit",
+  "serveur_fichiers:page_git_commit": "Commit et Push",
   "serveur_fichiers:page_git_push": "Push",
   "serveur_fichiers:page_git_cours": "En cours…",
   "serveur_fichiers:page_git_ok": "Réussi",

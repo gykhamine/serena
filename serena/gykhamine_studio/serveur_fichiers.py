@@ -41,7 +41,7 @@ TEXTES = {"titre": "Envoyer des fichiers", "code": "Code affiché sur l'ordinate
           "envoyer": "Envoyer", "recu": "Reçu", "refus": "Code refusé", "echec": "Échec", "destination": "Destination",
           "telecharger": "À télécharger", "afficher": "Afficher la liste", "projets": "Projets", "bac": "Fichiers",
           "vide": "Rien à télécharger",
-          "git_message": "Message du commit", "git_commit": "Commit", "git_push": "Push", "git_cours": "En cours…", "git_ok": "Réussi", "git_refuse": "Action refusée : accès public ou projet non exposé",
+          "git_message": "Message du commit", "git_commit": "Commit et Push", "git_push": "Push", "git_cours": "En cours…", "git_ok": "Réussi", "git_refuse": "Action refusée : accès public ou projet non exposé",
           "git_cible": "Projet Git", "git_choisir": "Choisissez le projet",
           "serena_verifier": "Vérifier la mise à jour", "serena_maj": "Mettre Serena à jour", "serena_sans_git": "La source de mise à jour de Serena n'est pas un dépôt Git",
           "serena_redemarre": "Serena redémarre, la page se rechargera", "serena_occupe": "Une opération est déjà en cours",
