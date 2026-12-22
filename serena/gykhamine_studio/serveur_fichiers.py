@@ -594,11 +594,11 @@ progress{width:100%}#a{margin:.6em 0}#a label,#a summary{overflow-wrap:anywhere;
 #barre{position:sticky;top:0;z-index:5;background:Canvas;padding:.2em 0}#barre>button{display:flex;gap:.6em;align-items:center;text-align:left}
 .menu{display:grid;grid-template-rows:0fr;visibility:hidden;opacity:0;transition:grid-template-rows .25s,opacity .25s,visibility .25s}.menu>div{overflow:hidden;min-height:0}.menu.ouvert{grid-template-rows:1fr;visibility:visible;opacity:1}
 .menu button{text-align:left}.menu button[aria-selected=true]{font-weight:bold;border-left:.3em solid #2a7de1}
-#sb{position:fixed;top:0;bottom:0;left:0;width:min(22em,85vw);box-sizing:border-box;z-index:7;background:Canvas;border-right:1px solid #8886;padding:.8em;overflow:auto;overscroll-behavior:contain;transform:translateX(-105%);visibility:hidden;transition:transform .25s,visibility .25s}
-#sb.ouvert{transform:none;visibility:visible}#vo{position:fixed;inset:0;z-index:6;background:#0007}
+#sb,#ma{position:fixed;top:0;bottom:0;left:0;width:min(22em,85vw);box-sizing:border-box;z-index:7;background:Canvas;border-right:1px solid #8886;padding:.8em;overflow:auto;overscroll-behavior:contain;transform:translateX(-105%);visibility:hidden;transition:transform .25s,visibility .25s}
+#sb.ouvert,#ma.ouvert{transform:none;visibility:visible}#ma #a{max-height:none;overflow:visible}#vo,#mv{position:fixed;inset:0;z-index:6;background:#0007}
 #w{position:fixed;left:.5em;right:.5em;bottom:.5em;margin:0 auto;max-width:30em;z-index:8;display:flex;gap:.7em;align-items:center;background:#222e;color:#fff;padding:.8em;border-radius:.5em;overflow-wrap:anywhere}
 #w i{flex:none;width:1.4em;height:1.4em;border:.22em solid #fff5;border-top-color:#fff;border-radius:50%;animation:tourne .8s linear infinite}@keyframes tourne{to{transform:rotate(360deg)}}body{padding-bottom:5em}
-@media(prefers-reduced-motion:reduce){.menu,#sb{transition:none}}
+@media(prefers-reduced-motion:reduce){.menu,#sb,#ma{transition:none}}
 #n{position:fixed;top:.5em;left:.5em;right:.5em;margin:0 auto;max-width:30em;background:#1b6e3a;color:#fff;padding:.8em;border-radius:.5em;white-space:pre-wrap;overflow-wrap:anywhere;max-height:40vh;overflow:auto;z-index:9}#n.err{background:#a12a2a}</style></head><body>
 __LOGO__
 <div class="nom">Serena</div>
@@ -625,7 +625,8 @@ function menu(bouton,boite){bouton.onclick=()=>deplier(bouton,boite,!boite.class
  addEventListener("keydown",e=>{if(e.key=="Escape")deplier(bouton,boite,false)})}
 menu($("om"),$("mo"));
 function lateral(oui){if(!$("sb"))return;$("sb").classList.toggle("ouvert",oui);$("vo").hidden=!oui}
-function onglet(i){cartes.forEach((c,j)=>{c.hidden=i!=j;$("o").children[j].setAttribute("aria-selected",i==j)});$("ot").textContent=cartes[i].dataset.onglet;
+function volet(oui){if(!$("ma"))return;$("ma").classList.toggle("ouvert",oui);$("mv").hidden=!oui}
+function onglet(i){volet(false);cartes.forEach((c,j)=>{c.hidden=i!=j;$("o").children[j].setAttribute("aria-selected",i==j)});$("ot").textContent=cartes[i].dataset.onglet;
  lateral(cartes[i].id=="fp"&&$("fz").hidden);try{sessionStorage.setItem("onglet",i)}catch(e){}}
 cartes.forEach((c,i)=>{const b=document.createElement("button");b.type="button";b.textContent=c.dataset.onglet;b.onclick=()=>onglet(i);$("o").append(b)});
 let depart=0;try{depart=+sessionStorage.getItem("onglet")||0}catch(e){}onglet(cartes[depart]?depart:0);
@@ -670,7 +671,7 @@ function cocher(e){
    p.checked=e.length>0&&e.every(x=>x.checked);p.indeterminate=!p.checked&&e.some(x=>x.checked||x.indeterminate)}}
 if($("m")){
  const voir=()=>{$("d").hidden=!$("m").checked;$("x").multiple=!$("m").checked};
- const lire=async()=>{const moi=++tour,a=$("a"),f=$("x").files[0];a.replaceChildren();$("r").textContent="";zip=null;if(!$("m").checked||!f)return;
+ const lire=async()=>{const moi=++tour,a=$("a"),f=$("x").files[0];a.replaceChildren();$("r").textContent="";zip=null;if(!$("m").checked||!f){volet(false);return}volet(true);
   a.textContent=T.maj_analyse;const w=attente(T.maj_analyse);
   try{const octets=new Uint8Array(await f.arrayBuffer());await new Promise(ok=>setTimeout(ok,30));if(moi!=tour)return;
    const v=new DataView(octets.buffer);let e=octets.length-22;
@@ -683,7 +684,8 @@ if($("m")){
    const vue=branche(racine,racine.d.size==1&&!racine.f.length);
    zip=octets;entrees=liste;fin=debutIndex;a.replaceChildren(vue);
   }catch(e){if(moi==tour){zip=null;a.textContent=T.maj_illisible}}finally{w.fin()}};
- $("a").onchange=cocher;
+ $("a").onchange=cocher;$("mb").onclick=()=>volet(true);$("mx").onclick=$("mv").onclick=()=>volet(false);
+ addEventListener("keydown",e=>{if(e.key=="Escape")volet(false)});
  $("m").onchange=()=>{voir();lire()};$("x").onchange=lire;voir()}
 function filtrer(exclus,deja=new Set()){
   const debuts=entrees.map(x=>x.debut).sort((x,y)=>x-y), corps=[], cds=[];let pos=0,taille=0;
@@ -1295,7 +1297,9 @@ class ServeurDepot:
             f'<label><input id="m" type="checkbox" style="display:inline;width:auto"> {x["case"]}</label>'
             f'<div id="d" hidden><label for="q">{x["cible"]}</label>'
             f'<select id="q"><option value="">{x["choisir_cible"]}</option>{options}</select>'
-            f'<details class="carte" open><summary>{x["consigne"]}</summary><div id="a"></div></details><p id="r" role="status"></p></div>')
+            f'<button id="mb" type="button">📁 {html.escape(self.textes["arborescence"])}</button><div id="mv" hidden></div>'
+            f'<aside id="ma" aria-label="{x["consigne"]}"><button id="mx" type="button">✕ {html.escape(self.textes["fermer"])}</button>'
+            f'<p><b>{x["consigne"]}</b></p><div id="a"></div></aside><p id="r" role="status"></p></div>')
         page = page.replace("__MAJ__", bloc)
         x = {k: html.escape(self.textes["installer_" + k]) for k in ("case", "nom")}
         page = page.replace("__INSTALLER__", "" if self.public or self.projets is None else (
