@@ -7,7 +7,7 @@ from gi.repository import Gtk, GLib, Gio
 
 from ...erreurs import signaler_erreur
 from ...project_update_server import apply_update, signaler_ecriture
-from ... import git_support, maj_choix, serena_update
+from ... import authors, creation_projets, git_support, maj_choix, serena_update
 from ..serena_update_dialog import redemarrer_serena
 from ...i18n import t, tf
 from ...serveur_fichiers import ServeurDepot, TEXTES, PORT, LOGO, chemins_certificat, contexte_tls, dossier_personnel, telechargements, ZONES, lister, preparer_partage, ajouter_au_bac, exporter_projet, lire_etat, ecrire_etat, nouveau_code, synchroniser_git
@@ -65,6 +65,14 @@ def _source_serena(cfg):
 def _dossiers_partage() -> dict:
     """<dossier de travail>/exports/serveur_fichiers/{projets,bac}."""
     return {z: work_subdir("exports", "serveur_fichiers", z) for z in ZONES}
+
+
+def _utilisateur() -> dict | None:
+    """Profil Serena (« Mon profil ») de la session, s'il est rempli : nom, profession, compte. Ni photo ni biographie."""
+    p = authors.charger()
+    if authors.vide(p):
+        return None
+    return {"nom": authors.nom_complet(p), "profession": p.get("profession", "").strip(), "compte": authors.identifiant()}
 
 
 class FileServerMixin:
@@ -378,6 +386,9 @@ class FileServerMixin:
                 appliquer=self._depot_appliquer,
                 sur_modifie=self._depot_modifie,
                 projets=work_subdir("projects"),
+                createur=self._depot_creer,
+                types=creation_projets.types_disponibles(),
+                utilisateur=_utilisateur,
                 sur_installe=lambda p: GLib.idle_add(self._depot_installe, str(p)),
                 partages={z: preparer_partage(d) for z, d in _dossiers_partage().items()})
         except (OSError, ValueError, subprocess.SubprocessError) as exc:
@@ -556,6 +567,12 @@ class FileServerMixin:
         self.terminal._log(tf("serveur_fichiers:recu", chemin))
         self.show_toast(tf("serveur_fichiers:recu", Path(chemin).name))
         return False
+
+    def _depot_creer(self, genre, projets, nom, uuid, description):
+        """Projet demandé par la page (fil du serveur) : mêmes créateurs que les dialogues de Serena, fiche d'auteur comprise."""
+        cible = creation_projets.creer(genre, projets, nom, uuid, description, journal=self._assist_log, message=self._depot_log)
+        authors.ajouter_au_projet(cible)
+        return cible
 
     def _depot_installe(self, chemin):
         message = tf("serveur_fichiers:installe", chemin)

@@ -67,7 +67,9 @@ TEXTES = {"menu": "Menu", "actions": "Actions", "fermer": "Fermer", "arborescenc
           "maj_message": "Mise à jour par zip (serveur de fichiers)",
           "creer_titre": "Créer un projet", "creer_nom": "Nom du projet", "creer_bouton": "Créer",
           "creer_cours": "Création…", "creer_ok": "Projet créé et exposé", "creer_non_expose": "Projet créé, mais non exposé",
-          "creer_invalide": "Nom de projet invalide", "creer_existe": "Ce projet existe déjà", "creer_refuse": "Création refusée : accès public",
+          "creer_invalide": "Nom de projet invalide",
+          "creer_type": "Type de projet", "creer_uuid": "Identifiant (nom@domaine)", "creer_description": "Description (facultative)", "creer_type_dossier": "Dossier vide", "creer_type_django": "Projet Django", "creer_type_agentgy": "Plateforme agentgy (projet de base)", "creer_type_plugin": "Plugin Serena", "creer_type_extension": "Extension Serena", "creer_type_gnome": "Extension GNOME Shell", "creer_uuid_invalide": "Identifiant invalide : forme attendue nom@domaine", "creer_echec": "Création impossible", "compte": "Compte",
+          "creer_existe": "Ce projet existe déjà", "creer_refuse": "Création refusée : accès public",
           "installer_case": "Installer ce zip comme nouveau projet",
           "installer_nom": "Nom du projet (facultatif)",
           "installer_cours": "Installation…",
@@ -614,20 +616,20 @@ def _css_code() -> str:
         return "".join(f".gy-{g}{{color:{_PALETTE.lisible(c, clair)}}}" for g, c in _PALETTE.PALETTE.items())
     return (regles(True) + "@media(prefers-color-scheme:dark){" + regles(False) + "}"
             + ".gy-comment,.gy-builtin{font-style:italic}#fe,#ce{font:var(--z,14px) monospace;white-space:pre;overflow:auto;"
-              "max-height:70vh;border:1px solid #8886;border-radius:.5em;padding:.7em;margin:.4em 0}")
+              "max-height:70vh;border:1px solid #8886;border-radius:8px;padding:12px;margin:8px 0}")
 
 
 _PAGE = """<!doctype html><html><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1"><title>__TITRE__</title><link rel="icon" href="/logo.png"><style>
+<meta name="viewport" content="width=device-width,initial-scale=1,minimum-scale=0.1,maximum-scale=10"><title>__TITRE__</title><link rel="icon" href="/logo.png"><style>
 img{display:block;width:96px;height:96px;object-fit:contain;margin:0 auto}.nom{text-align:center;font-size:1.6em;font-weight:bold;margin:.2em 0 0}h1{text-align:center}
-:root{color-scheme:light dark}body{font:17px system-ui,sans-serif;max-width:30em;margin:0 auto;padding:1em}
+:root{color-scheme:light dark;-webkit-text-size-adjust:none;text-size-adjust:none}body{overflow-wrap:anywhere;font:17px system-ui,sans-serif;max-width:30em;margin:0 auto;padding:1em}
 label,input,button{display:block;width:100%;box-sizing:border-box;margin:.4em 0}select{display:block;width:100%;box-sizing:border-box;margin:.4em 0}input,button,select{font:inherit;padding:.7em}
 .oeil{display:inline;width:auto;margin:0 0 0 .6em;padding:.1em .5em}#cv{position:fixed;inset:0;z-index:8;background:Canvas;overflow:auto;padding:.8em}#cv #ce{max-height:75vh}progress{width:100%}#a{margin:.6em 0}#a label,#a summary{overflow-wrap:anywhere;padding:.35em 0;margin:0}#a details>div{margin-left:1.1em}#a label{padding-left:1.1em}#a input{display:inline;width:auto;margin:0 .5em 0 0}li{overflow-wrap:anywhere}
 [hidden]{display:none!important}#a{max-height:50vh;overflow:auto}.ln{margin:0;padding-block:.35em;border:0;background:none;text-align:left;overflow-wrap:anywhere}.mod{color:#c77700;font-weight:bold}.actions{display:flex;gap:.3em;flex-wrap:wrap}.actions button{flex:1;width:auto}.carte{border:1px solid #8886;border-radius:.5em;padding:.4em .8em;margin:.6em 0}.carte>summary{font-weight:bold;padding:.4em 0;overflow-wrap:anywhere}
-#barre{position:sticky;top:0;z-index:5;background:Canvas;padding:.2em 0}#barre>button{display:flex;gap:.6em;align-items:center;text-align:left}
+body{padding-top:4.2em}#tete{position:fixed;top:0;left:0;right:0;z-index:5;display:flex;justify-content:flex-end;align-items:center;gap:.5em;background:Canvas;border-bottom:1px solid #8886;padding:.35em .6em}#qui{margin-right:auto;min-width:0;font-size:.8em;line-height:1.25}#qui b,#qui span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#c{flex:0 1 9em;width:9em;min-width:6.5em;margin:0;padding:.55em}#barre{position:relative;flex:none}#barre>button{display:flex;gap:.4em;align-items:center;margin:0;padding:.55em .7em}#ot{max-width:7em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}@media(max-width:30em){body{padding-top:5.4em}#ot{display:none}#qui b,#qui span{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}}
 .menu{display:grid;grid-template-rows:0fr;visibility:hidden;opacity:0;transition:grid-template-rows .25s,opacity .25s,visibility .25s}.menu>div{overflow:hidden;min-height:0}.menu.ouvert{grid-template-rows:1fr;visibility:visible;opacity:1}
 .menu button{text-align:left}.menu button[aria-selected=true]{font-weight:bold;border-left:.3em solid #2a7de1}
-#barre>button{width:auto}#mo{display:block;position:absolute;top:100%;left:0;min-width:14em;max-width:100%;max-height:70vh;overflow:auto;background:Canvas;border:1px solid #8886;border-radius:.6em;box-shadow:0 .5em 1.5em #0006;padding:.3em;box-sizing:border-box;transition:opacity .15s,visibility .15s}
+#barre>button{width:auto}#mo{display:block;position:absolute;top:100%;right:0;width:max-content;min-width:14em;max-width:85vw;max-height:70vh;overflow:auto;background:Canvas;border:1px solid #8886;border-radius:.6em;box-shadow:0 .5em 1.5em #0006;padding:.3em;box-sizing:border-box;transition:opacity .15s,visibility .15s}
 #mo button{display:block;width:100%;margin:0;border:0;border-left:.3em solid transparent;background:none;color:inherit;padding:.8em}#mo button[aria-selected=true]{border-left-color:#2a7de1}
 #sb,#ma{position:fixed;top:0;bottom:0;left:0;width:min(22em,85vw);box-sizing:border-box;z-index:7;background:Canvas;border-right:1px solid #8886;padding:.8em;overflow:auto;overscroll-behavior:contain;transform:translateX(-105%);visibility:hidden;transition:transform .25s,visibility .25s}
 #sb.ouvert,#ma.ouvert{transform:none;visibility:visible}#ma #a{max-height:none;overflow:visible}#vo,#mv{position:fixed;inset:0;z-index:6;background:#0007}
@@ -635,12 +637,13 @@ label,input,button{display:block;width:100%;box-sizing:border-box;margin:.4em 0}
 #w i{flex:none;width:1.4em;height:1.4em;border:.22em solid #fff5;border-top-color:#fff;border-radius:50%;animation:tourne .8s linear infinite}@keyframes tourne{to{transform:rotate(360deg)}}body{padding-bottom:5em}
 @media(prefers-reduced-motion:reduce){.menu,#sb,#ma{transition:none}}
 #n{position:fixed;top:.5em;left:.5em;right:.5em;margin:0 auto;max-width:30em;background:#1b6e3a;color:#fff;padding:.8em;border-radius:.5em;white-space:pre-wrap;overflow-wrap:anywhere;max-height:40vh;overflow:auto;z-index:9}#n.err{background:#a12a2a}__CSS_CODE__</style></head><body>
+<header id="tete"><div id="qui" hidden><b id="qn"></b><span id="qd"></span></div>
+<input id="c" form="f" inputmode="numeric" maxlength="__LONGUEUR__" placeholder="__CODE__" aria-label="__CODE__" title="__CODE__" required>
+<div id="barre"><button id="om" type="button" aria-expanded="false" aria-controls="mo">☰ <b id="ot"></b></button><nav class="menu" id="mo" aria-label="__MENU__"><div id="o"></div></nav></div></header>
 __LOGO__
 <div class="nom">Serena</div>
 <h1>__TITRE__</h1><p>__DESTINATION__ : <b>__DOSSIER__</b></p>
 <div id="n" role="alert" hidden></div>
-<label for="c">__CODE__</label><input id="c" form="f" inputmode="numeric" maxlength="__LONGUEUR__" required>
-<div id="barre"><button id="om" type="button" aria-expanded="false" aria-controls="mo">☰ <b id="ot"></b></button><nav class="menu" id="mo" aria-label="__MENU__"><div id="o"></div></nav></div>
 <div id="w" role="status" hidden><i></i><span id="wt"></span></div>
 <details class="carte" open data-onglet="__ENVOYER__"><summary>__ENVOYER__</summary><form id="f">
 <label for="x">__CHOISIR__</label><input id="x" type="file" multiple required>__MAJ____INSTALLER__<button id="b">__ENVOYER__</button></form>
@@ -731,7 +734,7 @@ async function voirZip(nom){const x=entrees.find(e=>e.nom==nom);if(!x||!zip)retu
   $("ce").innerHTML=(await r.json()).html;$("cn").textContent=nom;$("cv").hidden=false;$("ce").scrollTo(0,0)
  }catch(e){noter(typeof e=="string"?e:T.echec,false)}}
 let zoom=14;try{zoom=+localStorage.getItem("zoom")||14}catch(e){}
-function zoomer(d){zoom=Math.min(32,Math.max(8,zoom+d));document.documentElement.style.setProperty("--z",zoom+"px");try{localStorage.setItem("zoom",zoom)}catch(e){}}
+function zoomer(d){if(d)zoom=Math.max(.5,+(zoom*(d>0?1.2:1/1.2)).toFixed(2));document.documentElement.style.setProperty("--z",zoom+"px");try{localStorage.setItem("zoom",zoom)}catch(e){}}
 zoomer(0);document.querySelectorAll(".zm").forEach(b=>b.onclick=()=>zoomer(+b.dataset.d));
 $("cx").onclick=()=>$("cv").hidden=true;addEventListener("keydown",e=>{if(e.key=="Escape")$("cv").hidden=true});
 function filtrer(exclus,deja=new Set()){
@@ -776,8 +779,9 @@ function installer(file){return new Promise(fin=>{
  r.onerror=()=>dire(T.echec,false);r.send(file)})}
 if($("i")){const voir=()=>{const oui=$("i").checked;$("id").hidden=!oui;if(oui&&$("m")&&$("m").checked){$("m").checked=false;$("m").onchange()}$("x").multiple=!oui&&!($("m")&&$("m").checked)};
  $("i").onchange=voir;if($("m"))$("m").addEventListener("change",()=>{if($("m").checked){$("i").checked=false;$("id").hidden=true}})}
+if($("nt")){const champs=()=>{const c=$("nt").selectedOptions[0].dataset.champs;for(const [bloc,n] of [["nu","uuid"],["nd","desc"]])$(bloc).hidden=!c.includes(n);$("ni").required=c.includes("uuid")};$("nt").onchange=champs;champs()}
 if($("nf"))$("nf").onsubmit=async e=>{e.preventDefault();const s=$("nr"),w=attente(T.creer_cours);$("nb").disabled=true;s.textContent=T.creer_cours;
- try{const r=await fetch("/creer?nom="+encodeURIComponent($("nn").value.trim()),{method:"POST",headers:{"X-Code":$("c").value.trim()}});
+ try{const r=await fetch("/creer?"+new URLSearchParams({type:$("nt").value,nom:$("nn").value.trim(),uuid:$("ni").value.trim(),desc:$("ne").value.trim()}),{method:"POST",headers:{"X-Code":$("c").value.trim()}});
   if(!r.ok){s.textContent=r.status==403?T.refus:await r.text()||T.echec;noter(s.textContent,false)}
   else{const d=await r.json();memoire($("c").value.trim());s.textContent=(d.expose?T.creer_ok:T.creer_non_expose)+" : "+d.nom;noter(s.textContent);setTimeout(()=>location.reload(),4000)}
  }catch(x){s.textContent=T.echec;noter(s.textContent,false)}w.fin();$("nb").disabled=false};
@@ -786,12 +790,13 @@ $("f").onsubmit=async e=>{e.preventDefault();$("b").disabled=true;
  if($("m")&&$("m").checked){await appliquer();$("b").disabled=false;return}
  for(const f of [...$("x").files])if(!await un(f))break;$("b").disabled=false};
 function dire(texte){const p=document.createElement("p");p.textContent=texte;$("t").replaceChildren(p)}
+function qui(u){$("qui").hidden=!u;if(u){$("qn").textContent=u.nom||u.compte;$("qd").textContent=[u.profession,T.compte+" : "+u.compte].filter(Boolean).join(" · ")}}
 async function liste(){
  const w=attente(T.attente);
  try{const r=await fetch("/liste",{method:"POST",headers:{"X-Code":$("c").value.trim()}});
-  if(!r.ok)return dire(r.status==403?T.refus:T.echec);
+  if(!r.ok){qui();return dire(r.status==403?T.refus:T.echec)}
   memoire($("c").value.trim());
-  const d=await r.json();$("t").replaceChildren();
+  const d=await r.json();$("t").replaceChildren();qui(d.utilisateur);
   for(const z of ["projets","bac"]){if(!d[z].length)continue;
    const h=document.createElement("h3"),u=document.createElement("ul");h.textContent=T[z];
    for(const f of d[z]){const li=document.createElement("li"),a=document.createElement("a");
@@ -810,6 +815,7 @@ async function serena(action){const s=$("sr"),b=[$("sv"),$("sm")];b.forEach(x=>x
 if($("sg"))$("sg").onclick=async()=>{await serena("basculer");setTimeout(()=>location.reload(),2000)};
 if($("s")){$("sv").onclick=()=>serena("verifier");$("sm").onclick=()=>serena("maj")}
 $("v").onclick=liste;if($("c").value)liste();
+$("c").oninput=()=>{if($("c").value.length==$("c").maxLength)liste();else qui()};
 if($("fp")){let dossier="",ouvert=null,vise=null,lien=null;
  const q=$("fq"),dire=(t,ok=true)=>noter(t,ok,ok?4000:12000),joindre=n=>dossier?dossier+"/"+n:n;
  async function appel(route,params,corps){
@@ -957,7 +963,13 @@ class _Requete(BaseHTTPRequestHandler):
         if url.path == "/liste":
             if not self._code_bon():
                 return self._repondre(403)
-            return self._repondre(200, json.dumps(depot.contenu()).encode(), "application/json")
+            contenu = depot.contenu()
+            if not depot.public:
+                try:
+                    contenu["utilisateur"] = depot.utilisateur()
+                except Exception as exc:
+                    depot.sur_erreur(exc)
+            return self._repondre(200, json.dumps(contenu).encode(), "application/json")
         if url.path not in ("/envoi", "/maj", "/comparer", "/git", "/serena", "/installer", "/creer", "/colorer", "/fichiers", "/lire", "/ecrire"):
             return self._repondre(404)
         try:
@@ -981,7 +993,7 @@ class _Requete(BaseHTTPRequestHandler):
             return self._apercu(taille, parse_qs(url.query).get("nom", [""])[0])
         if url.path == "/creer":
             self._vider(taille)
-            return self._creer(parse_qs(url.query).get("nom", [""])[0].strip())
+            return self._creer({k: v[0].strip() for k, v in parse_qs(url.query).items()})
         if url.path == "/installer":
             q = parse_qs(url.query)
             return self._installer(taille, q.get("nom", [""])[0], q.get("impose", [""])[0] == "1")
@@ -1141,27 +1153,34 @@ class _Requete(BaseHTTPRequestHandler):
             return self._repondre(415, depot.textes["fp_non_texte"].encode())
         self._repondre(200, json.dumps({"html": _colorer(texte, nom)}).encode(), "application/json")
 
-    def _creer(self, nom: str):
-        """Dossier de projet vide dans le dossier des projets, exposé aussitôt. Jamais en accès public."""
+    def _creer(self, q: dict):
+        """Nouveau projet du type choisi dans le dossier des projets, exposé aussitôt. Jamais en accès public."""
         depot = self.server.depot
+        genre, nom = q.get("type") or "dossier", q.get("nom", "")
 
-        def refuser(statut, motif):
-            self._repondre(statut, depot.textes["creer_" + motif].encode())
+        def refuser(statut, motif, detail=""):
+            self._repondre(statut, (depot.textes["creer_" + motif] + (" : " + detail if detail else "")).encode(errors="replace"))
 
         if depot.public or depot.projets is None:
             return refuser(409, "refuse")
-        if not nom or nom != nom_sur(nom):
+        if genre not in depot.types or not nom or (genre in ("dossier", "django", "agentgy") and nom != nom_sur(nom)):
             return refuser(400, "invalide")
         try:
             projets = preparer_partage(depot.projets).resolve()
-            cible = projets / nom
-            cible.mkdir()
-            rendre_au_proprietaire(cible, projets)
+            if depot.createur:
+                cible = depot.createur(genre, projets, nom, q.get("uuid", ""), q.get("desc", ""))
+            else:
+                cible = projets / nom
+                cible.mkdir()
+            for chemin in (cible, *cible.rglob("*")):
+                rendre_au_proprietaire(chemin, projets)
         except FileExistsError:
             return refuser(409, "existe")
+        except ValueError as exc:
+            return refuser(400, "uuid_invalide" if type(exc).__name__ == "UuidInvalide" else "invalide")
         except Exception as exc:
             depot.sur_erreur(exc)
-            return self._repondre(500, str(exc).encode())
+            return refuser(500, "echec", str(exc))
         self._exposer(cible)
 
     def _exposer(self, cible: Path):
@@ -1324,7 +1343,10 @@ class ServeurDepot:
                  public: bool = False, partages: dict | None = None,
                  projet=lambda: None, appliquer=None, git=None,
                  code: str = "", serena=None, serena_git=lambda: False, serena_depot=lambda: False,
-                 projets=None, sur_installe=lambda p: None, sur_modifie=lambda racine, fichier: None):
+                 projets=None, sur_installe=lambda p: None, sur_modifie=lambda racine, fichier: None,
+                 createur=None, types: dict | None = None, utilisateur=lambda: None):
+        self.createur, self.utilisateur = createur, utilisateur
+        self.types = dict(types) if createur and types else {"dossier": ()}
         self.sur_modifie, self.ecriture = sur_modifie, threading.Lock()
         self.comparaisons = {}
         self.projets, self.sur_installe = projets, sur_installe
@@ -1396,10 +1418,15 @@ class ServeurDepot:
             f'<p><b>{x["consigne"]}</b></p><div id="a"></div></aside><p id="r" role="status"></p></div>')
         page = page.replace("__MAJ__", bloc)
         x = {k: html.escape(self.textes["installer_" + k]) for k in ("case", "nom")}
-        y = {k: html.escape(self.textes["creer_" + k]) for k in ("titre", "nom", "bouton")}
+        y = {k: html.escape(self.textes["creer_" + k]) for k in ("titre", "nom", "bouton", "type", "uuid", "description")}
+        types = "".join(f'<option value="{k}" data-champs="{" ".join(champs)}">{html.escape(self.textes["creer_type_" + k])}</option>'
+                        for k, champs in self.types.items())
         page = page.replace("__CREER__", "" if self.public or self.projets is None else (
             f'<details class="carte" open data-onglet="{y["titre"]}"><summary>{y["titre"]}</summary><form id="nf">'
+            f'<label for="nt">{y["type"]}</label><select id="nt">{types}</select>'
             f'<label for="nn">{y["nom"]}</label><input id="nn" required autocomplete="off">'
+            f'<div id="nu" hidden><label for="ni">{y["uuid"]}</label><input id="ni" autocomplete="off" autocapitalize="none"></div>'
+            f'<div id="nd" hidden><label for="ne">{y["description"]}</label><input id="ne" autocomplete="off"></div>'
             f'<button id="nb">{y["bouton"]}</button></form><p id="nr" role="status"></p></details>'))
         page = page.replace("__INSTALLER__", "" if self.public or self.projets is None else (
             f'<label><input id="i" type="checkbox" style="display:inline;width:auto"> {x["case"]}</label>'
@@ -1450,7 +1477,7 @@ class ServeurDepot:
                                                     "maj_cours", "maj_identiques", "maj_ecrits", "maj_supprimes", "maj_commit",
                                                     "git_cours", "git_ok", "git_choisir", "serena_redemarre",
                                                     "installer_cours", "installer_ok", "installer_non_expose",
-                                                    "creer_cours", "creer_ok", "creer_non_expose",
+                                                    "creer_cours", "creer_ok", "creer_non_expose", "compte",
                                                     *(k for k in self.textes if k.startswith("fp_")))}).replace("<", "\\u003c")
         page = page.replace("__LOGO__", '<img src="/logo.png" alt="Serena">' if LOGO.is_file() else "")
         page = page.replace("__LONGUEUR__", str(len(self.code)))
