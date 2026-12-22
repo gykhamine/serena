@@ -70,6 +70,18 @@ class Creation(unittest.TestCase):
         self.assertEqual(self.poster("/creer", type="django", nom="api")[0], 500)
         self.assertFalse((self.projets / "api").exists())
 
+    def test_photo_par_lien_signe(self):
+        photo = self.h / "photo.png"
+        photo.write_bytes(b"\x89PNG")
+        self.depot.utilisateur = lambda: {"nom": "Awa", "compte": "awa", "photo": str(photo)}
+        url = json.loads(self.poster("/liste")[1])["utilisateur"]["photo"]
+        base = f"http://127.0.0.1:{self.depot.port}"
+        with urllib.request.urlopen(base + url) as r:
+            self.assertEqual((r.headers["Content-Type"], r.read()), ("image/png", b"\x89PNG"))
+        for faux in ("/photo", "/photo?j=abc"):
+            with self.assertRaises(urllib.error.HTTPError):
+                urllib.request.urlopen(base + faux)
+
     def test_profil_seulement_avec_le_code(self):
         self.assertEqual(json.loads(self.poster("/liste")[1])["utilisateur"]["nom"], "Awa N")
         self.assertEqual(self.poster("/liste", code="0" * 8)[0], 403)

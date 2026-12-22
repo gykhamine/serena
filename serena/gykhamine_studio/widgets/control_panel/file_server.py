@@ -67,12 +67,11 @@ def _dossiers_partage() -> dict:
     return {z: work_subdir("exports", "serveur_fichiers", z) for z in ZONES}
 
 
-def _utilisateur() -> dict | None:
-    """Profil Serena (« Mon profil ») de la session, s'il est rempli : nom, profession, compte. Ni photo ni biographie."""
+def _utilisateur() -> dict:
+    """Utilisateur de la session d'après « Mon profil » : nom, profession, photo ; au minimum le compte. Pas de biographie."""
     p = authors.charger()
-    if authors.vide(p):
-        return None
-    return {"nom": authors.nom_complet(p), "profession": p.get("profession", "").strip(), "compte": authors.identifiant()}
+    return {"nom": authors.nom_complet(p), "profession": p.get("profession", "").strip(), "compte": authors.identifiant(),
+            "photo": p.get("photo", "")}
 
 
 class FileServerMixin:
@@ -385,7 +384,7 @@ class FileServerMixin:
                 projet=lambda: Path(r) if (r := self.get_project_root()) else None,
                 appliquer=self._depot_appliquer,
                 sur_modifie=self._depot_modifie,
-                sur_renomme=self._depot_renomme,
+                sur_deplace=self._depot_deplace,
                 projets=work_subdir("projects"),
                 createur=self._depot_creer,
                 types=creation_projets.types_disponibles(),
@@ -564,10 +563,10 @@ class FileServerMixin:
         signaler_ecriture(self.app_principale, racine, [fichier])
         GLib.idle_add(self._depot_recu, str(racine / fichier))
 
-    def _depot_renomme(self, racine, ancien, nouveau):
-        """Fichier renommé depuis la page (fil du serveur) : l'ancien chemin est signalé supprimé."""
-        signaler_ecriture(self.app_principale, racine, [nouveau], [ancien])
-        GLib.idle_add(self.terminal._log, f"{racine / ancien} → {nouveau}")
+    def _depot_deplace(self, racine, ecrits, supprimes):
+        """Renommage ou suppression depuis la page (fil du serveur) : les anciens chemins sont signalés supprimés."""
+        signaler_ecriture(self.app_principale, racine, ecrits, supprimes)
+        GLib.idle_add(self.terminal._log, "\n".join([f"- {racine / f}" for f in supprimes] + [f"+ {racine / f}" for f in ecrits]))
 
     def _depot_recu(self, chemin):
         self.terminal._log(tf("serveur_fichiers:recu", chemin))

@@ -94,7 +94,8 @@ TEXTES = {"menu": "Menu", "actions": "Actions", "fermer": "Fermer", "arborescenc
           "fp_refuse": "Refusé : accès public, projet non exposé ou fichier non accessible",
           "fp_non_texte": "Fichier binaire : il ne s'édite pas comme un texte (utilisez Télécharger ou Remplacer)",
           "fp_telecharger": "Télécharger",
-          "fp_renommer": "Renommer", "fp_nouveau_nom": "Nouveau nom du fichier", "fp_renomme": "Renommé", "fp_existe": "Un fichier porte déjà ce nom", "fp_nom_invalide": "Nom de fichier invalide",
+          "fp_supprimer": "Supprimer", "fp_supprime": "Supprimé", "fp_confirmer_suppr": "Supprimer définitivement ce fichier ?", "fp_confirmer_suppr_dossier": "Supprimer définitivement ce dossier et tout son contenu ?", "fp_protege": "Refusé : ce dossier contient des fichiers cachés ou exclus",
+          "fp_renommer": "Renommer", "fp_nouveau_nom": "Nouveau nom", "fp_renomme": "Renommé", "fp_existe": "Ce nom est déjà pris", "fp_nom_invalide": "Nom invalide",
           "fp_encodage": "Un caractère n'existe pas dans l'encodage de ce fichier, rien n'est écrit",
           "fp_conflit": "Le fichier a changé sur l'ordinateur : rouvrez-le",
           "fp_python": "Code Python invalide, rien n'est écrit"}
@@ -456,6 +457,18 @@ def dans_projet(racine, relatif: str) -> Path:
     return chemin
 
 
+def contient_protege(racine, dossier: Path, caches: bool) -> bool:
+    """Le dossier contient-il ce que la page ne voit pas : un chemin exclu de l'export et, si `caches`, un fichier caché
+    (.gitkeep et __pycache__ ne comptent pas) ?"""
+    base, exclus = Path(racine).resolve(), lire_exclusions(racine)
+    for courant, dossiers, fichiers in os.walk(dossier):
+        dossiers[:] = [d for d in dossiers if d != "__pycache__"]
+        for n in (*dossiers, *fichiers):
+            if (Path(courant) / n).relative_to(base).as_posix() in exclus or (caches and n.startswith(".") and n != ".gitkeep"):
+                return True
+    return False
+
+
 def contenu_dossier(racine, relatif: str) -> dict:
     """Un niveau du projet : {"dossiers": [nom], "fichiers": [(nom, taille)]}."""
     dossiers, fichiers = [], []
@@ -591,6 +604,9 @@ def decoder(donnees: bytes) -> tuple[str, str, bytes]:
         return donnees.decode("latin-1"), "latin-1", b""
 
 
+_IMAGES = {".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".webp": "image/webp"}
+
+
 def _charger_palette():
     spec = importlib.util.spec_from_file_location("_gy_palette", Path(__file__).parent / "widgets" / "nocode" / "syntax_palette.py")
     module = importlib.util.module_from_spec(spec)
@@ -626,8 +642,8 @@ img{display:block;width:96px;height:96px;object-fit:contain;margin:0 auto}.nom{t
 :root{color-scheme:light dark;-webkit-text-size-adjust:none;text-size-adjust:none}body{overflow-wrap:anywhere;font:17px system-ui,sans-serif;max-width:30em;margin:0 auto;padding:1em}
 label,input,button{display:block;width:100%;box-sizing:border-box;margin:.4em 0}select{display:block;width:100%;box-sizing:border-box;margin:.4em 0}input,button,select{font:inherit;padding:.7em}
 .oeil{display:inline;width:auto;margin:0 0 0 .6em;padding:.1em .5em}#cv{position:fixed;inset:0;z-index:8;background:Canvas;overflow:auto;padding:.8em}#cv #ce{max-height:75vh}progress{width:100%}#a{margin:.6em 0}#a label,#a summary{overflow-wrap:anywhere;padding:.35em 0;margin:0}#a details>div{margin-left:1.1em}#a label{padding-left:1.1em}#a input{display:inline;width:auto;margin:0 .5em 0 0}li{overflow-wrap:anywhere}
-[hidden]{display:none!important}#a{max-height:50vh;overflow:auto}.ln{margin:0;padding-block:.35em;border:0;background:none;text-align:left;overflow-wrap:anywhere}.mod{color:#c77700;font-weight:bold}.actions{display:flex;gap:.3em;flex-wrap:wrap}.actions button{flex:1;width:auto}.carte{border:1px solid #8886;border-radius:.5em;padding:.4em .8em;margin:.6em 0}.carte>summary{font-weight:bold;padding:.4em 0;overflow-wrap:anywhere}
-body{padding-top:4.2em}#tete{position:fixed;top:0;left:0;right:0;z-index:5;display:flex;justify-content:flex-end;align-items:center;gap:.5em;background:Canvas;border-bottom:1px solid #8886;padding:.35em .6em}#qui{margin-right:auto;min-width:0;font-size:.8em;line-height:1.25}#qui b,#qui span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#c{flex:0 1 9em;width:9em;min-width:6.5em;margin:0;padding:.55em}#barre{position:relative;flex:none}#barre>button{display:flex;gap:.4em;align-items:center;margin:0;padding:.55em .7em}#ot{max-width:7em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}@media(max-width:30em){body{padding-top:5.4em}#ot{display:none}#qui b,#qui span{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}}
+[hidden]{display:none!important}#a{max-height:50vh;overflow:auto}.rg{display:flex;align-items:flex-start}.rg>.ln{flex:1;min-width:0}.rg>.pp{width:auto;flex:none;margin:0;padding:.35em .8em;border:0;background:none;color:inherit}.sm{margin:0 0 .4em 2em}.sm button{margin:.2em 0;padding:.5em;text-align:left}.ln{margin:0;padding-block:.35em;border:0;background:none;text-align:left;overflow-wrap:anywhere}.mod{color:#c77700;font-weight:bold}.actions{display:flex;gap:.3em;flex-wrap:wrap}.actions button{flex:1;width:auto}.carte{border:1px solid #8886;border-radius:.5em;padding:.4em .8em;margin:.6em 0}.carte>summary{font-weight:bold;padding:.4em 0;overflow-wrap:anywhere}
+body{padding-top:4.2em}#t h3{font-size:.8em;text-transform:uppercase;letter-spacing:.05em;opacity:.65;margin:1em 0 .4em}.dl{display:flex;align-items:center;gap:.75em;margin:.5em 0;padding:.65em;border:1px solid #8884;border-radius:.9em;background:#8881;color:inherit;text-decoration:none}.dl:active,.dl:hover{border-color:#2a7de1;background:#2a7de11a}.vg{flex:none;position:relative;width:3em;height:3em;border-radius:.7em;overflow:hidden;display:flex;align-items:center;justify-content:center;color:#fff;font-size:.9em;font-weight:bold;background:#667}.vg img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:Canvas}.dn{flex:1;min-width:0}.dn b,.dn small{display:block}.dn b{font-size:.95em;line-height:1.3}.dn small{opacity:.65;margin-top:.15em}.fl{flex:none;width:2.1em;height:2.1em;border-radius:50%;background:#2a7de1;color:#fff;display:flex;align-items:center;justify-content:center}#av{flex:none;position:relative;width:2.5em;height:2.5em;border-radius:50%;overflow:hidden;background:#8884}#av svg,#av img{position:absolute;inset:0;width:100%;height:100%;margin:0;object-fit:cover}#qd{white-space:pre}#tete{position:fixed;top:0;left:0;right:0;z-index:5;display:flex;justify-content:flex-end;align-items:center;gap:.5em;background:Canvas;border-bottom:1px solid #8886;padding:.35em .6em}#qui{margin-right:auto;min-width:0;font-size:.8em;line-height:1.25}#qui b,#qui span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#c{flex:0 1 9em;width:9em;min-width:6.5em;margin:0;padding:.55em}#barre{position:relative;flex:none}#barre>button{display:flex;gap:.4em;align-items:center;margin:0;padding:.55em .7em}#ot{max-width:7em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}@media(max-width:30em){body{padding-top:5.4em}#ot{display:none}#qui span{white-space:pre}#qui b{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}}
 .menu{display:grid;grid-template-rows:0fr;visibility:hidden;opacity:0;transition:grid-template-rows .25s,opacity .25s,visibility .25s}.menu>div{overflow:hidden;min-height:0}.menu.ouvert{grid-template-rows:1fr;visibility:visible;opacity:1}
 .menu button{text-align:left}.menu button[aria-selected=true]{font-weight:bold;border-left:.3em solid #2a7de1}
 #barre>button{width:auto}#mo{display:block;position:absolute;top:100%;right:0;width:max-content;min-width:14em;max-width:85vw;max-height:70vh;overflow:auto;background:Canvas;border:1px solid #8886;border-radius:.6em;box-shadow:0 .5em 1.5em #0006;padding:.3em;box-sizing:border-box;transition:opacity .15s,visibility .15s}
@@ -638,7 +654,7 @@ body{padding-top:4.2em}#tete{position:fixed;top:0;left:0;right:0;z-index:5;displ
 #w i{flex:none;width:1.4em;height:1.4em;border:.22em solid #fff5;border-top-color:#fff;border-radius:50%;animation:tourne .8s linear infinite}@keyframes tourne{to{transform:rotate(360deg)}}body{padding-bottom:5em}
 @media(prefers-reduced-motion:reduce){.menu,#sb,#ma{transition:none}}
 #n{position:fixed;top:.5em;left:.5em;right:.5em;margin:0 auto;max-width:30em;background:#1b6e3a;color:#fff;padding:.8em;border-radius:.5em;white-space:pre-wrap;overflow-wrap:anywhere;max-height:40vh;overflow:auto;z-index:9}#n.err{background:#a12a2a}__CSS_CODE__</style></head><body>
-<header id="tete"><div id="qui" hidden><b id="qn"></b><span id="qd"></span></div>
+<header id="tete"><div id="av" hidden><svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><circle cx="12" cy="9" r="4.2"/><path d="M3.5 22c.6-4.8 4.1-7.5 8.5-7.5s7.9 2.7 8.5 7.5z"/></svg><img id="ph" alt="" hidden></div><div id="qui" hidden><b id="qn"></b><span id="qd"></span></div>
 <input id="c" form="f" inputmode="numeric" maxlength="__LONGUEUR__" placeholder="__CODE__" aria-label="__CODE__" title="__CODE__" required>
 <div id="barre"><button id="om" type="button" aria-expanded="false" aria-controls="mo">☰ <b id="ot"></b></button><nav class="menu" id="mo" aria-label="__MENU__"><div id="o"></div></nav></div></header>
 __LOGO__
@@ -791,7 +807,15 @@ $("f").onsubmit=async e=>{e.preventDefault();$("b").disabled=true;
  if($("m")&&$("m").checked){await appliquer();$("b").disabled=false;return}
  for(const f of [...$("x").files])if(!await un(f))break;$("b").disabled=false};
 function dire(texte){const p=document.createElement("p");p.textContent=texte;$("t").replaceChildren(p)}
-function qui(u){$("qui").hidden=!u;if(u){$("qn").textContent=u.nom||u.compte;$("qd").textContent=[u.profession,T.compte+" : "+u.compte].filter(Boolean).join(" · ")}}
+function qui(u){$("qui").hidden=$("av").hidden=!u;const p=$("ph");p.hidden=true;p.onload=()=>p.hidden=false;p.onerror=()=>p.hidden=true;
+ if(u&&u.photo)p.src=u.photo;else p.removeAttribute("src");if(u){$("qn").textContent=u.nom||u.compte;$("qd").textContent=[u.profession,"@"+u.compte].filter(Boolean).join("\\n")}}
+const GENRES=[["#c77700",/\\.(zip|tar|gz|xz|7z|rar)$/i],["#c0392b",/\\.pdf$/i],["#1e8e5a",/\\.(csv|xlsx?|json|parquet|ods)$/i],["#2a7de1",/\\.(py|js|ts|html|css|c|h|cpp|sh|md|txt|docx?|odt)$/i],["#8e44ad",/\\.(mp3|wav|ogg|mp4|mkv|webm)$/i],["#00838f",/\\.(png|jpe?g|gif|webp|bmp)$/i]];
+function poids(n){const u=["o","Ko","Mo","Go"];let i=0;while(n>=1024&&i<3){n/=1024;i++}return (i?n.toFixed(1):n)+" "+u[i]}
+function carte(f){const el=(t,c,x)=>{const e=document.createElement(t);e.className=c;if(x)e.textContent=x;return e};
+ const a=el("a","dl"),v=el("span","vg"),n=el("span","dn"),ext=f.nom.includes(".")?f.nom.split(".").pop().slice(0,4).toUpperCase():"—";
+ a.href=f.url;a.download=f.nom;v.textContent=ext;const g=GENRES.find(x=>x[1].test(f.nom));if(g)v.style.background=g[0];
+ if(/\\.(png|jpe?g|gif|webp|bmp)$/i.test(f.nom)&&f.taille<8388608){const i=el("img","");i.alt="";i.loading="lazy";i.onerror=()=>i.remove();i.src=f.url;v.append(i)}
+ n.append(el("b","",f.nom),el("small","",poids(f.taille)));a.append(v,n,el("span","fl","↓"));return a}
 async function liste(){
  const w=attente(T.attente);
  try{const r=await fetch("/liste",{method:"POST",headers:{"X-Code":$("c").value.trim()}});
@@ -799,11 +823,7 @@ async function liste(){
   memoire($("c").value.trim());
   const d=await r.json();$("t").replaceChildren();qui(d.utilisateur);
   for(const z of ["projets","bac"]){if(!d[z].length)continue;
-   const h=document.createElement("h3"),u=document.createElement("ul");h.textContent=T[z];
-   for(const f of d[z]){const li=document.createElement("li"),a=document.createElement("a");
-    a.href=f.url;a.download=f.nom;a.textContent=f.nom;
-    li.append(a," ("+(f.taille/1048576).toFixed(1)+" Mo)");u.append(li)}
-   $("t").append(h,u)}
+   const h=document.createElement("h3");h.textContent=T[z];$("t").append(h,...d[z].map(carte))}
   if(!$("t").children.length)dire(T.vide)
  }catch(e){dire(T.echec)}finally{w.fin()}}
 async function serena(action){const s=$("sr"),b=[$("sv"),$("sm")];b.forEach(x=>x.disabled=true);s.textContent=T.git_cours;const w=attente(T.git_cours);
@@ -830,13 +850,19 @@ if($("fp")){let dossier="",ouvert=null,vise=null,lien=null;
  const fermer=()=>{ouvert=null;$("fz").hidden=true};
  const ouverts=new Set();
  const niveau=async(d,boite,prof)=>{const c=await appel("/fichiers",{chemin:d}),m=new Set(c.modifies||[]),pre=d?d+"/":"";boite.replaceChildren();
-  const ligne=(texte,marque,action)=>{const b=bouton(texte+(marque?"  "+marque:""),action);b.className="ln"+(marque?" mod":"");b.style.paddingLeft=(.4+prof)+"em";boite.append(b);return b};
+  const ligne=(texte,marque,action,choix)=>{const b=bouton(texte+(marque?"  "+marque:""),action);b.className="ln"+(marque?" mod":"");b.style.paddingLeft=(.4+prof)+"em";
+   const r=document.createElement("div"),m=document.createElement("div"),p=bouton("⋮",()=>{m.hidden=!m.hidden;p.setAttribute("aria-expanded",!m.hidden)});
+   r.className="rg";p.className="pp";p.setAttribute("aria-label",T.actions+" : "+texte);p.setAttribute("aria-expanded",false);m.className="sm";m.hidden=true;
+   for(const [t,f] of choix)m.append(bouton(t,f));r.append(b,p);boite.append(r,m);return b};
   for(const n of c.dossiers){const chemin=pre+n,sous=document.createElement("div");
    const b=ligne("▸ 📁 "+n,[...m].some(x=>x.startsWith(n+"/"))?"●":"",()=>essayer(async()=>{
     if(ouverts.delete(chemin)){sous.replaceChildren()}else{ouverts.add(chemin);dossier=chemin;await niveau(chemin,sous,prof+1)}
-    $("fd").textContent="/"+dossier;b.textContent=b.textContent.replace(/^./,ouverts.has(chemin)?"▾":"▸")}));
+    $("fd").textContent="/"+dossier;b.textContent=b.textContent.replace(/^./,ouverts.has(chemin)?"▾":"▸")}),
+    [[T.fp_renommer,()=>renommer(chemin)],[T.fp_supprimer,()=>supprimer(chemin,true)]]);
    boite.append(sous);if(ouverts.has(chemin)){b.textContent=b.textContent.replace("▸","▾");await niveau(chemin,sous,prof+1)}}
-  for(const [n,taille,url] of c.fichiers)ligne("📄 "+n,m.has(n)?"M":"",()=>{fermer();vise=pre+n;lien=[url,n];editer(pre+n)}).dataset.chemin=pre+n;
+  for(const [n,taille,url] of c.fichiers)ligne("📄 "+n,m.has(n)?"M":"",()=>{fermer();vise=pre+n;lien=[url,n];editer(pre+n)},
+   [[T.fp_renommer,()=>renommer(pre+n)],[T.fp_remplacer,()=>{fermer();vise=pre+n;$("fr").value="";$("fr").click()}],
+    [T.fp_telecharger,()=>{const a=document.createElement("a");a.href=url;a.download=n;a.click()}],[T.fp_supprimer,()=>supprimer(pre+n)]]).dataset.chemin=pre+n;
   if(!boite.children.length)boite.textContent=T.fp_vide};
  const montrer=(d="")=>essayer(async()=>{if(!q.value){$("fn").hidden=true;return}dossier=d;await niveau("",$("fl"),0);$("fn").hidden=false;$("fd").textContent="/"+d});
  const editer=chemin=>essayer(async()=>{const c=await appel("/lire",{chemin});$("fe").innerHTML=c.html;$("fe").scrollTo(0,0);
@@ -848,8 +874,17 @@ if($("fp")){let dossier="",ouvert=null,vise=null,lien=null;
   try{await navigator.clipboard.writeText(choix||ouvert.texte)}catch(e){if(!choix)sel.selectAllChildren($("fe"));if(!document.execCommand("copy"))return dire(T.echec,false)}dire(T.fp_copie)};
  $("fr").onchange=()=>{const f=$("fr").files[0];if(f&&confirm(T.fp_confirmer+"\\n"+vise+"  <  "+f.name))essayer(async()=>{
   await appel("/ecrire",{chemin:vise,mode:"remplacer"},f);dire(T.fp_remplace+" : "+vise);ouvert=null;$("fz").hidden=true;await montrer(dossier)})};
- $("frn").onclick=()=>{const ancien=vise.split("/").pop(),nom=(prompt(T.fp_nouveau_nom,ancien)||"").trim();
-  if(nom&&nom!=ancien)essayer(async()=>{const c=await appel("/ecrire",{chemin:vise,mode:"renommer",nom});dire(T.fp_renomme+" : "+ancien+" → "+c.nom);fermer();await montrer(dossier)})};
+ const parent=c=>c.split("/").slice(0,-1).join("/"),dedans=(x,c)=>x==c||x.startsWith(c+"/");
+ const apres=async(chemin,neuf)=>{        // chemin renommé (neuf) ou supprimé (null) : dossiers ouverts et fichier affiché suivent
+  for(const o of [...ouverts])if(dedans(o,chemin)){ouverts.delete(o);if(neuf!==null)ouverts.add(neuf+o.slice(chemin.length))}
+  if(ouvert&&dedans(ouvert.chemin,chemin))fermer();
+  await montrer(dedans(dossier,chemin)?(neuf===null?parent(chemin):neuf+dossier.slice(chemin.length)):dossier)};
+ const renommer=chemin=>{const ancien=chemin.split("/").pop(),nom=(prompt(T.fp_nouveau_nom,ancien)||"").trim();
+  if(nom&&nom!=ancien)essayer(async()=>{const c=await appel("/ecrire",{chemin,mode:"renommer",nom});dire(T.fp_renomme+" : "+ancien+" → "+c.nom);
+   await apres(chemin,(parent(chemin)?parent(chemin)+"/":"")+c.nom)})};
+ const supprimer=(chemin,estDossier)=>{if(confirm((estDossier?T.fp_confirmer_suppr_dossier:T.fp_confirmer_suppr)+"\\n"+chemin))
+  essayer(async()=>{await appel("/ecrire",{chemin,mode:"supprimer"});dire(T.fp_supprime+" : "+chemin);await apres(chemin,null)})};
+ $("frn").onclick=()=>renommer(vise);$("fsu").onclick=()=>supprimer(vise);
  $("fb").onclick=()=>{$("fi").value="";$("fi").click()};
  $("fi").onchange=()=>essayer(async()=>{const noms=[];
   try{for(const f of [...$("fi").files]){const c=await appel("/ecrire",{chemin:joindre(f.name),mode:"importer"},f);noms.push(c.nom)}}
@@ -954,6 +989,15 @@ class _Requete(BaseHTTPRequestHandler):
             return self._telecharger_projet()
         if urlsplit(self.path).path == "/logo.png" and LOGO.is_file():
             return self._repondre(200, LOGO.read_bytes(), "image/png")
+        if urlsplit(self.path).path == "/photo":
+            depot, jeton = self.server.depot, parse_qs(urlsplit(self.path).query).get("j", [""])[0]
+            chemin = depot.photo
+            if depot.public or not chemin or not secrets.compare_digest(jeton.encode(), depot.jeton("photo", chemin).encode()):
+                return self._repondre(403)
+            try:
+                return self._repondre(200, Path(chemin).read_bytes(), _IMAGES[Path(chemin).suffix.lower()])
+            except OSError:
+                return self._repondre(404)
         if urlsplit(self.path).path != "/":
             return self._repondre(404)
         self._repondre(200, self.server.depot.page().encode(), "text/html; charset=utf-8")
@@ -969,7 +1013,14 @@ class _Requete(BaseHTTPRequestHandler):
             contenu = depot.contenu()
             if not depot.public:
                 try:
-                    contenu["utilisateur"] = depot.utilisateur()
+                    u = depot.utilisateur()
+                    if u:
+                        u = dict(u)
+                        chemin = str(u.pop("photo", "") or "")
+                        if Path(chemin).suffix.lower() in _IMAGES and os.path.isfile(chemin):
+                            depot.photo = chemin
+                            u["photo"] = f"/photo?j={depot.jeton('photo', chemin)}"
+                    contenu["utilisateur"] = u
                 except Exception as exc:
                     depot.sur_erreur(exc)
             return self._repondre(200, json.dumps(contenu).encode(), "application/json")
@@ -1072,26 +1123,38 @@ class _Requete(BaseHTTPRequestHandler):
                 except ValueError:
                     return refuser(415, "non_texte")
                 return json_({"texte": texte, "html": _colorer(texte, cible.name), "empreinte": empreinte(donnees)})
-            if mode == "renommer":      # même dossier, jamais d'écrasement
+            if mode in ("renommer", "supprimer"):      # fichier ou dossier, jamais le projet lui-même
                 self._vider(taille)
                 taille = 0
-                nom = q.get("nom", "")
-                if not cible.is_file():
+                base = racine.resolve()
+                if cible == base or not (cible.is_file() or cible.is_dir()):
                     return refuser(409, "refuse")
-                if nom != nom_sur(nom):
-                    return refuser(400, "nom_invalide")
-                nouveau = dans_projet(racine, f"{chemin.rpartition('/')[0]}/{nom}")
-                with depot.ecriture:
-                    # samefile : changer seulement la casse sur une clé FAT
-                    if nouveau.exists() and not (nom.lower() == cible.name.lower() and nouveau.samefile(cible)):
-                        return refuser(409, "existe")
-                    os.rename(cible, nouveau)
+                dossier = cible.is_dir()
+                # renommer un dossier déplacerait un chemin exclu hors de son exclusion ; supprimer emporterait l'invisible
+                if dossier and contient_protege(base, cible, caches=mode == "supprimer"):
+                    return refuser(409, "protege")
+                anciens = [f.relative_to(base).as_posix() for f in (cible.rglob("*") if dossier else [cible]) if f.is_file()]
+                nouveaux, nom = [], cible.name
+                if mode == "renommer":      # même dossier parent, jamais d'écrasement
+                    nom = q.get("nom", "")
+                    if nom != nom_sur(nom):
+                        return refuser(400, "nom_invalide")
+                    nouveau = dans_projet(racine, f"{chemin.rstrip('/').rpartition('/')[0]}/{nom}")
+                    with depot.ecriture:
+                        # samefile : changer seulement la casse sur une clé FAT
+                        if os.path.lexists(nouveau) and not (nom.lower() == cible.name.lower() and nouveau.samefile(cible)):
+                            return refuser(409, "existe")
+                        os.rename(cible, nouveau)
+                    ancien, neuf = cible.relative_to(base).as_posix(), nouveau.relative_to(base).as_posix()
+                    nouveaux = [neuf + a[len(ancien):] for a in anciens]
+                else:
+                    with depot.ecriture:
+                        shutil.rmtree(cible) if dossier else cible.unlink()
                 try:
-                    base = racine.resolve()
-                    depot.sur_renomme(racine, cible.relative_to(base).as_posix(), nouveau.relative_to(base).as_posix())
+                    depot.sur_deplace(racine, nouveaux, anciens)
                 except Exception as exc:
                     depot.sur_erreur(exc)
-                return json_({"nom": nouveau.name})
+                return json_({"nom": nom})
             if mode == "importer":      # le nom reçu est nettoyé ; le dossier doit exister
                 cible = dans_projet(racine, chemin.rpartition("/")[0])
                 if not cible.is_dir():
@@ -1368,8 +1431,9 @@ class ServeurDepot:
                  code: str = "", serena=None, serena_git=lambda: False, serena_depot=lambda: False,
                  projets=None, sur_installe=lambda p: None, sur_modifie=lambda racine, fichier: None,
                  createur=None, types: dict | None = None, utilisateur=lambda: None,
-                 sur_renomme=lambda racine, ancien, nouveau: None):
-        self.sur_renomme = sur_renomme
+                 sur_deplace=lambda racine, ecrits, supprimes: None):
+        self.sur_deplace = sur_deplace
+        self.photo = ""
         self.createur, self.utilisateur = createur, utilisateur
         self.types = dict(types) if createur and types else {"dossier": ()}
         self.sur_modifie, self.ecriture = sur_modifie, threading.Lock()
@@ -1493,7 +1557,7 @@ class ServeurDepot:
             f'<div id="fz" hidden><p><b id="ft"></b></p>'
             f'<button id="fa" type="button" aria-expanded="false" aria-controls="fm">⋮ {y["actions"]}</button><div class="menu" id="fm"><div>'
             f'<button id="fcp" type="button">{x["copier"]}</button>'
-            f'<button id="fdl" type="button">{x["telecharger"]}</button><button id="frp" type="button">{x["remplacer"]}</button><button id="frn" type="button">{x["renommer"]}</button><button id="fx" type="button">{y["fermer"]}</button></div></div>'
+            f'<button id="fdl" type="button">{x["telecharger"]}</button><button id="frp" type="button">{x["remplacer"]}</button><button id="frn" type="button">{x["renommer"]}</button><button id="fsu" type="button">{x["supprimer"]}</button><button id="fx" type="button">{y["fermer"]}</button></div></div>'
             '<div class="actions"><button type="button" class="zm" data-d="-2">A−</button><button type="button" class="zm" data-d="2">A+</button></div><pre id="fe" tabindex="0"></pre></div>'
             '<input id="fi" type="file" multiple hidden><input id="fr" type="file" hidden></details>'))
         for cle in ("titre", "destination", "code", "choisir", "envoyer", "telecharger", "afficher", "menu"):

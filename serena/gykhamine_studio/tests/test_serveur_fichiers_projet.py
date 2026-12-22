@@ -89,6 +89,26 @@ class FichiersProjet(unittest.TestCase):
         self.assertEqual(((self.p / "app" / "w.py").read_bytes(), (self.p / "app" / "v.py").exists()), (b"x = 1\r\n", False))
         self.assertEqual((self.p / "app" / "autre.py").read_bytes(), b"a")
 
+    def test_dossier_renommer_et_supprimer(self):
+        (self.p / "app" / ".gitkeep").write_text("")
+        self.assertEqual(self.appel("ecrire", chemin="app", mode="renommer", nom="coeur"), (200, {"nom": "coeur"}))
+        self.assertEqual((self.p / "coeur" / "v.py").read_bytes(), b"x = 1\r\n")
+        self.assertEqual(self.appel("ecrire", chemin="coeur", mode="supprimer")[0], 200)
+        self.assertFalse((self.p / "coeur").exists())
+
+    def test_dossier_protege_et_racine(self):
+        (self.p / "app" / ".env").write_text("S")
+        self.assertEqual(self.appel("ecrire", chemin="app", mode="supprimer")[0], 409)
+        (self.p / "serena_excludes.txt").write_text("secret.txt\napp/v.py\n")
+        self.assertEqual(self.appel("ecrire", chemin="app", mode="renommer", nom="x")[0], 409)
+        for chemin in ("", ".", "..", "secret.txt", "lien"):
+            self.assertEqual(self.appel("ecrire", chemin=chemin, mode="supprimer")[0], 409, chemin)
+        self.assertTrue((self.p / "app" / "v.py").is_file() and (self.p / "secret.txt").is_file())
+
+    def test_supprimer_fichier(self):
+        self.assertEqual(self.appel("ecrire", chemin="app/v.py", mode="supprimer")[0], 200)
+        self.assertFalse((self.p / "app" / "v.py").exists())
+
     def test_acces(self):
         self.assertEqual(self.appel("fichiers", code="00000000x", chemin="")[0], 403)
         self.assertEqual(self.appel("fichiers", projet="autre", chemin="")[0], 409)
