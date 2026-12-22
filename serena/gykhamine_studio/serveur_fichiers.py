@@ -58,7 +58,13 @@ TEXTES = {"titre": "Envoyer des fichiers", "code": "Code affiché sur l'ordinate
           "maj_supprimes": "Fichiers supprimés",
           "maj_commit": "Commit effectué",
           "maj_refusee": "Mise à jour refusée : accès public, projet non exposé ou zip de plus de 200 Mo",
-          "maj_message": "Mise à jour par zip (serveur de fichiers)"}
+          "maj_message": "Mise à jour par zip (serveur de fichiers)",
+          "installer_case": "Installer ce zip comme nouveau projet",
+          "installer_nom": "Nom du projet (facultatif)",
+          "installer_cours": "Installation…",
+          "installer_ok": "Projet installé et exposé",
+          "installer_non_expose": "Projet installé, mais non exposé",
+          "installer_refuse": "Installation refusée : accès public ou zip invalide"}
 ZONES = ("projets", "bac")     # ce qui se télécharge : un dossier par zone
 # À la racine du projet : un chemin par ligne, relatif au projet, à ne pas exporter (le fichier lui-même ne l'est jamais).
 FICHIER_EXCLUSIONS = "serena_excludes.txt"
@@ -346,6 +352,63 @@ def exporter_projet(racine, dossier) -> Path:
     return cible
 
 
+def installer_projet(archive, projets, nom: str = "", secours: str = "projet") -> Path:
+    """Extrait un zip en <projets>/<nom> (jamais d'écrasement : « nom (2) »). Le dossier unique qui enveloppe tout est retiré.
+    Refuse les chemins et les liens qui sortent du projet ; les hooks Git du zip ne sont pas installés."""
+    projets = preparer_partage(projets).resolve()
+    with zipfile.ZipFile(archive) as z:
+        entrees = []
+        for info in z.infolist():
+            parties = [p for p in info.filename.split("/") if p not in ("", ".")]
+            if info.filename.startswith("/") or ".." in parties or "\0" in info.filename:
+                raise ValueError(info.filename)
+            if parties and parties[0] != "__MACOSX":
+                entrees.append((parties, info))
+        racines = {p[0] for p, _i in entrees}
+        enveloppe = len(racines) == 1 and all(len(p) > 1 or i.is_dir() for p, i in entrees)
+        if enveloppe:
+            nom = nom.strip() or next(iter(racines))
+            entrees = [(p[1:], i) for p, i in entrees if len(p) > 1]
+        if not entrees:
+            raise ValueError("zip vide")
+        nom = nom_sur(nom.strip() or secours.strip() or "projet")
+        if shutil.disk_usage(projets).free < sum(i.file_size for _p, i in entrees) + MARGE_DISQUE:
+            raise OSError(28, os.strerror(28), str(projets))
+        with tempfile.TemporaryDirectory(prefix=".installation-", dir=projets) as travail:
+            racine = Path(travail).resolve() / "p"
+            racine.mkdir()
+            liens = []
+            for parties, info in entrees:
+                if any(parties[i:i + 2] == [".git", "hooks"] for i in range(len(parties))):
+                    continue
+                chemin, mode = racine.joinpath(*parties), info.external_attr >> 16
+                if info.is_dir():
+                    chemin.mkdir(parents=True, exist_ok=True)
+                    continue
+                chemin.parent.mkdir(parents=True, exist_ok=True)
+                if stat.S_ISLNK(mode):
+                    liens.append((chemin, z.read(info).decode("utf-8", errors="surrogateescape")))
+                    continue
+                with z.open(info) as source, open(chemin, "xb") as sortie:
+                    shutil.copyfileobj(source, sortie, BLOC)
+                os.chmod(chemin, 0o755 if mode & 0o111 else 0o644)
+            for chemin, vise in liens:      # après les fichiers : rien n'est écrit à travers un lien
+                if not chemin.parent.resolve().is_relative_to(racine):
+                    raise ValueError(str(chemin.relative_to(racine)))
+                os.symlink(vise, chemin)
+            for chemin, _vise in liens:     # une fois tous posés : un lien peut passer par un autre
+                if not chemin.resolve().is_relative_to(racine):
+                    raise ValueError(str(chemin.relative_to(racine)))
+            for courant, sous, fichiers in os.walk(racine):
+                for n in [".", *sous, *fichiers]:
+                    rendre_au_proprietaire(os.path.join(courant, n), projets)
+            n = 1
+            while os.path.lexists(cible := projets / (nom if n == 1 else f"{nom} ({n})")):
+                n += 1
+            os.rename(racine, cible)
+    return cible
+
+
 _PAGE = """<!doctype html><html><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>__TITRE__</title><link rel="icon" href="/logo.png"><style>
 img{display:block;width:96px;height:96px;object-fit:contain;margin:0 auto}h1{text-align:center}
@@ -361,7 +424,7 @@ __LOGO__
 <label for="c">__CODE__</label><input id="c" form="f" inputmode="numeric" maxlength="__LONGUEUR__" required>
 <nav id="o"></nav>
 <details class="carte" open data-onglet="__ENVOYER__"><summary>__ENVOYER__</summary><form id="f">
-<label for="x">__CHOISIR__</label><input id="x" type="file" multiple required>__MAJ__<button id="b">__ENVOYER__</button></form>
+<label for="x">__CHOISIR__</label><input id="x" type="file" multiple required>__MAJ____INSTALLER__<button id="b">__ENVOYER__</button></form>
 <ul id="l"></ul></details>__GIT__
 __SERENA__
 <details class="carte" open data-onglet="__TELECHARGER__"><summary>__TELECHARGER__</summary><button id="v" type="button">__AFFICHER__</button><div id="t"></div></details><script>
@@ -448,7 +511,18 @@ async function git(action){const s=$("gr"),q=$("gq"),projet=q.value;if(!projet)r
   const texte=await r.text();s.textContent=r.status==403?T.refus:(r.ok?T.git_ok:T.echec)+"\\n"+texte;noter(projet+" — "+action+" : "+s.textContent,r.ok,r.ok?5000:12000)
  }catch(e){s.textContent=T.echec;noter(s.textContent,false,12000)}q.disabled=$("commit").disabled=$("push").disabled=false}
 if($("g")){$("gq").onchange=()=>{$("gr").textContent="";$("n").hidden=true};$("commit").onclick=()=>git("commit");$("push").onclick=()=>git("push")}
+function installer(file){return new Promise(fin=>{
+ const s=$("ir"),p=$("ip"),dire=(t,ok)=>{p.hidden=true;s.textContent=t;noter(t,ok);fin(ok)};
+ const r=new XMLHttpRequest();r.open("POST","/installer?nom="+encodeURIComponent($("in").value.trim()||file.name.replace(/\\.zip$/i,""))+"&impose="+($("in").value.trim()?1:0));
+ r.setRequestHeader("X-Code",$("c").value.trim());s.textContent=T.installer_cours;p.hidden=false;p.value=0;
+ r.upload.onprogress=e=>{if(e.lengthComputable)p.value=e.loaded/e.total};
+ r.onload=()=>{if(r.status!=200)return dire(r.status==403?T.refus:r.responseText||T.echec,false);
+  const d=JSON.parse(r.responseText);memoire($("c").value.trim());dire((d.expose?T.installer_ok:T.installer_non_expose)+" : "+d.nom,true);setTimeout(()=>location.reload(),4000)};
+ r.onerror=()=>dire(T.echec,false);r.send(file)})}
+if($("i")){const voir=()=>{const oui=$("i").checked;$("id").hidden=!oui;if(oui&&$("m")&&$("m").checked){$("m").checked=false;$("m").onchange()}$("x").multiple=!oui&&!($("m")&&$("m").checked)};
+ $("i").onchange=voir;if($("m"))$("m").addEventListener("change",()=>{if($("m").checked){$("i").checked=false;$("id").hidden=true}})}
 $("f").onsubmit=async e=>{e.preventDefault();$("b").disabled=true;
+ if($("i")&&$("i").checked){await installer($("x").files[0]);$("b").disabled=false;return}
  if($("m")&&$("m").checked){await appliquer();$("b").disabled=false;return}
  for(const f of [...$("x").files])if(!await un(f))break;$("b").disabled=false};
 function dire(texte){const p=document.createElement("p");p.textContent=texte;$("t").replaceChildren(p)}
@@ -556,7 +630,7 @@ class _Requete(BaseHTTPRequestHandler):
             if not self._code_bon():
                 return self._repondre(403)
             return self._repondre(200, json.dumps(depot.contenu()).encode(), "application/json")
-        if url.path not in ("/envoi", "/maj", "/git", "/serena"):
+        if url.path not in ("/envoi", "/maj", "/git", "/serena", "/installer"):
             return self._repondre(404)
         try:
             taille = int(self.headers.get("Content-Length", ""))
@@ -573,6 +647,9 @@ class _Requete(BaseHTTPRequestHandler):
         if url.path == "/serena":
             self._vider(taille)
             return self._serena(parse_qs(url.query).get("action", [""])[0])
+        if url.path == "/installer":
+            q = parse_qs(url.query)
+            return self._installer(taille, q.get("nom", [""])[0], q.get("impose", [""])[0] == "1")
         if url.path == "/maj":
             return self._mettre_a_jour(taille, parse_qs(url.query).get("projet", [""])[0])
         temp = None
@@ -605,6 +682,45 @@ class _Requete(BaseHTTPRequestHandler):
         finally:
             if temp and os.path.exists(temp):
                 os.unlink(temp)
+
+    def _installer(self, taille: int, nom: str, impose: bool):
+        """Nouveau projet dans le dossier des projets, exposé aussitôt. Jamais en accès public."""
+        depot = self.server.depot
+        refus = depot.textes["installer_refuse"].encode()
+        if depot.public or depot.projets is None:
+            self._vider(taille)
+            return self._repondre(409, refus)
+        try:
+            projets = preparer_partage(depot.projets)
+            if shutil.disk_usage(projets).free < taille + MARGE_DISQUE:
+                self._vider(taille)
+                return self._repondre(507)
+            with tempfile.TemporaryFile(prefix=".envoi-", dir=projets) as recu:
+                reste = taille
+                while reste:
+                    bloc = self.rfile.read(min(BLOC, reste))
+                    if not bloc:
+                        raise ConnectionError("envoi interrompu")
+                    recu.write(bloc)
+                    reste -= len(bloc)
+                recu.seek(0)
+                # nom saisi : gardé ; sinon le dossier qui enveloppe le zip, à défaut le nom du fichier
+                cible = installer_projet(recu, projets, nom if impose else "", nom)
+        except (zipfile.BadZipFile, ValueError, RuntimeError, NotImplementedError) as exc:
+            depot.sur_erreur(exc)
+            return self._repondre(400, refus)
+        except Exception as exc:
+            depot.sur_erreur(exc)
+            return self._repondre(500, str(exc).encode())
+        expose = False
+        try:
+            if "projets" in depot.partages:
+                exporter_projet(cible, depot.partages["projets"])
+                expose = True
+        except Exception as exc:
+            depot.sur_erreur(exc)
+        depot.sur_installe(cible)
+        self._repondre(200, json.dumps({"nom": cible.name, "expose": expose}).encode(), "application/json")
 
     def _mettre_a_jour(self, taille: int, nom: str):
         """Passe le zip filtré par la page au moteur de mise à jour. Jamais en accès public."""
@@ -699,7 +815,9 @@ class ServeurDepot:
                  sur_recu=lambda p: None, sur_erreur=lambda e: None,
                  public: bool = False, partages: dict | None = None,
                  projet=lambda: None, appliquer=None, git=None,
-                 code: str = "", serena=None, serena_git=lambda: False):
+                 code: str = "", serena=None, serena_git=lambda: False,
+                 projets=None, sur_installe=lambda p: None):
+        self.projets, self.sur_installe = projets, sur_installe
         self.projet, self.appliquer, self.git = projet, appliquer, git
         self.serena, self.serena_git, self.serena_verrou = serena, serena_git, threading.Lock()
         self.dossier = Path(dossier).resolve()
@@ -764,6 +882,11 @@ class ServeurDepot:
             f'<select id="q"><option value="">{x["choisir_cible"]}</option>{options}</select>'
             f'<details class="carte" open><summary>{x["consigne"]}</summary><div id="a"></div></details><p id="r" role="status"></p></div>')
         page = page.replace("__MAJ__", bloc)
+        x = {k: html.escape(self.textes["installer_" + k]) for k in ("case", "nom")}
+        page = page.replace("__INSTALLER__", "" if self.public or self.projets is None else (
+            f'<label><input id="i" type="checkbox" style="display:inline;width:auto"> {x["case"]}</label>'
+            f'<div id="id" hidden><label for="in">{x["nom"]}</label><input id="in" form="">'
+            f'<progress id="ip" max="1" hidden></progress><p id="ir" role="status"></p></div>'))
         exposes = {} if self.public or not self.git else self.cibles()
         ouvert = self.projet() if exposes else None
         x = {k: html.escape(self.textes["git_" + k]) for k in ("message", "commit", "push", "cible", "choisir")}
@@ -788,7 +911,8 @@ class ServeurDepot:
             page = page.replace(f"__{cle.upper()}__", html.escape(self.textes[cle]))
         js = json.dumps({k: self.textes[k] for k in ("recu", "refus", "echec", "projets", "bac", "vide", "maj_analyse", "maj_illisible", "maj_choisir", "maj_choisir_cible", "maj_vide",
                                                     "maj_cours", "maj_ecrits", "maj_supprimes", "maj_commit",
-                                                    "git_cours", "git_ok", "git_choisir", "serena_redemarre")}).replace("<", "\\u003c")
+                                                    "git_cours", "git_ok", "git_choisir", "serena_redemarre",
+                                                    "installer_cours", "installer_ok", "installer_non_expose")}).replace("<", "\\u003c")
         page = page.replace("__LOGO__", '<img src="/logo.png" alt="Serena">' if LOGO.is_file() else "")
         page = page.replace("__LONGUEUR__", str(len(self.code)))
         return page.replace("__JS__", js).replace("__DOSSIER__", html.escape(self.dossier.name))

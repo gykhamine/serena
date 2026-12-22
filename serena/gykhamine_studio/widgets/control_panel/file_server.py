@@ -362,6 +362,8 @@ class FileServerMixin:
                 serena_git=lambda: _source_serena(self.app_principale.config) is not None,
                 projet=lambda: Path(r) if (r := self.get_project_root()) else None,
                 appliquer=self._depot_appliquer,
+                projets=work_subdir("projects"),
+                sur_installe=lambda p: GLib.idle_add(self._depot_installe, str(p)),
                 partages={z: preparer_partage(d) for z, d in _dossiers_partage().items()})
         except (OSError, ValueError, subprocess.SubprocessError) as exc:
             self.show_toast(tf("serveur_fichiers:erreur", exc))
@@ -469,6 +471,12 @@ class FileServerMixin:
     def _depot_recu(self, chemin):
         self.terminal._log(tf("serveur_fichiers:recu", chemin))
         self.show_toast(tf("serveur_fichiers:recu", Path(chemin).name))
+        return False
+
+    def _depot_installe(self, chemin):
+        message = tf("serveur_fichiers:installe", chemin)
+        self.show_toast(message); self.terminal._log(message)
+        self._depot_lister()
         return False
 
     def _run_file_server_stop(self, *_):
