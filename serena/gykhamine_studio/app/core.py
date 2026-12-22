@@ -487,6 +487,8 @@ class GykhamineStudioApp(ServersMixin, ShellMixin, NetworkMixin, ProjectsMixin, 
             event_cb=self.event_bus.emit
         )
         self.content_paned.set_start_child(RigidPane(self.editor_view))
+        self.editor_view.set_hexpand(True)   # l'éditeur prend tout l'espace à droite
+        self.editor_view.deplacer_barre_vers(self.file_panel)   # boutons en haut de la sidebar
         self.content_paned.set_position(680)
 
         self.terminal_panel = TerminalPanel(

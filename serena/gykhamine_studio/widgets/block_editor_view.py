@@ -11,6 +11,7 @@ gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
 gi.require_version("GtkSource", "5")
 from gi.repository import Gtk, Adw, GLib, Gio, Gdk, Pango, GtkSource
+from gi.repository import GObject
 from ..config import global_log, DEFAULT_CONFIG, VERSION, set_margins, enable_window_controls
 from ..async_utils import run_async
 from ..parser import (
@@ -501,6 +502,27 @@ class BlockEditorView(Gtk.Box):
         """Ajoute un bouton à la fin de la rangée d'actions (avec les autres, donc
         masqué/réaffiché avec elle) — évite à un hôte de payer une rangée à part."""
         self._actions_bar.append(btn)
+
+    def deplacer_barre_vers(self, panneau):
+        """Place la recherche et les boutons en haut de la sidebar ; les boutons passent à la ligne selon la largeur."""
+        bar = self._actions_bar
+        flux = Gtk.FlowBox(selection_mode=Gtk.SelectionMode.NONE, homogeneous=False, min_children_per_line=1,
+                           max_children_per_line=30, row_spacing=4, column_spacing=4)
+        set_margins(flux, 8)
+        while (b := bar.get_first_child()) is not None:
+            bar.remove(b)
+            flux.append(b)
+            # un bouton masqué ne laisse pas de case vide
+            b.bind_property("visible", b.get_parent(), "visible", GObject.BindingFlags.SYNC_CREATE)
+        ancien = bar.get_ancestor(Gtk.ScrolledWindow)   # la rangée défilante d'origine, désormais vide
+        self._toolbar_rows.insert_child_after(flux, ancien)
+        self._toolbar_rows.remove(ancien)
+        self._actions_bar = flux
+        ligne = self._toolbar_rows.get_first_child()     # rangée recherche : libellé au-dessus du champ
+        ligne.set_orientation(Gtk.Orientation.VERTICAL)
+        self.remove(self._toolbar_rows)
+        panneau.prepend(self._toolbar_rows)
+        self.btn_toggle_toolbar_rows.set_active(False)   # boutons visibles dès l'ouverture
 
     def _on_toggle_toolbar_rows(self, btn):
         """Masque/réaffiche la rangée recherche + la rangée boutons d'un
@@ -1085,6 +1107,11 @@ class BlockEditorView(Gtk.Box):
             self._mono_view.set_bottom_margin(8)
 
             self._mono_scroll.set_child(self._mono_view)
+            # Même règle pour la vue « fichier entier » : retour à la ligne, jamais de débordement.
+            self._mono_view.set_wrap_mode(Gtk.WrapMode.WORD_CHAR)
+            self._mono_scroll.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
+            self._mono_scroll.set_propagate_natural_width(False)
+            self._mono_scroll.set_propagate_natural_height(False)
             self.append(self._mono_scroll)
 
             # GtkSource SearchContext pour surlignage et navigation

@@ -1196,6 +1196,11 @@ class BlockCard(Gtk.Box):
         scroll.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.NEVER)
         scroll.set_size_request(-1, 200)
         scroll.set_child(self.textview)
+        # Taille fixe : le code passe à la ligne et défile dans sa zone, il ne déborde jamais.
+        self.textview.set_wrap_mode(Gtk.WrapMode.WORD_CHAR)
+        scroll.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
+        scroll.set_propagate_natural_width(False)
+        scroll.set_propagate_natural_height(False)
 
         bar = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
         btn_cancel = Gtk.Button(icon_name="window-close-symbolic")

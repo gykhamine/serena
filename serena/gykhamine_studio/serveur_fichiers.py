@@ -844,6 +844,14 @@ class _Requete(BaseHTTPRequestHandler):
         dossier = depot.partages.get(zone)
         if dossier is None or nom not in {n for n, _taille in lister(dossier)}:
             return self._repondre(404)
+        origine = _origine_zip(Path(dossier) / nom) if zone == "projets" and nom.endswith(".zip") else ""
+        if os.path.isabs(origine):   # export d'un projet : ZIP refabriqué maintenant, jamais la copie figée
+            try:
+                frais = exporter_projet(origine, dossier)
+            except OSError as exc:
+                depot.sur_erreur(exc)
+                return self._repondre(500, str(exc).encode("utf-8", errors="replace"))
+            return self._envoyer_fichier(frais, nom)
         self._envoyer_fichier(Path(dossier) / nom, nom)
 
     def _telecharger_projet(self):
