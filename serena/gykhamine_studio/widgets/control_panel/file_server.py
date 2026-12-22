@@ -325,6 +325,10 @@ class FileServerMixin:
     def _depot_serena(self, action):
         """Vérifier / mettre à jour Serena depuis la page (fil du serveur). Aucun fichier absent de la source n'est supprimé."""
         cfg = self.app_principale.config
+        if action == "basculer":   # dépôt déjà réglé : seule la source change, branche et cible sont gardées
+            cfg["serena_update_source"] = "git"
+            save_config(cfg)
+            return {"texte": _k("page_serena_bascule")}
         depot, branche, cible = _source_serena(cfg)
         copie = synchroniser_git(depot, branche, work_subdir("cache", "serveur_fichiers") / "serena", git_support.clone_env(shutil.which("git") or "git"))
         plan = serena_update.analyser("dossier", str(copie), "", cible, list(cfg.get("serena_update_conserves") or []), maj_choix.omis_de(cfg, cible))
@@ -369,6 +373,7 @@ class FileServerMixin:
                 code=str(etat.get("code") or ""),
                 serena=self._depot_serena,
                 serena_git=lambda: _source_serena(self.app_principale.config) is not None,
+                serena_depot=lambda: bool((self.app_principale.config.get("serena_update_repo") or "").strip()),
                 projet=lambda: Path(r) if (r := self.get_project_root()) else None,
                 appliquer=self._depot_appliquer,
                 sur_modifie=self._depot_modifie,
@@ -515,7 +520,9 @@ class FileServerMixin:
 
     def _depot_git(self, racine, action, message):
         """Commit (suivi du push s'il réussit) ou push seul, demandé par la page (fil du serveur) ; la même sortie va au terminal et à la page."""
-        if action == "push":
+        if action == "fetch_merge":
+            code, sortie = git_support.fetch_merge(racine)
+        elif action == "push":
             code, sortie = git_support.commande(racine, "push", quiet=True)
         else:
             code, sortie = git_support.commande(racine, "commit_all", message or _k("page_maj_message"))

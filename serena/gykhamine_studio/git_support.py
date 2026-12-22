@@ -579,6 +579,21 @@ def commande(cwd, key, text="", extra=(), git="git", quiet=False):
     return code, "\n".join(lignes)
 
 
+def fetch_merge(cwd, git="git"):
+    """`fetch --all --prune` puis merge de la branche suivie : (code, sortie).
+    En cas de conflit, le merge est annulé : la page ne sait pas le résoudre et « Commit » validerait les marqueurs."""
+    code, sortie = commande(cwd, "fetch", git=git, quiet=True)
+    if code:
+        return code, sortie
+    en_cours = lambda: run(git, str(cwd), ["rev-parse", "-q", "--verify", "MERGE_HEAD"], ok=(), quiet=True)[0] == 0
+    deja = en_cours()
+    code, fusion = commande(cwd, "merge", "@{u}", git=git, quiet=True)
+    sortie += "\n" + fusion
+    if code and not deja and en_cours():
+        sortie += "\n" + commande(cwd, "merge_abort", git=git, quiet=True)[1]
+    return code, sortie
+
+
 def parse_status(out):
     """Résultat de `git status --porcelain=v1 -z -b --untracked-files=all` -> {branch, upstream, ahead, behind, unborn, files}.
     files : [{path, orig, x, y, kind}] ; kind : modified | added | deleted | renamed | conflict ; 'untracked' si x == y == '?'."""
