@@ -517,6 +517,7 @@ class GykhamineStudioApp(ServersMixin, ShellMixin, NetworkMixin, ProjectsMixin, 
             on_open_wallpaper=self._open_wallpaper_slideshow,
             on_reveal_terminal=self._reveal_terminal_from_panel,
         )
+        self.control_panel.app_principale = self   # mise à jour par zip depuis le serveur de fichiers
 
         self.ctrl_scroll = Gtk.ScrolledWindow()
         # Scroll horizontal désactivé (le contenu doit toujours occuper toute la

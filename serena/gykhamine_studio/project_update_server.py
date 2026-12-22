@@ -74,7 +74,7 @@ http://127.0.0.1:47422/update/v1
 
 NOTE (async_utils) : ce fichier n'a PAS été converti à run_async — sens
 inverse du problème que run_async résout. Tous les appels bloquants
-(_zip_project, _apply_zip_update, _fs_tree, _auto_commit via subprocess
+(_zip_project, _apply_zip_update, _fs_tree, _commit_projet via subprocess
 git, event_bus.poll en long-polling...) s'exécutent DÉJÀ hors du thread
 GTK principal : ThreadingHTTPServer démarre un thread dédié par requête
 (voir ProjectUpdateServer.start(), lui-même lancé une fois sur son propre
@@ -245,6 +245,13 @@ def _apply_zip_update(root: Path, data: bytes, omis=()) -> tuple[list[str], list
             return [*plan.nouveaux, *plan.modifies], list(plan.supprimes)
         finally:
             plan.nettoyer()
+    # _faire tourne sous l'utilisateur réel : tant que Serena est encore root, lui donner le dossier temporaire
+    uid, gid = _real_uid_gid()
+    if uid is not None and os.geteuid() == 0:
+        try:
+            os.chown(tempfile.gettempdir(), uid, -1 if gid is None else gid)
+        except OSError:
+            pass   # disque sans droits Unix : l'écriture dira l'erreur
     return _as_user(_faire)
 
 def _fs_tree(root: Path, max_entries: int = 5000) -> list[dict]:
@@ -311,25 +318,21 @@ def _reload_editor_if_open(a, fp: Path):
             signaler_erreur()
     _glib_fire(_do)
 
-def _auto_commit(root: "Path | None", message: str, author: str = "") -> bool:
-    """Commit best-effort (git add -A && git commit) — seulement si `root`
-    est un dépôt git ; jamais bloquant ni fatal sinon (retourne juste
-    False). Le commit est attribué à `author` (le demandeur distant) s'il
-    est fourni."""
-    if root is None or not (root / ".git").is_dir():
-        return False
+def _commit_projet(root: "Path | None", message: str, author: str = "") -> "tuple[bool, str]":
+    """Commit comme le bouton « Commit all » du panneau de contrôle — seulement si `root` est un dépôt git ;
+    jamais fatal. Retourne (réussi, sortie réelle de git). Attribué à `author` s'il est fourni."""
+    if root is None or not (root / ".git").exists():
+        return False, ""
+    from . import git_support
+    extra = []
+    if author:
+        safe = "".join(c for c in author if c.isalnum() or c in "._-") or "update-api"
+        extra = ["--author", f"{author} <{safe}@update-api.local>"]
     try:
-        subprocess.run(["git", "add", "-A"], cwd=str(root),
-                        capture_output=True, timeout=30)
-        cmd = ["git", "commit", "-m", message or "Mise à jour via canal projet"]
-        if author:
-            safe = "".join(c for c in author if c.isalnum() or c in "._-") or "update-api"
-            cmd += ["--author", f"{author} <{safe}@update-api.local>"]
-        result = subprocess.run(cmd, cwd=str(root), capture_output=True,
-                                 text=True, timeout=30)
-        return result.returncode == 0
-    except Exception:
-        return False
+        code, sortie = git_support.commande(root, "commit_all", message or "Mise à jour via canal projet", extra)
+        return code == 0, sortie
+    except Exception as exc:
+        return False, str(exc)
 
 
 # ── Mise à jour en attente (`.update`) ───────────────────────────────────
@@ -392,9 +395,9 @@ def apply_update(a, root: Path, data: "bytes | None" = None, message: str = "", 
         _reload_editor_if_open(a, (root / f).resolve())
     _glib_fire(lambda: a.file_panel._refresh_tree_idle()
                if hasattr(a.file_panel, "_refresh_tree_idle") else None)
-    committed = _auto_commit(root, message, author)
+    committed, git_output = _commit_projet(root, message, author)
     return {"applied_files": applied, "deleted_files": deleted, "committed": committed,
-            "commit_message": message if committed else None}
+            "commit_message": message if committed else None, "git_output": git_output}
 
 
 # ── Handler HTTP ──────────────────────────────────────────────────────────
@@ -554,8 +557,8 @@ class _UpdateHandler(BaseHTTPRequestHandler):
             _as_user(lambda: (fp.parent.mkdir(parents=True, exist_ok=True), fp.write_text(content, encoding="utf-8")))
             a.event_bus.emit("file.saved", {"path": str(fp)})
             _reload_editor_if_open(a, fp)
-            committed = _auto_commit(root, message, author)
-            return _ok({"path": str(fp.relative_to(root)), "committed": committed})
+            committed, git_output = _commit_projet(root, message, author)
+            return _ok({"path": str(fp.relative_to(root)), "committed": committed, "git_output": git_output})
 
         return _err("Endpoint inconnu", 404)
 

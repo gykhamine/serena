@@ -6,6 +6,8 @@ gi.require_version("Gtk", "4.0")
 from gi.repository import Gtk, GLib, Gio
 
 from ...erreurs import signaler_erreur
+from ...project_update_server import apply_update
+from ... import git_support
 from ...i18n import t, tf
 from ...serveur_fichiers import ServeurDepot, TEXTES, PORT, LOGO, chemins_certificat, contexte_tls, dossier_personnel, telechargements, ZONES, lister, preparer_partage, ajouter_au_bac, exporter_projet
 from ...config import set_margins, enable_window_controls, get_graphical_session_user, work_subdir
@@ -301,6 +303,9 @@ class FileServerMixin:
                 sur_recu=lambda p: GLib.idle_add(self._depot_recu, str(p)),
                 sur_erreur=lambda e: GLib.idle_add(self.terminal._log, tf("serveur_fichiers:erreur", e)),
                 public=self._depot_reglage("acces") == "public",
+                git=self._depot_git,
+                projet=lambda: Path(r) if (r := self.get_project_root()) else None,
+                appliquer=self._depot_appliquer,
                 partages={z: preparer_partage(d) for z, d in _dossiers_partage().items()})
         except (OSError, ValueError, subprocess.SubprocessError) as exc:
             self.show_toast(tf("serveur_fichiers:erreur", exc))
@@ -370,6 +375,29 @@ class FileServerMixin:
         self._set_dot("serveur_fichiers", True)
         self._depot_afficher()
         return False
+
+    def _depot_git(self, racine, action, message):
+        """Commit / push demandé par la page (fil du serveur) : commandes du panneau ; la même sortie va au terminal et à la page."""
+        if action == "push":
+            code, sortie = git_support.commande(racine, "push", quiet=True)
+        else:
+            code, sortie = git_support.commande(racine, "commit_all", message or _k("page_maj_message"))
+        aide = git_support.diagnostic(sortie) if code else None
+        if aide:
+            sortie += "\n" + t("widgets/control_panel/git_commands.py:hint:" + aide)
+        GLib.idle_add(self.terminal._log, sortie)
+        return code, sortie
+
+    def _depot_appliquer(self, racine, data):
+        """Applique le zip reçu (fil du serveur) puis le signale aussi sur l'ordinateur."""
+        r = apply_update(self.app_principale, racine, data, _k("page_maj_message"))
+        message = f"{racine.name} — {_k('page_maj_ecrits')} : {len(r['applied_files'])}, {_k('page_maj_supprimes')} : {len(r['deleted_files'])}"
+        if r["committed"]:
+            message += f", {_k('page_maj_commit')}"
+        if r["git_output"]:
+            GLib.idle_add(self.terminal._log, r["git_output"])
+        GLib.idle_add(lambda: (self.terminal._log(message), self.show_toast(message), False)[-1])
+        return r
 
     def _depot_recu(self, chemin):
         self.terminal._log(tf("serveur_fichiers:recu", chemin))

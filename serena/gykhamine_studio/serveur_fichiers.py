@@ -39,7 +39,22 @@ MARGE_DISQUE = 200 * 1024 * 1024
 TEXTES = {"titre": "Envoyer des fichiers", "code": "Code affiché sur l'ordinateur", "choisir": "Fichiers",
           "envoyer": "Envoyer", "recu": "Reçu", "refus": "Code refusé", "echec": "Échec", "destination": "Destination",
           "telecharger": "À télécharger", "afficher": "Afficher la liste", "projets": "Projets", "bac": "Fichiers",
-          "vide": "Rien à télécharger"}
+          "vide": "Rien à télécharger",
+          "git_message": "Message du commit", "git_commit": "Commit", "git_push": "Push", "git_cours": "En cours…", "git_ok": "Réussi", "git_refuse": "Action refusée : accès public ou projet changé",
+          "maj_case": "Ce zip est une mise à jour de projet",
+          "maj_cible": "Cible de la mise à jour",
+          "maj_choisir_cible": "Choisissez le projet à mettre à jour",
+          "maj_consigne": "Cochez les dossiers et fichiers à écarter.",
+          "maj_analyse": "Analyse du zip…",
+          "maj_illisible": "Zip illisible",
+          "maj_choisir": "Choisissez un zip lisible",
+          "maj_vide": "Tout est exclu",
+          "maj_cours": "Mise à jour en cours…",
+          "maj_ecrits": "Fichiers écrits",
+          "maj_supprimes": "Fichiers supprimés",
+          "maj_commit": "Commit effectué",
+          "maj_refusee": "Mise à jour refusée : accès public, projet non exposé ou zip de plus de 200 Mo",
+          "maj_message": "Mise à jour par zip (serveur de fichiers)"}
 ZONES = ("projets", "bac")     # ce qui se télécharge : un dossier par zone
 # À la racine du projet : un chemin par ligne, relatif au projet, à ne pas exporter (le fichier lui-même ne l'est jamais).
 FICHIER_EXCLUSIONS = "serena_excludes.txt"
@@ -308,25 +323,101 @@ _PAGE = """<!doctype html><html><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>__TITRE__</title><link rel="icon" href="/logo.png"><style>
 img{display:block;width:96px;height:96px;object-fit:contain;margin:0 auto}h1{text-align:center}
 :root{color-scheme:light dark}body{font:17px system-ui,sans-serif;max-width:30em;margin:0 auto;padding:1em}
-label,input,button{display:block;width:100%;box-sizing:border-box;margin:.4em 0}input,button{font:inherit;padding:.7em}
-progress{width:100%}li{overflow-wrap:anywhere}</style></head><body>
+label,input,button{display:block;width:100%;box-sizing:border-box;margin:.4em 0}select{display:block;width:100%;box-sizing:border-box;margin:.4em 0}input,button,select{font:inherit;padding:.7em}
+progress{width:100%}#a{margin:.6em 0}#a label,#a summary{overflow-wrap:anywhere;padding:.35em 0;margin:0}#a details>div{margin-left:1.1em}#a label{padding-left:1.1em}#a input{display:inline;width:auto;margin:0 .5em 0 0}li{overflow-wrap:anywhere}
+[hidden]{display:none!important}#a{max-height:50vh;overflow:auto}.carte{border:1px solid #8886;border-radius:.5em;padding:.4em .8em;margin:.6em 0}.carte>summary{font-weight:bold;padding:.4em 0;overflow-wrap:anywhere}
+nav{display:flex;gap:.3em}nav button{flex:1;min-width:0;padding:.6em .2em;overflow:hidden;text-overflow:ellipsis}nav button[aria-selected=true]{font-weight:bold;border-bottom:.25em solid #2a7de1}
+#n{position:fixed;top:.5em;left:.5em;right:.5em;margin:0 auto;max-width:30em;background:#1b6e3a;color:#fff;padding:.8em;border-radius:.5em;white-space:pre-wrap;overflow-wrap:anywhere;max-height:40vh;overflow:auto;z-index:9}#n.err{background:#a12a2a}</style></head><body>
 __LOGO__
 <h1>__TITRE__</h1><p>__DESTINATION__ : <b>__DOSSIER__</b></p>
-<form id="f"><label for="c">__CODE__</label><input id="c" inputmode="numeric" maxlength="__LONGUEUR__" required>
-<label for="x">__CHOISIR__</label><input id="x" type="file" multiple required><button id="b">__ENVOYER__</button></form>
-<ul id="l"></ul>
-<h2>__TELECHARGER__</h2><button id="v" type="button">__AFFICHER__</button><div id="t"></div><script>
+<div id="n" role="alert" hidden></div>
+<label for="c">__CODE__</label><input id="c" form="f" inputmode="numeric" maxlength="__LONGUEUR__" required>
+<nav id="o"></nav>
+<details class="carte" open data-onglet="__ENVOYER__"><summary>__ENVOYER__</summary><form id="f">
+<label for="x">__CHOISIR__</label><input id="x" type="file" multiple required>__MAJ__<button id="b">__ENVOYER__</button></form>
+<ul id="l"></ul></details>__GIT__
+<details class="carte" open data-onglet="__TELECHARGER__"><summary>__TELECHARGER__</summary><button id="v" type="button">__AFFICHER__</button><div id="t"></div></details><script>
 const T=__JS__,$=i=>document.getElementById(i);$("c").value=location.hash.slice(1);
+function noter(texte,ok=true){const n=$("n");n.textContent=texte;n.className=ok?"":"err";n.hidden=false;if(navigator.vibrate)navigator.vibrate(ok?200:[100,80,100])}
+$("n").onclick=()=>$("n").hidden=true;
+const cartes=[...document.querySelectorAll("[data-onglet]")];
+function onglet(i){cartes.forEach((c,j)=>{c.hidden=i!=j;$("o").children[j].setAttribute("aria-selected",i==j)})}
+cartes.forEach((c,i)=>{const b=document.createElement("button");b.type="button";b.textContent=c.dataset.onglet;b.onclick=()=>onglet(i);$("o").append(b)});onglet(0);
 function un(file){return new Promise(fin=>{
  const li=document.createElement("li"),p=document.createElement("progress"),s=document.createElement("span");
  s.textContent=file.name;li.append(s,p);$("l").prepend(li);p.max=1;p.value=0;
  const r=new XMLHttpRequest();r.open("POST","/envoi?nom="+encodeURIComponent(file.name));
  r.setRequestHeader("X-Code",$("c").value.trim());
  r.upload.onprogress=e=>{if(e.lengthComputable)p.value=e.loaded/e.total};
- r.onload=()=>{p.remove();s.textContent=file.name+" : "+(r.status==200?T.recu:r.status==403?T.refus:T.echec);fin(r.status!=403)};
- r.onerror=()=>{p.remove();s.textContent=file.name+" : "+T.echec;fin(true)};
+ r.onload=()=>{p.remove();s.textContent=file.name+" : "+(r.status==200?T.recu:r.status==403?T.refus:T.echec);noter(s.textContent,r.status==200);fin(r.status!=403)};
+ r.onerror=()=>{p.remove();s.textContent=file.name+" : "+T.echec;noter(s.textContent,false);fin(true)};
  r.send(file)})}
+let zip,entrees,fin,tour=0;
+function arbre(noms){
+  const racine={d:new Map(),f:[]};
+  for(const nom of noms){const t=nom.split("/"),f=t.pop();let n=racine,chemin="";
+   for(const x of t){chemin+=x+"/";if(!n.d.has(x))n.d.set(x,{d:new Map(),f:[],chemin});n=n.d.get(x)}
+   if(f)n.f.push([f,nom])}
+  return racine}
+function caseACocher(valeur){const b=document.createElement("input");b.type="checkbox";b.value=valeur;return b}
+function branche(n,ouverte){
+  const bloc=document.createDocumentFragment(),tri=(x,y)=>x[0].localeCompare(y[0]);
+  for(const [nom,enfant] of [...n.d].sort(tri)){
+   const d=document.createElement("details"),s=document.createElement("summary"),c=document.createElement("div");
+   d.open=ouverte;s.append(caseACocher(enfant.chemin),"📁 "+nom);c.append(branche(enfant,false));d.append(s,c);bloc.append(d)}
+  for(const [nom,chemin] of [...n.f].sort(tri)){const l=document.createElement("label");l.append(caseACocher(chemin),"📄 "+nom);bloc.append(l)}
+  return bloc}
+function cocher(e){
+  const b=e.target;let d=b.parentElement.parentElement;
+  if(b.parentElement.tagName=="SUMMARY"){for(const x of d.querySelectorAll("input")){x.checked=b.checked;x.indeterminate=false}d=d.parentElement.closest("details")}
+  else d=b.parentElement.closest("details");
+  for(;d&&$("a").contains(d);d=d.parentElement.closest("details")){
+   const p=d.querySelector(":scope>summary>input"),e=[...d.querySelectorAll(":scope>div>label>input,:scope>div>details>summary>input")];
+   p.checked=e.length>0&&e.every(x=>x.checked);p.indeterminate=!p.checked&&e.some(x=>x.checked||x.indeterminate)}}
+if($("m")){
+ const voir=()=>{$("d").hidden=!$("m").checked;$("x").multiple=!$("m").checked};
+ const lire=async()=>{const moi=++tour,a=$("a"),f=$("x").files[0];a.replaceChildren();$("r").textContent="";zip=null;if(!$("m").checked||!f)return;
+  a.textContent=T.maj_analyse;
+  try{const octets=new Uint8Array(await f.arrayBuffer());await new Promise(ok=>setTimeout(ok,30));if(moi!=tour)return;
+   const v=new DataView(octets.buffer);let e=octets.length-22;
+   while(e>=0&&v.getUint32(e,true)!=0x06054b50)e--;
+   if(e<0||v.getUint16(e+10,true)==65535)throw 0;
+   let c=v.getUint32(e+16,true);const debutIndex=c,liste=[];
+   for(let i=v.getUint16(e+10,true);i>0;i--){const l=v.getUint16(c+28,true),n=46+l+v.getUint16(c+30,true)+v.getUint16(c+32,true);
+    liste.push({nom:new TextDecoder().decode(octets.subarray(c+46,c+46+l)),cd:octets.slice(c,c+n),debut:v.getUint32(c+42,true)});c+=n}
+   const racine=arbre(liste.map(x=>x.nom));
+   const vue=branche(racine,racine.d.size==1&&!racine.f.length);
+   zip=octets;entrees=liste;fin=debutIndex;a.replaceChildren(vue);
+  }catch(e){if(moi==tour){zip=null;a.textContent=T.maj_illisible}}};
+ $("a").onchange=cocher;
+ $("m").onchange=()=>{voir();lire()};$("x").onchange=lire;voir()}
+function filtrer(exclus){
+  const debuts=entrees.map(x=>x.debut).sort((x,y)=>x-y), corps=[], cds=[];let pos=0,taille=0;
+  for(const x of entrees){ if(exclus.some(n=>n.endsWith('/')?x.nom.startsWith(n):x.nom==n)) continue;
+    const bloc=zip.subarray(x.debut,debuts[debuts.indexOf(x.debut)+1]??fin), cd=x.cd.slice(); new DataView(cd.buffer).setUint32(42,pos,true);
+    corps.push(bloc);cds.push(cd);pos+=bloc.length;taille+=cd.length }
+  if(!cds.length) throw T.maj_vide;
+  const f=new Uint8Array(22), v=new DataView(f.buffer);
+  v.setUint32(0,0x06054b50,true);v.setUint16(8,cds.length,true);v.setUint16(10,cds.length,true);v.setUint32(12,taille,true);v.setUint32(16,pos,true);
+  return new Blob([...corps,...cds,f]);
+}
+async function appliquer(){
+ const s=$("r");
+ try{if(!$("q").value)throw T.maj_choisir_cible;
+  if(!zip)throw T.maj_choisir;
+  const corps=filtrer([...$("a").querySelectorAll(":checked")].map(b=>b.value));s.textContent=T.maj_cours;
+  const r=await fetch("/maj?projet="+encodeURIComponent($("q").value),{method:"POST",headers:{"X-Code":$("c").value.trim()},body:corps});
+  if(!r.ok)throw r.status==403?T.refus:await r.text()||T.echec;
+  const d=await r.json();
+  s.textContent=T.maj_ecrits+" : "+d.applied_files.length+", "+T.maj_supprimes+" : "+d.deleted_files.length+(d.committed?", "+T.maj_commit:"")+(d.git_output?"\\n"+d.git_output:"");s.style.whiteSpace="pre-wrap";noter(s.textContent)
+ }catch(e){s.textContent=typeof e=="string"?e:T.echec;noter(s.textContent,false)}}
+async function git(action){const s=$("gr");$("commit").disabled=$("push").disabled=true;s.textContent=T.git_cours;
+ try{const r=await fetch("/git?action="+action+"&projet="+encodeURIComponent($("g").dataset.projet),{method:"POST",headers:{"X-Code":$("c").value.trim()},body:$("gm").value});
+  const texte=await r.text();s.textContent=r.status==403?T.refus:(r.ok?T.git_ok:T.echec)+"\\n"+texte;noter(action+" : "+s.textContent,r.ok)
+ }catch(e){s.textContent=T.echec;noter(s.textContent,false)}$("commit").disabled=$("push").disabled=false}
+if($("g")){$("commit").onclick=()=>git("commit");$("push").onclick=()=>git("push")}
 $("f").onsubmit=async e=>{e.preventDefault();$("b").disabled=true;
+ if($("m")&&$("m").checked){await appliquer();$("b").disabled=false;return}
  for(const f of [...$("x").files])if(!await un(f))break;$("b").disabled=false};
 function dire(texte){const p=document.createElement("p");p.textContent=texte;$("t").replaceChildren(p)}
 async function liste(){
@@ -424,7 +515,7 @@ class _Requete(BaseHTTPRequestHandler):
             if not self._code_bon():
                 return self._repondre(403)
             return self._repondre(200, json.dumps(depot.contenu()).encode(), "application/json")
-        if url.path != "/envoi":
+        if url.path not in ("/envoi", "/maj", "/git"):
             return self._repondre(404)
         try:
             taille = int(self.headers.get("Content-Length", ""))
@@ -435,6 +526,11 @@ class _Requete(BaseHTTPRequestHandler):
         if not self._code_bon():
             self._vider(taille)
             return self._repondre(403)
+        if url.path == "/git":
+            q = parse_qs(url.query)
+            return self._git(taille, q.get("action", [""])[0], q.get("projet", [""])[0])
+        if url.path == "/maj":
+            return self._mettre_a_jour(taille, parse_qs(url.query).get("projet", [""])[0])
         temp = None
         try:
             if shutil.disk_usage(depot.dossier).free < taille + MARGE_DISQUE:
@@ -465,6 +561,34 @@ class _Requete(BaseHTTPRequestHandler):
         finally:
             if temp and os.path.exists(temp):
                 os.unlink(temp)
+
+    def _mettre_a_jour(self, taille: int, nom: str):
+        """Passe le zip filtré par la page au moteur de mise à jour. Jamais en accès public."""
+        depot = self.server.depot
+        projet = depot.cibles().get(nom)      # seuls les projets exposés peuvent être visés
+        if depot.public or not depot.appliquer or projet is None or taille > 200 * 1024 * 1024:
+            self._vider(taille)
+            return self._repondre(409, depot.textes["maj_refusee"].encode())
+        try:
+            resultat = depot.appliquer(projet, self.rfile.read(taille))
+            self._repondre(200, json.dumps(resultat).encode(), "application/json")
+        except Exception as exc:
+            depot.sur_erreur(exc)
+            self._repondre(500, str(exc).encode())
+
+    def _git(self, taille: int, action: str, nom: str):
+        """Commit ou push du projet ouvert ; renvoie la sortie de git. Jamais en accès public."""
+        depot = self.server.depot
+        projet = depot.projet()
+        if depot.public or projet is None or projet.name != nom or action not in ("commit", "push") or taille > 10000:
+            self._vider(taille)
+            return self._repondre(409, depot.textes["git_refuse"].encode())
+        try:
+            code, sortie = depot.git(projet, action, self.rfile.read(taille).decode(errors="replace").strip())
+            self._repondre(200 if code == 0 else 500, sortie.encode(errors="replace"))
+        except Exception as exc:
+            depot.sur_erreur(exc)
+            self._repondre(500, str(exc).encode())
 
     def _vider(self, taille: int):
         """Lit (sans garder) un envoi refusé, pour que le navigateur reçoive la réponse au lieu d'une coupure."""
@@ -511,7 +635,9 @@ class _Serveur(ThreadingHTTPServer):
 class ServeurDepot:
     def __init__(self, dossier, port: int = PORT, textes: dict | None = None,
                  sur_recu=lambda p: None, sur_erreur=lambda e: None,
-                 public: bool = False, partages: dict | None = None):
+                 public: bool = False, partages: dict | None = None,
+                 projet=lambda: None, appliquer=None, git=None):
+        self.projet, self.appliquer, self.git = projet, appliquer, git
         self.dossier = Path(dossier).resolve()
         if not self.dossier.is_dir():
             raise NotADirectoryError(str(self.dossier))
@@ -553,11 +679,40 @@ class ServeurDepot:
                     for n, taille in (lister(self.partages[z]) if z in self.partages else [])]
                 for z in ZONES}
 
+    def cibles(self) -> dict[str, Path]:
+        """Projets exposés que la page peut mettre à jour : {nom du ZIP sans « .zip » : dossier d'origine}.
+        Relu à chaque demande : un export retiré n'est plus une cible."""
+        dossier = self.partages.get("projets")
+        trouves = {}
+        for nom, _taille in lister(dossier) if dossier else []:
+            origine = _origine_zip(dossier / nom) if nom.endswith(".zip") else ""
+            if os.path.isabs(origine) and os.path.isdir(origine):
+                trouves[nom[:-4]] = Path(origine)
+        return trouves
+
     def page(self) -> str:
         page = _PAGE
+        cibles = [] if self.public or not self.appliquer else list(self.cibles())
+        x = {k: html.escape(self.textes["maj_" + k]) for k in ("case", "cible", "choisir_cible", "consigne")}
+        options = "".join(f'<option value="{html.escape(n)}">{html.escape(n)}</option>' for n in cibles)
+        bloc = "" if not cibles else (
+            f'<label><input id="m" type="checkbox" style="display:inline;width:auto"> {x["case"]}</label>'
+            f'<div id="d" hidden><label for="q">{x["cible"]}</label>'
+            f'<select id="q"><option value="">{x["choisir_cible"]}</option>{options}</select>'
+            f'<details class="carte" open><summary>{x["consigne"]}</summary><div id="a"></div></details><p id="r" role="status"></p></div>')
+        page = page.replace("__MAJ__", bloc)
+        projet = None if self.public or not self.git else self.projet()
+        x = {k: html.escape(self.textes["git_" + k]) for k in ("message", "commit", "push")}
+        page = page.replace("__GIT__", "" if projet is None else (
+            f'<details class="carte" open id="g" data-projet="{html.escape(projet.name)}" data-onglet="{html.escape(projet.name)}"><summary>{html.escape(projet.name)}</summary>'
+            f'<label for="gm">{x["message"]}</label><input id="gm">'
+            f'<button id="commit" type="button">{x["commit"]}</button><button id="push" type="button">{x["push"]}</button>'
+            '<pre id="gr" role="status" style="white-space:pre-wrap;overflow-wrap:anywhere"></pre></details>'))
         for cle in ("titre", "destination", "code", "choisir", "envoyer", "telecharger", "afficher"):
             page = page.replace(f"__{cle.upper()}__", html.escape(self.textes[cle]))
-        js = json.dumps({k: self.textes[k] for k in ("recu", "refus", "echec", "projets", "bac", "vide")}).replace("<", "\\u003c")
+        js = json.dumps({k: self.textes[k] for k in ("recu", "refus", "echec", "projets", "bac", "vide", "maj_analyse", "maj_illisible", "maj_choisir", "maj_choisir_cible", "maj_vide",
+                                                    "maj_cours", "maj_ecrits", "maj_supprimes", "maj_commit",
+                                                    "git_cours", "git_ok")}).replace("<", "\\u003c")
         page = page.replace("__LOGO__", '<img src="/logo.png" alt="Serena">' if LOGO.is_file() else "")
         page = page.replace("__LONGUEUR__", str(len(self.code)))
         return page.replace("__JS__", js).replace("__DOSSIER__", html.escape(self.dossier.name))

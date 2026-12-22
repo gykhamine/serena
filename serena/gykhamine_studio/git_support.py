@@ -556,6 +556,29 @@ def run(git, cwd, args, timeout=120, ok=(0,), quiet=False):
 _KIND = {"?": "added", "A": "added", "D": "deleted", "R": "renamed", "C": "added", "M": "modified", "T": "modified", "U": "conflict"}
 
 
+def commande(cwd, key, text="", extra=(), git="git", quiet=False):
+    """Commande du panneau de contrôle (SPEC), exécutée en attendant la fin : (code, sortie réelle façon terminal).
+    Même construction et même environnement que les boutons Git ; `git init` d'abord pour les commandes de INIT_FIRST.
+    `extra` s'ajoute à la dernière commande."""
+    steps, _ = build(key, text)
+    if key in INIT_FIRST and not in_repo(cwd):
+        steps.insert(0, ["init"])
+    steps[-1] += list(extra)
+    code, lignes = 0, []
+    for args in steps:
+        lignes.append("▶ " + shlex.join(["git", *args]))
+        code, sortie = run(git, str(cwd), args, timeout=600, ok=(), quiet=quiet)   # ok=() : stderr gardé même en cas de succès
+        if sortie.strip():
+            bloc = sortie.rstrip().split("\n")
+            if len(bloc) > 60:   # des milliers de lignes d'un coup figent le terminal (GTK) et la page
+                bloc = bloc[:30] + [f"… ({len(bloc) - 60} lignes masquées)"] + bloc[-30:]
+            lignes += bloc
+        if code:
+            break
+    lignes.append(f"✓ Finished (code {code})")
+    return code, "\n".join(lignes)
+
+
 def parse_status(out):
     """Résultat de `git status --porcelain=v1 -z -b --untracked-files=all` -> {branch, upstream, ahead, behind, unborn, files}.
     files : [{path, orig, x, y, kind}] ; kind : modified | added | deleted | renamed | conflict ; 'untracked' si x == y == '?'."""
