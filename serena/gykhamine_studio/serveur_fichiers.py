@@ -94,6 +94,7 @@ TEXTES = {"menu": "Menu", "actions": "Actions", "fermer": "Fermer", "arborescenc
           "fp_refuse": "Refusé : accès public, projet non exposé ou fichier non accessible",
           "fp_non_texte": "Fichier binaire : il ne s'édite pas comme un texte (utilisez Télécharger ou Remplacer)",
           "fp_telecharger": "Télécharger",
+          "fp_renommer": "Renommer", "fp_nouveau_nom": "Nouveau nom du fichier", "fp_renomme": "Renommé", "fp_existe": "Un fichier porte déjà ce nom", "fp_nom_invalide": "Nom de fichier invalide",
           "fp_encodage": "Un caractère n'existe pas dans l'encodage de ce fichier, rien n'est écrit",
           "fp_conflit": "Le fichier a changé sur l'ordinateur : rouvrez-le",
           "fp_python": "Code Python invalide, rien n'est écrit"}
@@ -847,6 +848,8 @@ if($("fp")){let dossier="",ouvert=null,vise=null,lien=null;
   try{await navigator.clipboard.writeText(choix||ouvert.texte)}catch(e){if(!choix)sel.selectAllChildren($("fe"));if(!document.execCommand("copy"))return dire(T.echec,false)}dire(T.fp_copie)};
  $("fr").onchange=()=>{const f=$("fr").files[0];if(f&&confirm(T.fp_confirmer+"\\n"+vise+"  <  "+f.name))essayer(async()=>{
   await appel("/ecrire",{chemin:vise,mode:"remplacer"},f);dire(T.fp_remplace+" : "+vise);ouvert=null;$("fz").hidden=true;await montrer(dossier)})};
+ $("frn").onclick=()=>{const ancien=vise.split("/").pop(),nom=(prompt(T.fp_nouveau_nom,ancien)||"").trim();
+  if(nom&&nom!=ancien)essayer(async()=>{const c=await appel("/ecrire",{chemin:vise,mode:"renommer",nom});dire(T.fp_renomme+" : "+ancien+" → "+c.nom);fermer();await montrer(dossier)})};
  $("fb").onclick=()=>{$("fi").value="";$("fi").click()};
  $("fi").onchange=()=>essayer(async()=>{const noms=[];
   try{for(const f of [...$("fi").files]){const c=await appel("/ecrire",{chemin:joindre(f.name),mode:"importer"},f);noms.push(c.nom)}}
@@ -1069,6 +1072,26 @@ class _Requete(BaseHTTPRequestHandler):
                 except ValueError:
                     return refuser(415, "non_texte")
                 return json_({"texte": texte, "html": _colorer(texte, cible.name), "empreinte": empreinte(donnees)})
+            if mode == "renommer":      # même dossier, jamais d'écrasement
+                self._vider(taille)
+                taille = 0
+                nom = q.get("nom", "")
+                if not cible.is_file():
+                    return refuser(409, "refuse")
+                if nom != nom_sur(nom):
+                    return refuser(400, "nom_invalide")
+                nouveau = dans_projet(racine, f"{chemin.rpartition('/')[0]}/{nom}")
+                with depot.ecriture:
+                    # samefile : changer seulement la casse sur une clé FAT
+                    if nouveau.exists() and not (nom.lower() == cible.name.lower() and nouveau.samefile(cible)):
+                        return refuser(409, "existe")
+                    os.rename(cible, nouveau)
+                try:
+                    base = racine.resolve()
+                    depot.sur_renomme(racine, cible.relative_to(base).as_posix(), nouveau.relative_to(base).as_posix())
+                except Exception as exc:
+                    depot.sur_erreur(exc)
+                return json_({"nom": nouveau.name})
             if mode == "importer":      # le nom reçu est nettoyé ; le dossier doit exister
                 cible = dans_projet(racine, chemin.rpartition("/")[0])
                 if not cible.is_dir():
@@ -1344,7 +1367,9 @@ class ServeurDepot:
                  projet=lambda: None, appliquer=None, git=None,
                  code: str = "", serena=None, serena_git=lambda: False, serena_depot=lambda: False,
                  projets=None, sur_installe=lambda p: None, sur_modifie=lambda racine, fichier: None,
-                 createur=None, types: dict | None = None, utilisateur=lambda: None):
+                 createur=None, types: dict | None = None, utilisateur=lambda: None,
+                 sur_renomme=lambda racine, ancien, nouveau: None):
+        self.sur_renomme = sur_renomme
         self.createur, self.utilisateur = createur, utilisateur
         self.types = dict(types) if createur and types else {"dossier": ()}
         self.sur_modifie, self.ecriture = sur_modifie, threading.Lock()
@@ -1468,7 +1493,7 @@ class ServeurDepot:
             f'<div id="fz" hidden><p><b id="ft"></b></p>'
             f'<button id="fa" type="button" aria-expanded="false" aria-controls="fm">⋮ {y["actions"]}</button><div class="menu" id="fm"><div>'
             f'<button id="fcp" type="button">{x["copier"]}</button>'
-            f'<button id="fdl" type="button">{x["telecharger"]}</button><button id="frp" type="button">{x["remplacer"]}</button><button id="fx" type="button">{y["fermer"]}</button></div></div>'
+            f'<button id="fdl" type="button">{x["telecharger"]}</button><button id="frp" type="button">{x["remplacer"]}</button><button id="frn" type="button">{x["renommer"]}</button><button id="fx" type="button">{y["fermer"]}</button></div></div>'
             '<div class="actions"><button type="button" class="zm" data-d="-2">A−</button><button type="button" class="zm" data-d="2">A+</button></div><pre id="fe" tabindex="0"></pre></div>'
             '<input id="fi" type="file" multiple hidden><input id="fr" type="file" hidden></details>'))
         for cle in ("titre", "destination", "code", "choisir", "envoyer", "telecharger", "afficher", "menu"):

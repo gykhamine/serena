@@ -385,6 +385,7 @@ class FileServerMixin:
                 projet=lambda: Path(r) if (r := self.get_project_root()) else None,
                 appliquer=self._depot_appliquer,
                 sur_modifie=self._depot_modifie,
+                sur_renomme=self._depot_renomme,
                 projets=work_subdir("projects"),
                 createur=self._depot_creer,
                 types=creation_projets.types_disponibles(),
@@ -562,6 +563,11 @@ class FileServerMixin:
         """Fichier importé, remplacé ou édité depuis la page (fil du serveur)."""
         signaler_ecriture(self.app_principale, racine, [fichier])
         GLib.idle_add(self._depot_recu, str(racine / fichier))
+
+    def _depot_renomme(self, racine, ancien, nouveau):
+        """Fichier renommé depuis la page (fil du serveur) : l'ancien chemin est signalé supprimé."""
+        signaler_ecriture(self.app_principale, racine, [nouveau], [ancien])
+        GLib.idle_add(self.terminal._log, f"{racine / ancien} → {nouveau}")
 
     def _depot_recu(self, chemin):
         self.terminal._log(tf("serveur_fichiers:recu", chemin))

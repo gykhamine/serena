@@ -75,6 +75,20 @@ class FichiersProjet(unittest.TestCase):
         self.assertEqual((self.p / "app" / "a.bin").read_bytes(), b"neuf")
         self.assertEqual(self.appel("ecrire", b"z", chemin="app/absent", mode="remplacer")[0], 409)
 
+    def test_remplacer_garde_le_nom(self):
+        self.assertEqual(self.appel("ecrire", b"y = 9\n", chemin="app/v.py", mode="remplacer", nom="autre.txt")[1]["nom"], "v.py")
+        self.assertEqual(sorted(x.name for x in (self.p / "app").iterdir()), ["v.py"])
+
+    def test_renommer(self):
+        (self.p / "app" / "autre.py").write_bytes(b"a")
+        args = dict(chemin="app/v.py", mode="renommer")
+        for nom in ("autre.py", "../w.py", ".cache", "sous/w.py", ""):
+            self.assertIn(self.appel("ecrire", nom=nom, **args)[0], (400, 409), nom)
+        self.assertEqual((self.p / "app" / "v.py").read_bytes(), b"x = 1\r\n")
+        self.assertEqual(self.appel("ecrire", nom="w.py", **args), (200, {"nom": "w.py"}))
+        self.assertEqual(((self.p / "app" / "w.py").read_bytes(), (self.p / "app" / "v.py").exists()), (b"x = 1\r\n", False))
+        self.assertEqual((self.p / "app" / "autre.py").read_bytes(), b"a")
+
     def test_acces(self):
         self.assertEqual(self.appel("fichiers", code="00000000x", chemin="")[0], 403)
         self.assertEqual(self.appel("fichiers", projet="autre", chemin="")[0], 409)
