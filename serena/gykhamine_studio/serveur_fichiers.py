@@ -19,6 +19,7 @@ import shutil
 import socket
 import ssl
 import stat
+import subprocess
 import sys
 import tempfile
 import threading
@@ -73,7 +74,7 @@ TEXTES = {"titre": "Envoyer des fichiers", "code": "Code affiché sur l'ordinate
           "fp_remplacer": "Remplacer",
           "fp_editer": "Éditer",
           "fp_enregistrer": "Enregistrer",
-          "fp_annuler": "Fermer l'éditeur",
+          "fp_copier": "Copier", "fp_coller": "Coller", "fp_copie": "Copié", "fp_coller_aide": "Collage bloqué par le navigateur : appui long ou Ctrl+V", "fp_annuler": "Fermer l'éditeur",
           "fp_vide": "Dossier vide",
           "fp_confirmer": "Remplacer ce fichier ?",
           "fp_abandonner": "Abandonner les modifications non enregistrées ?",
@@ -460,6 +461,24 @@ def contenu_dossier(racine, relatif: str) -> dict:
     return {"dossiers": sorted(dossiers, key=str.lower), "fichiers": sorted(fichiers, key=lambda x: x[0].lower())}
 
 
+def modifies_git(racine, base: str) -> list[str]:
+    """Chemins (relatifs à « base ») modifiés ou nouveaux d'après git ; liste vide hors dépôt git."""
+    def git(*args):
+        return subprocess.run(["git", "-C", str(racine), *args], capture_output=True, check=True, timeout=20).stdout.decode(errors="surrogateescape")
+    try:
+        prefixe = git("rev-parse", "--show-prefix").strip() + base
+        champs = iter(git("status", "--porcelain", "-z", "-uall", "--", ".").split("\0"))
+    except (OSError, subprocess.SubprocessError):
+        return []
+    chemins = []
+    for champ in champs:
+        if champ[3:].startswith(prefixe):
+            chemins.append(champ[3 + len(prefixe):])
+        if champ[:1] in ("R", "C"):
+            next(champs, None)      # ancien nom d'un renommage
+    return chemins
+
+
 def empreinte(donnees: bytes) -> str:
     return hashlib.sha256(donnees).hexdigest()
 
@@ -492,7 +511,7 @@ img{display:block;width:96px;height:96px;object-fit:contain;margin:0 auto}h1{tex
 :root{color-scheme:light dark}body{font:17px system-ui,sans-serif;max-width:30em;margin:0 auto;padding:1em}
 label,input,button{display:block;width:100%;box-sizing:border-box;margin:.4em 0}select{display:block;width:100%;box-sizing:border-box;margin:.4em 0}input,button,select{font:inherit;padding:.7em}
 progress{width:100%}#a{margin:.6em 0}#a label,#a summary{overflow-wrap:anywhere;padding:.35em 0;margin:0}#a details>div{margin-left:1.1em}#a label{padding-left:1.1em}#a input{display:inline;width:auto;margin:0 .5em 0 0}li{overflow-wrap:anywhere}
-[hidden]{display:none!important}#a{max-height:50vh;overflow:auto}.carte{border:1px solid #8886;border-radius:.5em;padding:.4em .8em;margin:.6em 0}.carte>summary{font-weight:bold;padding:.4em 0;overflow-wrap:anywhere}
+[hidden]{display:none!important}#a{max-height:50vh;overflow:auto}.ln{margin:0;padding-block:.35em;border:0;background:none;text-align:left;overflow-wrap:anywhere}.mod{color:#c77700;font-weight:bold}.actions{display:flex;gap:.3em;flex-wrap:wrap}.actions button{flex:1;width:auto}.carte{border:1px solid #8886;border-radius:.5em;padding:.4em .8em;margin:.6em 0}.carte>summary{font-weight:bold;padding:.4em 0;overflow-wrap:anywhere}
 nav{display:flex;gap:.3em}nav button{flex:1;min-width:0;padding:.6em .2em;overflow:hidden;text-overflow:ellipsis}nav button[aria-selected=true]{font-weight:bold;border-bottom:.25em solid #2a7de1}
 #n{position:fixed;top:.5em;left:.5em;right:.5em;margin:0 auto;max-width:30em;background:#1b6e3a;color:#fff;padding:.8em;border-radius:.5em;white-space:pre-wrap;overflow-wrap:anywhere;max-height:40vh;overflow:auto;z-index:9}#n.err{background:#a12a2a}</style></head><body>
 __LOGO__
@@ -625,7 +644,7 @@ async function serena(action){const s=$("sr"),b=[$("sv"),$("sm")];b.forEach(x=>x
  }catch(e){s.textContent=typeof e=="string"?e:T.echec}b.forEach(x=>x.disabled=false)}
 if($("s")){$("sv").onclick=()=>serena("verifier");$("sm").onclick=()=>serena("maj")}
 $("v").onclick=liste;if($("c").value)liste();
-if($("fp")){let dossier="",ouvert=null,vise=null;
+if($("fp")){let dossier="",ouvert=null,vise=null,lien=null;
  const q=$("fq"),dire=(t,ok=true)=>noter(t,ok,ok?4000:12000),joindre=n=>dossier?dossier+"/"+n:n;
  async function appel(route,params,corps){
   const r=await fetch(route+"?"+new URLSearchParams({projet:q.value,...params}),{method:"POST",headers:{"X-Code":$("c").value.trim()},body:corps});
@@ -633,28 +652,36 @@ if($("fp")){let dossier="",ouvert=null,vise=null;
  const essayer=async f=>{try{await f()}catch(e){dire(typeof e=="string"?e:T.echec,false)}};
  const bouton=(texte,action)=>{const b=document.createElement("button");b.type="button";b.textContent=texte;b.onclick=action;return b};
  const modifie=()=>ouvert&&$("fe").value!=ouvert.texte;
- const fermer=()=>{if(modifie()&&!confirm(T.fp_abandonner))return false;ouvert=null;$("fz").hidden=true;$("fn").hidden=false;return true};
- const montrer=(d="")=>essayer(async()=>{$("fl").replaceChildren();$("fn").hidden=true;if(!q.value)return;
-  const c=await appel("/fichiers",{chemin:d});dossier=d;$("fn").hidden=false;$("fd").textContent="/"+d;$("fu").disabled=!d;
-  for(const n of c.dossiers)$("fl").append(bouton(n+"/",()=>montrer(joindre(n))));
-  for(const [n,taille,url] of c.fichiers){const bloc=document.createElement("div"),p=document.createElement("p"),nav=document.createElement("nav");bloc.className="carte";
-   p.textContent=n+" ("+(taille/1024).toFixed(1)+" Ko)";
-   nav.append(bouton(T.fp_telecharger,()=>{const a=document.createElement("a");a.href=url;a.download=n;a.click()}),bouton(T.fp_remplacer,()=>{vise=joindre(n);$("fr").value="";$("fr").click()}),bouton(T.fp_editer,()=>editer(joindre(n))));
-   bloc.append(p,nav);$("fl").append(bloc)}
-  if(!$("fl").children.length)$("fl").textContent=T.fp_vide});
+ const fermer=()=>{if(modifie()&&!confirm(T.fp_abandonner))return false;ouvert=null;$("fz").hidden=true;return true};
+ const ouverts=new Set();
+ const niveau=async(d,boite,prof)=>{const c=await appel("/fichiers",{chemin:d}),m=new Set(c.modifies||[]),pre=d?d+"/":"";boite.replaceChildren();
+  const ligne=(texte,marque,action)=>{const b=bouton(texte+(marque?"  "+marque:""),action);b.className="ln"+(marque?" mod":"");b.style.paddingLeft=(.4+prof)+"em";boite.append(b);return b};
+  for(const n of c.dossiers){const chemin=pre+n,sous=document.createElement("div");
+   const b=ligne("▸ "+n,[...m].some(x=>x.startsWith(n+"/"))?"●":"",()=>essayer(async()=>{
+    if(ouverts.delete(chemin)){sous.replaceChildren()}else{ouverts.add(chemin);dossier=chemin;await niveau(chemin,sous,prof+1)}
+    $("fd").textContent="/"+dossier;b.textContent=b.textContent.replace(/^./,ouverts.has(chemin)?"▾":"▸")}));
+   boite.append(sous);if(ouverts.has(chemin)){b.textContent=b.textContent.replace("▸","▾");await niveau(chemin,sous,prof+1)}}
+  for(const [n,taille,url] of c.fichiers)ligne(n,m.has(n)?"M":"",()=>{if(!fermer())return;vise=pre+n;lien=[url,n];editer(pre+n)}).dataset.chemin=pre+n;
+  if(!boite.children.length)boite.textContent=T.fp_vide};
+ const montrer=(d="")=>essayer(async()=>{if(!q.value){$("fn").hidden=true;return}dossier=d;await niveau("",$("fl"),0);$("fn").hidden=false;$("fd").textContent="/"+d});
  const editer=chemin=>essayer(async()=>{const c=await appel("/lire",{chemin});$("fe").value=c.texte;
-  ouvert={chemin,texte:$("fe").value,empreinte:c.empreinte};$("ft").textContent=chemin;$("fn").hidden=true;$("fz").hidden=false});
+  ouvert={chemin,texte:$("fe").value,empreinte:c.empreinte};$("ft").textContent=chemin;$("fz").hidden=false;$("fz").scrollIntoView()});
  $("fs").onclick=()=>essayer(async()=>{const texte=$("fe").value,c=await appel("/ecrire",{chemin:ouvert.chemin,mode:"editer",empreinte:ouvert.empreinte},texte);
-  ouvert.texte=texte;ouvert.empreinte=c.empreinte;dire(T.fp_enregistre+" : "+ouvert.chemin)});
- $("fx").onclick=()=>{if(fermer())montrer(dossier)};
+  ouvert.texte=texte;ouvert.empreinte=c.empreinte;dire(T.fp_enregistre+" : "+ouvert.chemin);await niveau("",$("fl"),0)});
+  $("fx").onclick=fermer;
+ $("fdl").onclick=()=>{const a=document.createElement("a");a.href=lien[0];a.download=lien[1];a.click()};
+ $("frp").onclick=()=>{$("fr").value="";$("fr").click()};
+ const zone=$("fe");
+ $("fcp").onclick=async()=>{const d=zone.selectionStart,f=zone.selectionEnd,texte=d<f?zone.value.slice(d,f):zone.value;
+  try{await navigator.clipboard.writeText(texte)}catch(e){if(d==f)zone.select();zone.focus();const ok=document.execCommand("copy");zone.setSelectionRange(d,f);if(!ok)return dire(T.echec,false)}dire(T.fp_copie)};
+ $("fcl").onclick=async()=>{try{const texte=await navigator.clipboard.readText();zone.focus();zone.setRangeText(texte,zone.selectionStart,zone.selectionEnd,"end")}catch(e){zone.focus();dire(T.fp_coller_aide,false)}};
  $("fr").onchange=()=>{const f=$("fr").files[0];if(f&&confirm(T.fp_confirmer+"\\n"+vise+"  <  "+f.name))essayer(async()=>{
-  await appel("/ecrire",{chemin:vise,mode:"remplacer"},f);dire(T.fp_remplace+" : "+vise);await montrer(dossier)})};
+  await appel("/ecrire",{chemin:vise,mode:"remplacer"},f);dire(T.fp_remplace+" : "+vise);ouvert=null;$("fz").hidden=true;await montrer(dossier)})};
  $("fb").onclick=()=>{$("fi").value="";$("fi").click()};
  $("fi").onchange=()=>essayer(async()=>{const noms=[];
   try{for(const f of [...$("fi").files]){const c=await appel("/ecrire",{chemin:joindre(f.name),mode:"importer"},f);noms.push(c.nom)}}
   finally{await montrer(dossier)}dire(T.fp_importe+" : "+noms.join(", "))});
- $("fu").onclick=()=>montrer(dossier.split("/").slice(0,-1).join("/"));
- let choisi=q.value;q.onchange=()=>{if(!fermer()){q.value=choisi;return}choisi=q.value;montrer()};
+ let choisi=q.value;q.onchange=()=>{if(!fermer()){q.value=choisi;return}choisi=q.value;ouverts.clear();montrer()};
  addEventListener("beforeunload",e=>{if(modifie())e.preventDefault()});if($("c").value)montrer();$("c").addEventListener("change",()=>{if(!ouvert)montrer(dossier)})}
 </script></body></html>"""
 
@@ -837,6 +864,7 @@ class _Requete(BaseHTTPRequestHandler):
                 contenu["fichiers"] = [
                     (n, t, f"/p?projet={quote(projet, safe='')}&chemin={quote(base + n, safe='', errors='surrogateescape')}"
                            f"&j={depot.jeton('p:' + projet, base + n)}") for n, t in contenu["fichiers"]]
+                contenu["modifies"] = modifies_git(racine, base)
                 return self._repondre(200, json.dumps(contenu).encode(), "application/json")
             cible = dans_projet(racine, chemin)
             if route == "/lire":
@@ -1153,9 +1181,10 @@ class ServeurDepot:
         page = page.replace("__FP__", "" if not noms else (
             f'<details class="carte" open id="fp" data-onglet="{x["titre"]}"><summary>{x["titre"]}</summary>'
             f'<label for="fq">{x["projet"]}</label><select id="fq">{"" if len(noms) == 1 else f"<option value={chr(34) * 2}>{choix}</option>"}{options}</select>'
-            f'<div id="fn" hidden><p><b id="fd"></b></p><button id="fu" type="button">{x["parent"]}</button>'
+            f'<div id="fn" hidden><p><b id="fd"></b></p>'
             f'<button id="fb" type="button">{x["importer"]}</button><div id="fl"></div></div>'
-            f'<div id="fz" hidden><p><b id="ft"></b></p><textarea id="fe" rows="20" spellcheck="false" autocapitalize="off" autocomplete="off" '
+            f'<div id="fz" hidden><p><b id="ft"></b></p><div class="actions"><button id="fcp" type="button">{x["copier"]}</button><button id="fcl" type="button">{x["coller"]}</button>'
+            f'<button id="fdl" type="button">{x["telecharger"]}</button><button id="frp" type="button">{x["remplacer"]}</button></div><textarea id="fe" rows="20" spellcheck="false" autocapitalize="off" autocomplete="off" '
             'style="width:100%;box-sizing:border-box;font:14px monospace;white-space:pre"></textarea>'
             f'<button id="fs" type="button">{x["enregistrer"]}</button><button id="fx" type="button">{x["annuler"]}</button></div>'
             '<input id="fi" type="file" multiple hidden><input id="fr" type="file" hidden></details>'))
