@@ -29,6 +29,7 @@ from ..erreurs import signaler_erreur
 from ..i18n import t, tf
 
 import re
+import shlex
 import shutil
 import subprocess
 import threading
@@ -42,7 +43,7 @@ gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
 from gi.repository import Gtk, Adw, GLib
 
-from ..config import global_log, set_margins, enable_window_controls
+from ..config import global_log, set_margins, enable_window_controls, work_subdir
 from .django_project_utils import find_settings_py
 from .control_panel import nginx_shared
 
@@ -138,6 +139,23 @@ def hs_dir_for(slug: str) -> str:
     return f"{HS_ROOT_DIR}/{HS_DIR_PREFIX}{slug}/"
 
 
+def onion_backup_dir(slug: str) -> Path:
+    """Copie durable des clés d'un service (dossier de travail) : c'est elle qui impose l'adresse .onion."""
+    return work_subdir("conf", "onion_keys", slug)
+
+
+def forget_onion_backup(slug: str) -> None:
+    """Oublie l'adresse imposée (suppression du service, import d'autres clés)."""
+    shutil.rmtree(onion_backup_dir(slug), ignore_errors=True)
+
+
+def saved_onion_address(slug: str) -> str:
+    try:
+        return (onion_backup_dir(slug) / "hostname").read_text(encoding="utf-8").strip()
+    except OSError:
+        return ""
+
+
 def get_onion_port_for_service(raw_name: str, log_cb=None) -> str:
     """Relit torrc et retourne le HiddenServicePort (public, côté .onion)
     réellement configuré pour ce service (slugifié) — source de vérité
@@ -187,15 +205,29 @@ def expose_service_on_tor(raw_name: str, local_port, onion_port=80, log_cb=None,
     if not _write_torrc_sync(new_text, log_cb):
         return False, slug, hs_dir
 
+    bak = onion_backup_dir(slug)
+    saved, hs = shlex.quote(str(bak)), shlex.quote(hs_dir)
+    # Clés déjà sauvegardées : on les remet en place avant le redémarrage (même adresse) ; sinon on sauvegarde celles que Tor génère.
     script = f"""
 set -e
-mkdir -p {hs_dir}
-chown toranon:toranon {hs_dir} 2>/dev/null || chown tor:tor {hs_dir} 2>/dev/null || chown _tor:_tor {hs_dir} 2>/dev/null || true
-chmod 700 {hs_dir}
+mkdir -p {hs}
+if [ -s {saved}/hs_ed25519_secret_key ]; then
+  cp -f {saved}/hs_ed25519_secret_key {hs}
+  cp -f {saved}/hs_ed25519_public_key {saved}/hostname {hs} 2>/dev/null || true
+fi
+chown -R toranon:toranon {hs} 2>/dev/null || chown -R tor:tor {hs} 2>/dev/null || chown -R _tor:_tor {hs} 2>/dev/null || chown -R debian-tor:debian-tor {hs} 2>/dev/null || true
+chmod 700 {hs}
+chmod 600 {hs}hs_ed25519_secret_key {hs}hs_ed25519_public_key 2>/dev/null || true
 systemctl restart tor
+for i in $(seq 40); do [ -s {hs}hostname ] && [ -s {hs}hs_ed25519_secret_key ] && break; sleep 0.5; done
+if [ -s {hs}hs_ed25519_secret_key ]; then
+  cp -f {hs}hs_ed25519_secret_key {hs}hs_ed25519_public_key {hs}hostname {saved}/ || true
+  chown {os.getuid()}:{os.getgid()} {saved}/* 2>/dev/null || true
+  chmod 600 {saved}/* 2>/dev/null || true
+fi
 """
     try:
-        proc = _run_privileged(["bash", "-c", script], log_cb=log_cb, timeout=30)
+        proc = _run_privileged(["bash", "-c", script], log_cb=log_cb, timeout=60)
         log_cb(proc.stdout)
         if proc.returncode != 0:
             log_cb(f"❌ {proc.stderr.strip()}")
@@ -375,6 +407,7 @@ def import_onion_keys(bundle_path: str, slug: str, log_cb=None) -> bool:
         if proc.returncode != 0:
             log_cb(f"❌ {proc.stderr.strip()}")
             return False
+        forget_onion_backup(slug)      # les clés importées deviennent l'adresse imposée
         log_cb(tf("widgets/tor_hidden_service_dialog.py:import:ok", hs_dir))
         return True
     except Exception as e:
@@ -770,6 +803,7 @@ class TorHiddenServiceDialog(Gtk.Window):
             new_text = self._remove_block(torrc_text, name)
             if not self._write_torrc(new_text):
                 return
+            forget_onion_backup(name)      # suppression voulue : l'adresse n'est plus imposée
             script = f"rm -rf {hs_dir}\nsystemctl restart tor\n"
             try:
                 proc = _run_privileged(["bash", "-c", script], log_cb=self._append_log, timeout=30)

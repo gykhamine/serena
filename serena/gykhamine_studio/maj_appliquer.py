@@ -70,7 +70,6 @@ def appliquer(source: str, cible: str, copier: dict, supprimer: list, corbeille:
                 if corbeille and st and avant[-1][1] is not None:   # copie de sécurité avant de supprimer
                     _ecrire(_sous(dst, f"{corbeille}/{rel}"), avant[-1][1], mode, proprio)
                 d.unlink(missing_ok=True)
-            os.sync()                        # un fichier après l'autre : chacun est écrit sur la clé avant le suivant
             if d.suffix == ".py":            # cache compilé périmé
                 for pyc in d.parent.glob(f"__pycache__/{d.stem}.*.pyc"):
                     pyc.unlink(missing_ok=True)
@@ -81,6 +80,8 @@ def appliquer(source: str, cible: str, copier: dict, supprimer: list, corbeille:
             else:
                 _ecrire(d, data, mode, proprio)
         raise
+    finally:
+        os.sync()   # UN seul vidage de tous les disques : chaque fichier est déjà sur le support (fsync dans _ecrire)
     racine = dst.resolve()
     for rel in supprimer:                    # un dossier dont tout le contenu a été supprimé disparaît aussi (jamais un dossier non vide)
         d = _sous(dst, rel).parent

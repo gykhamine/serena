@@ -10,10 +10,13 @@ from ...project_update_server import apply_update, signaler_ecriture
 from ... import git_support, maj_choix, serena_update
 from ..serena_update_dialog import redemarrer_serena
 from ...i18n import t, tf
-from ...serveur_fichiers import ServeurDepot, TEXTES, PORT, LOGO, chemins_certificat, contexte_tls, dossier_personnel, telechargements, ZONES, lister, preparer_partage, ajouter_au_bac, exporter_projet, lire_etat, ecrire_etat, nouveau_code
+from ...serveur_fichiers import ServeurDepot, TEXTES, PORT, LOGO, chemins_certificat, contexte_tls, dossier_personnel, telechargements, ZONES, lister, preparer_partage, ajouter_au_bac, exporter_projet, lire_etat, ecrire_etat, nouveau_code, synchroniser_git
 from ...config import set_margins, enable_window_controls, get_graphical_session_user, work_subdir
 from ...database import save_config, get_recent_projects
 from ...ui_icons import tab_label_box
+from .. import tor_hidden_service_dialog as tor
+
+_SERVICE_ONION = "serveur_fichiers"
 
 _OUVRIR_FIREWALLD = """firewall-cmd --state >/dev/null 2>&1 || exit 3
 zones=$(firewall-cmd --get-active-zones | grep -v '^[[:space:]]' | awk '{{print $1}}')
@@ -73,11 +76,14 @@ class FileServerMixin:
 
     _depot_ui = None
     _depot_export = False      # un export de projet est en cours
+    _depot_onion = ""          # URL .onion du serveur, tant qu'il est exposé sur Tor
+    _depot_tor_voulu = False   # exposer dès que le serveur est prêt
 
     def _build_file_server_section(self):
         sep = Gtk.Separator(); sep.set_margin_top(8); sep.set_margin_bottom(4); self.append(sep)
         titre = Gtk.Label(label=_k("section"), xalign=0); titre.add_css_class("control-section-title"); self.append(titre)
         self._add_custom_service_row("serveur_fichiers", _k("service"), self._open_file_server_window, self._run_file_server_stop)
+        self._add_custom_service_row("serveur_fichiers_tor", _k("tor_service"), self._run_file_server_tor_start, self._run_file_server_tor_stop)
 
     def _depot_reglage(self, cle) -> str:
         v = self.get_config().get("serveur_fichiers_" + cle)
@@ -273,11 +279,13 @@ class FileServerMixin:
             ui["qr"].set_visible(False)
             return
         texte = tf("serveur_fichiers:actif", depot.url, depot.code, depot.dossier)
+        if self._depot_onion:
+            texte += "\n" + tf("serveur_fichiers:tor_adresse", self._depot_onion)
         if depot.https:
             texte += "\n" + _k("avis_certificat")
         image = None
         try:
-            image = _png_qr(f"{depot.url}#{depot.code}")
+            image = _png_qr(f"{self._depot_onion or depot.url}#{depot.code}")
         except Exception:
             signaler_erreur()
         if image:
@@ -318,7 +326,8 @@ class FileServerMixin:
         """Vérifier / mettre à jour Serena depuis la page (fil du serveur). Aucun fichier absent de la source n'est supprimé."""
         cfg = self.app_principale.config
         depot, branche, cible = _source_serena(cfg)
-        plan = serena_update.analyser("git", depot, branche, cible, list(cfg.get("serena_update_conserves") or []), maj_choix.omis_de(cfg, cible))
+        copie = synchroniser_git(depot, branche, work_subdir("cache", "serveur_fichiers") / "serena", git_support.clone_env(shutil.which("git") or "git"))
+        plan = serena_update.analyser("dossier", str(copie), "", cible, list(cfg.get("serena_update_conserves") or []), maj_choix.omis_de(cfg, cible))
         try:
             if plan.vide:
                 return {"texte": _k("serena_a_jour")}
@@ -401,7 +410,7 @@ class FileServerMixin:
 
     def _depot_echec(self, depot, exc):
         depot.fermer()
-        self._depot_demarrage = False
+        self._depot_demarrage = self._depot_tor_voulu = False
         message = tf("serveur_fichiers:erreur", exc)
         self.show_toast(message); self.terminal._log(message)
         self._depot_afficher()
@@ -440,7 +449,69 @@ class FileServerMixin:
         self.terminal._log(tf("serveur_fichiers:actif", depot.url, depot.code, depot.dossier))
         self._set_dot("serveur_fichiers", True)
         self._depot_afficher()
+        if self._depot_tor_voulu or etat.get("tor"):
+            self._depot_tor_voulu = False
+            self._depot_exposer_tor(depot)
         return False
+
+    # ── Accès par adresse .onion (même processus Tor que les autres serveurs) ──
+    def _run_file_server_tor_start(self, *_):
+        if not shutil.which("tor"):
+            self.show_toast(t("widgets/control_panel/servers.py:102:29")); return
+        if self._depot:
+            self._depot_exposer_tor(self._depot)
+            return
+        self._depot_tor_voulu = True
+        if not self._depot_demarrage:
+            self._run_file_server_start()
+            if not self._depot_demarrage:      # démarrage refusé (dossier, certificat, port)
+                self._depot_tor_voulu = False
+
+    def _depot_exposer_tor(self, depot):
+        ecrire_etat(_fichier_etat(), tor=True)
+        port_onion, schema = (443, "https") if depot.https else (80, "http")
+
+        def _travail():
+            try:
+                slug = tor._slugify(_SERVICE_ONION)
+                try:
+                    torrc = tor.TORRC_PATH.read_text(encoding="utf-8")
+                except OSError:
+                    torrc = ""
+                bloc = torrc.partition(tor._BEGIN_RE.format(name=slug))[2].partition(tor._END_RE.format(name=slug))[0]
+                # Déjà exposé sur ce port (reprise au démarrage) : ni redémarrage de Tor ni mot de passe.
+                adresse = tor.saved_onion_address(slug) if f"HiddenServicePort {port_onion} 127.0.0.1:{depot.port}\n" in bloc else ""
+                if not adresse:
+                    ok, _slug, hs_dir = tor.expose_service_on_tor(_SERVICE_ONION, depot.port, port_onion, self._depot_log, extra_lines=[
+                        "HiddenServiceEnableIntroDoSDefense 1", "HiddenServiceEnableIntroDoSRatePerSec 25", "HiddenServiceEnableIntroDoSBurstPerSec 200"])
+                    adresse = tor.read_onion_address_sync(hs_dir, self._depot_log) if ok else ""
+                if self._depot is not depot or not lire_etat(_fichier_etat()).get("tor"):      # éteint pendant l'exposition : rien ne doit rester exposé
+                    tor.remove_hidden_service(_SERVICE_ONION, self._depot_log)
+                    return
+                GLib.idle_add(self._depot_tor_pret, f"{schema}://{adresse}" if adresse else "")
+            except Exception:
+                signaler_erreur()
+                GLib.idle_add(self._depot_tor_pret, "")
+        threading.Thread(target=_travail, daemon=True).start()
+
+    def _depot_tor_pret(self, url):
+        self._depot_onion = url
+        self._set_dot("serveur_fichiers_tor", bool(url))
+        message = tf("serveur_fichiers:tor_adresse", url) if url else _k("tor_echec")
+        self.terminal._log(message); self.show_toast(message)
+        self._depot_afficher()
+        return False
+
+    def _run_file_server_tor_stop(self, *_):
+        """Retire seulement l'exposition Tor ; le serveur reste allumé et l'adresse est conservée."""
+        self._depot_tor_voulu = False
+        if not lire_etat(_fichier_etat()).get("tor"):
+            return
+        ecrire_etat(_fichier_etat(), tor=False)
+        self._depot_onion = ""
+        self._set_dot("serveur_fichiers_tor", False)
+        self._depot_afficher()
+        threading.Thread(target=tor.remove_hidden_service, args=(_SERVICE_ONION, self._depot_log), daemon=True).start()
 
     def _depot_git(self, racine, action, message):
         """Commit (suivi du push s'il réussit) ou push seul, demandé par la page (fil du serveur) ; la même sortie va au terminal et à la page."""
@@ -489,6 +560,7 @@ class FileServerMixin:
         depot, ouvert = self._depot, self._depot_parefeu
         if not depot:
             return
+        self._run_file_server_tor_stop()
         self._depot = self._depot_parefeu = None
         ecrire_etat(_fichier_etat(), actif=False, parefeu=None)   # arrêt demandé : pas de reprise ; le code est gardé
         self._set_dot("serveur_fichiers", False)

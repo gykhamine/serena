@@ -195,7 +195,8 @@ def _expose_tor(base: str, attente: int) -> str:
     cfg = _a._instance(_a._APP, *_a._SRV).get_config()
     ssl_actif = bool(_a.call_method(_a._APP, *_a._SRV, "_resolve_ssl_paths", {"cfg": cfg})[0])
     port_onion, schema = (443, "https") if ssl_actif else (80, "http")
-    nom = f"{racine.name}_{base}" if racine else base
+    # Même nom que le bouton du panneau (Gunicorn = nom nu du projet) : un serveur n'a qu'une seule adresse.
+    nom = (racine.name if base == "gunicorn" else f"{racine.name}_{base}") if racine else base
     slug = tor._slugify(nom)
     hs_dir = tor.hs_dir_for(slug)
     torrc = tor._read_torrc_sync(_a._log)
@@ -204,6 +205,8 @@ def _expose_tor(base: str, attente: int) -> str:
     adresse = ""
     if f"HiddenServicePort {port_onion} 127.0.0.1:{port}" in bloc:      # déjà exposé sur ce port : pas de redémarrage de Tor à chaque passage de la chaîne
         adresse = tor.read_onion_address_sync(hs_dir, _a._log, retries=1, delay=0)
+        if tor.saved_onion_address(slug) not in ("", adresse):
+            adresse = ""                                                 # adresse différente de l'imposée : on la remet
     if not adresse:
         ok, _slug, hs_dir = tor.expose_service_on_tor(nom, port, port_onion, _a._log, extra_lines=[
             "HiddenServiceEnableIntroDoSDefense 1", "HiddenServiceEnableIntroDoSRatePerSec 25", "HiddenServiceEnableIntroDoSBurstPerSec 200"])
