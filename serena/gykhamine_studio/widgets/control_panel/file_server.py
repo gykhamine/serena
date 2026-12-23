@@ -382,6 +382,7 @@ class FileServerMixin:
                 public=self._depot_reglage("acces") == "public",
                 git=self._depot_git,
                 session_unique=True,
+                memoire=_fichier_etat().with_name("serveur_fichiers_memoire.json"),
                 tous_projets=True,
                 cloner=self._depot_cloner,
                 hotes=lambda: [h for h, _u in git_support.list_logins()],

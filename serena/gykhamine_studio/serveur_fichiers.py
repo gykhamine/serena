@@ -47,6 +47,7 @@ LOGO = Path(__file__).resolve().parent / "icon" / "serena_logo.png"
 ESSAIS_MAX = 10            # codes faux avant blocage d'un appareil (jusqu'à l'arrêt du serveur)
 BLOC = 256 * 1024
 MARGE_DISQUE = 200 * 1024 * 1024
+MEMOIRE_MAX = 1024 * 1024      # état de la page gardé côté serveur
 
 TEXTES = {"log": "Log", "log_vider": "Vider le log", "menu": "Menu", "actions": "Actions", "fermer": "Fermer", "arborescence": "Arborescence", "attente": "Chargement…", "traitement": "Traitement sur l'ordinateur…", "reste": "reste environ", 
           "titre": "Serena", "code": "Code affiché sur l'ordinateur", "choisir": "Fichiers",
@@ -698,7 +699,8 @@ let minuterie;
 let journal=[];try{journal=JSON.parse(sessionStorage.getItem("log"))||[]}catch(e){}
 function ligne(x){const p=document.createElement("p"),h=document.createElement("small");p.className=x.ok?"":"err";h.textContent=x.heure;p.append(h,x.texte);$("lj").prepend(p)}
 journal.forEach(ligne);
-function consigner(texte,ok=true){const x={texte:String(texte).slice(0,20000),ok,heure:new Date().toLocaleTimeString()};journal=[...journal,x].slice(-200);ligne(x);try{sessionStorage.setItem("log",JSON.stringify(journal))}catch(e){}}
+let garder=()=>{},fpEtat=null;
+function consigner(texte,ok=true){const x={texte:String(texte).slice(0,20000),ok,heure:new Date().toLocaleTimeString()};journal=[...journal,x].slice(-200);ligne(x);try{sessionStorage.setItem("log",JSON.stringify(journal))}catch(e){}garder()}
 $("lv").onclick=()=>{journal=[];$("lj").replaceChildren();try{sessionStorage.removeItem("log")}catch(e){}};
 function noter(texte,ok=true,duree=ok?4000:8000){consigner(texte,ok);clearTimeout(minuterie);const n=$("n");minuterie=setTimeout(()=>n.hidden=true,duree);n.textContent=String(texte).split("\\n")[0];n.className=ok?"":"err";n.hidden=false;if(navigator.vibrate)navigator.vibrate(ok?200:[100,80,100])}
 $("n").onclick=()=>{$("n").hidden=true;onglet(cartes.findIndex(c=>c.id=="lg"))};
@@ -938,16 +940,16 @@ if($("fp")){let dossier="",ouvert=null,vise=null,lien=null;
   for(const n of c.dossiers){const chemin=pre+n,sous=document.createElement("div");
    const b=ligne("▸ 📁 "+n,[...m].some(x=>x.startsWith(n+"/"))?"●":"",()=>essayer(async()=>{
     if(ouverts.delete(chemin)){sous.replaceChildren()}else{ouverts.add(chemin);dossier=chemin;await niveau(chemin,sous,prof+1)}
-    $("fd").textContent="/"+dossier;b.textContent=b.textContent.replace(/^./,ouverts.has(chemin)?"▾":"▸")}),
+    $("fd").textContent="/"+dossier;b.textContent=b.textContent.replace(/^./,ouverts.has(chemin)?"▾":"▸");garder()}),
     [[T.fp_renommer,()=>renommer(chemin)],[T.fp_supprimer,()=>supprimer(chemin,true)]]);
    boite.append(sous);if(ouverts.has(chemin)){b.textContent=b.textContent.replace("▸","▾");await niveau(chemin,sous,prof+1)}}
   for(const [n,taille,url] of c.fichiers)ligne("📄 "+n,m.has(n)?"M":"",()=>{fermer();vise=pre+n;lien=[url,n];editer(pre+n)},
    [[T.fp_renommer,()=>renommer(pre+n)],[T.fp_remplacer,()=>{fermer();vise=pre+n;$("fr").value="";$("fr").click()}],
     [T.fp_telecharger,()=>{const a=document.createElement("a");a.href=url;a.download=n;a.click()}],[T.fp_supprimer,()=>supprimer(pre+n)]]).dataset.chemin=pre+n;
   if(!boite.children.length)boite.textContent=T.fp_vide};
- const montrer=(d="")=>essayer(async()=>{if(!q.value){$("fn").hidden=true;return}dossier=d;await niveau("",$("fl"),0);$("fn").hidden=false;$("fd").textContent="/"+d});
+ const montrer=(d="")=>essayer(async()=>{if(!q.value){$("fn").hidden=true;return}dossier=d;await niveau("",$("fl"),0);$("fn").hidden=false;$("fd").textContent="/"+d;garder()});
  const editer=chemin=>essayer(async()=>{const c=await appel("/lire",{chemin});$("fe").scrollTo(0,0);
-  ouvert={chemin,texte:c.texte};numeroter($("fe"),c.html,$("ft"),chemin);$("fz").hidden=false;lateral(false);$("fz").scrollIntoView()});
+  ouvert={chemin,texte:c.texte};numeroter($("fe"),c.html,$("ft"),chemin);$("fz").hidden=false;lateral(false);$("fz").scrollIntoView();garder()});
   $("fx").onclick=fermer;
  $("fdl").onclick=()=>{const a=document.createElement("a");a.href=lien[0];a.download=lien[1];a.click()};
  $("frp").onclick=()=>{$("fr").value="";$("fr").click()};
@@ -976,7 +978,39 @@ if($("fp")){let dossier="",ouvert=null,vise=null,lien=null;
    const t=await r.text();noter(titre+(r.status==403?T.refus:(r.ok?T.git_ok:T.echec)+"\\n"+t),r.ok,r.ok?5000:12000);if(r.ok)await montrer(dossier)
   }catch(e){noter(titre+T.echec,false,12000)}w.fin();$("fu").disabled=q.disabled=false};
  q.onchange=()=>{fermer();ouverts.clear();publiable();montrer()};
- if($("c").value)montrer();$("c").addEventListener("change",()=>{if(!ouvert)montrer(dossier)})}
+ fpEtat={lire:()=>({projet:q.value,dossier,ouverts:[...ouverts],fichier:ouvert&&ouvert.chemin,lien}),
+  restaurer:async e=>{if(e&&[...q.options].some(o=>o.value==e.projet)){q.value=e.projet;publiable();dossier=e.dossier||"";ouverts.clear();(e.ouverts||[]).forEach(o=>ouverts.add(o))}
+   await montrer(dossier);if(e&&e.fichier&&q.value==e.projet){vise=e.fichier;lien=e.lien;await editer(e.fichier)}}};
+ $("c").addEventListener("change",()=>{if(!ouvert)montrer(dossier)})}
+// état de la page gardé côté serveur : rendu à chaque rechargement
+{let pret=false,enCours=false,minuteur;const avant=journal.length;
+ const champs=()=>[...document.querySelectorAll("input[id],select[id]")].filter(x=>x.type!="file"&&!["c","gb"].includes(x.id));
+ const envoyer=(corps,plus)=>fetch("/memoire",{method:"POST",headers:{"X-Code":$("c").value.trim()},body:corps,...plus});
+ const etat=()=>JSON.stringify({onglet:cartes.find(c=>!c.hidden)?.dataset.onglet,zoom,defile:scrollY,fp:fpEtat&&fpEtat.lire(),
+  journal:journal.slice(-100).map(x=>({...x,texte:x.texte.slice(0,2000)})),
+  champs:Object.fromEntries(champs().map(x=>[x.id,x.type=="checkbox"?x.checked:x.value]))});
+ const ecrire=plus=>{clearTimeout(minuteur);minuteur=0;if(pret&&$("c").value)envoyer(etat(),plus).catch(()=>{})};
+ garder=()=>{if(pret){clearTimeout(minuteur);minuteur=setTimeout(ecrire,400)}};
+ async function restaurer(){
+  if(pret||enCours||$("c").value.trim().length!=$("c").maxLength)return;enCours=true;
+  let e=null;try{const r=await envoyer("");if(r.ok)e=await r.json()}catch(x){}
+  if(!e){enCours=false;if(fpEtat)await fpEtat.restaurer();return}
+  try{
+   if(e.journal){journal=[...e.journal,...journal.slice(avant)].slice(-200);$("lj").replaceChildren();journal.forEach(ligne)}
+   if(e.zoom){zoom=e.zoom;zoomer(0)}
+   const v=e.champs||{},existe=x=>[...x.options].some(o=>o.value==v[x.id]);
+   for(const x of champs())if(x.id in v&&x.id!="fq"){       // cases et listes d'abord : elles préremplissent des textes
+    if(x.type=="checkbox"){if(x.checked!=v[x.id]){x.checked=v[x.id];x.dispatchEvent(new Event("change"))}}
+    else if(x.tagName=="SELECT"&&existe(x)){x.value=v[x.id];x.dispatchEvent(new Event("change"))}}
+   for(const x of champs())if(x.id in v&&x.tagName=="INPUT"&&x.type!="checkbox")x.value=v[x.id];
+   if(fpEtat)await fpEtat.restaurer(e.fp);
+   const i=cartes.findIndex(c=>c.dataset.onglet==e.onglet);if(i>=0)onglet(i);
+   setTimeout(()=>scrollTo(0,e.defile||0),100)
+  }finally{pret=true;enCours=false}}
+ for(const t of ["input","change","click"])addEventListener(t,()=>garder(),true);
+ addEventListener("scroll",()=>garder(),{passive:true});
+ addEventListener("pagehide",()=>{if(minuteur)ecrire({keepalive:true})});
+ $("c").addEventListener("input",restaurer);restaurer()}
 </script></body></html>"""
 
 
@@ -1152,7 +1186,7 @@ class _Requete(BaseHTTPRequestHandler):
                 except Exception as exc:
                     depot.sur_erreur(exc)
             return self._repondre(200, json.dumps(contenu).encode(), "application/json")
-        if url.path not in ("/envoi", "/maj", "/comparer", "/git", "/serena", "/installer", "/creer", "/cloner", "/colorer", "/fichiers", "/lire", "/ecrire"):
+        if url.path not in ("/envoi", "/maj", "/comparer", "/git", "/serena", "/installer", "/creer", "/cloner", "/colorer", "/fichiers", "/lire", "/ecrire", "/memoire"):
             return self._repondre(404)
         try:
             taille = int(self.headers.get("Content-Length", ""))
@@ -1169,6 +1203,8 @@ class _Requete(BaseHTTPRequestHandler):
         if not self._prendre_session():
             self._vider(taille)
             return self._repondre(423, depot.textes["occupe"].encode())
+        if url.path == "/memoire":
+            return self._memoriser(taille)
         if url.path in ("/fichiers", "/lire", "/ecrire"):
             return self._fichier_projet(url.path, taille, {k: v[0] for k, v in parse_qs(url.query).items()})
         if url.path == "/git":
@@ -1222,6 +1258,26 @@ class _Requete(BaseHTTPRequestHandler):
         finally:
             if temp and os.path.exists(temp):
                 os.unlink(temp)
+
+    def _memoriser(self, taille: int):
+        """Corps vide : rend l'état de la page ; sinon le garde. L'accès public a son propre état."""
+        depot, cle = self.server.depot, "public" if self._restreint() else "prive"
+        if taille > MEMOIRE_MAX:
+            self._vider(taille)
+            return self._repondre(413)
+        try:
+            if taille:
+                etat = json.loads(self.rfile.read(taille))
+                if not isinstance(etat, dict):
+                    raise ValueError
+                depot.garder_memoire(cle, etat)
+                return self._repondre(200)
+            self._repondre(200, json.dumps(depot.lire_memoire(cle)).encode(), "application/json")
+        except ValueError:
+            self._repondre(400)
+        except OSError as exc:
+            depot.sur_erreur(exc)
+            self._repondre(500)
 
     def _fichier_projet(self, route: str, taille: int, q: dict):
         """Liste, lit ou écrit un fichier d'un projet exposé. Jamais en accès public."""
@@ -1594,7 +1650,8 @@ class ServeurDepot:
                  code: str = "", serena=None, serena_git=lambda: False, serena_depot=lambda: False,
                  projets=None, sur_installe=lambda p: None, sur_modifie=lambda racine, fichier: None,
                  createur=None, types: dict | None = None, utilisateur=lambda: None,
-                 sur_deplace=lambda racine, ecrits, supprimes: None, hotes=lambda: (), session_unique: bool = False, tous_projets: bool = False, cloner=None):
+                 sur_deplace=lambda racine, ecrits, supprimes: None, hotes=lambda: (), session_unique: bool = False, tous_projets: bool = False, cloner=None, memoire=None):
+        self.fichier_memoire, self._memoire, self._verrou_memoire = memoire, {}, threading.Lock()
         self.hotes = hotes
         self.session_unique, self.session, self.verrou_session = session_unique, "", threading.Lock()
         self.sur_deplace = sur_deplace
@@ -1640,6 +1697,18 @@ class ServeurDepot:
 
     def bloque(self, ip: str, public: bool | None = None) -> bool:
         return self.essais.get(ip, 0) >= ESSAIS_MAX or ((self.public if public is None else public) and sum(self.essais.values()) >= ESSAIS_TOTAL)
+
+    def lire_memoire(self, cle: str) -> dict:
+        """Depuis le fichier s'il y en a un (survit au redémarrage), sinon depuis la mémoire du serveur."""
+        with self._verrou_memoire:
+            return (lire_etat(self.fichier_memoire) if self.fichier_memoire else self._memoire).get(cle, {})
+
+    def garder_memoire(self, cle: str, etat: dict):
+        with self._verrou_memoire:
+            if self.fichier_memoire:
+                ecrire_etat(self.fichier_memoire, **{cle: etat})
+            else:
+                self._memoire[cle] = etat
 
     def jeton(self, zone: str, nom: str) -> str:
         return hmac.new(self._secret, f"{zone}/{nom}".encode("utf-8", errors="surrogateescape"), hashlib.sha256).hexdigest()
