@@ -1002,7 +1002,7 @@ if($("fp")){let dossier="",ouvert=null,vise=null,lien=null;
    const v=e.champs||{},existe=x=>[...x.options].some(o=>o.value==v[x.id]);
    for(const x of champs())if(x.id in v&&x.id!="fq"){       // cases et listes d'abord : elles préremplissent des textes
     if(x.type=="checkbox"){if(x.checked!=v[x.id]){x.checked=v[x.id];x.dispatchEvent(new Event("change"))}}
-    else if(x.tagName=="SELECT"&&existe(x)){x.value=v[x.id];x.dispatchEvent(new Event("change"))}}
+    else if(x.tagName=="SELECT"&&existe(x)&&(v[x.id]||x.id!="q")){x.value=v[x.id];x.dispatchEvent(new Event("change"))}}
    for(const x of champs())if(x.id in v&&x.tagName=="INPUT"&&x.type!="checkbox")x.value=v[x.id];
    if(fpEtat)await fpEtat.restaurer(e.fp);
    const i=cartes.findIndex(c=>c.dataset.onglet==e.onglet);if(i>=0)onglet(i);
@@ -1011,6 +1011,7 @@ if($("fp")){let dossier="",ouvert=null,vise=null,lien=null;
  for(const t of ["input","change","click"])addEventListener(t,()=>garder(),true);
  addEventListener("scroll",()=>garder(),{passive:true});
  addEventListener("pagehide",()=>{if(minuteur)ecrire({keepalive:true})});
+ if($("q")&&$("q").value)$("q").dispatchEvent(new Event("change"));
  $("c").addEventListener("input",restaurer);restaurer()}
 </script></body></html>"""
 
@@ -1564,6 +1565,11 @@ class _Requete(BaseHTTPRequestHandler):
                     raise ValueError("Comparaison périmée, recommencez")
                 donnees = completer_zip(donnees, identiques)
             resultat = (depot.examiner if examen else depot.appliquer)(projet, donnees)
+            if not examen:      # présélectionné aux prochains chargements, sur tous les appareils
+                try:
+                    depot.garder_memoire("maj", {"projet": nom})
+                except OSError as exc:
+                    depot.sur_erreur(exc)
             self._repondre(200, json.dumps(resultat).encode(), "application/json")
         except Exception as exc:
             depot.sur_erreur(exc)
@@ -1797,7 +1803,8 @@ class ServeurDepot:
         page = _PAGE.replace("__CSS_CODE__", _css_code() + _css_types())
         cibles = [] if public or not self.appliquer else list(self.cibles())
         x = {k: html.escape(self.textes["maj_" + k]) for k in ("case", "cible", "choisir_cible", "consigne")}
-        options = "".join(f'<option value="{html.escape(n)}" data-t="{self._type(n, d)}"{"" if any((p / ".git").exists() for p in (d, *d.parents)) else " data-sansgit=1"}{" data-serveur=1" if serveurs_projet.detecter(d) else ""}{" data-django=1" if serveurs_projet.manage_py(d) else ""}>{html.escape(n)}</option>'
+        dernier = self.lire_memoire("maj").get("projet") if cibles else None
+        options = "".join(f'<option{" selected" if n == dernier else ""} value="{html.escape(n)}" data-t="{self._type(n, d)}"{"" if any((p / ".git").exists() for p in (d, *d.parents)) else " data-sansgit=1"}{" data-serveur=1" if serveurs_projet.detecter(d) else ""}{" data-django=1" if serveurs_projet.manage_py(d) else ""}>{html.escape(n)}</option>'
                           for n, d in (self.cibles().items() if cibles else ()))
         bloc = "" if not cibles else (
             f'<label><input id="m" type="checkbox" style="display:inline;width:auto"> {x["case"]}</label>'
