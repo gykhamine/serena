@@ -11170,6 +11170,8 @@
   "serveur_fichiers:page_git_fetch_merge": "Fetch and Merge",
   "serveur_fichiers:page_git_push": "Push",
   "serveur_fichiers:page_git_cours": "En cours…",
+  "serveur_fichiers:page_git_init": "Initialiser Git",
+  "serveur_fichiers:page_git_deploy": "Préparer le déploiement",
   "serveur_fichiers:page_git_ok": "Réussi",
   "serveur_fichiers:reinit_code": "Réinitialiser le code d'accès",
   "serveur_fichiers:code_reinitialise": "Code d'accès réinitialisé",

@@ -7,7 +7,7 @@ from gi.repository import Gtk, GLib, Gio
 
 from ...erreurs import signaler_erreur
 from ...project_update_server import apply_update, examiner_update, signaler_ecriture
-from ... import authors, creation_projets, git_support, maj_choix, serena_update
+from ... import authors, creation_projets, deploy_hub, git_support, maj_choix, serena_update
 from ..serena_update_dialog import redemarrer_serena
 from ...i18n import t, tf
 from ...serveur_fichiers import ServeurDepot, TEXTES, PORT, LOGO, chemins_certificat, contexte_tls, dossier_personnel, telechargements, ZONES, lister, preparer_partage, ajouter_au_bac, exporter_projet, lire_etat, ecrire_etat, nouveau_code, synchroniser_git
@@ -537,6 +537,8 @@ class FileServerMixin:
 
     def _depot_git(self, racine, action, message):
         """Commit (suivi du push s'il réussit) ou push seul, demandé par la page (fil du serveur) ; la même sortie va au terminal et à la page."""
+        if action == "deploy":
+            return self._depot_deploy(racine)
         if action == "creer_depot":
             return self._depot_publier(racine, message)
         if action in ("branches", "basculer", "nouvelle_branche"):
@@ -556,6 +558,20 @@ class FileServerMixin:
             sortie += "\n" + t("widgets/control_panel/git_commands.py:hint:" + aide)
         GLib.idle_add(self.terminal._log, sortie)
         return code, sortie
+
+    def _depot_deploy(self, racine):
+        """« Préparer le déploiement » demandé par la page : même action que dans l'explorateur de Serena."""
+        profil = authors.charger()
+        authors.ajouter_au_projet(racine, profil)
+        res = deploy_hub.creer(racine, authors.nom_complet(profil))
+        P = "widgets/file_panel/panel.py:deploy_hub_"
+        lignes = [tf(P + "ok", ", ".join(res["crees"])) if res["crees"] else t(P + "deja")]
+        if res["ignore"]:
+            lignes.append(t(P + "gitignore"))
+        signaler_ecriture(self.app_principale, racine, ["deploy/" + n for n in res["crees"]])
+        sortie = "\n".join(lignes)
+        GLib.idle_add(self.terminal._log, sortie)
+        return 0, sortie
 
     def _depot_cloner(self, projets, d):
         """Formulaire « Forker un dépôt » de la page (fil du serveur) : (clé, dossier, message)."""
