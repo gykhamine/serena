@@ -42,7 +42,7 @@ BLOC = 256 * 1024
 MARGE_DISQUE = 200 * 1024 * 1024
 
 TEXTES = {"menu": "Menu", "actions": "Actions", "fermer": "Fermer", "arborescence": "Arborescence", "attente": "Chargement…", "traitement": "Traitement sur l'ordinateur…", "reste": "reste environ", 
-          "titre": "Envoyer des fichiers", "code": "Code affiché sur l'ordinateur", "choisir": "Fichiers",
+          "titre": "Serena", "code": "Code affiché sur l'ordinateur", "choisir": "Fichiers",
           "envoyer": "Envoyer", "recu": "Reçu", "refus": "Code refusé", "occupe": "Une session est déjà ouverte sur un autre appareil", "echec": "Échec", "destination": "Destination",
           "telecharger": "À télécharger", "afficher": "Afficher la liste", "projets": "Projets", "bac": "Fichiers",
           "vide": "Rien à télécharger",
@@ -64,6 +64,8 @@ TEXTES = {"menu": "Menu", "actions": "Actions", "fermer": "Fermer", "arborescenc
           "maj_vide": "Tout est exclu",
           "maj_cours": "Mise à jour en cours…",
           "maj_identiques": "Fichiers identiques non envoyés",
+          "maj_examen": "Analyse de la mise à jour…", "maj_nouveaux": "Nouveaux", "maj_modifies": "Modifiés", "maj_rien": "Aucun changement",
+          "maj_valider": "Appliquer la mise à jour", "maj_annuler": "Annuler",
           "maj_ecrits": "Fichiers écrits",
           "maj_supprimes": "Fichiers supprimés",
           "maj_commit": "Commit effectué",
@@ -645,7 +647,7 @@ _PAGE = """<!doctype html><html><head><meta charset="utf-8">
 img{display:block;width:96px;height:96px;object-fit:contain;margin:0 auto}.nom{text-align:center;font-size:1.6em;font-weight:bold;margin:.2em 0 0}h1{text-align:center}
 :root{color-scheme:light dark;-webkit-text-size-adjust:none;text-size-adjust:none}body{overflow-wrap:anywhere;font:17px system-ui,sans-serif;max-width:30em;margin:0 auto;padding:1em}
 label,input,button{display:block;width:100%;box-sizing:border-box;margin:.4em 0}select{display:block;width:100%;box-sizing:border-box;margin:.4em 0}input,button,select{font:inherit;padding:.7em}
-.oeil{display:inline;width:auto;margin:0 0 0 .6em;padding:.1em .5em}#cv{position:fixed;inset:0;z-index:8;background:Canvas;overflow:auto;padding:.8em}#cv #ce{max-height:75vh}progress{width:100%}#a{margin:.6em 0}#a label,#a summary{overflow-wrap:anywhere;padding:.35em 0;margin:0}#a details>div{margin-left:1.1em}#a label{padding-left:1.1em}#a input{display:inline;width:auto;margin:0 .5em 0 0}li{overflow-wrap:anywhere}
+.oeil{display:inline;width:auto;margin:0 0 0 .5em;padding:0 .25em;border:0;background:none;color:inherit;font-size:.8em;line-height:1;vertical-align:middle;cursor:pointer}#cv{position:fixed;inset:0;z-index:8;background:Canvas;overflow:auto;padding:.8em}#cv #ce{max-height:75vh}progress{width:100%}#a{margin:.6em 0}#a label,#a summary{overflow-wrap:anywhere;padding:.35em 0;margin:0}#a details>div{margin-left:1.1em}#a label{padding-left:1.1em}#a input{display:inline;width:auto;margin:0 .5em 0 0}li{overflow-wrap:anywhere}
 [hidden]{display:none!important}#a{max-height:50vh;overflow:auto}.rg{display:flex;align-items:flex-start}.rg>.ln{flex:1;min-width:0}.rg>.pp{width:auto;flex:none;margin:0;padding:.35em .8em;border:0;background:none;color:inherit}.sm{margin:0 0 .4em 2em}.sm button{margin:.2em 0;padding:.5em;text-align:left}.ln{margin:0;padding-block:.35em;border:0;background:none;text-align:left;overflow-wrap:anywhere}.mod{color:#c77700;font-weight:bold}.actions{display:flex;gap:.3em;flex-wrap:wrap}.actions button{flex:1;width:auto}.carte{border:1px solid #8886;border-radius:.5em;padding:.4em .8em;margin:.6em 0}.carte>summary{font-weight:bold;padding:.4em 0;overflow-wrap:anywhere}
 body{padding-top:4.2em}#t h3{font-size:.8em;text-transform:uppercase;letter-spacing:.05em;opacity:.65;margin:1em 0 .4em}.dl{display:flex;align-items:center;gap:.75em;margin:.5em 0;padding:.65em;border:1px solid #8884;border-radius:.9em;background:#8881;color:inherit;text-decoration:none}.dl:active,.dl:hover{border-color:#2a7de1;background:#2a7de11a}.vg{flex:none;position:relative;width:3em;height:3em;border-radius:.7em;overflow:hidden;display:flex;align-items:center;justify-content:center;color:#fff;font-size:.9em;font-weight:bold;background:#667}.vg img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:Canvas}.dn{flex:1;min-width:0}.dn b,.dn small{display:block}.dn b{font-size:.95em;line-height:1.3}.dn small{opacity:.65;margin-top:.15em}.fl{flex:none;width:2.1em;height:2.1em;border-radius:50%;background:#2a7de1;color:#fff;display:flex;align-items:center;justify-content:center}#av{flex:none;position:relative;width:2.5em;height:2.5em;border-radius:50%;overflow:hidden;background:#8884}#av svg,#av img{position:absolute;inset:0;width:100%;height:100%;margin:0;object-fit:cover}#qd{white-space:pre}#tete{position:fixed;top:0;left:0;right:0;z-index:5;display:flex;justify-content:flex-end;align-items:center;gap:.5em;background:Canvas;border-bottom:1px solid #8886;padding:.35em .6em}#qui{margin-right:auto;min-width:0;font-size:.8em;line-height:1.25}#qui b,#qui span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#c{flex:0 1 9em;width:9em;min-width:6.5em;margin:0;padding:.55em}#barre{position:relative;flex:none}#barre>button{display:flex;gap:.4em;align-items:center;margin:0;padding:.55em .7em}#ot{max-width:7em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}@media(max-width:30em){body{padding-top:5.4em}#ot{display:none}#qui span{white-space:pre}#qui b{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}}
 .menu{display:grid;grid-template-rows:0fr;visibility:hidden;opacity:0;transition:grid-template-rows .25s,opacity .25s,visibility .25s}.menu>div{overflow:hidden;min-height:0}.menu.ouvert{grid-template-rows:1fr;visibility:visible;opacity:1}
@@ -768,18 +770,30 @@ function filtrer(exclus,deja=new Set()){
   v.setUint32(0,0x06054b50,true);v.setUint16(8,cds.length,true);v.setUint16(10,cds.length,true);v.setUint32(12,taille,true);v.setUint32(16,pos,true);
   return new Blob([...corps,...cds,f]);
 }
+function valider(s,a){return new Promise(oui=>{
+  const lignes=[[T.maj_nouveaux,a.nouveaux],[T.maj_modifies,a.modifies],[T.maj_supprimes,a.supprimes]].filter(x=>x[1].length).map(x=>x[0]+" : "+x[1].length+"\\n  "+x[1].join("\\n  "));
+  const liste=document.createElement("div");liste.textContent=lignes.join("\\n")||T.maj_rien;liste.style.cssText="white-space:pre-wrap;max-height:40vh;overflow:auto;overflow-wrap:anywhere";
+  s.replaceChildren(liste);s.scrollIntoView({block:"nearest"});
+  for(const [texte,choix] of lignes.length?[[T.maj_valider,true],[T.maj_annuler,false]]:[]){const b=document.createElement("button");b.type="button";b.textContent=texte;b.onclick=()=>{s.textContent="";oui(choix)};s.append(b)}
+  if(!lignes.length)oui(false)})}
 async function appliquer(){
  const s=$("r");let w;
  try{if(!$("q").value)throw T.maj_choisir_cible;
   if(!zip)throw T.maj_choisir;
   const exclus=[...$("a").querySelectorAll(":checked")].map(b=>b.value),projet=encodeURIComponent($("q").value);
-  filtrer(exclus);s.textContent=T.maj_cours;w=attente(T.maj_cours);
+  filtrer(exclus);s.textContent=T.maj_examen;w=attente(T.maj_examen);
   let jeton="",deja=new Set();
   try{const liste=entrees.filter(x=>!x.nom.endsWith("/")&&(x.utf8||/^[\\x00-\\x7f]*$/.test(x.nom))&&!exclus.some(n=>n.endsWith("/")?x.nom.startsWith(n):x.nom==n)).map(x=>[x.nom,x.crc,x.taille]);
    const c=await fetch("/comparer?projet="+projet,{method:"POST",headers:{"X-Code":$("c").value.trim()},body:JSON.stringify(liste)});
    if(c.ok){const j=await c.json();jeton=j.jeton;deja=new Set(j.identiques)}}catch(e){}
   const corps=filtrer(exclus,deja);
-  const r=await fetch("/maj?projet="+projet+"&jeton="+jeton,{method:"POST",headers:{"X-Code":$("c").value.trim()},body:corps});
+  const envoi={method:"POST",headers:{"X-Code":$("c").value.trim()},body:corps},url="/maj?projet="+projet+"&jeton="+jeton;
+  const e=await fetch(url+"&examen=1",envoi);
+  if(!e.ok)throw e.status==403?T.refus:await e.text()||T.echec;
+  const plan=await e.json();w.fin();
+  if(!await valider(s,plan))return;
+  s.textContent=T.maj_cours;w=attente(T.maj_cours);
+  const r=await fetch(url,envoi);
   if(!r.ok)throw r.status==403?T.refus:await r.text()||T.echec;
   const d=await r.json();
   s.textContent=T.maj_ecrits+" : "+d.applied_files.length+", "+T.maj_supprimes+" : "+d.deleted_files.length+(d.committed?", "+T.maj_commit:"")+(deja.size?"\\n"+T.maj_identiques+" : "+deja.size:"")+(d.git_output?"\\n"+d.git_output:"");s.style.whiteSpace="pre-wrap";noter(s.textContent)
@@ -1131,7 +1145,7 @@ class _Requete(BaseHTTPRequestHandler):
             return self._comparer(taille, parse_qs(url.query).get("projet", [""])[0])
         if url.path == "/maj":
             q = parse_qs(url.query)
-            return self._mettre_a_jour(taille, q.get("projet", [""])[0], q.get("jeton", [""])[0])
+            return self._mettre_a_jour(taille, q.get("projet", [""])[0], q.get("jeton", [""])[0], q.get("examen", [""])[0] == "1")
         temp = None
         try:
             if shutil.disk_usage(depot.dossier).free < taille + MARGE_DISQUE:
@@ -1405,21 +1419,21 @@ class _Requete(BaseHTTPRequestHandler):
         depot.comparaisons[nom] = (jeton, identiques)
         self._repondre(200, json.dumps({"jeton": jeton, "identiques": list(identiques)}).encode(), "application/json")
 
-    def _mettre_a_jour(self, taille: int, nom: str, jeton: str = ""):
+    def _mettre_a_jour(self, taille: int, nom: str, jeton: str = "", examen: bool = False):
         """Passe le zip filtré par la page au moteur de mise à jour. Jamais en accès public."""
         depot = self.server.depot
         projet = depot.cibles().get(nom)      # seuls les projets exposés peuvent être visés
-        if self._restreint() or not depot.appliquer or projet is None or taille > 200 * 1024 * 1024:
+        if self._restreint() or not (depot.examiner if examen else depot.appliquer) or projet is None or taille > 200 * 1024 * 1024:
             self._vider(taille)
             return self._repondre(409, depot.textes["maj_refusee"].encode())
         try:
             donnees = self.rfile.read(taille)
             if jeton:
-                attendu, identiques = depot.comparaisons.pop(nom, ("", {}))
+                attendu, identiques = (depot.comparaisons.get if examen else depot.comparaisons.pop)(nom, ("", {}))
                 if jeton != attendu:
                     raise ValueError("Comparaison périmée, recommencez")
                 donnees = completer_zip(donnees, identiques)
-            resultat = depot.appliquer(projet, donnees)
+            resultat = (depot.examiner if examen else depot.appliquer)(projet, donnees)
             self._repondre(200, json.dumps(resultat).encode(), "application/json")
         except Exception as exc:
             depot.sur_erreur(exc)
@@ -1503,7 +1517,7 @@ class ServeurDepot:
     def __init__(self, dossier, port: int = PORT, textes: dict | None = None,
                  sur_recu=lambda p: None, sur_erreur=lambda e: None,
                  public: bool = False, partages: dict | None = None,
-                 projet=lambda: None, appliquer=None, git=None,
+                 projet=lambda: None, appliquer=None, examiner=None, git=None,
                  code: str = "", serena=None, serena_git=lambda: False, serena_depot=lambda: False,
                  projets=None, sur_installe=lambda p: None, sur_modifie=lambda racine, fichier: None,
                  createur=None, types: dict | None = None, utilisateur=lambda: None,
@@ -1518,6 +1532,7 @@ class ServeurDepot:
         self.comparaisons = {}
         self.projets, self.sur_installe = projets, sur_installe
         self.projet, self.appliquer, self.git = projet, appliquer, git
+        self.examiner = examiner
         self.serena_depot = serena_depot
         self.serena, self.serena_git, self.serena_verrou = serena, serena_git, threading.Lock()
         self.dossier = Path(dossier).resolve()
@@ -1662,7 +1677,7 @@ class ServeurDepot:
         for cle in ("titre", "destination", "code", "choisir", "envoyer", "telecharger", "afficher", "menu"):
             page = page.replace(f"__{cle.upper()}__", html.escape(self.textes[cle]))
         js = json.dumps({k: self.textes[k] for k in ("attente", "traitement", "reste", "recu", "refus", "occupe", "echec", "projets", "bac", "vide", "maj_analyse", "maj_illisible", "maj_choisir", "maj_choisir_cible", "maj_vide",
-                                                    "maj_cours", "maj_identiques", "maj_ecrits", "maj_supprimes", "maj_commit",
+                                                    "maj_cours", "maj_identiques", "maj_examen", "maj_nouveaux", "maj_modifies", "maj_rien", "maj_valider", "maj_annuler", "maj_ecrits", "maj_supprimes", "maj_commit",
                                                     "git_cours", "git_ok", "git_choisir", "git_fork_confirmer", "serena_redemarre", "depot_confirmer", "depot_public",
                                                     "installer_cours", "installer_ok", "installer_non_expose",
                                                     "creer_cours", "creer_ok", "creer_non_expose", "compte",

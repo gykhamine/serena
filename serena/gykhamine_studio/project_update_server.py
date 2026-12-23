@@ -225,7 +225,7 @@ def _zip_project(root: Path) -> bytes:
                 zf.write(fp, fp.relative_to(root.parent))
     return buf.getvalue()
 
-def _apply_zip_update(root: Path, data: bytes, omis=()) -> tuple[list[str], list[str]]:
+def _apply_zip_update(root: Path, data: bytes, omis=(), examen: "dict | None" = None) -> tuple[list[str], list[str]]:
     """Applique `data` (ZIP brut, produit par /project/download — préfixé par le nom du projet — ou à plat) à `root` avec le MÊME
     moteur que la mise à jour de Serena (serena_update.py + maj_appliquer.py) : seuls les fichiers nouveaux ou modifiés (sha256) sont
     écrits, un .py qui ne compile pas refuse toute la mise à jour, copie tout ou rien (écriture atomique), fichiers listés dans
@@ -240,7 +240,9 @@ def _apply_zip_update(root: Path, data: bytes, omis=()) -> tuple[list[str], list
             f.flush()
             plan = maj.analyser("zip", f.name, cible=root, omis=omis, projet=True)   # extrait l'archive : le zip temporaire peut disparaître ensuite
         try:
-            if not plan.vide:
+            if examen is not None:      # analyse seule : rien n'est écrit
+                examen.update(nouveaux=list(plan.nouveaux), modifies=list(plan.modifies), supprimes=list(plan.supprimes))
+            elif not plan.vide:
                 maj.appliquer(plan)
             return [*plan.nouveaux, *plan.modifies], list(plan.supprimes)
         finally:
@@ -389,6 +391,14 @@ def signaler_ecriture(a, root: Path, ecrits: list, supprimes=()):
         _reload_editor_if_open(a, (root / f).resolve())
     _glib_fire(lambda: a.file_panel._refresh_tree_idle()
                if hasattr(a.file_panel, "_refresh_tree_idle") else None)
+
+
+def examiner_update(a, root: Path, data: bytes) -> dict:
+    """Ce que la mise à jour ferait, sans rien écrire : même analyse que `apply_update`."""
+    from . import maj_choix
+    examen: dict = {}
+    _apply_zip_update(root, data, maj_choix.omis_de(a.config, root), examen)
+    return examen
 
 
 def apply_update(a, root: Path, data: "bytes | None" = None, message: str = "", author: str = "") -> dict:

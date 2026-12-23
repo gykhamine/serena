@@ -6,7 +6,7 @@ gi.require_version("Gtk", "4.0")
 from gi.repository import Gtk, GLib, Gio
 
 from ...erreurs import signaler_erreur
-from ...project_update_server import apply_update, signaler_ecriture
+from ...project_update_server import apply_update, examiner_update, signaler_ecriture
 from ... import authors, creation_projets, git_support, maj_choix, serena_update
 from ..serena_update_dialog import redemarrer_serena
 from ...i18n import t, tf
@@ -386,6 +386,7 @@ class FileServerMixin:
                 serena_depot=lambda: bool((self.app_principale.config.get("serena_update_repo") or "").strip()),
                 projet=lambda: Path(r) if (r := self.get_project_root()) else None,
                 appliquer=self._depot_appliquer,
+                examiner=lambda racine, data: examiner_update(self.app_principale, racine, data),
                 sur_modifie=self._depot_modifie,
                 sur_deplace=self._depot_deplace,
                 projets=work_subdir("projects"),
