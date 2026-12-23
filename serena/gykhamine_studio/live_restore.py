@@ -7,6 +7,7 @@ docker_support.daemon_json_master) ; ce module les remet en place tout seul, san
   - docker : DOCKER_CONFIG = <dossier de travail>/docker/config pour tout le processus (donc le terminal intégré : `docker login` y écrit) ;
   - docker : daemon.json du système rétabli depuis l'exemplaire du dossier de travail (data-root forcé au dossier configuré), démon redémarré
              seulement si ce fichier a changé et que le démon tourne (root uniquement : sinon le bouton data-root du Control Panel reste).
+  - SSL    : certificat de <dossier de travail>/ssl recopié dans /etc/pki/nginx (certificat_ssl).
 Module pur (ni GTK) ; ne lève jamais. Appelé par app/core.py::_on_work_dir_confirmed."""
 import json
 import os
@@ -96,6 +97,11 @@ def restaurer(cfg):
     cfg = dict(cfg or {})
     try:
         _docker_environnement(cfg)
+    except Exception:
+        signaler_erreur()
+    try:
+        from . import certificat_ssl   # tout de suite : les serveurs relancés au démarrage lisent le certificat
+        certificat_ssl.restaurer()
     except Exception:
         signaler_erreur()
     threading.Thread(target=_travail, args=(cfg,), daemon=True).start()

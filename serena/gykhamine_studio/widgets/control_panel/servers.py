@@ -12,6 +12,7 @@ from gi.repository import Gtk, GLib, Gdk, Gio
 from ...config import set_margins, enable_window_controls, work_subdir
 from ..responsive import buttons_as_list
 from ...database import save_config, is_port_in_use, find_free_port, kill_process_on_port
+from ... import certificat_ssl
 from ..tor_hidden_service_dialog import (
     expose_service_on_tor, read_onion_address_sync, _slugify, get_onion_port_for_service,
     remove_hidden_service,
@@ -891,32 +892,17 @@ class ServersMixin:
         
         def _thread():
             try:
-                # 1. Création des dossiers systèmes avec SUDO
-                GLib.idle_add(self.terminal._log, f"▶ sudo mkdir -p /etc/pki/nginx/private")
-                self._sudo_run(["sudo", "mkdir", "-p", "/etc/pki/nginx/private"], check=True)
+                # Original dans <dossier de travail>/ssl (conservé s'il est encore valide), copie dans /etc/pki/nginx
+                certificat_ssl.assurer(lancer=lambda argv: self._sudo_run(["sudo", *argv], capture_output=True, text=True))
+                GLib.idle_add(self.terminal._log, f"💾 {certificat_ssl.originaux()[0]}")
+                # Activation automatique du SSL dans la config
+                cfg["gunicorn_ssl_enabled"] = True
+                cfg["nginx_ssl_cert"] = cert_path
+                cfg["nginx_ssl_key"] = key_path
+                save_config(cfg)
                 
-                # 2. Génération du certificat directement dans le dossier système
-                cmd = f'sudo openssl req -x509 -newkey rsa:4096 -nodes -keyout "{key_path}" -out "{cert_path}" -days 365 -subj "/C=CG/ST=Brazzaville/L=Brazzaville/O=Gykhamine/OU=IT/CN=localhost"'
-                
-                GLib.idle_add(self.terminal._log, f"📜 Cmd: {cmd}")
-                proc = self._shell_run(cmd)
-                
-                if proc.returncode == 0:
-                    GLib.idle_add(self.terminal._log, t("widgets/control_panel/servers.py:r:903:54"))
-                    GLib.idle_add(self.terminal._log, f"   📄 Certificat : {cert_path}")
-                    GLib.idle_add(self.terminal._log, tf("widgets/control_panel/servers.py:r:905:54", key_path))
-                    
-                    # Activation automatique du SSL dans la config
-                    cfg["gunicorn_ssl_enabled"] = True
-                    cfg["nginx_ssl_cert"] = cert_path
-                    cfg["nginx_ssl_key"] = key_path
-                    save_config(cfg)
-                    
-                    GLib.idle_add(self.show_toast, t("widgets/control_panel/servers.py:r:913:51"))
-                    GLib.idle_add(self.terminal._log, t("widgets/control_panel/servers.py:r:914:54"))
-                else:
-                    GLib.idle_add(self.terminal._log, tf("widgets/control_panel/servers.py:r:916:54", proc.stderr.strip()))
-                    GLib.idle_add(self.show_toast, t("widgets/control_panel/servers.py:r:917:51"))
+                GLib.idle_add(self.show_toast, t("widgets/control_panel/servers.py:r:913:51"))
+                GLib.idle_add(self.terminal._log, t("widgets/control_panel/servers.py:r:914:54"))
                     
             except Exception as e:
                 GLib.idle_add(self.terminal._log, f"❌ Exception: {e}")

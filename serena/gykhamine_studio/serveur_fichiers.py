@@ -118,7 +118,7 @@ TEXTES = {"otp_titre": "Code reçu par SMS ou e-mail", "otp_valider": "Valider l
           "fp_encodage": "Un caractère n'existe pas dans l'encodage de ce fichier, rien n'est écrit",
           "fp_conflit": "Le fichier a changé sur l'ordinateur : rouvrez-le",
           "fp_python": "Code Python invalide, rien n'est écrit",
-          "canal_titre": "Canal", "canal_voir": "Voir la documentation", "canal_executer": "Exécuter", "canal_arguments": "Arguments du script (vide si aucun). Valider pour exécuter.", "canal_copier": "Copier la documentation pour l'IA", "canal_arreter": "Arrêter", "canal_supprimer": "Supprimer", "canal_confirmer": "Supprimer cette exécution et ses fichiers ?", "canal_vide": "Aucune exécution. Ouvrez un script Python dans « Fichiers du projet » puis « Exécuter ».", "canal_cours": "En cours", "canal_reussi": "Terminé", "canal_echec": "Échec", "canal_arrete": "Arrêté", "canal_journal": "Sortie du script", "canal_doc": "Canal de retour de Serena. Écris un script Python placé dans mon projet ; je l'exécute avec Serena (dossier courant = racine du projet, aucun bac à sable, pas de saisie au clavier). Pour me rendre un résultat, appelle envoyer_au_canal(chemin) sur chaque fichier ou dossier à me renvoyer : je le télécharge depuis l'onglet Canal. Les print() apparaissent dans le Log. Le script pilote aussi Serena avec api(route, corps) : api('/control/actions') liste les actions du Control Panel, api('/control/action', {'name': '_run_pg_rundb'}) en lance une (elle démarre sans attendre sa fin), api('/control/services') dit quels services sont actifs, api('/routes') donne toutes les routes. Copie ces fonctions telles quelles dans le script :"}
+          "bac_titre": "Compétences", "bac_ajouter": "Ajouter des scripts", "bac_aide": "Scripts rangés une fois, exécutés sur le projet sélectionné.", "bac_arguments": "Tâche ou arguments (vide si aucun). Valider pour exécuter.", "bac_vide": "Le bac est vide.", "bac_confirmer": "Retirer cette compétence du bac ?", "bac_sans_projet": "Choisissez d'abord un projet", "bac_ranger": "Ranger dans les compétences", "bac_range": "Rangé dans les compétences", "canal_titre": "Canal", "canal_voir": "Voir la documentation", "canal_executer": "Exécuter", "canal_arguments": "Arguments du script (vide si aucun). Valider pour exécuter.", "canal_copier": "Copier la documentation pour l'IA", "canal_arreter": "Arrêter", "canal_supprimer": "Supprimer", "canal_confirmer": "Supprimer cette exécution et ses fichiers ?", "canal_vide": "Aucune exécution. Ouvrez un script Python dans « Fichiers du projet » puis « Exécuter ».", "canal_cours": "En cours", "canal_reussi": "Terminé", "canal_echec": "Échec", "canal_arrete": "Arrêté", "canal_journal": "Sortie du script", "canal_doc": "Canal de retour de Serena. Écris un script Python placé dans mon projet ; je l'exécute avec Serena (dossier courant = racine du projet, aucun bac à sable, pas de saisie au clavier). Pour me rendre un résultat, appelle envoyer_au_canal(chemin) sur chaque fichier ou dossier à me renvoyer : je le télécharge depuis l'onglet Canal. Les print() apparaissent dans le Log. Le script pilote aussi Serena avec api(route, corps) : api('/control/actions') liste les actions du Control Panel, api('/control/action', {'name': '_run_pg_rundb'}) en lance une (elle démarre sans attendre sa fin), api('/control/services') dit quels services sont actifs, api('/routes') donne toutes les routes. Copie ces fonctions telles quelles dans le script :"}
 ZONES = ("projets", "bac")     # ce qui se télécharge : un dossier par zone
 # À la racine du projet : un chemin par ligne, relatif au projet, à ne pas exporter (le fichier lui-même ne l'est jamais).
 FICHIER_EXCLUSIONS = "serena_excludes.txt"
@@ -718,7 +718,9 @@ async function copier(t){try{await navigator.clipboard.writeText(t);return true}
 const lignes=new WeakMap();
 function ligne(x){const p=document.createElement("p"),h=document.createElement("small"),s=document.createElement("span"),b=document.createElement("button");p.className=x.ok?"":"err";s.textContent=x.heure;
  b.type="button";b.textContent=T.fp_copier;b.onclick=async()=>{b.textContent=await copier(x.texte)?T.fp_copie:T.echec;setTimeout(()=>b.textContent=T.fp_copier,1500)};
- h.append(s,b);p.append(h,x.texte);lignes.set(x,p);$("lj").prepend(p)}
+
+ const d=document.createElement("button");d.type="button";d.textContent=T.fp_supprimer;d.onclick=()=>{journal=journal.filter(j=>j!==x);p.remove();try{sessionStorage.setItem("log",JSON.stringify(journal))}catch(e){}garder()};
+ h.append(s,b,d);p.append(h,x.texte);lignes.set(x,p);$("lj").prepend(p)}
 journal.forEach(ligne);
 let garder=()=>{},fpEtat=null;
 function consigner(texte,ok=true){const x={texte:String(texte).slice(0,20000),ok,heure:new Date().toLocaleTimeString()};journal=[...journal,x].slice(-200);ligne(x);try{sessionStorage.setItem("log",JSON.stringify(journal))}catch(e){}garder()}
@@ -957,7 +959,7 @@ setInterval(veiller,60000);document.addEventListener("visibilitychange",()=>veil
 if($("sl"))$("sl").onclick=()=>{$("sd").hidden=false;const a=$("sad");
  if(a&&!a.value){noter(T.serena_admin_seul,true,8000);a.focus()}else serena("maj")};
 async function serena(action){if(action=="maj"&&!confirm(T.serena_maj+" ?"))return;const b=[$("sv"),$("sm"),$("sl")];b.forEach(x=>x.disabled=true);const w=attente(T.git_cours);
- try{const r=await fetch("/serena?action="+action,{method:"POST",headers:{"X-Code":$("c").value.trim(),"X-Admin":$("sad")?$("sad").value.trim():""}});
+ try{const r=await fetch("/serena?action="+action,{method:"POST",headers:{"X-Code":$("c").value.trim(),"X-Admin":$("sad")?encodeURIComponent($("sad").value.trim()):""}});
   if(r.status==403)throw T.refus;const d=await r.json();noter(d.texte,r.ok,12000);
   if(r.ok)memoire($("c").value.trim());
   if(d.redemarre){noter(T.serena_redemarre,true);attente(T.serena_redemarre);w.fin();await new Promise(ok=>setTimeout(ok,6000));
@@ -996,7 +998,7 @@ if($("fp")){let dossier="",ouvert=null,vise=null,lien=null;
   if(!boite.children.length)boite.textContent=T.fp_vide};
  const montrer=(d="")=>essayer(async()=>{if(!q.value){$("fn").hidden=true;return}dossier=d;await niveau("",$("fl"),0);$("fn").hidden=false;$("fd").textContent="/"+d;garder()});
  const editer=chemin=>essayer(async()=>{const c=await appel("/lire",{chemin});$("fe").scrollTo(0,0);
-  ouvert={chemin,texte:c.texte};$("fex").hidden=!($("exe")&&chemin.endsWith(".py"));numeroter($("fe"),c.html,$("ft"),chemin);$("fz").hidden=false;lateral(false);$("fz").scrollIntoView();garder()});
+  ouvert={chemin,texte:c.texte};$("fex").hidden=!($("exe")&&chemin.endsWith(".py"));if($("fbc")){$("fbc").hidden=$("fex").hidden;$("fbc").dataset.c=chemin}numeroter($("fe"),c.html,$("ft"),chemin);$("fz").hidden=false;lateral(false);$("fz").scrollIntoView();garder()});
   $("fx").onclick=fermer;
  $("fdl").onclick=()=>{const a=document.createElement("a");a.href=lien[0];a.download=lien[1];a.click()};
  $("frp").onclick=()=>{$("fr").value="";$("fr").click()};
@@ -1053,6 +1055,23 @@ if($("exe")){let minuteur=0,dernier="";
  window.suivreCanal=()=>{dernier="";return suivre()};
  new MutationObserver(()=>{if(!$("exe").hidden)suivre()}).observe($("exe"),{attributes:true,attributeFilter:["hidden"]});
  $("c").addEventListener("change",()=>suivre());suivre()}
+if($("bc")){
+ const appel=async(route,q,corps)=>{const r=await fetch(route+"?"+new URLSearchParams(q),{method:"POST",headers:{"X-Code":$("c").value.trim()},body:corps});
+  if(!r.ok)throw await r.text()||T.echec;return r.json()};
+ const essayer=async f=>{try{await f()}catch(e){noter(String(e),false)}};
+ const bouton=(texte,action)=>{const b=document.createElement("button");b.type="button";b.textContent=texte;b.onclick=action;return b};
+ const montrer=d=>{$("bl").replaceChildren(...d.competences.map(nom=>{const c=document.createElement("div"),t=document.createElement("b");c.className="carte";t.textContent=nom;
+   c.append(t,bouton(T.canal_executer,()=>{const projet=$("fq").value;if(!projet)return noter(T.bac_sans_projet,false);
+     const a=prompt(nom+" → "+projet+"\\n"+T.bac_arguments,"");
+     if(a!==null)essayer(async()=>{const r=await appel("/executer",{projet,competence:nom},a);sortie(r.id,T.canal_cours+" : "+projet+" / "+nom);onglet(cartes.findIndex(x=>x.id=="lg"));await window.suivreCanal()})}),
+    bouton(T.fp_supprimer,()=>{if(confirm(T.bac_confirmer+"\\n"+nom))essayer(async()=>montrer(await appel("/competences",{action:"supprimer",nom})))}));return c}));
+  if(!d.competences.length)$("bl").textContent=T.bac_vide};
+ const charger=()=>{if($("c").value.trim().length==$("c").maxLength)essayer(async()=>montrer(await appel("/competences",{action:"liste"})))};
+ $("ba").onclick=()=>{$("bi").value="";$("bi").click()};
+ $("bi").onchange=()=>essayer(async()=>{for(const f of $("bi").files)montrer(await appel("/competences",{action:"ajouter",nom:f.name},f))});
+ $("fbc").onclick=()=>essayer(async()=>{const chemin=$("fbc").dataset.c;await appel("/competences",{action:"ranger",projet:$("fq").value,chemin});noter(T.bac_range+" : "+chemin);charger()});
+ new MutationObserver(()=>{if(!$("fp").hidden)charger()}).observe($("fp"),{attributes:true,attributeFilter:["hidden"]});
+ $("c").addEventListener("change",charger);charger()}
 // état de la page gardé côté serveur : rendu à chaque rechargement
 {let pret=false,enCours=false,minuteur;const avant=journal.length;
  const champs=()=>[...document.querySelectorAll("input[id],select[id]")].filter(x=>x.type!="file"&&!x.dataset.otp&&!["c","gb"].includes(x.id));
@@ -1087,6 +1106,38 @@ if($("exe")){let minuteur=0,dernier="";
 </script></body></html>"""
 
 
+def _uids_serveur() -> set[int]:
+    """Comptes qui sont « Serena sur cette machine » : le sien ; sous root, aussi ceux de la session graphique."""
+    uids = {os.getuid()}
+    if os.geteuid() == 0:
+        try:
+            uids |= {int(p.name) for p in Path("/run/user").iterdir() if p.name.isdigit() and int(p.name) >= 1000}
+        except OSError:
+            pass
+    return uids
+
+
+def _uid_client(client: tuple, serveur: tuple) -> int | None:
+    """Compte propriétaire de l'autre bout d'une connexion IPv4, s'il est sur cette machine (/proc/net) ; None sinon.
+    Un appareil distant n'a aucune prise à ce bout : ni l'adresse ni les en-têtes ne sont crus."""
+    def formes(adresse):
+        ip, port = socket.inet_aton(adresse[0]), adresse[1]
+        for brut in (ip, bytes(10) + b"\xff\xff" + ip):     # prise IPv4, ou IPv6 portant une adresse IPv4
+            mots = (int.from_bytes(brut[i:i + 4], sys.byteorder) for i in range(0, len(brut), 4))
+            yield "".join(f"{m:08X}" for m in mots) + f":{port:04X}"
+
+    for table, local, distant in zip(("/proc/net/tcp", "/proc/net/tcp6"), formes(client), formes(serveur)):
+        try:
+            with open(table, encoding="ascii") as f:
+                for ligne in f:
+                    champs = ligne.split()
+                    if len(champs) > 7 and champs[1] == local and champs[2] == distant:
+                        return int(champs[7])
+        except OSError:
+            pass
+    return None
+
+
 class _Requete(BaseHTTPRequestHandler):
     server_version = "Serena"
     sys_version = ""
@@ -1115,19 +1166,26 @@ class _Requete(BaseHTTPRequestHandler):
 
     nouveau_cookie = ""
 
+    def _du_serveur(self) -> bool:
+        """La requête vient de cette machine, d'un compte de Serena (pas de Tor ni d'un autre service) :
+        la session unique, réservée aux appareils externes, ne la concerne pas."""
+        if self._par_tor():
+            return False
+        return _uid_client(self.client_address[:2], self.connection.getsockname()[:2]) in _uids_serveur()
+
     def _occupe(self) -> bool:
         """Session unique : vrai si elle est prise et que la requête ne vient pas de l'appareil qui la détient."""
         depot = self.server.depot
-        if not depot.session:
+        if not depot.session or self._du_serveur():
             return False
         nom = f"serena_{depot.port}="
         recus = [c.strip()[len(nom):] for c in self.headers.get("Cookie", "").split(";") if c.strip().startswith(nom)]
         return not any(secrets.compare_digest(v.encode(), depot.session.encode()) for v in recus)
 
     def _prendre_session(self) -> bool:
-        """Après un code juste : le premier appareil reçoit le cookie de session, les autres sont refusés."""
+        """Après un code juste : le premier appareil externe reçoit le cookie de session, les autres sont refusés."""
         depot = self.server.depot
-        if not depot.session_unique:
+        if not depot.session_unique or self._du_serveur():   # le serveur passe sans prendre la session
             return True
         with depot.verrou_session:
             if depot.session:
@@ -1231,12 +1289,31 @@ class _Requete(BaseHTTPRequestHandler):
         def refuser():
             self._repondre(409, depot.textes["fp_refuse"].encode())
 
-        if self._restreint() or not depot.canal or taille > 10_000:
+        if self._restreint() or not depot.canal or taille > (1_000_000 if route == "/competences" else 10_000):
             self._vider(taille)
             return refuser()
         try:
             corps = self.rfile.read(taille).decode()
-            if route == "/executer":
+            if route == "/competences":
+                action, nom = q.get("action", ""), q.get("nom", "")
+                if action == "ajouter":
+                    depot.canal.ranger(nom, corps.encode())
+                elif action == "supprimer":
+                    depot.canal.competence(nom).unlink()
+                elif action == "ranger":        # depuis les fichiers d'un projet
+                    racine = depot.cibles().get(q.get("projet", ""))
+                    source = dans_projet(racine, q.get("chemin", "")) if racine else None
+                    if source is None or not source.is_file():
+                        return refuser()
+                    depot.canal.ranger(source.name, source.read_bytes())
+                donnees = {"competences": depot.canal.competences()}
+            elif route == "/executer" and q.get("competence"):
+                projet = q.get("projet", "")
+                racine = depot.cibles().get(projet)
+                if racine is None:
+                    return refuser()
+                donnees = {"id": depot.canal.lancer(projet, racine.resolve(), depot.canal.competence(q["competence"]), corps)}
+            elif route == "/executer":
                 projet = q.get("projet", "")
                 racine = depot.cibles().get(projet)
                 cible = dans_projet(racine, q.get("chemin", "")) if racine else None
@@ -1336,7 +1413,7 @@ class _Requete(BaseHTTPRequestHandler):
                 except Exception as exc:
                     depot.sur_erreur(exc)
             return self._repondre(200, json.dumps(contenu).encode(), "application/json")
-        if url.path not in ("/envoi", "/maj", "/comparer", "/git", "/serena", "/installer", "/creer", "/cloner", "/colorer", "/fichiers", "/lire", "/ecrire", "/memoire", "/otp", "/executer", "/canal"):
+        if url.path not in ("/envoi", "/maj", "/comparer", "/git", "/serena", "/installer", "/creer", "/cloner", "/colorer", "/fichiers", "/lire", "/ecrire", "/memoire", "/otp", "/executer", "/canal", "/competences"):
             return self._repondre(404)
         try:
             taille = int(self.headers.get("Content-Length", ""))
@@ -1360,7 +1437,7 @@ class _Requete(BaseHTTPRequestHandler):
             return self._repondre(423, depot.textes["occupe"].encode())
         if url.path == "/memoire":
             return self._memoriser(taille)
-        if url.path in ("/executer", "/canal"):
+        if url.path in ("/executer", "/canal", "/competences"):
             return self._canal(url.path, taille, {k: v[0] for k, v in parse_qs(url.query).items()})
         if url.path in ("/fichiers", "/lire", "/ecrire"):
             return self._fichier_projet(url.path, taille, {k: v[0] for k, v in parse_qs(url.query).items()})
@@ -1417,8 +1494,9 @@ class _Requete(BaseHTTPRequestHandler):
                 os.unlink(temp)
 
     def _memoriser(self, taille: int):
-        """Corps vide : rend l'état de la page ; sinon le garde. L'accès public a son propre état."""
-        depot, cle = self.server.depot, "public" if self._restreint() else "prive"
+        """Corps vide : rend l'état de la page ; sinon le garde. L'accès public et le serveur lui-même ont leur propre état."""
+        depot = self.server.depot
+        cle = "serveur" if self._du_serveur() else "public" if self._restreint() else "prive"
         if taille > MEMOIRE_MAX:
             self._vider(taille)
             return self._repondre(413)
@@ -1751,7 +1829,7 @@ class _Requete(BaseHTTPRequestHandler):
             return True
         if depot.essais_admin >= ESSAIS_MAX:
             return False
-        bon = secrets.compare_digest(self.headers.get("X-Admin", "").encode(), depot.code_admin.encode())
+        bon = secrets.compare_digest(unquote(self.headers.get("X-Admin", "")).encode(), depot.code_admin.encode())
         depot.essais_admin += 0 if bon else 1
         return bon
 
@@ -2038,7 +2116,7 @@ class ServeurDepot:
             bascule = "" if git or not self.serena_depot() else f'<button id="sg" type="button">{x["basculer"]}</button>'
             a = {k: html.escape(self.textes["serena_" + k]) for k in ("dispo", "admin")}
             veilleuse = f'<button id="sl" type="button" hidden><i></i><b>{a["dispo"]}</b></button><p id="sd" role="status" hidden></p>'
-            admin = f'<label for="sad">{a["admin"]}</label><input id="sad" type="password" inputmode="numeric" autocomplete="off">' if self.code_admin else ""
+            admin = f'<label for="sad">{a["admin"]}</label><input id="sad" type="password" autocomplete="off">' if self.code_admin else ""
             onglet = (f'<details class="carte" open id="s" data-onglet="Serena"><summary>Serena</summary>{veilleuse}{admin}{bascule}'
                       f'<button id="sv" type="button"{actif}>{x["verifier"]}</button><button id="sm" type="button"{actif}>{x["maj"]}</button>'
                       f'{"" if git else "<p>" + x["sans_git"] + "</p>"}</details>')
@@ -2063,13 +2141,16 @@ class ServeurDepot:
         page = page.replace("__FP__", "" if not noms else (
             f'<details class="carte" open id="fp" data-onglet="{x["titre"]}"><summary>{x["titre"]}</summary>'
             f'<button id="fo" type="button">📁 {y["arborescence"]}</button><button id="fu" type="button" hidden>{x["mettre_a_jour"]}</button><div id="vo" hidden></div>'
+            + ("" if not self.canal else
+               f'<details id="bc"><summary>🧰 {html.escape(self.textes["bac_titre"])}</summary><p>{html.escape(self.textes["bac_aide"])}</p>'
+               f'<button id="ba" type="button">{html.escape(self.textes["bac_ajouter"])}</button><input id="bi" type="file" accept=".py" multiple hidden><div id="bl"></div></details>') +
             f'<aside id="sb" aria-label="{y["arborescence"]}"><button id="sx" type="button">✕ {y["fermer"]}</button>'
             f'<label for="fq">{x["projet"]}</label><select id="fq">{"" if len(noms) == 1 else f"<option value={chr(34) * 2}>{choix}</option>"}{options}</select>'
             f'<div id="fn" hidden><p><b id="fd"></b></p>'
             f'<button id="fb" type="button">{x["importer"]}</button><div id="fl"></div></div></aside>'
             f'<div id="fz" hidden><p><b id="ft"></b></p>'
             f'<button id="fa" type="button" aria-expanded="false" aria-controls="fm">⋮ {y["actions"]}</button><div class="menu" id="fm"><div>'
-            f'<button id="fex" type="button" hidden>{html.escape(self.textes["canal_executer"])}</button><button id="fcp" type="button">{x["copier"]}</button>'
+            f'<button id="fex" type="button" hidden>{html.escape(self.textes["canal_executer"])}</button><button id="fbc" type="button" hidden>{html.escape(self.textes["bac_ranger"])}</button><button id="fcp" type="button">{x["copier"]}</button>'
             f'<button id="fdl" type="button">{x["telecharger"]}</button><button id="frp" type="button">{x["remplacer"]}</button><button id="frn" type="button">{x["renommer"]}</button><button id="fsu" type="button">{x["supprimer"]}</button><button id="fx" type="button">{y["fermer"]}</button></div></div>'
             '<div class="actions"><button type="button" class="zm" data-d="-2">A−</button><button type="button" class="zm" data-d="2">A+</button></div><pre id="fe" tabindex="0"></pre></div>'
             '<input id="fi" type="file" multiple hidden><input id="fr" type="file" hidden></details>'))
@@ -2080,7 +2161,7 @@ class ServeurDepot:
                                                     "git_cours", "git_ok", "git_choisir", "serena_redemarre", "serena_maj", "serena_admin_seul", "depot_confirmer", "depot_public",
                                                     "installer_cours", "installer_ok", "installer_non_expose",
                                                     "creer_cours", "creer_ok", "creer_non_expose", "compte",
-                                                    *(k for k in self.textes if k.startswith(("fp_", "canal_"))))}).replace("<", "\\u003c")
+                                                    *(k for k in self.textes if k.startswith(("fp_", "canal_", "bac_"))))}).replace("<", "\\u003c")
         page = page.replace("__LOGO__", '<img src="/logo.png" alt="Serena">' if LOGO.is_file() else "")
         page = page.replace("__LONGUEUR__", str(len(self.code)))
         return page.replace("__JS__", js).replace("__DOSSIER__", html.escape(self.dossier.name))

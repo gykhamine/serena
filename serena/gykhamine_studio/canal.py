@@ -58,6 +58,27 @@ class Canal:
     def __init__(self, dossier, python=lambda racine: sys.executable, sur_erreur=lambda e: None, env=lambda: {}):
         self.dossier, self.python, self.sur_erreur, self.env = Path(dossier), python, sur_erreur, env
 
+    # Bac de compétences : des scripts rangés une fois, exécutables sur n'importe quel projet (rien n'y est copié).
+    @property
+    def bac(self) -> Path:
+        return self.dossier.with_name("competences")
+
+    def competences(self) -> list[str]:
+        return sorted(f.name for f in self.bac.glob("*.py") if f.is_file()) if self.bac.is_dir() else []
+
+    def competence(self, nom: str) -> Path:
+        chemin = self.bac / nom
+        if nom != os.path.basename(nom) or nom.startswith(".") or chemin.suffix != ".py" or not chemin.is_file():
+            raise ValueError(nom)
+        return chemin.resolve()
+
+    def ranger(self, nom: str, donnees: bytes):
+        """Ajoute ou remplace une compétence."""
+        if nom != os.path.basename(nom) or nom.startswith(".") or not nom.endswith(".py"):
+            raise ValueError(nom)
+        self.bac.mkdir(parents=True, exist_ok=True)
+        (self.bac / nom).write_bytes(donnees)
+
     def _exec(self, ident: str) -> Path:
         if not ident.replace("-", "").isdigit() or not (self.dossier / ident / "etat.json").is_file():
             raise ValueError(ident)
@@ -81,7 +102,8 @@ class Canal:
             env.update(self.env())      # accès à l'API interne ; en cas d'échec le script tourne quand même
         except Exception as exc:
             self.sur_erreur(exc)
-        etat = {"id": ident, "projet": projet, "script": script.relative_to(Path(racine).resolve()).as_posix(),
+        etat = {"id": ident, "projet": projet, "script": (script.relative_to(Path(racine).resolve()).as_posix() if script.is_relative_to(Path(racine).resolve())
+                          else "🧰 " + script.name),
                 "etat": "cours", "code": None, "debut": time.strftime("%d/%m %H:%M:%S")}
         self._ecrire(dossier, etat)
         try:

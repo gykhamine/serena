@@ -111,25 +111,15 @@ def _fichier_root(chemin: str, contenu: str) -> bool:
 
 # ── Sécurité : SSL, Tor, pare-feu ───────────────────────────────────────────────────────────────────────────────
 def generer_cles_ssl(domaine: str = "localhost", jours: int = 365, forcer: bool = False) -> str:
-    """Génère le certificat SSL auto-signé (RSA 4096, domaine + localhost + 127.0.0.1) dans /etc/pki/nginx et l'active pour Gunicorn, Uvicorn et Nginx, comme le bouton « Générer SSL » ; un certificat encore valide 30 jours est conservé (forcer = le refaire) ; renvoie le chemin du certificat."""
+    """Génère le certificat SSL auto-signé (RSA 4096, domaine + localhost + 127.0.0.1) dans <dossier de travail>/ssl, le copie dans /etc/pki/nginx et l'active pour Gunicorn, Uvicorn et Nginx, comme le bouton « Générer SSL » ; un certificat encore valide 30 jours est conservé (forcer = le refaire) ; renvoie le chemin du certificat."""
     dom = _nom(domaine, "domaine")
     jours = max(1, int(jours))
-    valide = (not forcer and _root(["test", "-f", _SSL_KEY], 15).returncode == 0 and _root(["test", "-f", _SSL_CERT], 15).returncode == 0
-              and _root(["openssl", "x509", "-checkend", str(30 * 86400), "-noout", "-in", _SSL_CERT], 30).returncode == 0)
-    if valide:
-        _a._log(_m("log:ssl_deja", t("ui3.003"), _SSL_CERT))
-    else:
-        try:
-            ipaddress.ip_address(dom)
-            san = f"IP:{dom},DNS:localhost,IP:127.0.0.1"
-        except ValueError:
-            san = f"DNS:{dom},DNS:localhost,IP:127.0.0.1"
-        _root_ok(["mkdir", "-p", f"{_SSL_DIR}/private"], 15)
-        _root_ok(["openssl", "req", "-x509", "-newkey", "rsa:4096", "-nodes", "-keyout", _SSL_KEY, "-out", _SSL_CERT, "-days", str(jours),
-                  "-subj", f"/C=CG/ST=Brazzaville/L=Brazzaville/O=Gykhamine/OU=IT/CN={dom}", "-addext", f"subjectAltName={san}"], 180)
-        _root_ok(["chmod", "600", _SSL_KEY], 15)
-        _root_ok(["chmod", "644", _SSL_CERT], 15)
+    from . import certificat_ssl
+    _exiger_root()
+    if certificat_ssl.assurer(dom, jours, forcer, lambda argv: _root(argv, 60)):
         _a._log(_m("log:ssl_cree", t("ui3.004"), _SSL_CERT, _SSL_KEY))
+    else:
+        _a._log(_m("log:ssl_deja", t("ui3.003"), _SSL_CERT))
 
     def _activer():                                          # mêmes réglages que le bouton : Gunicorn/Uvicorn et Nginx partagent ces chemins
         from .database import save_config

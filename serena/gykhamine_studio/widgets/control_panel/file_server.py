@@ -155,6 +155,10 @@ class FileServerMixin:
         boite.append(rangee)
         reinit = Gtk.Button(); reinit.set_child(tab_label_box("view-refresh-symbolic", _k("reinit_code")))
         reinit.connect("clicked", self._depot_reinitialiser_code); boite.append(reinit)
+        champ = Gtk.PasswordEntry(show_peek_icon=True, placeholder_text=_k("code_admin_nouveau"))
+        champ.connect("activate", self._depot_changer_code_admin); boite.append(champ)
+        valider = Gtk.Button(label=_k("code_admin_enregistrer"))
+        valider.connect("clicked", lambda *_: self._depot_changer_code_admin(champ)); boite.append(valider)
         self._depot_section_2fa(boite)
         ui["voir"] = Gtk.ToggleButton()      # code et QR masqués tant qu'on ne les demande pas (capture d'écran)
         ui["voir"].connect("toggled", lambda *_: self._depot_afficher())
@@ -162,6 +166,9 @@ class FileServerMixin:
         boite.append(ui["voir"])
         ui["qr"] = Gtk.Picture(); ui["qr"].set_size_request(240, 240); ui["qr"].set_halign(Gtk.Align.CENTER)
         boite.append(ui["qr"])
+        ui["titre_qr_admin"] = Gtk.Label(label=_k("qr_admin")); boite.append(ui["titre_qr_admin"])
+        ui["qr_admin"] = Gtk.Picture(); ui["qr_admin"].set_size_request(180, 180); ui["qr_admin"].set_halign(Gtk.Align.CENTER)
+        boite.append(ui["qr_admin"])
         ui["info"] = Gtk.Label(wrap=True, selectable=True, justify=Gtk.Justification.CENTER)
         boite.append(ui["info"])
         self._depot_section_partage(dialog, boite, ui)
@@ -391,6 +398,15 @@ class FileServerMixin:
         if not depot:
             ui["voir"].set_active(False)
         voir = ui["voir"].get_active()
+        image_admin = None
+        if depot and voir:
+            try:
+                image_admin = _png_qr(depot.code_admin)
+            except Exception:
+                signaler_erreur()
+        ui["qr_admin"].set_filename(image_admin)
+        ui["qr_admin"].set_visible(bool(image_admin))
+        ui["titre_qr_admin"].set_visible(bool(image_admin))
         ui["voir"].set_label(_k("masquer_code" if voir else "voir_code"))
         if not depot:
             ui["info"].set_label(_k("demarrage" if self._depot_demarrage else "arrete"))
@@ -421,6 +437,19 @@ class FileServerMixin:
             return self._require_project()
         personnel = dossier_personnel(get_graphical_session_user()[1])   # ~ de l'utilisateur, pas /root
         return personnel if choix == "personnel" else telechargements(personnel)
+
+    def _depot_changer_code_admin(self, champ):
+        """Code administrateur choisi par l'utilisateur : 8 chiffres, pris en compte sans redémarrer."""
+        code = champ.get_text().strip()
+        if not (8 <= len(code) <= 64 and code.isprintable()):
+            self.show_toast(_k("code_admin_invalide"))
+            return
+        ecrire_etat(_fichier_etat(), code_admin=code)
+        if self._depot:
+            self._depot.code_admin, self._depot.essais_admin = code, 0
+        champ.set_text("")
+        self.show_toast(_k("code_admin_ok"))
+        self._depot_afficher()
 
     def _depot_reinitialiser_code(self, *_):
         """Nouveau jeton : les appareils qui avaient l'ancien doivent saisir celui-ci."""
