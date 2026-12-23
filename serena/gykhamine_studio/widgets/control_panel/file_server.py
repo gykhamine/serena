@@ -640,9 +640,9 @@ class FileServerMixin:
         self.show_toast(tf("serveur_fichiers:recu", Path(chemin).name))
         return False
 
-    def _depot_creer(self, genre, projets, nom, uuid, description):
+    def _depot_creer(self, genre, projets, nom, uuid, description, dans=None):
         """Projet demandé par la page (fil du serveur) : mêmes créateurs que les dialogues de Serena, fiche d'auteur comprise."""
-        cible = creation_projets.creer(genre, projets, nom, uuid, description, journal=self._assist_log, message=self._depot_log)
+        cible = creation_projets.creer(genre, projets, nom, uuid, description, journal=self._assist_log, message=self._depot_log, dans=dans)
         authors.ajouter_au_projet(cible)
         return cible
 

@@ -70,6 +70,24 @@ class Creation(unittest.TestCase):
         self.assertEqual(self.poster("/creer", type="django", nom="api")[0], 500)
         self.assertFalse((self.projets / "api").exists())
 
+    def test_django_dans_un_dossier_existant(self):
+        ouvert = self.h / "depot_vide"
+        (ouvert / ".git").mkdir(parents=True)
+        self.depot.projet = lambda: ouvert
+        self.assertIn('value="depot_vide" selected', self.depot.page())
+        self.assertEqual(self.poster("/creer", type="django", nom="api", dans="inconnu")[0], 400)
+        (ouvert / "api").mkdir()
+        self.assertEqual(self.poster("/creer", type="django", nom="api", dans="depot_vide")[0], 409)
+        (ouvert / "api").rmdir()
+        statut, corps = self.poster("/creer", type="django", nom="api", dans="depot_vide")
+        try:
+            import django  # noqa: F401
+            self.assertEqual(statut, 200, corps)
+            self.assertTrue((ouvert / "manage.py").is_file())
+        except ImportError:
+            self.assertEqual(statut, 500, corps)
+        self.assertTrue((ouvert / ".git").is_dir())
+
     def test_photo_par_lien_signe(self):
         photo = self.h / "photo.png"
         photo.write_bytes(b"\x89PNG")

@@ -35,11 +35,14 @@ def _neuf(dest: Path, remplir) -> Path:
     return dest
 
 
-def creer(genre: str, projets: Path, nom: str, uuid: str = "", description: str = "", journal=lambda *a: None, message=lambda m: None) -> Path:
+def creer(genre: str, projets: Path, nom: str, uuid: str = "", description: str = "", journal=lambda *a: None, message=lambda m: None, dans: Path | None = None) -> Path:
     """Crée le projet dans `projets`. ValueError : saisie refusée ; FileExistsError : déjà là ; RuntimeError : le créateur a échoué.
+    `dans` (Django seulement) : dossier d'un projet existant où créer, au lieu d'un nouveau dossier.
     `journal(cle, *args)` : journal de l'assistance Django ; `message(texte)` : journal simple."""
     projets = Path(projets)
     if genre not in types_disponibles() or not nom:
+        raise ValueError(genre)
+    if dans and genre != "django":
         raise ValueError(genre)
     if genre == "dossier":
         return _neuf(projets / nom, lambda d: None)
@@ -54,7 +57,13 @@ def creer(genre: str, projets: Path, nom: str, uuid: str = "", description: str 
                 raise RuntimeError("".join(sortie)[-600:].strip() or "django-admin startproject")
             da.completer_projet(dest / "manage.py", journal)
 
-        return _neuf(projets / nom, django)
+        if not dans:
+            return _neuf(projets / nom, django)
+        dans = Path(dans)
+        if (dans / "manage.py").exists() or (dans / nom).exists():
+            raise FileExistsError(str(dans / nom))
+        django(dans)   # dossier de la personne : rien n'y est effacé, même en cas d'échec
+        return dans
     if genre == "agentgy":
         def agentgy(dest):
             from .widgets.django_project_generator import copy_base_project

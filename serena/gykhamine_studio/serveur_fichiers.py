@@ -75,7 +75,7 @@ TEXTES = {"menu": "Menu", "actions": "Actions", "fermer": "Fermer", "arborescenc
           "creer_cours": "Création…", "creer_ok": "Projet créé et exposé", "creer_non_expose": "Projet créé, mais non exposé",
           "creer_invalide": "Nom de projet invalide",
           "creer_type": "Type de projet", "creer_uuid": "Identifiant (nom@domaine)", "creer_description": "Description (facultative)", "creer_type_dossier": "Dossier vide", "creer_type_django": "Projet Django", "creer_type_agentgy": "Plateforme agentgy (projet de base)", "creer_type_plugin": "Plugin Serena", "creer_type_extension": "Extension Serena", "creer_type_gnome": "Extension GNOME Shell", "creer_uuid_invalide": "Identifiant invalide : forme attendue nom@domaine", "creer_echec": "Création impossible", "compte": "Compte",
-          "creer_existe": "Ce projet existe déjà", "creer_refuse": "Création refusée : accès public",
+          "creer_existe": "Ce projet existe déjà", "creer_emplacement": "Emplacement", "creer_nouveau": "Nouveau projet (nouveau dossier)", "creer_ouvert": "Dans le projet ouvert", "creer_dans": "Dans le dossier de", "creer_refuse": "Création refusée : accès public",
           "installer_case": "Installer ce zip comme nouveau projet",
           "installer_nom": "Nom du projet (facultatif)",
           "installer_cours": "Installation…",
@@ -846,9 +846,9 @@ function installer(file){return new Promise(fin=>{
  r.onerror=()=>dire(T.echec,false);r.send(file)})}
 if($("i")){const voir=()=>{const oui=$("i").checked;$("id").hidden=!oui;if(oui&&$("m")&&$("m").checked){$("m").checked=false;$("m").onchange()}$("x").multiple=!oui&&!($("m")&&$("m").checked)};
  $("i").onchange=voir;if($("m"))$("m").addEventListener("change",()=>{if($("m").checked){$("i").checked=false;$("id").hidden=true}})}
-if($("nt")){const champs=()=>{const c=$("nt").selectedOptions[0].dataset.champs;for(const [bloc,n] of [["nu","uuid"],["nd","desc"]])$(bloc).hidden=!c.includes(n);$("ni").required=c.includes("uuid")};$("nt").onchange=champs;champs()}
+if($("nt")){const champs=()=>{const c=$("nt").selectedOptions[0].dataset.champs;for(const [bloc,n] of [["nu","uuid"],["nd","desc"]])$(bloc).hidden=!c.includes(n);$("ni").required=c.includes("uuid");$("nl").hidden=$("nt").value!="django"};$("nt").onchange=champs;champs()}
 if($("nf"))$("nf").onsubmit=async e=>{e.preventDefault();const s=$("nr"),w=attente(T.creer_cours);$("nb").disabled=true;s.textContent=T.creer_cours;
- try{const r=await fetch("/creer?"+new URLSearchParams({type:$("nt").value,nom:$("nn").value.trim(),uuid:$("ni").value.trim(),desc:$("ne").value.trim()}),{method:"POST",headers:{"X-Code":$("c").value.trim()}});
+ try{const r=await fetch("/creer?"+new URLSearchParams({type:$("nt").value,nom:$("nn").value.trim(),uuid:$("ni").value.trim(),desc:$("ne").value.trim(),dans:$("nt").value=="django"?$("nq").value:""}),{method:"POST",headers:{"X-Code":$("c").value.trim()}});
   if(!r.ok){s.textContent=r.status==403?T.refus:await r.text()||T.echec;noter(s.textContent,false)}
   else{const d=await r.json();memoire($("c").value.trim());s.textContent=(d.expose?T.creer_ok:T.creer_non_expose)+" : "+d.nom;noter(s.textContent);setTimeout(()=>location.reload(),4000)}
  }catch(x){s.textContent=T.echec;noter(s.textContent,false)}w.fin();$("nb").disabled=false};
@@ -1351,15 +1351,20 @@ class _Requete(BaseHTTPRequestHandler):
             return refuser(409, "refuse")
         if genre not in depot.types or not nom or (genre in ("dossier", "django", "agentgy") and nom != nom_sur(nom)):
             return refuser(400, "invalide")
+        dans = None
+        if genre == "django" and q.get("dans"):
+            dans = depot.emplacements().get(q["dans"])
+            if dans is None:
+                return refuser(400, "invalide")
         try:
             projets = preparer_partage(depot.projets).resolve()
             if depot.createur:
-                cible = depot.createur(genre, projets, nom, q.get("uuid", ""), q.get("desc", ""))
+                cible = depot.createur(genre, projets, nom, q.get("uuid", ""), q.get("desc", ""), **({"dans": dans} if dans else {}))
             else:
                 cible = projets / nom
                 cible.mkdir()
             for chemin in (cible, *cible.rglob("*")):
-                rendre_au_proprietaire(chemin, projets)
+                rendre_au_proprietaire(chemin, cible if dans else projets)
         except FileExistsError:
             return refuser(409, "existe")
         except ValueError as exc:
@@ -1620,6 +1625,26 @@ class ServeurDepot:
                 trouves[nom[:-4]] = Path(origine)
         return trouves
 
+    def emplacements(self) -> dict[str, Path]:
+        """Dossiers existants où un projet Django peut être créé : projet ouvert et projets exposés, sans manage.py."""
+        trouves = self.cibles()
+        ouvert = self.projet()
+        if ouvert and ouvert.is_dir() and ouvert.resolve() not in [d.resolve() for d in trouves.values()]:
+            trouves.setdefault(ouvert.name, ouvert)
+        return {n: d for n, d in trouves.items() if not (d / "manage.py").exists()}
+
+    def _bloc_emplacement(self) -> str:
+        """Choix « nouveau projet » ou dossier existant ; le projet ouvert est présélectionné s'il est un dépôt Git."""
+        ouvert = self.projet()
+        options = f'<option value="">{html.escape(self.textes["creer_nouveau"])}</option>'
+        for n, d in self.emplacements().items():
+            ici = bool(ouvert) and d.resolve() == ouvert.resolve()
+            libelle = self.textes["creer_ouvert" if ici else "creer_dans"]
+            options += (f'<option value="{html.escape(n)}"{" selected" if ici and (d / ".git").exists() else ""}>'
+                        f'{html.escape(libelle)} « {html.escape(n)} »</option>')
+        return (f'<div id="nl" hidden><label for="nq">{html.escape(self.textes["creer_emplacement"])}</label>'
+                f'<select id="nq">{options}</select></div>')
+
     def _bloc_depot(self) -> str:
         """Formulaire « Créer le dépôt distant ». Aucun jeton n'est saisi ni montré ici : seuls les hébergeurs déjà connectés."""
         x = {k[6:]: html.escape(v) for k, v in self.textes.items() if k.startswith("depot_")}
@@ -1654,7 +1679,7 @@ class ServeurDepot:
         page = page.replace("__CREER__", "" if public or self.projets is None else (
             f'<details class="carte" open data-onglet="{y["titre"]}"><summary>{y["titre"]}</summary><form id="nf">'
             f'<label for="nt">{y["type"]}</label><select id="nt">{types}</select>'
-            f'<label for="nn">{y["nom"]}</label><input id="nn" required autocomplete="off">'
+            f'<label for="nn">{y["nom"]}</label><input id="nn" required autocomplete="off">{self._bloc_emplacement()}'
             f'<div id="nu" hidden><label for="ni">{y["uuid"]}</label><input id="ni" autocomplete="off" autocapitalize="none"></div>'
             f'<div id="nd" hidden><label for="ne">{y["description"]}</label><input id="ne" autocomplete="off"></div>'
             f'<button id="nb">{y["bouton"]}</button></form><p id="nr" role="status"></p></details>'))
