@@ -685,7 +685,7 @@ __LOGO__
 <div id="n" role="alert" hidden></div>
 <div id="w" role="status" hidden><i></i><span id="wt"></span></div>
 <details class="carte" open data-onglet="__ENVOYER__"><summary>__ENVOYER__</summary><form id="f">
-<label for="x">__CHOISIR__</label><input id="x" type="file" multiple required>__MAJ____INSTALLER__<button id="b">__ENVOYER__</button></form>
+<label for="x">__CHOISIR__</label><input id="x" type="file" multiple required><div id="xn" role="status" style="white-space:pre-wrap;overflow-wrap:anywhere;font-weight:bold"></div>__MAJ____INSTALLER__<button id="b">__ENVOYER__</button></form>
 <ul id="l"></ul></details>__GIT__
 __FP____SERENA__
 <details class="carte" open data-onglet="__TELECHARGER__"><summary>__TELECHARGER__</summary><button id="v" type="button">__AFFICHER__</button><div id="t"></div></details>__CREER____FORK__<details class="carte" open id="lg" data-onglet="__LOG__"><summary>__LOG__</summary><button id="lv" type="button">__LOG_VIDER__</button><div id="lj" role="log"></div></details><div id="cv" hidden><div class="actions"><button type="button" class="zm" data-d="-2">A−</button><button type="button" class="zm" data-d="2">A+</button><button type="button" id="cx">✕</button></div><p><b id="cn"></b></p><pre id="ce" tabindex="0"></pre></div><script>
@@ -885,6 +885,7 @@ if($("nf"))$("nf").onsubmit=async e=>{e.preventDefault();const w=attente(T.creer
   if(!r.ok)noter(r.status==403?T.refus:await r.text()||T.echec,false);
   else{const d=await r.json();memoire($("c").value.trim());noter((d.expose?T.creer_ok:T.creer_non_expose)+" : "+d.nom);setTimeout(()=>location.reload(),4000)}
  }catch(x){noter(T.echec,false)}w.fin();$("nb").disabled=false};
+$("x").addEventListener("change",()=>{$("xn").textContent=[...$("x").files].map(f=>f.name).join("\\n")});
 $("f").onsubmit=async e=>{e.preventDefault();$("b").disabled=true;
  if($("i")&&$("i").checked){await installer($("x").files[0]);$("b").disabled=false;return}
  if($("m")&&$("m").checked){await appliquer();$("b").disabled=false;return}
