@@ -1,5 +1,8 @@
 """file_server — échange de fichiers avec un téléphone ou un autre PC (remplace le Bluetooth) : envoi et téléchargement."""
 import json, shutil, subprocess, tempfile, threading
+import os
+import signal
+import time
 from pathlib import Path
 import gi
 gi.require_version("Gtk", "4.0")
@@ -7,7 +10,7 @@ from gi.repository import Gtk, GLib, Gio
 
 from ...erreurs import signaler_erreur
 from ...project_update_server import apply_update, examiner_update, signaler_ecriture
-from ... import authors, creation_projets, deploy_hub, git_support, maj_choix, serena_update
+from ... import authors, creation_projets, deploy_hub, git_support, maj_choix, serena_update, serveurs_projet, venv_projet
 from ..serena_update_dialog import redemarrer_serena
 from ...i18n import t, tf
 from ...serveur_fichiers import ServeurDepot, TEXTES, PORT, LOGO, chemins_certificat, contexte_tls, dossier_personnel, telechargements, ZONES, lister, preparer_partage, ajouter_au_bac, exporter_projet, lire_etat, ecrire_etat, nouveau_code, synchroniser_git
@@ -539,6 +542,10 @@ class FileServerMixin:
         """Commit (suivi du push s'il réussit) ou push seul, demandé par la page (fil du serveur) ; la même sortie va au terminal et à la page."""
         if action == "deploy":
             return self._depot_deploy(racine)
+        if action == "restart":
+            return self._depot_redemarrer(racine)
+        if action in serveurs_projet.COMMANDES_DJANGO:
+            return self._depot_django(racine, action)
         if action == "creer_depot":
             return self._depot_publier(racine, message)
         if action in ("branches", "basculer", "nouvelle_branche"):
@@ -572,6 +579,40 @@ class FileServerMixin:
         sortie = "\n".join(lignes)
         GLib.idle_add(self.terminal._log, sortie)
         return 0, sortie
+
+    def _depot_redemarrer(self, racine):
+        """Redémarre les serveurs allumés de CE projet. Gunicorn : rechargement à chaud (HUP) ; les autres : arrêt puis même commande."""
+        serveurs = serveurs_projet.detecter(racine)
+        if not serveurs:
+            return 1, _k("page_restart_rien")
+        for s in serveurs:
+            if s["genre"] == "gunicorn" and "--preload" not in s["argv"]:   # même port, même commande, sans coupure
+                os.kill(s["pid"], signal.SIGHUP)
+                continue
+            nom, ancien = next(((k, p) for k, p in list(self.processes.items()) if p and p.pid == s["pid"]), (f"{s['genre']}_{s['pid']}", None))
+            serveurs_projet.arreter(s["pid"])
+            fin = time.time() + 3
+            while ancien and self.processes.get(nom) is ancien and time.time() < fin:   # son fil le retire avant la relance
+                time.sleep(0.1)
+            GLib.idle_add(lambda s=s, n=nom: self._run_cmd(s["argv"], cwd=s["cwd"], name=n, extra_env=s["env"]) and False)
+        time.sleep(4)
+        relances = serveurs_projet.detecter(racine)
+        ok = len(relances) >= len(serveurs)
+        sortie = "\n".join([_k("page_restart_ok" if ok else "page_restart_echec"), *(" ".join(s["argv"]) for s in relances)])
+        GLib.idle_add(self.terminal._log, sortie)
+        return (0 if ok else 1), sortie
+
+    def _depot_django(self, racine, commande):
+        """makemigrations / migrate / collectstatic demandé par la page, avec le Python du projet ; la sortie va à la page."""
+        manage = serveurs_projet.manage_py(racine)
+        if not manage:
+            return 1, "manage.py ?"
+        r = subprocess.run([venv_projet.python_projet(racine, self.get_config()), str(manage), commande, "--noinput"], cwd=manage.parent,
+                           stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace",
+                           timeout=600, env={**os.environ, "DJANGO_COLORS": "nocolor", "PYTHONDONTWRITEBYTECODE": "1"})
+        sortie = "\n".join([f"▶ manage.py {commande}", *r.stdout.splitlines()[-200:]])
+        GLib.idle_add(self.terminal._log, sortie)
+        return r.returncode, sortie
 
     def _depot_cloner(self, projets, d):
         """Formulaire « Forker un dépôt » de la page (fil du serveur) : (clé, dossier, message)."""

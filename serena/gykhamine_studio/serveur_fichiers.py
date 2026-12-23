@@ -30,6 +30,11 @@ import zipfile
 import zlib
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+
+try:
+    from . import serveurs_projet
+except ImportError:
+    import serveurs_projet
 from urllib.parse import parse_qs, quote, unquote, urlsplit
 
 PORT = 8899
@@ -46,7 +51,7 @@ TEXTES = {"menu": "Menu", "actions": "Actions", "fermer": "Fermer", "arborescenc
           "envoyer": "Envoyer", "recu": "Reçu", "refus": "Code refusé", "occupe": "Une session est déjà ouverte sur un autre appareil", "echec": "Échec", "destination": "Destination",
           "telecharger": "À télécharger", "afficher": "Afficher la liste", "projets": "Projets", "bac": "Fichiers",
           "vide": "Rien à télécharger",
-          "git_message": "Message du commit", "git_commit": "Commit et Push", "git_push": "Push", "git_fetch_merge": "Fetch and Merge", "git_cours": "En cours…", "git_init": "Initialiser Git", "git_deploy": "Préparer le déploiement", "git_ok": "Réussi", "git_refuse": "Action refusée : accès public ou projet non exposé",
+          "git_message": "Message du commit", "git_commit": "Commit et Push", "git_push": "Push", "git_fetch_merge": "Fetch and Merge", "git_cours": "En cours…", "git_init": "Initialiser Git", "git_deploy": "Préparer le déploiement", "git_restart": "Redémarrer le serveur", "restart_ok": "Serveur redémarré", "restart_rien": "Aucun serveur allumé pour ce projet", "restart_echec": "Le serveur ne repart pas : voyez le terminal de Serena", "git_ok": "Réussi", "git_refuse": "Action refusée : accès public ou projet non exposé",
           "git_cible": "Projet Git", "git_branche": "Branche", "git_nouvelle": "Nouvelle branche", "git_creer_branche": "Créer la branche",
           "fork_titre": "Forker un dépôt", "fork_url": "URL Git du dépôt", "fork_nom": "Nom (vide : celui de l'original)",
           "fork_hote": "Envoyer vers mon compte", "fork_prive": "Privé (hors vrai fork)", "fork_bouton": "Cloner et envoyer",
@@ -810,13 +815,13 @@ async function git(action){const s=$("gr"),q=$("gq"),projet=q.value;if(!projet)r
  try{const r=await fetch("/git?action="+action+"&projet="+encodeURIComponent(projet),{method:"POST",headers:{"X-Code":$("c").value.trim()},body:$("gm").value});
   const texte=await r.text();s.textContent=r.status==403?T.refus:(r.ok?T.git_ok:T.echec)+"\\n"+texte;noter(projet+" — "+action+" : "+s.textContent,r.ok,r.ok?5000:12000)
  }catch(e){s.textContent=T.echec;noter(s.textContent,false,12000)}w.fin();q.disabled=$("commit").disabled=$("push").disabled=$("fm_git").disabled=false}
-if($("zz")){const q=$("q"),s=$("zs"),voir=()=>{const o=q.selectedOptions[0];$("zz").hidden=!q.value;$("zg").hidden=!o.dataset.sansgit;$("zf").hidden=true;s.textContent="";
+if($("zz")){const q=$("q"),s=$("zs"),voir=()=>{const o=q.selectedOptions[0];$("zz").hidden=!q.value;$("zg").hidden=!o.dataset.sansgit;$("zf").hidden=true;$("zr").hidden=!o.dataset.serveur;$("zj").hidden=!o.dataset.django;s.textContent="";
   if($("zn"))$("zn").value=q.value.replace(/[^A-Za-z0-9._-]+/g,"-").replace(/^[-.]+|[-.]+$/g,"")};
  const demander=async(action,corps,bouton)=>{bouton.disabled=q.disabled=true;s.textContent=T.git_cours;const w=attente(q.value);let ok=false;
   try{const r=await fetch("/git?action="+action+"&projet="+encodeURIComponent(q.value),{method:"POST",headers:{"X-Code":$("c").value.trim()},body:corps});
    ok=r.ok;s.textContent=r.status==403?T.refus:await r.text()||T.echec
   }catch(e){s.textContent=T.echec}noter(s.textContent,ok,ok?5000:12000);w.fin();bouton.disabled=q.disabled=false;return ok};
- q.addEventListener("change",voir);voir();$("zo").onclick=()=>{$("zf").hidden=!$("zf").hidden};$("zy").onclick=()=>demander("deploy","",$("zy"));
+ q.addEventListener("change",voir);voir();$("zo").onclick=()=>{$("zf").hidden=!$("zf").hidden};$("zy").onclick=()=>demander("deploy","",$("zy"));$("zr").onclick=()=>demander("restart","",$("zr"));for(const b of $("zj").children)b.onclick=()=>demander(b.dataset.dj,"",b);
  if($("zb"))$("zb").onclick=async()=>{const nom=$("zn").value.trim(),prive=$("zp").checked;if(!nom)return $("zn").focus();
   if(!confirm(T.depot_confirmer+"\\n"+$("zh").value+" / "+nom+(prive?"":" ("+T.depot_public+")")))return;
   if(await demander("creer_depot",JSON.stringify({nom,prive,hote:$("zh").value,description:$("ze").value.trim()}),$("zb"))){delete q.selectedOptions[0].dataset.sansgit;$("zg").hidden=true}}}
@@ -1490,7 +1495,7 @@ class _Requete(BaseHTTPRequestHandler):
         """Commit, push ou fetch + merge du projet exposé choisi sur la page ; renvoie la sortie de git. Jamais en accès public."""
         depot = self.server.depot
         projet = depot.cibles().get(nom)      # même règle que la mise à jour : seuls les projets exposés
-        if self._restreint() or not depot.git or projet is None or action not in ("commit", "push", "fetch_merge", "creer_depot", "branches", "basculer", "nouvelle_branche", "deploy") or taille > 10000:
+        if self._restreint() or not depot.git or projet is None or action not in ("commit", "push", "fetch_merge", "creer_depot", "branches", "basculer", "nouvelle_branche", "deploy", "restart", *serveurs_projet.COMMANDES_DJANGO) or taille > 10000:
             self._vider(taille)
             return self._repondre(409, depot.textes["git_refuse"].encode())
         try:
@@ -1669,6 +1674,8 @@ class ServeurDepot:
             f'<button id="zb" type="button">{x["bouton"]}</button>')
         return (f'<div id="zz" hidden><button id="zy" type="button">{html.escape(self.textes["git_deploy"])}</button>'
                 f'<div id="zg" hidden><button id="zo" type="button">{html.escape(self.textes["git_init"])}</button><div id="zf" hidden>{formulaire}</div></div>'
+                f'<button id="zr" type="button" hidden>{html.escape(self.textes["git_restart"])}</button>'
+                '<div id="zj" hidden>' + "".join(f'<button type="button" data-dj="{c}">{c}</button>' for c in serveurs_projet.COMMANDES_DJANGO) + '</div>'
                 '<p id="zs" role="status" style="white-space:pre-wrap;overflow-wrap:anywhere"></p></div>')
 
     def _bloc_depot(self) -> str:
@@ -1689,7 +1696,7 @@ class ServeurDepot:
         page = _PAGE.replace("__CSS_CODE__", _css_code())
         cibles = [] if public or not self.appliquer else list(self.cibles())
         x = {k: html.escape(self.textes["maj_" + k]) for k in ("case", "cible", "choisir_cible", "consigne")}
-        options = "".join(f'<option value="{html.escape(n)}"{"" if any((p / ".git").exists() for p in (d, *d.parents)) else " data-sansgit=1"}>{html.escape(n)}</option>'
+        options = "".join(f'<option value="{html.escape(n)}"{"" if any((p / ".git").exists() for p in (d, *d.parents)) else " data-sansgit=1"}{" data-serveur=1" if serveurs_projet.detecter(d) else ""}{" data-django=1" if serveurs_projet.manage_py(d) else ""}>{html.escape(n)}</option>'
                           for n, d in (self.cibles().items() if cibles else ()))
         bloc = "" if not cibles else (
             f'<label><input id="m" type="checkbox" style="display:inline;width:auto"> {x["case"]}</label>'
