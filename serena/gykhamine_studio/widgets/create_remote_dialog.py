@@ -64,6 +64,13 @@ def show_create_remote_dialog(parent, git, cwd, log, on_done=None, arm=None):
     def sync_login(*_):
         login.set_visible(gs.token_for(host.get_text()) is None)
     host.connect("changed", sync_login)
+
+    def source_choisie(*_):   # la source choisie donne son adresse ; une adresse saisie à la main (serveur privé) est gardée
+        adresses = {"github": "github.com", "gitlab": "gitlab.com", "gitea": "codeberg.org"}
+        choisie = adresses.get(_KINDS[kind.get_selected()])
+        if choisie and host.get_text().strip().lower() in ("", *adresses.values()):
+            host.set_text(choisie)
+    kind.connect("notify::selected", source_choisie)
     sync_login()
 
     status = Gtk.Label(xalign=0, wrap=True, max_width_chars=48)

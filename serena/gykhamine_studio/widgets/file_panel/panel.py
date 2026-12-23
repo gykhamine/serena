@@ -195,7 +195,13 @@ class FilePanel(FileOperationsMixin, SelectionMenuMixin, FileSearchMixin, Gtk.Bo
         btn_livre = Gtk.Button(icon_name="accessories-dictionary-symbolic"); btn_livre.set_tooltip_text(t("widgets/file_panel/panel.py:livre_docstrings")); btn_livre.add_css_class("flat"); btn_livre.add_css_class("nav-icon-btn"); btn_livre.connect("clicked", self._open_livre)
         # 🗂️ Serena Hub : ajoute le dossier deploy/ (hub.json + description.txt) au projet, avant sa mise sur GitHub (voir deploy_hub.py)
         btn_hub_deploy = Gtk.Button(icon_name="folder-download-symbolic"); btn_hub_deploy.set_tooltip_text(t("widgets/file_panel/panel.py:deploy_hub_tip")); btn_hub_deploy.add_css_class("flat"); btn_hub_deploy.add_css_class("nav-icon-btn"); btn_hub_deploy.connect("clicked", self._ajouter_deploy_hub)
-        for i, b in enumerate((btn_files, btn_recent, btn_workdir, btn_new, btn_import, self.btn_hidden, self.btn_refresh, self.btn_select_mode, btn_clean, btn_pycache, btn_export_tree, btn_forget, btn_github, btn_build, btn_deploy, btn_update, btn_livre, btn_hub_deploy)):
+        # Créer le dépôt distant du projet ouvert : source au choix (GitHub, GitLab, Gitea…), puis commit et push
+        btn_repo = Gtk.Button(icon_name="network-server-symbolic"); btn_repo.set_tooltip_text(t("widgets/create_remote_dialog.py:titre")); btn_repo.add_css_class("flat"); btn_repo.add_css_class("nav-icon-btn"); btn_repo.connect("clicked", self._open_create_repo)
+        # Branches, commit, push : la fenêtre « Modifications » du panneau de contrôle, sur le projet ouvert
+        btn_branches = Gtk.Button(icon_name="media-playlist-shuffle-symbolic"); btn_branches.set_tooltip_text(t("widgets/git_changes.py:titre")); btn_branches.add_css_class("flat"); btn_branches.add_css_class("nav-icon-btn"); btn_branches.connect("clicked", self._open_branches)
+        # Fork du dépôt d'origine sur le compte connecté, puis reliaison et envoi (git_support.forker)
+        btn_fork = Gtk.Button(icon_name="emblem-shared-symbolic"); btn_fork.set_tooltip_text(t("serveur_fichiers:page_git_fork")); btn_fork.add_css_class("flat"); btn_fork.add_css_class("nav-icon-btn"); btn_fork.connect("clicked", self._forker_depot)
+        for i, b in enumerate((btn_files, btn_recent, btn_workdir, btn_new, btn_import, self.btn_hidden, self.btn_refresh, self.btn_select_mode, btn_clean, btn_pycache, btn_export_tree, btn_forget, btn_github, btn_build, btn_deploy, btn_update, btn_livre, btn_hub_deploy, btn_repo, btn_branches, btn_fork)):
             nav_bar.attach(b, i % 5, i // 5, 1, 1)
         _arrow = collapse_toggle(nav_bar); _arrow.set_hexpand(True)  # boutons du panneau masqués au démarrage
         self.append(_arrow)
@@ -314,6 +320,74 @@ class FilePanel(FileOperationsMixin, SelectionMenuMixin, FileSearchMixin, Gtk.Bo
             return
         if self.on_update_project:
             self.on_update_project(self.project_root)
+
+    def _log_depuis_fil(self, msg):
+        """Journal appelable depuis un fil de travail git : GTK n'est touché que par la boucle principale."""
+        GLib.idle_add(lambda: self._log_message(msg) and False)
+
+    def _open_branches(self, *_):
+        if not self.project_root:
+            self._show_toast(t("widgets/file_panel/panel.py:213:30"))
+            self._retract_files()
+            return
+        from types import SimpleNamespace
+        from ..git_changes import open_git_changes
+        open_git_changes(SimpleNamespace(get_root=self.get_root, get_project_root=lambda: self.project_root,
+                                         terminal=SimpleNamespace(_log=self._log_depuis_fil)))
+
+    def _forker_depot(self, *_):
+        if not self.project_root:
+            self._show_toast(t("widgets/file_panel/panel.py:213:30"))
+            self._retract_files()
+            return
+        import shutil, threading
+        from ... import git_support
+        git, root = shutil.which("git") or "git", str(self.project_root)
+        dlg = Adw.MessageDialog(transient_for=self.get_root(), heading=t("serveur_fichiers:page_git_fork"),
+                                body=t("serveur_fichiers:page_git_fork_confirmer"))
+        actuelle = git_support.depot_distant(git_support.run(git, root, ["config", "--get", "remote.origin.url"])[1])
+        champs = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+        nom = Gtk.Entry(text=actuelle[1].rsplit("/", 1)[-1] if actuelle else "")
+        origine = Gtk.Entry(text="upstream")
+        for cle_texte, champ in (("page_git_fork_nom", nom), ("page_git_fork_origine", origine)):
+            champs.append(Gtk.Label(label=t("serveur_fichiers:" + cle_texte), xalign=0, wrap=True))
+            champs.append(champ)
+        dlg.set_extra_child(champs)
+        dlg.add_response("non", t("widgets/create_remote_dialog.py:annuler"))
+        dlg.add_response("oui", t("serveur_fichiers:page_git_fork"))
+
+        def travail(nom_fork, nom_origine):
+            try:
+                cle, web = git_support.forker(git, root, self._log_depuis_fil, nom=nom_fork, origine=nom_origine)
+                texte = t("widgets/create_remote_dialog.py:" + cle) if cle.startswith("err_") else tf("serveur_fichiers:page_fork_" + cle, web)
+            except Exception:
+                signaler_erreur()
+                texte = t("widgets/create_remote_dialog.py:err_other")
+            self._log_depuis_fil(texte)
+            GLib.idle_add(lambda: self._show_toast(texte) and False)
+
+        def reponse(_d, choix):
+            if choix == "oui":
+                threading.Thread(target=travail, args=(nom.get_text(), origine.get_text()), daemon=True).start()
+        dlg.connect("response", reponse)
+        dlg.present()
+
+    def _open_create_repo(self, *_):
+        """Même fenêtre que le panneau de contrôle (widgets/create_remote_dialog.py). Projet déjà relié à « origin » : rien n'est remplacé."""
+        if not self.project_root:
+            self._show_toast(t("widgets/file_panel/panel.py:213:30"))
+            self._retract_files()
+            return
+        import shutil
+        from ... import git_support
+        from ..create_remote_dialog import show_create_remote_dialog
+        from .retract import retracter_a_la_fermeture
+        git, root = shutil.which("git") or "git", str(self.project_root)
+        if git_support.in_repo(root) and "origin" in git_support.run(git, root, ["remote"])[1].split():
+            self._show_toast(t("serveur_fichiers:page_depot_lie"))
+            return
+        retracter_a_la_fermeture(show_create_remote_dialog(self.get_root(), git, root, self._log_depuis_fil,
+                                                           lambda _ok, texte: self._show_toast(texte)))
 
     def _open_livre(self, *_):
         if not self.project_root:
@@ -826,5 +900,5 @@ from .retract import origine as _origine
 for _nom in ("_create_new_file", "_show_import_folders", "_show_import_dialog", "_on_import_files_selected", "_show_import_dest_dialog",
              "_bulk_delete", "_bulk_move", "_on_bulk_move_dest", "_create_file_in_dir", "_rename_item", "_delete_item",
              "_show_open_with_dialog", "_on_fiche_clicked", "_open_deeper_github", "_open_native_build", "_open_livre",
-             "_open_deploy_compile", "_ajouter_deploy_hub"):
+             "_open_deploy_compile", "_ajouter_deploy_hub", "_open_create_repo", "_open_branches", "_forker_depot"):
     setattr(FilePanel, _nom, _origine(getattr(FilePanel, _nom)))

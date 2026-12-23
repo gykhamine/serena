@@ -403,10 +403,26 @@ def create_repo(host, name, private=True, description="", kind="auto", api=None,
         return None, "other"
 
 
+# Jamais dans le premier commit automatique : secrets et fichiers reconstructibles.
+_HORS_PREMIER_COMMIT = (".env", ".env.*", "!.env.example", "*.pem", "*.key", "id_rsa*", "id_ed25519*", ".venv/", "venv/",
+                        "node_modules/", "__pycache__/")
+
+
+def _exclure_prives(git, cwd):
+    """Écrit les exclusions dans .git/info/exclude (local, jamais envoyé) : secrets et chemins de serena_excludes.txt.
+    Les « Commit » suivants les écartent aussi."""
+    from .serveur_fichiers import lire_exclusions
+    fichier = Path(cwd) / run(git, cwd, ["rev-parse", "--git-path", "info/exclude"])[1].strip()
+    fichier.parent.mkdir(parents=True, exist_ok=True)
+    ancien = fichier.read_text(encoding="utf-8", errors="surrogateescape") if fichier.is_file() else ""
+    lignes = [*_HORS_PREMIER_COMMIT, *("/" + re.sub(r"([*?\[\\])", r"\\\1", c) for c in sorted(lire_exclusions(cwd)))]
+    fichier.write_text(ancien.rstrip("\n") + "\n" + "\n".join(lignes) + "\n", encoding="utf-8", errors="surrogateescape")
+
+
 def attach_remote(git, cwd, url, log=lambda _l: None, name="origin"):
     """Relie le dossier au dépôt distant `url` : `git init` si ce n'est pas encore un dépôt, remote `name` ajouté (ou son adresse remplacée s'il
-    existe déjà), puis envoi de la branche courante (`push -u`) si elle a au moins un commit. Rend (code, sortie, envoyé) ; `log(ligne)` reçoit
-    chaque commande et sa sortie. Un dépôt sans commit est relié mais rien n'est envoyé : code 0, envoyé False."""
+    existe déjà), puis envoi de la branche courante (`push -u`). Sans aucun commit, le contenu du projet est d'abord committé (hors fichiers privés). Rend (code, sortie, envoyé) ; `log(ligne)` reçoit
+    chaque commande et sa sortie. Un dossier vide est relié mais rien n'est envoyé : code 0, envoyé False."""
     def step(args, timeout=120):
         log("▶ " + shlex.join(["git", *args]))
         code, out = run(git, cwd, args, timeout=timeout)
@@ -422,9 +438,131 @@ def attach_remote(git, cwd, url, log=lambda _l: None, name="origin"):
     if code:
         return code, out, False
     if run(git, cwd, ["rev-parse", "--verify", "-q", "HEAD"])[0] != 0:
-        return 0, "", False
+        try:
+            _exclure_prives(git, cwd)
+        except OSError as exc:      # exclusions illisibles : rien ne part
+            log(str(exc))
+            return 1, str(exc), False
+        code, out = step(["add", "-A", "--", "."], timeout=600)
+        if code:
+            return code, out, False
+        if run(git, cwd, ["diff", "--cached", "--quiet"])[0] == 0:
+            return 0, "", False
+        code, out = step(["commit", "-m", "Premier envoi"], timeout=600)
+        if code:
+            return code, out, False
     code, out = step(["push", "-u", name, "HEAD"], timeout=600)
     return code, out, code == 0
+
+
+def publier(git, cwd, host, name, private=True, description="", log=lambda _l: None, api=None):
+    """Crée le dépôt distant et y relie le projet (create_repo puis attach_remote), sans interface. Rend (clé, adresse web, détail).
+    clé : "lie" (le projet a déjà un « origin » : rien n'est créé ni remplacé), "err_…" (voir create_repo), "err_liaison"
+    (créé mais non relié), "ok_envoye" ou "ok_relie"."""
+    if in_repo(cwd) and "origin" in run(git, cwd, ["remote"])[1].split():
+        return "lie", "", ""
+    info, err = create_repo(host, name, private, description, "auto", api)
+    if err:
+        return "err_" + err, "", ""
+    web = info["web"] or info["url"]
+    code, sortie, envoye = attach_remote(git, cwd, info["url"], log)
+    if code:
+        return "err_liaison", web, next((l for l in sortie.splitlines() if l.strip()), "")
+    return ("ok_envoye" if envoye else "ok_relie"), web, ""
+
+
+def depot_distant(url):
+    """(hôte, "propriétaire/nom") d'une adresse de dépôt (https://, ssh:// ou git@hôte:chemin), ou None."""
+    from urllib.parse import urlsplit
+    url = (url or "").strip()
+    if "://" in url:
+        try:
+            u = urlsplit(url)
+            hote, chemin = u.netloc.rpartition("@")[2] if u.scheme.startswith("http") else (u.hostname or ""), u.path
+        except ValueError:
+            return None
+    else:
+        m = re.fullmatch(r"(?:[^@/]+@)?([^/:]+):(.+)", url)
+        if not m:
+            return None
+        hote, chemin = m.groups()
+    chemin = chemin.strip("/").removesuffix(".git")
+    return (hote.lower(), chemin) if hote and "/" in chemin else None
+
+
+def creer_fork(host, chemin, api=None, timeout=30, nom=""):
+    """({url, ssh, web}, erreur) : fork de `chemin` dans le compte connecté sur `host` ; erreur comme create_repo."""
+    import urllib.request, urllib.error
+    from urllib.parse import quote
+    cred = token_for(host)
+    if not cred:
+        return None, "nologin"
+    kind, token = host_kind(host), cred[1]
+    if kind == "gitlab":
+        url, head = f"{api or f'{scheme_for(host)}://{host}/api/v4'}/projects/{quote(chemin, safe='')}/fork", {"PRIVATE-TOKEN": token}
+    elif kind == "gitea":
+        url, head = f"{api or f'{scheme_for(host)}://{host}/api/v1'}/repos/{quote(chemin)}/forks", {"Authorization": f"token {token}"}
+    else:
+        base = api or ("https://api.github.com" if host == "github.com" else f"{scheme_for(host)}://{host}/api/v3")
+        url, head = f"{base}/repos/{quote(chemin)}/forks", {"Authorization": f"Bearer {token}", "Accept": "application/vnd.github+json"}
+    head.update({"Content-Type": "application/json", "User-Agent": "gscode"})
+    corps = {} if not nom else {"name": nom, "path": nom} if kind == "gitlab" else {"name": nom}
+    try:
+        req = urllib.request.Request(url, data=json.dumps(corps).encode("utf-8"), headers=head, method="POST")
+        with urllib.request.urlopen(req, timeout=timeout) as r:
+            d = json.loads(r.read().decode("utf-8", "replace"))
+        if kind == "gitlab":
+            return {"url": d["http_url_to_repo"], "ssh": d.get("ssh_url_to_repo", ""), "web": d.get("web_url", "")}, ""
+        return {"url": d["clone_url"], "ssh": d.get("ssh_url", ""), "web": d.get("html_url", "")}, ""
+    except urllib.error.HTTPError as e:
+        return None, {401: "auth", 403: "auth", 404: "unsupported", 409: "exists"}.get(e.code, "other")
+    except (urllib.error.URLError, OSError):
+        return None, "network"
+    except (ValueError, KeyError, TypeError):
+        return None, "other"
+
+
+def forker(git, cwd, log=lambda _l: None, api=None, attente=3, essais=5, nom="", origine="upstream"):
+    """Forke le dépôt « origin » du projet : origin devient le fork, l'ancien prend le nom `origine`, la branche courante est envoyée.
+    `nom` : nom du fork chez l'hébergeur, vide pour garder celui du dépôt d'origine.
+    Rend (clé, adresse web). clé : "sans_origin", "deja", "nom", "url", "err_…", "liaison", "sans_envoi" ou "ok"."""
+    import time
+    distants = run(git, cwd, ["remote"])[1].split() if in_repo(cwd) else []
+    nom, origine = (nom or "").strip(), (origine or "").strip() or "upstream"
+    if (nom and (not re.fullmatch(r"[A-Za-z0-9._-]{1,100}", nom) or nom in (".", "..") or nom.endswith(".git"))
+            or not re.fullmatch(r"[A-Za-z0-9_][A-Za-z0-9._-]*", origine) or origine == "origin"):
+        return "nom", ""
+    if origine in distants:
+        return "deja", ""
+    if "origin" not in distants:
+        return "sans_origin", ""
+    ancienne = run(git, cwd, ["config", "--get", "remote.origin.url"])[1].strip()
+    cible = depot_distant(ancienne)
+    if not cible:
+        return "url", ""
+    info, err = creer_fork(*cible, api=api, nom=nom)
+    if err:
+        return "err_" + err, ""
+    web = info["web"] or info["url"]
+    adresse = info["url"] if ancienne.startswith("http") or "://" not in ancienne and "@" not in ancienne else info["ssh"] or info["url"]
+
+    def etape(args):
+        log("▶ " + shlex.join(["git", *args]))
+        code, sortie = run(git, cwd, args, timeout=600, ok=(), quiet=True)
+        if sortie.strip():
+            log(sortie.rstrip())
+        return code
+
+    for args in (["remote", "rename", "origin", origine], ["remote", "add", "origin", adresse],
+                 ["config", "remote.pushDefault", "origin"]):     # les « Push » suivants vont tous au fork
+        if etape(args):
+            return "liaison", web
+    for n in range(essais):     # l'hébergeur prépare le fork en tâche de fond : le premier envoi peut arriver trop tôt
+        if not etape(["push", "-u", "origin", "HEAD"]):
+            return "ok", web
+        if n + 1 < essais:
+            time.sleep(attente)
+    return "sans_envoi", web
 
 
 def remove_login(host):
@@ -592,6 +730,15 @@ def fetch_merge(cwd, git="git"):
     if code and not deja and en_cours():
         sortie += "\n" + commande(cwd, "merge_abort", git=git, quiet=True)[1]
     return code, sortie
+
+
+def pousser_auto(cwd, git="git"):
+    """Push après une mise à jour, sans fenêtre d'identifiants : (code, sortie). Sans dépôt distant : (0, "").
+    Branche encore non suivie : `push -u origin HEAD`."""
+    if not run(git, str(cwd), ["remote"], quiet=True)[1].strip():
+        return 0, ""
+    suivie = not run(git, str(cwd), ["rev-parse", "--abbrev-ref", "@{u}"], quiet=True)[0]
+    return commande(cwd, "push" if suivie else "push_upstream", git=git, quiet=True)
 
 
 def parse_status(out):
@@ -828,6 +975,35 @@ def branches(git, cwd):
     loc = [b for b in run(git, cwd, ["for-each-ref", "--format=%(refname:short)", "refs/heads"])[1].split() if b]
     rem = [b for b in run(git, cwd, ["for-each-ref", "--format=%(refname:short)", "refs/remotes"])[1].split() if b and not b.endswith("/HEAD")]
     return sorted(loc, key=lambda b: (b != cur, b.lower())), rem
+
+
+def basculer(git, cwd, nom, creer=False):
+    """Change de branche, ou en crée une et la publie sur origin : (code, clé d'erreur, sortie).
+    Règle commune à la page et à Serena : on ne bascule pas avec des modifications non validées, pour ne pas mêler deux versions.
+    Une branche neuve les emporte. clé : "git_branche_invalide", "git_modifie" ou ""."""
+    nom = (nom or "").strip()
+    if not nom or nom.startswith("-") or run(git, cwd, ["check-ref-format", "--branch", nom])[0]:
+        return 1, "git_branche_invalide", ""
+    if creer:
+        etapes = [["switch", "-c", nom]]
+    else:
+        locales, distantes = branches(git, cwd)
+        if nom not in locales and nom not in {b.split("/", 1)[-1] for b in distantes}:
+            return 1, "git_branche_invalide", ""
+        if run(git, cwd, ["status", "--porcelain"])[1].strip():
+            return 1, "git_modifie", ""
+        etapes = [["switch", nom]]
+    if (creer and run(git, cwd, ["rev-parse", "--verify", "-q", "HEAD"])[0] == 0
+            and "origin" in run(git, cwd, ["remote"])[1].split()):
+        etapes.append(["push", "-u", "origin", "HEAD"])
+    lignes = []
+    for args in etapes:
+        lignes.append("▶ " + shlex.join(["git", *args]))
+        code, sortie = run(git, cwd, args, timeout=600, ok=(), quiet=True)
+        lignes.append(sortie.rstrip())
+        if code:
+            break
+    return code, "", "\n".join(l for l in lignes if l)
 
 
 def find_repos(root, depth=2):

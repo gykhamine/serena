@@ -400,7 +400,7 @@ class GitChanges:
             new = Gtk.Box(spacing=6)
             ent = Gtk.Entry(placeholder_text=t(_P + "branch_new_ph"), hexpand=True)
             ok = Gtk.Button(icon_name="list-add-symbolic", tooltip_text=t(_P + "branch_new_tip"))
-            go = lambda *_: (ent.get_text().strip() and (pop.popdown(), self._run_steps([["switch", "-c", ent.get_text().strip()]], t(_P + "branch_created"))))
+            go = lambda *_: (ent.get_text().strip() and (pop.popdown(), self._branche(ent.get_text().strip(), True)))
             ok.connect("clicked", go)
             ent.connect("activate", go)
             new.append(ent)
@@ -1129,7 +1129,29 @@ class GitChanges:
             self._load_history()
 
     def _switch_branch(self, name):
-        self._run_steps([["switch", name]], tf(_P + "branch_switched", name))
+        self._branche(name, False)
+
+    def _branche(self, name, creer):
+        """Même règle que la page du serveur de fichiers (git_support.basculer)."""
+        if self.busy:
+            return
+        self.busy = True
+        self.spin.start()
+        self._say(t(_P + "running"))
+
+        def end(r):
+            self.busy = False
+            self.spin.stop()
+            code, cle, out = r or (-1, "", "")
+            if out:
+                self._log(out)
+            if code == 0:
+                self._say(t(_P + "branch_created") if creer else tf(_P + "branch_switched", name))
+            else:
+                first = next((l for l in out.splitlines()[1:] if l.strip()), t(_P + "failed"))
+                self._say(t("serveur_fichiers:page_" + cle) if cle else first, True)
+            self._refresh(force=True)
+        self._bg(lambda: gs.basculer(self.git, self.cwd, name, creer), end)
 
     # ── Onglet Historique ──────────────────────────────────────────────────────────────────────────────
     def _load_history(self):

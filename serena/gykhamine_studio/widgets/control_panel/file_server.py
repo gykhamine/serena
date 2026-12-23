@@ -1,5 +1,5 @@
 """file_server — échange de fichiers avec un téléphone ou un autre PC (remplace le Bluetooth) : envoi et téléchargement."""
-import shutil, subprocess, tempfile, threading
+import json, shutil, subprocess, tempfile, threading
 from pathlib import Path
 import gi
 gi.require_version("Gtk", "4.0")
@@ -316,6 +316,7 @@ class FileServerMixin:
         if self._depot:
             self._depot.code = code
             self._depot.essais.clear()
+            self._depot.session = ""      # libère la session : le prochain appareil avec le nouveau code la prend
         self.show_toast(_k("code_reinitialise"))
         self._depot_afficher()
 
@@ -377,6 +378,8 @@ class FileServerMixin:
                 sur_erreur=lambda e: GLib.idle_add(self.terminal._log, tf("serveur_fichiers:erreur", e)),
                 public=self._depot_reglage("acces") == "public",
                 git=self._depot_git,
+                session_unique=True,
+                hotes=lambda: [h for h, _u in git_support.list_logins()],
                 code=str(etat.get("code") or ""),
                 serena=self._depot_serena,
                 serena_git=lambda: _source_serena(self.app_principale.config) is not None,
@@ -531,6 +534,12 @@ class FileServerMixin:
 
     def _depot_git(self, racine, action, message):
         """Commit (suivi du push s'il réussit) ou push seul, demandé par la page (fil du serveur) ; la même sortie va au terminal et à la page."""
+        if action == "creer_depot":
+            return self._depot_publier(racine, message)
+        if action == "forker":
+            return self._depot_forker(racine, message)
+        if action in ("branches", "basculer", "nouvelle_branche"):
+            return self._depot_branche(racine, action, message)
         if action == "fetch_merge":
             code, sortie = git_support.fetch_merge(racine)
         elif action == "push":
@@ -547,12 +556,67 @@ class FileServerMixin:
         GLib.idle_add(self.terminal._log, sortie)
         return code, sortie
 
+    def _depot_forker(self, racine, demande):
+        d, lignes = json.loads(demande or "{}"), []
+        cle, web = git_support.forker(shutil.which("git") or "git", str(racine), lignes.append,
+                                      nom=str(d.get("nom", "")), origine=str(d.get("origine", "")))
+        texte = t("widgets/create_remote_dialog.py:" + cle) if cle.startswith("err_") else tf("serveur_fichiers:page_fork_" + cle, web)
+        sortie = "\n".join([texte, *lignes])
+        GLib.idle_add(self.terminal._log, sortie)
+        return (0 if cle == "ok" else 1), sortie
+
+    def _depot_branche(self, racine, action, nom):
+        """Liste, bascule ou création de branche demandée par la page (fil du serveur)."""
+        git, cwd = shutil.which("git") or "git", str(racine)
+        if action == "branches":
+            locales, distantes = git_support.branches(git, cwd)
+            noms = list(dict.fromkeys(locales + [b.split("/", 1)[-1] for b in distantes]))
+            courante = git_support.run(git, cwd, ["branch", "--show-current"])[1].strip()
+            return 0, json.dumps({"courante": courante, "branches": noms})
+        tete = lambda: git_support.run(git, cwd, ["rev-parse", "-q", "--verify", "HEAD"])[1].strip()
+        avant = tete()
+        code, cle, sortie = git_support.basculer(git, cwd, nom, creer=action == "nouvelle_branche")
+        if cle:
+            sortie = _k("page_" + cle)
+        apres = tete()
+        if avant and apres != avant:      # l'arbre et l'éditeur de Serena suivent les fichiers de la nouvelle branche
+            champs = git_support.run(git, cwd, ["diff", "--name-status", "--no-renames", "--relative", "-z", avant, apres])[1].split("\0")
+            paires = list(zip(champs[::2], champs[1::2]))
+            self._depot_deplace(racine, [f for e, f in paires if e != "D"], [f for e, f in paires if e == "D"])
+        GLib.idle_add(self.terminal._log, sortie)
+        return code, sortie
+
+    def _depot_publier(self, racine, demande):
+        """Dépôt distant demandé par la page : mêmes fonctions et mêmes messages que la fenêtre « Créer le dépôt distant »."""
+        d = json.loads(demande)
+        lignes = []
+        cle, web, detail = git_support.publier(shutil.which("git") or "git", str(racine), str(d.get("hote", "")), str(d.get("nom", "")),
+                                               bool(d.get("prive", True)), str(d.get("description", "")), lignes.append)
+        P = "widgets/create_remote_dialog.py:"
+        if cle == "lie":
+            texte = _k("page_depot_lie")
+        elif cle == "err_liaison":
+            texte = tf(P + cle, web, detail)
+        elif cle.startswith("ok_"):
+            texte = tf(P + cle, web)
+        else:
+            texte = t(P + cle)
+        sortie = "\n".join([texte, *lignes])
+        GLib.idle_add(self.terminal._log, sortie)
+        return (0 if cle.startswith("ok_") else 1), sortie
+
     def _depot_appliquer(self, racine, data):
         """Applique le zip reçu (fil du serveur) puis le signale aussi sur l'ordinateur."""
         r = apply_update(self.app_principale, racine, data, _k("page_maj_message"))
         message = f"{racine.name} — {_k('page_maj_ecrits')} : {len(r['applied_files'])}, {_k('page_maj_supprimes')} : {len(r['deleted_files'])}"
         if r["committed"]:
             message += f", {_k('page_maj_commit')}"
+        if r["committed"]:      # push automatique ; un échec n'annule ni les fichiers écrits ni le commit
+            code, envoi = git_support.pousser_auto(racine)
+            aide = git_support.diagnostic(envoi) if code else None
+            if aide:
+                envoi += "\n" + t("widgets/control_panel/git_commands.py:hint:" + aide)
+            r["git_output"] = "\n".join(x for x in (r["git_output"], envoi) if x)
         if r["git_output"]:
             GLib.idle_add(self.terminal._log, r["git_output"])
         GLib.idle_add(lambda: (self.terminal._log(message), self.show_toast(message), False)[-1])
