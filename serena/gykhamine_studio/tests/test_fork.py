@@ -1,4 +1,4 @@
-"""Fork du dépôt d'origine, contre une fausse API et des dépôts locaux.
+"""Forker un dépôt depuis son URL : clone, dépôt sur mon compte, envoi.
 
     python3 -m unittest tests.test_fork        (depuis le dossier PARENT du paquet)"""
 import importlib
@@ -13,6 +13,7 @@ from unittest import mock
 PKG = Path(os.environ.get("SERENA_PKG_DIR") or Path(__file__).resolve().parents[1]).resolve()
 sys.path.insert(0, str(PKG.parent))
 gs = importlib.import_module(PKG.name + ".git_support")
+URL = "https://exemple.test/autre/projet.git"
 
 
 def git(d, *a):
@@ -20,39 +21,49 @@ def git(d, *a):
 
 
 class Fork(unittest.TestCase):
-    def test_adresses(self):
-        for url in ("https://github.com/a/b.git", "git@github.com:a/b.git", "ssh://git@github.com/a/b", "https://u@github.com/a/b/"):
-            self.assertEqual(gs.depot_distant(url), ("github.com", "a/b"), url)
-        self.assertIsNone(gs.depot_distant("/tmp/depot.git"))
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        h = self.h = Path(tmp.name)
+        git(h, "init", "-q", "--bare", "-b", "main", "source.git")
+        git(h, "init", "-q", "--bare", "-b", "main", "moi.git")
+        git(h, "init", "-q", "-b", "main", "w")
+        git(h / "w", "-c", "user.name=a", "-c", "user.email=a@b", "commit", "-q", "--allow-empty", "-m", "1")
+        git(h / "w", "branch", "dev")
+        git(h / "w", "tag", "v1")
+        git(h / "w", "push", "-q", str(h / "source.git"), "main", "dev", "v1")
+        # l'URL publique est remplacée par le dépôt local au moment du clone
+        vrai = gs.run
 
-    def test_noms_choisis_ou_refuses(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            git(tmp, "init", "-q")
-            git(tmp, "remote", "add", "origin", "https://github.com/autre/projet.git")
-            with mock.patch.object(gs, "creer_fork", return_value=(None, "network")) as cree:
-                self.assertEqual(gs.forker("git", tmp, nom="mon-fork", origine="source")[0], "err_network")
-                self.assertEqual(cree.call_args.kwargs["nom"], "mon-fork")
-                for nom, origine in (("a b", "upstream"), ("ok", "origin"), ("ok", "-x")):
-                    self.assertEqual(gs.forker("git", tmp, nom=nom, origine=origine)[0], "nom")
-                self.assertEqual(cree.call_count, 1)
+        def local(git_, cwd, args, *a, **k):
+            if args[0] == "clone":
+                args = [str(h / "source.git") if x == URL else x for x in args]
+            return vrai(git_, cwd, args, *a, **k)
+        remplace = mock.patch.object(gs, "run", local)
+        remplace.start()
+        self.addCleanup(remplace.stop)
+        self.mien = ({"url": str(h / "moi.git"), "ssh": "", "web": "W"}, "")
 
-    def test_origin_devient_upstream_et_le_push_va_au_fork(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            h = Path(tmp)
-            (h / "p").mkdir()
-            git(h, "init", "-q", "--bare", "fork.git")
-            p = h / "p"
-            git(p, "init", "-q", "-b", "main")
-            git(p, "-c", "user.name=a", "-c", "user.email=a@b", "commit", "-q", "--allow-empty", "-m", "1")
-            git(p, "remote", "add", "origin", "https://github.com/autre/projet.git")
-            fork = {"url": str(h / "fork.git"), "ssh": "", "web": "https://exemple/fork"}
-            with mock.patch.object(gs, "creer_fork", return_value=(fork, "")) as cree:
-                self.assertEqual(gs.forker("git", str(p)), ("ok", "https://exemple/fork"))
-                self.assertEqual(gs.forker("git", str(p))[0], "deja")
-            self.assertEqual(cree.call_count, 1)
-            self.assertEqual(git(p, "remote", "get-url", "upstream"), "https://github.com/autre/projet.git")
-            self.assertEqual(git(h / "fork.git", "rev-parse", "main"), git(p, "rev-parse", "HEAD"))
-            self.assertIn("pushDefault = origin", (p / ".git" / "config").read_text())
+    def test_autre_hebergeur_tout_est_envoye(self):
+        with mock.patch.object(gs, "create_repo", return_value=self.mien):
+            cle, cible, _web = gs.forker_depuis_url("git", URL, self.h / "projects", "github.com", "mien")
+        self.assertEqual(cle, "ok")
+        self.assertEqual(Path(cible).name, "mien")
+        self.assertEqual(set(git(self.h / "moi.git", "branch", "--format=%(refname:short)").split()), {"main", "dev"})
+        self.assertEqual(git(self.h / "moi.git", "tag"), "v1")
+
+    def test_meme_hebergeur_vrai_fork_et_echec_sans_reste(self):
+        with mock.patch.object(gs, "creer_fork", return_value=(None, "auth")):
+            self.assertEqual(gs.forker_depuis_url("git", URL, self.h / "projects", "exemple.test")[0], "err_auth")
+        self.assertFalse((self.h / "projects" / "projet").exists())
+        with mock.patch.object(gs, "creer_fork", return_value=self.mien) as fork:
+            self.assertEqual(gs.forker_depuis_url("git", URL, self.h / "projects", "exemple.test")[0], "ok")
+        self.assertEqual(fork.call_args.args, ("exemple.test", "autre/projet"))
+        self.assertEqual(gs.forker_depuis_url("git", URL, self.h / "projects", "exemple.test")[0], "existe")
+
+    def test_url_refusees(self):
+        for url in ("/tmp/x/y.git", "file:///tmp/a/b", "ext::sh -c id/x", "--upload-pack=x:a/b", ""):
+            self.assertEqual(gs.forker_depuis_url("git", url, self.h / "projects", "github.com")[0], "url", url)
 
 
 if __name__ == "__main__":

@@ -522,47 +522,63 @@ def creer_fork(host, chemin, api=None, timeout=30, nom=""):
         return None, "other"
 
 
-def forker(git, cwd, log=lambda _l: None, api=None, attente=3, essais=5, nom="", origine="upstream"):
-    """Forke le dépôt « origin » du projet : origin devient le fork, l'ancien prend le nom `origine`, la branche courante est envoyée.
-    `nom` : nom du fork chez l'hébergeur, vide pour garder celui du dépôt d'origine.
-    Rend (clé, adresse web). clé : "sans_origin", "deja", "nom", "url", "err_…", "liaison", "sans_envoi" ou "ok"."""
-    import time
-    distants = run(git, cwd, ["remote"])[1].split() if in_repo(cwd) else []
-    nom, origine = (nom or "").strip(), (origine or "").strip() or "upstream"
-    if (nom and (not re.fullmatch(r"[A-Za-z0-9._-]{1,100}", nom) or nom in (".", "..") or nom.endswith(".git"))
-            or not re.fullmatch(r"[A-Za-z0-9_][A-Za-z0-9._-]*", origine) or origine == "origin"):
-        return "nom", ""
-    if origine in distants:
-        return "deja", ""
-    if "origin" not in distants:
-        return "sans_origin", ""
-    ancienne = run(git, cwd, ["config", "--get", "remote.origin.url"])[1].strip()
-    cible = depot_distant(ancienne)
-    if not cible:
-        return "url", ""
-    info, err = creer_fork(*cible, api=api, nom=nom)
-    if err:
-        return "err_" + err, ""
-    web = info["web"] or info["url"]
-    adresse = info["url"] if ancienne.startswith("http") or "://" not in ancienne and "@" not in ancienne else info["ssh"] or info["url"]
+def forker_depuis_url(git, url, projets, hote, nom="", prive=True, log=lambda _l: None, api=None, attente=3, essais=5):
+    """Dépôt d'un autre → mon compte, pour commencer à travailler : clone dans <projets>/<nom>, crée le mien sur `hote`
+    (vrai fork si même hébergeur, sinon dépôt neuf), origin = le mien, upstream = la source, puis envoi.
+    Rend (clé, dossier, adresse web). clé : "url", "nom", "existe", "clone", "err_…", "sans_envoi" ou "ok".
+    Jamais d'écrasement ; si le dépôt n'a pas pu être créé, le clone est retiré pour pouvoir recommencer."""
+    import shutil, time
+    url, hote = (url or "").strip(), (hote or "").strip().lower()
+    source = depot_distant(url)
+    # https, ssh ou git@hôte:chemin seulement : ni chemin local, ni « ext:: » qui lancerait une commande
+    if not source or "::" in url or url.startswith("-") or any(c.isspace() for c in url) or (
+            "://" in url and url.split("://", 1)[0].lower() not in ("https", "http", "ssh")):
+        return "url", "", ""
+    nom = (nom or "").strip() or source[1].rsplit("/", 1)[-1]
+    if not re.fullmatch(r"[A-Za-z0-9_-][A-Za-z0-9._-]{0,99}", nom) or nom.endswith(".git"):
+        return "nom", "", ""
+    cible = Path(projets) / nom
+    if cible.exists():
+        return "existe", str(cible), ""
+    Path(projets).mkdir(parents=True, exist_ok=True)
 
-    def etape(args):
+    def etape(cwd, args):
         log("▶ " + shlex.join(["git", *args]))
-        code, sortie = run(git, cwd, args, timeout=600, ok=(), quiet=True)
+        code, sortie = run(git, cwd, args, timeout=1800, ok=(), quiet=True)
         if sortie.strip():
             log(sortie.rstrip())
         return code
 
-    for args in (["remote", "rename", "origin", origine], ["remote", "add", "origin", adresse],
-                 ["config", "remote.pushDefault", "origin"]):     # les « Push » suivants vont tous au fork
-        if etape(args):
-            return "liaison", web
-    for n in range(essais):     # l'hébergeur prépare le fork en tâche de fond : le premier envoi peut arriver trop tôt
-        if not etape(["push", "-u", "origin", "HEAD"]):
-            return "ok", web
-        if n + 1 < essais:
+    def retirer():
+        shutil.rmtree(cible, ignore_errors=True)
+
+    if etape(str(projets), ["clone", "--origin", "upstream", "--", url, str(cible)]):
+        retirer()
+        return "clone", "", ""
+    meme = source[0] == hote
+    info, err = creer_fork(hote, source[1], api=api, nom=nom) if meme else create_repo(hote, nom, prive, api=api)
+    if err:
+        retirer()
+        return "err_" + err, "", ""
+    adresse = info["url"] if url.startswith("http") else info.get("ssh") or info["url"]
+    web = info.get("web") or info["url"]
+    cwd = str(cible)
+    if etape(cwd, ["remote", "add", "origin", adresse]) or etape(cwd, ["config", "remote.pushDefault", "origin"]):
+        return "sans_envoi", cwd, web
+    envois = [["push", "-u", "origin", "HEAD"]]
+    if not meme:        # dépôt neuf : les autres branches et les étiquettes suivent
+        refs = [f"refs/remotes/{b}:refs/heads/{b.split('/', 1)[1]}" for b in branches(git, cwd)[1]
+                if b.startswith("upstream/") and b != "upstream/HEAD"]
+        envois += [["push", "origin", *refs]] if refs else []
+        envois.append(["push", "origin", "--tags"])
+    for args in envois:
+        for n in range(essais):     # un fork se prépare en tâche de fond chez l'hébergeur
+            if not etape(cwd, args):
+                break
+            if n + 1 == essais:
+                return "sans_envoi", cwd, web
             time.sleep(attente)
-    return "sans_envoi", web
+    return "ok", cwd, web
 
 
 def remove_login(host):

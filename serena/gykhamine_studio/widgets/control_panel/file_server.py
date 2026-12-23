@@ -380,6 +380,7 @@ class FileServerMixin:
                 git=self._depot_git,
                 session_unique=True,
                 tous_projets=True,
+                cloner=self._depot_cloner,
                 hotes=lambda: [h for h, _u in git_support.list_logins()],
                 code=str(etat.get("code") or ""),
                 serena=self._depot_serena,
@@ -538,8 +539,6 @@ class FileServerMixin:
         """Commit (suivi du push s'il réussit) ou push seul, demandé par la page (fil du serveur) ; la même sortie va au terminal et à la page."""
         if action == "creer_depot":
             return self._depot_publier(racine, message)
-        if action == "forker":
-            return self._depot_forker(racine, message)
         if action in ("branches", "basculer", "nouvelle_branche"):
             return self._depot_branche(racine, action, message)
         if action == "fetch_merge":
@@ -558,14 +557,16 @@ class FileServerMixin:
         GLib.idle_add(self.terminal._log, sortie)
         return code, sortie
 
-    def _depot_forker(self, racine, demande):
-        d, lignes = json.loads(demande or "{}"), []
-        cle, web = git_support.forker(shutil.which("git") or "git", str(racine), lignes.append,
-                                      nom=str(d.get("nom", "")), origine=str(d.get("origine", "")))
-        texte = t("widgets/create_remote_dialog.py:" + cle) if cle.startswith("err_") else tf("serveur_fichiers:page_fork_" + cle, web)
+    def _depot_cloner(self, projets, d):
+        """Formulaire « Forker un dépôt » de la page (fil du serveur) : (clé, dossier, message)."""
+        lignes = []
+        cle, cible, web = git_support.forker_depuis_url(
+            shutil.which("git") or "git", str(d.get("url", "")), projets, str(d.get("hote", "")), str(d.get("nom", "")),
+            bool(d.get("prive", True)), lignes.append)
+        texte = t("widgets/create_remote_dialog.py:" + cle) if cle.startswith("err_") else tf("serveur_fichiers:page_fork_" + cle, web or cible)
         sortie = "\n".join([texte, *lignes])
         GLib.idle_add(self.terminal._log, sortie)
-        return (0 if cle == "ok" else 1), sortie
+        return cle, cible, sortie
 
     def _depot_branche(self, racine, action, nom):
         """Liste, bascule ou création de branche demandée par la page (fil du serveur)."""

@@ -48,8 +48,8 @@ TEXTES = {"menu": "Menu", "actions": "Actions", "fermer": "Fermer", "arborescenc
           "vide": "Rien à télécharger",
           "git_message": "Message du commit", "git_commit": "Commit et Push", "git_push": "Push", "git_fetch_merge": "Fetch and Merge", "git_cours": "En cours…", "git_ok": "Réussi", "git_refuse": "Action refusée : accès public ou projet non exposé",
           "git_cible": "Projet Git", "git_branche": "Branche", "git_nouvelle": "Nouvelle branche", "git_creer_branche": "Créer la branche",
-          "git_fork": "Forker ce dépôt", "git_fork_confirmer": "Créer un fork sur votre compte et y relier ce projet ?",
-          "git_fork_nom": "Nom du fork (vide : même nom que l'original)", "git_fork_origine": "Nom du lien vers le dépôt d'origine",
+          "fork_titre": "Forker un dépôt", "fork_url": "URL Git du dépôt", "fork_nom": "Nom (vide : celui de l'original)",
+          "fork_hote": "Envoyer vers mon compte", "fork_prive": "Privé (hors vrai fork)", "fork_bouton": "Cloner et envoyer",
           "git_modifie": "Modifications non validées : faites « Commit et Push » avant de changer de branche", "git_branche_invalide": "Nom de branche refusé",
           "depot_titre": "Créer le dépôt distant", "depot_nom": "Nom du dépôt", "depot_description": "Description (facultative)", "depot_hote": "Hébergeur", "depot_prive": "Dépôt privé", "depot_bouton": "Créer le dépôt", "depot_confirmer": "Créer ce dépôt ?", "depot_public": "public", "depot_sans_login": "Aucun compte connecté : ajoutez un jeton dans Serena, sur l'ordinateur.", "depot_lie": "Ce projet est déjà relié à un dépôt distant : rien n'a été changé", "git_choisir": "Choisissez le projet",
           "serena_verifier": "Vérifier la mise à jour", "serena_maj": "Mettre Serena à jour", "serena_basculer": "Passer à la mise à jour par Git", "serena_bascule": "Mise à jour par Git activée", "serena_sans_git": "La source de mise à jour de Serena n'est pas un dépôt Git",
@@ -665,14 +665,14 @@ body{padding-top:4.2em}#t h3{font-size:.8em;text-transform:uppercase;letter-spac
 <div id="barre"><button id="om" type="button" aria-expanded="false" aria-controls="mo">☰ <b id="ot"></b></button><nav class="menu" id="mo" aria-label="__MENU__"><div id="o"></div></nav></div></header>
 __LOGO__
 <div class="nom">Serena</div>
-<h1>__TITRE__</h1><p>__DESTINATION__ : <b>__DOSSIER__</b></p>
+<p>__DESTINATION__ : <b>__DOSSIER__</b></p>
 <div id="n" role="alert" hidden></div>
 <div id="w" role="status" hidden><i></i><span id="wt"></span></div>
 <details class="carte" open data-onglet="__ENVOYER__"><summary>__ENVOYER__</summary><form id="f">
 <label for="x">__CHOISIR__</label><input id="x" type="file" multiple required>__MAJ____INSTALLER__<button id="b">__ENVOYER__</button></form>
 <ul id="l"></ul></details>__GIT__
 __FP____SERENA__
-<details class="carte" open data-onglet="__TELECHARGER__"><summary>__TELECHARGER__</summary><button id="v" type="button">__AFFICHER__</button><div id="t"></div></details>__CREER__<div id="cv" hidden><div class="actions"><button type="button" class="zm" data-d="-2">A−</button><button type="button" class="zm" data-d="2">A+</button><button type="button" id="cx">✕</button></div><p><b id="cn"></b></p><pre id="ce" tabindex="0"></pre></div><script>
+<details class="carte" open data-onglet="__TELECHARGER__"><summary>__TELECHARGER__</summary><button id="v" type="button">__AFFICHER__</button><div id="t"></div></details>__CREER____FORK__<div id="cv" hidden><div class="actions"><button type="button" class="zm" data-d="-2">A−</button><button type="button" class="zm" data-d="2">A+</button><button type="button" id="cx">✕</button></div><p><b id="cn"></b></p><pre id="ce" tabindex="0"></pre></div><script>
 const T=__JS__,$=i=>document.getElementById(i);
 function memoire(v){try{if(v===undefined)return localStorage.getItem("code")||"";localStorage.setItem("code",v)}catch(e){return ""}}
 $("c").value=location.hash.slice(1)||memoire();
@@ -813,11 +813,11 @@ async function brancher(action,nom){const projet=$("gq").value,s=$("gr");if(!pro
  try{const r=await fetch("/git?action="+action+"&projet="+encodeURIComponent(projet),{method:"POST",headers:{"X-Code":$("c").value.trim()},body:nom});
   s.textContent=r.status==403?T.refus:await r.text()||(r.ok?T.git_ok:T.echec);noter(s.textContent,r.ok,r.ok?5000:12000);if(r.ok)$("gn").value=""
  }catch(e){s.textContent=T.echec;noter(s.textContent,false,12000)}w.fin();$("gq").disabled=$("gb").disabled=$("gc").disabled=false;branches()}
-if($("gf"))$("gf").onclick=async()=>{const projet=$("gq").value,s=$("gr");if(!projet)return noter(T.git_choisir,false,4000);
- const nom=$("kn").value.trim(),origine=$("ko").value.trim();if(!confirm(T.git_fork_confirmer+(nom?" — "+nom:"")))return;$("gf").disabled=$("gq").disabled=true;s.textContent=T.git_cours;const w=attente(projet);
- try{const r=await fetch("/git?action=forker&projet="+encodeURIComponent(projet),{method:"POST",headers:{"X-Code":$("c").value.trim()},body:JSON.stringify({nom,origine})});
+if($("kf"))$("kf").onsubmit=async ev=>{ev.preventDefault();const s=$("kr"),url=$("ku").value.trim();
+ $("kb").disabled=true;s.textContent=T.git_cours;const w=attente(url);
+ try{const r=await fetch("/cloner",{method:"POST",headers:{"X-Code":$("c").value.trim()},body:JSON.stringify({url,nom:$("kn").value.trim(),hote:$("kh").value,prive:$("kp").checked})});
   s.textContent=r.status==403?T.refus:await r.text()||T.echec;noter(s.textContent,r.ok,12000)
- }catch(e){s.textContent=T.echec;noter(s.textContent,false,12000)}w.fin();$("gf").disabled=$("gq").disabled=false};
+ }catch(e){s.textContent=T.echec;noter(s.textContent,false,12000)}w.fin();$("kb").disabled=false};
 if($("gb")){$("gq").addEventListener("change",branches);$("gb").onchange=()=>brancher("basculer",$("gb").value);$("gc").onclick=()=>brancher("nouvelle_branche",$("gn").value.trim())}
 if($("rb")){const proposer=()=>{$("rn").value=$("gq").value.replace(/[^A-Za-z0-9._-]+/g,"-").replace(/^[-.]+|[-.]+$/g,"")};
  $("gq").addEventListener("change",proposer);proposer();
@@ -1109,7 +1109,7 @@ class _Requete(BaseHTTPRequestHandler):
                 except Exception as exc:
                     depot.sur_erreur(exc)
             return self._repondre(200, json.dumps(contenu).encode(), "application/json")
-        if url.path not in ("/envoi", "/maj", "/comparer", "/git", "/serena", "/installer", "/creer", "/colorer", "/fichiers", "/lire", "/ecrire"):
+        if url.path not in ("/envoi", "/maj", "/comparer", "/git", "/serena", "/installer", "/creer", "/cloner", "/colorer", "/fichiers", "/lire", "/ecrire"):
             return self._repondre(404)
         try:
             taille = int(self.headers.get("Content-Length", ""))
@@ -1131,6 +1131,8 @@ class _Requete(BaseHTTPRequestHandler):
         if url.path == "/git":
             q = parse_qs(url.query)
             return self._git(taille, q.get("action", [""])[0], q.get("projet", [""])[0])
+        if url.path == "/cloner":
+            return self._cloner(taille)
         if url.path == "/serena":
             self._vider(taille)
             return self._serena(parse_qs(url.query).get("action", [""])[0])
@@ -1360,6 +1362,28 @@ class _Requete(BaseHTTPRequestHandler):
             return refuser(500, "echec", str(exc))
         self._exposer(cible)
 
+    def _cloner(self, taille: int):
+        """Dépôt d'un autre cloné dans les projets et envoyé sur mon compte. Jamais en accès public."""
+        depot = self.server.depot
+        if self._restreint() or depot.projets is None or not depot.cloner or taille > 8192:
+            self._vider(taille)
+            return self._repondre(409, depot.textes["creer_refuse"].encode())
+        try:
+            demande = json.loads(self.rfile.read(taille) or b"{}")
+            projets = preparer_partage(depot.projets).resolve()
+            cle, cible, texte = depot.cloner(projets, demande)
+            if cible and cle in ("ok", "sans_envoi"):
+                cible = Path(cible)
+                for chemin in (cible, *cible.rglob("*")):
+                    rendre_au_proprietaire(chemin, projets)
+                if "projets" in depot.partages:
+                    exporter_projet(cible, depot.partages["projets"])
+                depot.sur_installe(cible)
+        except Exception as exc:
+            depot.sur_erreur(exc)
+            return self._repondre(500, str(exc).encode(errors="replace"))
+        self._repondre(200 if cle == "ok" else 409, texte.encode(errors="replace"))
+
     def _exposer(self, cible: Path):
         """Expose un projet tout juste ajouté et répond à la page."""
         depot = self.server.depot
@@ -1444,7 +1468,7 @@ class _Requete(BaseHTTPRequestHandler):
         """Commit, push ou fetch + merge du projet exposé choisi sur la page ; renvoie la sortie de git. Jamais en accès public."""
         depot = self.server.depot
         projet = depot.cibles().get(nom)      # même règle que la mise à jour : seuls les projets exposés
-        if self._restreint() or not depot.git or projet is None or action not in ("commit", "push", "fetch_merge", "creer_depot", "branches", "basculer", "nouvelle_branche", "forker") or taille > 10000:
+        if self._restreint() or not depot.git or projet is None or action not in ("commit", "push", "fetch_merge", "creer_depot", "branches", "basculer", "nouvelle_branche") or taille > 10000:
             self._vider(taille)
             return self._repondre(409, depot.textes["git_refuse"].encode())
         try:
@@ -1522,7 +1546,7 @@ class ServeurDepot:
                  code: str = "", serena=None, serena_git=lambda: False, serena_depot=lambda: False,
                  projets=None, sur_installe=lambda p: None, sur_modifie=lambda racine, fichier: None,
                  createur=None, types: dict | None = None, utilisateur=lambda: None,
-                 sur_deplace=lambda racine, ecrits, supprimes: None, hotes=lambda: (), session_unique: bool = False, tous_projets: bool = False):
+                 sur_deplace=lambda racine, ecrits, supprimes: None, hotes=lambda: (), session_unique: bool = False, tous_projets: bool = False, cloner=None):
         self.hotes = hotes
         self.session_unique, self.session, self.verrou_session = session_unique, "", threading.Lock()
         self.sur_deplace = sur_deplace
@@ -1535,7 +1559,7 @@ class ServeurDepot:
         self.tous_projets, self._exposition, self._sans_export = tous_projets, None, set()
         self._verrou_exposition = threading.Lock()
         self.projet, self.appliquer, self.git = projet, appliquer, git
-        self.examiner = examiner
+        self.examiner, self.cloner = examiner, cloner
         self.serena_depot = serena_depot
         self.serena, self.serena_git, self.serena_verrou = serena, serena_git, threading.Lock()
         self.dossier = Path(dossier).resolve()
@@ -1627,13 +1651,23 @@ class ServeurDepot:
             f'<div id="nu" hidden><label for="ni">{y["uuid"]}</label><input id="ni" autocomplete="off" autocapitalize="none"></div>'
             f'<div id="nd" hidden><label for="ne">{y["description"]}</label><input id="ne" autocomplete="off"></div>'
             f'<button id="nb">{y["bouton"]}</button></form><p id="nr" role="status"></p></details>'))
+        k = {c[5:]: html.escape(v) for c, v in self.textes.items() if c.startswith("fork_")}
+        comptes = "".join(f'<option value="{html.escape(h)}">{html.escape(h)}</option>' for h in dict.fromkeys(self.hotes()))
+        page = page.replace("__FORK__", "" if public or self.projets is None or not self.cloner else (
+            f'<details class="carte" open data-onglet="{k["titre"]}"><summary>{k["titre"]}</summary>' + (
+                f'<p>{html.escape(self.textes.get("depot_sans_login", ""))}</p>' if not comptes else
+                f'<form id="kf"><label for="ku">{k["url"]}</label><input id="ku" required autocomplete="off" autocapitalize="none">'
+                f'<label for="kn">{k["nom"]}</label><input id="kn" autocomplete="off" autocapitalize="none">'
+                f'<label for="kh">{k["hote"]}</label><select id="kh">{comptes}</select>'
+                f'<label><input id="kp" type="checkbox" checked style="display:inline;width:auto"> {k["prive"]}</label>'
+                f'<button id="kb">{k["bouton"]}</button></form><p id="kr" role="status"></p>') + '</details>'))
         page = page.replace("__INSTALLER__", "" if public or self.projets is None else (
             f'<label><input id="i" type="checkbox" style="display:inline;width:auto"> {x["case"]}</label>'
             f'<div id="id" hidden><label for="in">{x["nom"]}</label><input id="in" form="">'
             f'<progress id="ip" max="1" hidden></progress><p id="ir" role="status"></p></div>'))
         exposes = {} if public or not self.git else self.cibles()
         ouvert = self.projet() if exposes else None
-        x = {k: html.escape(self.textes["git_" + k]) for k in ("message", "commit", "push", "fetch_merge", "cible", "choisir", "branche", "nouvelle", "creer_branche", "fork", "fork_nom", "fork_origine")}
+        x = {k: html.escape(self.textes["git_" + k]) for k in ("message", "commit", "push", "fetch_merge", "cible", "choisir", "branche", "nouvelle", "creer_branche")}
         liste = "".join(f'<option value="{html.escape(n)}"{" selected" if ouvert and d == ouvert.resolve() else ""}>{html.escape(n)}</option>'
                         for n, d in exposes.items())
         page = page.replace("__GIT__", "" if not exposes else (
@@ -1642,9 +1676,6 @@ class ServeurDepot:
             f'<label for="gb">{x["branche"]}</label><select id="gb"></select>'
             f'<label for="gn">{x["nouvelle"]}</label><input id="gn" autocomplete="off" autocapitalize="none">'
             f'<button id="gc" type="button">{x["creer_branche"]}</button>'
-            f'<label for="kn">{x["fork_nom"]}</label><input id="kn" autocomplete="off" autocapitalize="none">'
-            f'<label for="ko">{x["fork_origine"]}</label><input id="ko" value="upstream" autocomplete="off" autocapitalize="none">'
-            f'<button id="gf" type="button">{x["fork"]}</button>'
             f'<label for="gm">{x["message"]}</label><input id="gm">'
             f'<button id="commit" type="button">{x["commit"]}</button><button id="push" type="button">{x["push"]}</button><button id="fm_git" type="button">{x["fetch_merge"]}</button>'
             + self._bloc_depot() +
@@ -1681,7 +1712,7 @@ class ServeurDepot:
             page = page.replace(f"__{cle.upper()}__", html.escape(self.textes[cle]))
         js = json.dumps({k: self.textes[k] for k in ("attente", "traitement", "reste", "recu", "refus", "occupe", "echec", "projets", "bac", "vide", "maj_analyse", "maj_illisible", "maj_choisir", "maj_choisir_cible", "maj_vide",
                                                     "maj_cours", "maj_identiques", "maj_examen", "maj_nouveaux", "maj_modifies", "maj_rien", "maj_valider", "maj_annuler", "maj_ecrits", "maj_supprimes", "maj_commit",
-                                                    "git_cours", "git_ok", "git_choisir", "git_fork_confirmer", "serena_redemarre", "depot_confirmer", "depot_public",
+                                                    "git_cours", "git_ok", "git_choisir", "serena_redemarre", "depot_confirmer", "depot_public",
                                                     "installer_cours", "installer_ok", "installer_non_expose",
                                                     "creer_cours", "creer_ok", "creer_non_expose", "compte",
                                                     *(k for k in self.textes if k.startswith("fp_")))}).replace("<", "\\u003c")

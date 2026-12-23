@@ -199,8 +199,8 @@ class FilePanel(FileOperationsMixin, SelectionMenuMixin, FileSearchMixin, Gtk.Bo
         btn_repo = Gtk.Button(icon_name="network-server-symbolic"); btn_repo.set_tooltip_text(t("widgets/create_remote_dialog.py:titre")); btn_repo.add_css_class("flat"); btn_repo.add_css_class("nav-icon-btn"); btn_repo.connect("clicked", self._open_create_repo)
         # Branches, commit, push : la fenêtre « Modifications » du panneau de contrôle, sur le projet ouvert
         btn_branches = Gtk.Button(icon_name="media-playlist-shuffle-symbolic"); btn_branches.set_tooltip_text(t("widgets/git_changes.py:titre")); btn_branches.add_css_class("flat"); btn_branches.add_css_class("nav-icon-btn"); btn_branches.connect("clicked", self._open_branches)
-        # Fork du dépôt d'origine sur le compte connecté, puis reliaison et envoi (git_support.forker)
-        btn_fork = Gtk.Button(icon_name="emblem-shared-symbolic"); btn_fork.set_tooltip_text(t("serveur_fichiers:page_git_fork")); btn_fork.add_css_class("flat"); btn_fork.add_css_class("nav-icon-btn"); btn_fork.connect("clicked", self._forker_depot)
+        # Forker un dépôt d'un autre depuis son URL : clone dans les projets, envoi sur mon compte (git_support.forker_depuis_url)
+        btn_fork = Gtk.Button(icon_name="emblem-shared-symbolic"); btn_fork.set_tooltip_text(t("serveur_fichiers:page_fork_titre")); btn_fork.add_css_class("flat"); btn_fork.add_css_class("nav-icon-btn"); btn_fork.connect("clicked", self._forker_depot)
         for i, b in enumerate((btn_files, btn_recent, btn_workdir, btn_new, btn_import, self.btn_hidden, self.btn_refresh, self.btn_select_mode, btn_clean, btn_pycache, btn_export_tree, btn_forget, btn_github, btn_build, btn_deploy, btn_update, btn_livre, btn_hub_deploy, btn_repo, btn_branches, btn_fork)):
             nav_bar.attach(b, i % 5, i // 5, 1, 1)
         _arrow = collapse_toggle(nav_bar); _arrow.set_hexpand(True)  # boutons du panneau masqués au démarrage
@@ -336,39 +336,48 @@ class FilePanel(FileOperationsMixin, SelectionMenuMixin, FileSearchMixin, Gtk.Bo
                                          terminal=SimpleNamespace(_log=self._log_depuis_fil)))
 
     def _forker_depot(self, *_):
-        if not self.project_root:
-            self._show_toast(t("widgets/file_panel/panel.py:213:30"))
-            self._retract_files()
-            return
         import shutil, threading
         from ... import git_support
-        git, root = shutil.which("git") or "git", str(self.project_root)
-        dlg = Adw.MessageDialog(transient_for=self.get_root(), heading=t("serveur_fichiers:page_git_fork"),
-                                body=t("serveur_fichiers:page_git_fork_confirmer"))
-        actuelle = git_support.depot_distant(git_support.run(git, root, ["config", "--get", "remote.origin.url"])[1])
+        from ...config import work_subdir
+        git = shutil.which("git") or "git"
+        comptes = list(dict.fromkeys(h for h, _u in git_support.list_logins()))
+        if not comptes:
+            self._show_toast(t("serveur_fichiers:page_depot_sans_login"))
+            return
+        dlg = Adw.MessageDialog(transient_for=self.get_root(), heading=t("serveur_fichiers:page_fork_titre"))
         champs = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
-        nom = Gtk.Entry(text=actuelle[1].rsplit("/", 1)[-1] if actuelle else "")
-        origine = Gtk.Entry(text="upstream")
-        for cle_texte, champ in (("page_git_fork_nom", nom), ("page_git_fork_origine", origine)):
+        url, nom = Gtk.Entry(), Gtk.Entry()
+        hote = Gtk.DropDown.new_from_strings(comptes)
+        prive = Gtk.CheckButton(label=t("serveur_fichiers:page_fork_prive"), active=True)
+        for cle_texte, champ in (("page_fork_url", url), ("page_fork_nom", nom), ("page_fork_hote", hote)):
             champs.append(Gtk.Label(label=t("serveur_fichiers:" + cle_texte), xalign=0, wrap=True))
             champs.append(champ)
+        champs.append(prive)
         dlg.set_extra_child(champs)
         dlg.add_response("non", t("widgets/create_remote_dialog.py:annuler"))
-        dlg.add_response("oui", t("serveur_fichiers:page_git_fork"))
+        dlg.add_response("oui", t("serveur_fichiers:page_fork_bouton"))
 
-        def travail(nom_fork, nom_origine):
+        def fini(cle, cible, texte):
+            self._show_toast(texte)
+            app = self.get_root().get_application() if self.get_root() else None
+            if app and cible and cle in ("ok", "sans_envoi"):
+                app._open_project_path(Path(cible))     # le projet cloné s'ouvre : on peut travailler
+
+        def travail(demande):
+            cle, cible = "", ""
             try:
-                cle, web = git_support.forker(git, root, self._log_depuis_fil, nom=nom_fork, origine=nom_origine)
-                texte = t("widgets/create_remote_dialog.py:" + cle) if cle.startswith("err_") else tf("serveur_fichiers:page_fork_" + cle, web)
+                cle, cible, web = git_support.forker_depuis_url(git, *demande, log=self._log_depuis_fil)
+                texte = t("widgets/create_remote_dialog.py:" + cle) if cle.startswith("err_") else tf("serveur_fichiers:page_fork_" + cle, web or cible)
             except Exception:
                 signaler_erreur()
                 texte = t("widgets/create_remote_dialog.py:err_other")
             self._log_depuis_fil(texte)
-            GLib.idle_add(lambda: self._show_toast(texte) and False)
+            GLib.idle_add(lambda: fini(cle, cible, texte) and False)
 
         def reponse(_d, choix):
             if choix == "oui":
-                threading.Thread(target=travail, args=(nom.get_text(), origine.get_text()), daemon=True).start()
+                demande = (url.get_text(), work_subdir("projects"), comptes[hote.get_selected()], nom.get_text(), prive.get_active())
+                threading.Thread(target=travail, args=(demande,), daemon=True).start()
         dlg.connect("response", reponse)
         dlg.present()
 
