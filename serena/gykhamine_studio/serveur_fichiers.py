@@ -654,7 +654,7 @@ def _css_code() -> str:
     return (regles(True) + "@media(prefers-color-scheme:dark){" + regles(False) + "}"
             + ".gy-comment,.gy-builtin{font-style:italic}#fe,#ce{font:var(--z,14px) monospace;white-space:pre;overflow:auto;"
               "max-height:70vh;border:1px solid #8886;border-radius:8px;padding:12px;margin:8px 0;display:flex;align-items:flex-start}"
-            "#fe code,#ce code{font:inherit}.nl{flex:none;position:sticky;left:0;background:Canvas;color:#888;text-align:right;"
+            "#fe code,#ce code{font:inherit}.nl{flex:none;color:#888;text-align:right;"
             "padding-right:.8em;margin-right:.8em;border-right:1px solid #8886;user-select:none;-webkit-user-select:none}")
 
 
