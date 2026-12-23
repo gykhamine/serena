@@ -11115,6 +11115,7 @@
   "serveur_fichiers:tor_service": "▶ Serveur de fichiers (.onion)",
   "serveur_fichiers:tor_adresse": "Adresse .onion : {0}",
   "serveur_fichiers:tor_echec": "Exposition Tor impossible (voir le journal).",
+  "serveur_fichiers:panneau": "Panneau du serveur et QR code",
   "serveur_fichiers:service": "▶ Serveur de fichiers",
   "serveur_fichiers:dossier": "Dossier de destination",
   "serveur_fichiers:telechargements": "Téléchargements",

@@ -102,7 +102,9 @@ class FileServerMixin:
     def _build_file_server_section(self):
         sep = Gtk.Separator(); sep.set_margin_top(8); sep.set_margin_bottom(4); self.append(sep)
         titre = Gtk.Label(label=_k("section"), xalign=0); titre.add_css_class("control-section-title"); self.append(titre)
-        self._add_custom_service_row("serveur_fichiers", _k("service"), self._open_file_server_window, self._run_file_server_stop)
+        self._add_custom_service_row("serveur_fichiers", _k("service"), self._run_file_server_start, self._run_file_server_stop)
+        panneau = Gtk.Button(); panneau.set_child(tab_label_box("view-grid-symbolic", _k("panneau")))
+        panneau.connect("clicked", self._open_file_server_window); self.append(panneau)
         self._add_custom_service_row("serveur_fichiers_tor", _k("tor_service"), self._run_file_server_tor_start, self._run_file_server_tor_stop)
 
     def _depot_reglage(self, cle) -> str:

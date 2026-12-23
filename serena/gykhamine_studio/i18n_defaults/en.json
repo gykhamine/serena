@@ -11115,6 +11115,7 @@
   "serveur_fichiers:tor_service": "▶ File server (.onion)",
   "serveur_fichiers:tor_adresse": ".onion address: {0}",
   "serveur_fichiers:tor_echec": "Tor exposure failed (see the log).",
+  "serveur_fichiers:panneau": "Server panel and QR code",
   "serveur_fichiers:service": "▶ File server",
   "serveur_fichiers:dossier": "Destination folder",
   "serveur_fichiers:telechargements": "Downloads",
