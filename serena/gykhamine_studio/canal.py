@@ -104,7 +104,7 @@ class Canal:
             self.sur_erreur(exc)
         etat = {"id": ident, "projet": projet, "script": (script.relative_to(Path(racine).resolve()).as_posix() if script.is_relative_to(Path(racine).resolve())
                           else "🧰 " + script.name),
-                "etat": "cours", "code": None, "debut": time.strftime("%d/%m %H:%M:%S")}
+                "etat": "cours", "code": None, "debut": time.strftime("%Y-%m-%d %H:%M:%S")}
         self._ecrire(dossier, etat)
         try:
             with open(dossier / "journal.txt", "wb") as journal:

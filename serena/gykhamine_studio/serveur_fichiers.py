@@ -823,17 +823,23 @@ async function parametres(appel,q,titre,parti){
    d.close();await parti(r)}catch(x){erreur.textContent=String(x);ok.disabled=false}};
  d.onclose=()=>d.remove();d.append(f);document.body.append(d);d.showModal()}
 const lignes=new WeakMap();
+function instant(){const d=new Date(),z=n=>String(n).padStart(2,"0");return d.getFullYear()+"-"+z(d.getMonth()+1)+"-"+z(d.getDate())+" "+z(d.getHours())+":"+z(d.getMinutes())+":"+z(d.getSeconds())}
+function retours(liste){const boite=document.createElement("div");      // chaque fichier rendu : Télécharger toujours, Ouvrir en plus
+ for(const[n,taille,url]of liste||[]){const c=document.createElement("div"),nom=document.createElement("b"),a=document.createElement("a"),o=document.createElement("a");
+  nom.textContent=n+" ("+(taille<1048576?(taille/1024).toFixed(1)+" Ko":(taille/1048576).toFixed(2)+" Mo")+")";
+  a.textContent="⬇ "+T.fp_telecharger;a.href=url;a.download=n;o.textContent=T.canal_ouvrir+" ↗";o.href=url+"&voir=1";o.target="_blank";o.rel="noopener";a.className=o.className="dl";c.append(nom,a,o);boite.append(c)}
+ return boite}
 function ligne(x){const p=document.createElement("p"),h=document.createElement("small"),s=document.createElement("span"),b=document.createElement("button");p.className=x.ok?"":"err";s.textContent=x.heure;
  b.type="button";b.textContent=T.fp_copier;b.onclick=async()=>{b.textContent=await copier(x.texte)?T.fp_copie:T.echec;setTimeout(()=>b.textContent=T.fp_copier,1500)};
 
  const d=document.createElement("button");d.type="button";d.textContent=T.fp_supprimer;d.onclick=()=>{journal=journal.filter(j=>j!==x);p.remove();try{sessionStorage.setItem("log",JSON.stringify(journal))}catch(e){}garder()};
- h.append(s,b,d);p.append(h,x.texte);lignes.set(x,p);$("lj").prepend(p)}
+ h.append(s,b,d);p.append(h,x.texte,retours(x.fichiers));lignes.set(x,p);$("lj").prepend(p)}
 journal.forEach(ligne);
 let garder=()=>{},fpEtat=null;
-function consigner(texte,ok=true){const x={texte:String(texte).slice(0,20000),ok,heure:new Date().toLocaleTimeString()};journal=[...journal,x].slice(-200);ligne(x);try{sessionStorage.setItem("log",JSON.stringify(journal))}catch(e){}garder()}
-function sortie(id,texte,ok=true){let x=journal.find(j=>j.id==id);
- if(!x){x={id,texte,ok,heure:new Date().toLocaleTimeString()};journal=[...journal,x].slice(-200);ligne(x)}
- else if(x.texte!=texte||x.ok!=ok){x.texte=texte;x.ok=ok;const p=lignes.get(x);if(p){p.className=ok?"":"err";p.lastChild.textContent=texte}}else return;
+function consigner(texte,ok=true){const x={texte:String(texte).slice(0,20000),ok,heure:instant()};journal=[...journal,x].slice(-200);ligne(x);try{sessionStorage.setItem("log",JSON.stringify(journal))}catch(e){}garder()}
+function sortie(id,texte,ok=true,fichiers=[]){let x=journal.find(j=>j.id==id);
+ if(!x){x={id,texte,ok,fichiers,heure:instant()};journal=[...journal,x].slice(-200);ligne(x)}
+ else if(x.texte!=texte||x.ok!=ok||JSON.stringify(x.fichiers||[])!=JSON.stringify(fichiers)){Object.assign(x,{texte,ok,fichiers});const p=lignes.get(x);if(p){p.className=ok?"":"err";p.childNodes[1].textContent=texte;p.lastChild.replaceWith(retours(fichiers))}}else return;
  try{sessionStorage.setItem("log",JSON.stringify(journal))}catch(e){}garder()}
 $("lv").onclick=()=>{journal=[];$("lj").replaceChildren();try{sessionStorage.removeItem("log")}catch(e){}};
 function noter(texte,ok=true,duree=ok?4000:8000){consigner(texte,ok);clearTimeout(minuterie);const n=$("n");minuterie=setTimeout(()=>n.hidden=true,duree);n.textContent=String(texte).split("\\n")[0];n.className=ok?"":"err";n.hidden=false;if(navigator.vibrate)navigator.vibrate(ok?200:[100,80,100])}
@@ -1143,7 +1149,7 @@ if($("fp")){let dossier="",ouvert=null,vise=null,lien=null;
  $("c").addEventListener("change",()=>{if(!ouvert)montrer(dossier)})}
 if($("exe")){let minuteur=0,dernier="";
  const titre=e=>T["canal_"+e.etat]+" : "+e.projet+" / "+e.script+" ("+e.debut+(e.code?", code "+e.code:"")+")";
- const versLog=e=>sortie(e.id,titre(e)+(e.journal?"\\n"+e.journal:""),!["echec","arrete"].includes(e.etat));
+ const versLog=e=>sortie(e.id,titre(e)+(e.journal?"\\n"+e.journal:""),!["echec","arrete"].includes(e.etat),e.fichiers);
  const suivre=async(action="liste",id="")=>{clearTimeout(minuteur);if($("c").value.trim().length!=$("c").maxLength)return;let encours=false;
   try{const r=await fetch("/canal?"+new URLSearchParams({action,id}),{method:"POST",headers:{"X-Code":$("c").value.trim()}});
    if(!r.ok)return;const d=await r.json(),brut=JSON.stringify(d);encours=d.executions.some(e=>e.etat=="cours");
@@ -1153,7 +1159,7 @@ if($("exe")){let minuteur=0,dernier="";
  const el=(nom,texte)=>{const x=document.createElement(nom);if(texte!==undefined)x.textContent=texte;return x};
  const carte=e=>{const c=el("div");c.className="carte";
   c.append(el("b",titre(e)));
-  for(const [n,taille,url] of e.fichiers){const a=el("a",n+" ("+(taille<1048576?(taille/1024).toFixed(1)+" Ko":(taille/1048576).toFixed(2)+" Mo")+")");a.className="dl";a.href=url;a.download=n;const o=el("a",T.canal_ouvrir+" ↗");o.href=url+"&voir=1";o.target="_blank";o.rel="noopener";c.append(a,o)}
+  c.append(retours(e.fichiers));
   const v=el("button",T.canal_journal);v.type="button";v.onclick=()=>{versLog(e);onglet(cartes.findIndex(x=>x.id=="lg"))};c.append(v);
   const b=el("button",e.etat=="cours"?T.canal_arreter:T.canal_supprimer);b.type="button";
   b.onclick=()=>{if(e.etat=="cours")suivre("arreter",e.id);else if(confirm(T.canal_confirmer))suivre("supprimer",e.id)};c.append(b);return c};
