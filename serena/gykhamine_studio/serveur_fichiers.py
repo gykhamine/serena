@@ -382,8 +382,8 @@ def _zipper(copie: Path, sortie: str, origine: str) -> None:
 
 
 def exporter_projet(racine, dossier) -> Path:
-    """Copie le projet dans un dossier temporaire sans les exclusions, le zippe dans `dossier` (<nom>.zip), puis efface la copie.
-    Réexporter un projet remplace son ancien ZIP ; un autre projet de même nom reçoit « <nom> (2).zip »."""
+    """Expose le projet : écrit dans `dossier` un <nom>.zip vide, qui ne porte que l'origine (le contenu est zippé au téléchargement).
+    Réexporter un projet remplace son ancien fichier ; un autre projet de même nom reçoit « <nom> (2).zip »."""
     racine, dossier = Path(racine).resolve(), preparer_partage(dossier).resolve()
     if not racine.is_dir():
         raise NotADirectoryError(str(racine))
@@ -391,11 +391,8 @@ def exporter_projet(racine, dossier) -> Path:
     fd, temp = tempfile.mkstemp(prefix=".export-", suffix=".part", dir=dossier)
     os.close(fd)
     try:
-        with tempfile.TemporaryDirectory(prefix="serena-export-") as travail:
-            travail = Path(travail).resolve()
-            copie = travail / (racine.name or "projet")
-            _copier_projet(racine, copie, {travail, dossier})
-            _zipper(copie, temp, origine)
+        with zipfile.ZipFile(temp, "w") as z:
+            z.comment = origine.encode("utf-8", errors="replace")
         n = 1
         while True:
             cible = dossier / (f"{nom}.zip" if n == 1 else f"{nom} ({n}).zip")
@@ -409,6 +406,67 @@ def exporter_projet(racine, dossier) -> Path:
         if os.path.exists(temp):
             os.unlink(temp)
     return cible
+
+
+DUREE_CACHE = 10        # secondes pendant lesquelles un ZIP construit est resservi
+_cache_zip: dict[str, tuple] = {}        # origine -> (empreinte, fichier temporaire, minuterie)
+_verrou_cache = threading.Lock()
+
+
+def _etat_projet(racine: Path) -> str:
+    """Empreinte des noms, tailles et dates de tout le projet : elle change à la moindre mise à jour."""
+    h = hashlib.sha256()
+    for courant, sous, fichiers in os.walk(racine):
+        sous.sort()
+        for n in [*sous, *sorted(fichiers)]:
+            chemin = os.path.join(courant, n)
+            try:
+                s = os.lstat(chemin)
+            except OSError:
+                continue
+            h.update(f"{chemin}\0{s.st_mode}\0{s.st_size}\0{s.st_mtime_ns}\0".encode("utf-8", errors="surrogateescape"))
+    return h.hexdigest()
+
+
+def _oublier_zip(origine: str, temp: str) -> None:
+    with _verrou_cache:
+        if origine in _cache_zip and _cache_zip[origine][1] == temp:
+            del _cache_zip[origine]
+        if os.path.exists(temp):
+            os.unlink(temp)
+
+
+def _zip_en_cache(origine: str, dossier) -> Path:
+    """ZIP du projet, construit à la demande dans un fichier temporaire. Périmé : supprimé et reconstruit."""
+    racine = Path(origine).resolve()
+    if not racine.is_dir():
+        raise NotADirectoryError(str(racine))
+    with _verrou_cache:
+        etat = _etat_projet(racine)
+        ancien = _cache_zip.pop(origine, None)
+        if ancien:
+            ancien[2].cancel()
+        if ancien and ancien[0] == etat and os.path.exists(ancien[1]):
+            temp = ancien[1]
+        else:
+            if ancien and os.path.exists(ancien[1]):
+                os.unlink(ancien[1])
+            fd, temp = tempfile.mkstemp(prefix="serena-zip-", suffix=".zip")
+            os.close(fd)
+            try:
+                with tempfile.TemporaryDirectory(prefix="serena-export-") as travail:
+                    travail = Path(travail).resolve()
+                    copie = travail / (racine.name or "projet")
+                    _copier_projet(racine, copie, {travail, Path(dossier).resolve()})
+                    _zipper(copie, temp, origine)
+            except BaseException:
+                os.unlink(temp)
+                raise
+        minuterie = threading.Timer(DUREE_CACHE, _oublier_zip, (origine, temp))
+        minuterie.daemon = True
+        minuterie.start()
+        _cache_zip[origine] = (etat, temp, minuterie)
+    return Path(temp)
 
 
 def installer_projet(archive, projets, nom: str = "", secours: str = "projet") -> Path:
@@ -1244,9 +1302,9 @@ class _Requete(BaseHTTPRequestHandler):
         if dossier is None or nom not in {n for n, _taille in lister(dossier)}:
             return self._repondre(404)
         origine = _origine_zip(Path(dossier) / nom) if zone == "projets" and nom.endswith(".zip") else ""
-        if os.path.isabs(origine):   # export d'un projet : ZIP refabriqué maintenant, jamais la copie figée
+        if os.path.isabs(origine):   # export d'un projet : ZIP construit maintenant (ou repris du cache)
             try:
-                frais = exporter_projet(origine, dossier)
+                frais = _zip_en_cache(origine, dossier)
             except OSError as exc:
                 depot.sur_erreur(exc)
                 return self._repondre(500, str(exc).encode("utf-8", errors="replace"))
