@@ -361,7 +361,13 @@ class GykhamineStudioApp(ServersMixin, ShellMixin, NetworkMixin, ProjectsMixin, 
                 btn_home.set_child(Gtk.Image.new_from_icon_name("go-home-symbolic"))
         else:
             btn_home.set_child(Gtk.Image.new_from_icon_name("go-home-symbolic"))
-        header.pack_start(btn_home)  # coin : logo + bouton-panneau seulement
+        # Photo de profil à l'extrême gauche, avant le logo : ouvre « Mon profil ».
+        self._avatar = Adw.Avatar(size=28, show_initials=True)
+        btn_profil = Gtk.Button(child=self._avatar, css_classes=["flat", "circular"], tooltip_text=t("app/core.py:mon_profil"))
+        btn_profil.connect("clicked", self._open_profil)
+        header.pack_start(btn_profil)
+        self._maj_avatar()
+        header.pack_start(btn_home)  # coin : photo, logo, puis bouton-panneau
         from .. import blackops   # serveur Black Ops : un bouton juste après le logo (Lancer, Configurer, Redémarrer, Arrêter), démarrage auto avec Serena
         from ..widgets.blackops_menu import BlackOpsMenu
         self._blackops = BlackOpsMenu(lambda: self.win, lambda: self.config, self._show_toast)

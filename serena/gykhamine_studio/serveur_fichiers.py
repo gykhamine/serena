@@ -680,7 +680,7 @@ body{padding-top:4.2em}#t h3{font-size:.8em;text-transform:uppercase;letter-spac
 <div id="barre"><button id="om" type="button" aria-expanded="false" aria-controls="mo">☰ <b id="ot"></b></button><nav class="menu" id="mo" aria-label="__MENU__"><div id="o"></div></nav></div></header>
 __LOGO__
 <div class="nom">Serena</div>
-<p>__DESTINATION__ : <b>__DOSSIER__</b></p>
+<p>__DESTINATION__ : <b id="dest" data-d="__DOSSIER__">__DOSSIER__</b></p>
 <div id="n" role="alert" hidden></div>
 <div id="w" role="status" hidden><i></i><span id="wt"></span></div>
 <details class="carte" open data-onglet="__ENVOYER__"><summary>__ENVOYER__</summary><form id="f">
@@ -888,7 +888,7 @@ $("f").onsubmit=async e=>{e.preventDefault();$("b").disabled=true;
  if($("m")&&$("m").checked){await appliquer();$("b").disabled=false;return}
  for(const f of [...$("x").files])if(!await un(f))break;$("b").disabled=false};
 function dire(texte){const p=document.createElement("p");p.textContent=texte;$("t").replaceChildren(p)}
-function qui(u){$("qui").hidden=$("av").hidden=!u;const p=$("ph");p.hidden=true;p.onload=()=>p.hidden=false;p.onerror=()=>p.hidden=true;
+function qui(u){$("dest").textContent=u&&u.nom||$("dest").dataset.d;$("qui").hidden=$("av").hidden=!u;const p=$("ph");p.hidden=true;p.onload=()=>p.hidden=false;p.onerror=()=>p.hidden=true;
  if(u&&u.photo)p.src=u.photo;else p.removeAttribute("src");if(u){$("qn").textContent=u.nom||u.compte;$("qd").textContent=[u.profession,"@"+u.compte].filter(Boolean).join("\\n")}}
 const GENRES=[["#c77700",/\\.(zip|tar|gz|xz|7z|rar)$/i],["#c0392b",/\\.pdf$/i],["#1e8e5a",/\\.(csv|xlsx?|json|parquet|ods)$/i],["#2a7de1",/\\.(py|js|ts|html|css|c|h|cpp|sh|md|txt|docx?|odt)$/i],["#8e44ad",/\\.(mp3|wav|ogg|mp4|mkv|webm)$/i],["#00838f",/\\.(png|jpe?g|gif|webp|bmp)$/i]];
 function poids(n){const u=["o","Ko","Mo","Go"];let i=0;while(n>=1024&&i<3){n/=1024;i++}return (i?n.toFixed(1):n)+" "+u[i]}

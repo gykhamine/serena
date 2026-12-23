@@ -11350,5 +11350,22 @@
   "deploy_hub.py:contrat": "# Contrat de déploiement Serena Hub\n\nModifiez le gabarit de ce dossier, puis faites un commit et un push : la fiche apparaît au prochain chargement du Serena Hub.\n\n- hub.json : nom, version, date (AAAA-MM-JJ), type ({0}), developpeur, compte, logo, captures (liste des noms d'images).\n- description.txt : le texte de la carte.\n- logo.png : l'image principale, à déposer ici.\n- captures : les images de démonstration, à déposer ici et à citer dans « captures ».\n\nDans Serena Hub, choisissez la source (GitHub, GitLab, Gitea ou Git simple) et votre utilisateur. Le dépôt doit être public pour GitHub, GitLab et Gitea.",
   "widgets/expression_builder.py:globale": "globale",
   "git_support.py:fusion_auto": "Conflit résolu par fusion automatique. Fichiers concernés : {0}. Sur les passages en conflit, la version de cet ordinateur a été gardée ; la version distante reste dans l'historique (commit {1}).",
-  "git_support.py:fusion_echec": "La fusion automatique n'a pas abouti, elle a été annulée : {0}"
+  "git_support.py:fusion_echec": "La fusion automatique n'a pas abouti, elle a été annulée : {0}",
+  "widgets/comptes_mail_ui.py:titre": "Comptes mail",
+  "widgets/comptes_mail_ui.py:note": "Chaque compte a sa session dans le navigateur : connectez-vous une fois dans la page du fournisseur. Serena n'enregistre aucun mot de passe.",
+  "widgets/comptes_mail_ui.py:aucun": "Aucun compte pour l'instant.",
+  "widgets/comptes_mail_ui.py:actif": "actif",
+  "widgets/comptes_mail_ui.py:boite": "Boîte mail",
+  "widgets/comptes_mail_ui.py:gerer": "Gérer le compte",
+  "widgets/comptes_mail_ui.py:retirer": "Retirer",
+  "widgets/comptes_mail_ui.py:ajouter_titre": "Ajouter un compte",
+  "widgets/comptes_mail_ui.py:adresse": "Adresse mail",
+  "widgets/comptes_mail_ui.py:url": "Adresse du webmail (https)",
+  "widgets/comptes_mail_ui.py:session": "Session du navigateur (choisissez une session existante si vous y êtes déjà connecté)",
+  "widgets/comptes_mail_ui.py:nouvelle_session": "Nouvelle session",
+  "widgets/comptes_mail_ui.py:ajouter": "Ajouter",
+  "widgets/comptes_mail_ui.py:session_absente": "Session introuvable : retirez puis ajoutez de nouveau ce compte.",
+  "widgets/comptes_mail_ui.py:erreur_adresse": "Adresse mail invalide.",
+  "widgets/comptes_mail_ui.py:erreur_url": "Adresse du webmail invalide (https).",
+  "widgets/comptes_mail_ui.py:erreur_existe": "Ce compte est déjà dans la liste."
 }

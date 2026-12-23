@@ -7,7 +7,7 @@ from pathlib import Path
 from ..i18n import t, tf
 import gi
 gi.require_version("Gtk", "4.0")
-from gi.repository import Gtk, GLib, Gio
+from gi.repository import Gtk, GLib, Gio, Gdk
 from ..config import set_margins, global_log, enable_window_controls, get_projects_root, work_subdir, GS_ROOT_DIR
 from ..database import save_config, add_recent_project
 from ..widgets.django_project_utils import is_django_project
@@ -630,6 +630,17 @@ class ProjectsMixin:
         from .. import authors
         if authors.ajouter_au_projet(path):
             self.file_panel._refresh_tree()
+
+    def _maj_avatar(self):
+        """Photo (à défaut, initiales) de « Mon profil » dans la barre du haut."""
+        from .. import authors
+        p = authors.charger()
+        self._avatar.set_text(authors.nom_complet(p) or authors.identifiant())
+        try:
+            image = Gdk.Texture.new_from_filename(p["photo"]) if p["photo"] else None
+        except GLib.Error:
+            image = None      # image illisible : les initiales restent
+        self._avatar.set_custom_image(image)
 
     def _open_profil(self, *_):
         """Dialog « Mon profil » ; voir widgets/profil_dialog.py."""

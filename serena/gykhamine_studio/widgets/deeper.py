@@ -1766,13 +1766,19 @@ def open_deeper_mail(parent):
     win = _S["mail"]
     if win is None:
         win = _S["mail"] = DeeperDialog(parent, mail=True)
-        win.open_tab(DeeperTab(mail=True))
+        win.tab_mail = DeeperTab(mail=True)
+        win.open_tab(win.tab_mail)
     elif parent is not None:
         win.set_transient_for(parent)
     from ..dialog_manager import forget_window
     forget_window(win)
     _show_window(win)
     return win
+
+
+def open_mail_account(parent, url):
+    """Deeper Mail sur la boîte `url`, dans le profil de connexion actif (choisi par l'appelant)."""
+    open_deeper_mail(parent).tab_mail._mail_open(url)
 
 
 def deeper_button(context=(), on_bring_back=None, ai_engine=None, multi=False,

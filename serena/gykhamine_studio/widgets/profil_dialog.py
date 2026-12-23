@@ -8,6 +8,7 @@ from gi.repository import Gio, GLib, Gtk
 from .. import authors
 from ..config import enable_window_controls, set_margins
 from ..i18n import t
+from . import comptes_mail_ui
 
 K = "widgets/profil_dialog.py:"
 
@@ -58,7 +59,10 @@ class ProfilDialog(Gtk.Window):
         ok = Gtk.Button(label=t(K + "enregistrer"), css_classes=["suggested-action"], halign=Gtk.Align.END)
         ok.connect("clicked", self._enregistrer)
         box.append(ok)
-        self.set_child(Gtk.ScrolledWindow(child=box, hscrollbar_policy=Gtk.PolicyType.NEVER))
+        onglets = Gtk.Notebook()
+        onglets.append_page(Gtk.ScrolledWindow(child=box, hscrollbar_policy=Gtk.PolicyType.NEVER), Gtk.Label(label=t(K + "titre")))
+        onglets.append_page(comptes_mail_ui.construire(app, self), Gtk.Label(label=t("widgets/comptes_mail_ui.py:titre")))
+        self.set_child(onglets)
 
     def _montrer(self, chemin):
         self.photo = chemin
@@ -93,6 +97,7 @@ class ProfilDialog(Gtk.Window):
             authors.enregistrer(p)
         except (OSError, ValueError) as e:
             return self.etat.set_text(str(e))
+        self.app._maj_avatar()
         self.etat.set_text(t(K + "enregistre"))
 
 
