@@ -1180,7 +1180,7 @@ if($("bc")){
   if(!d.competences.length)$("bl").textContent=T.bac_vide};
  const charger=()=>{if($("c").value.trim().length==$("c").maxLength)essayer(async()=>montrer(await appel("/competences",{action:"liste"})))};
  $("ba").onclick=()=>{$("bi").value="";$("bi").click()};
- $("bi").onchange=()=>essayer(async()=>{for(const f of $("bi").files)montrer(await appel("/competences",{action:"ajouter",nom:f.name},f))});
+ $("bi").onchange=()=>essayer(async()=>{for(const f of $("bi").files)if(!f.name.endsWith(".py"))noter(T.fp_nom_invalide+" (.py) : "+f.name,false);else montrer(await appel("/competences",{action:"ajouter",nom:f.name},f))});
  $("fbc").onclick=()=>essayer(async()=>{const chemin=$("fbc").dataset.c;await appel("/competences",{action:"ranger",projet:$("fq").value,chemin});noter(T.bac_range+" : "+chemin);charger()});
  new MutationObserver(()=>{if(!$("fp").hidden)charger()}).observe($("fp"),{attributes:true,attributeFilter:["hidden"]});
  $("c").addEventListener("change",charger);charger()}
@@ -2298,7 +2298,7 @@ class ServeurDepot:
             f'<label for="fq">{x["projet"]}</label><select id="fq">{"" if len(noms) == 1 else f"<option value={chr(34) * 2}>{choix}</option>"}{options}</select>'
             + ("" if not self.canal else
                f'<details id="bc"><summary>🧰 {html.escape(self.textes["bac_titre"])}</summary><p>{html.escape(self.textes["bac_aide"])}</p>'
-               f'<button id="ba" type="button">{html.escape(self.textes["bac_ajouter"])}</button><input id="bi" type="file" accept=".py" multiple hidden><div id="bl"></div></details>') +
+               f'<button id="ba" type="button">{html.escape(self.textes["bac_ajouter"])}</button><input id="bi" type="file" multiple hidden><div id="bl"></div></details>') +
             f'<div id="fn" hidden><p><b id="fd"></b></p>'
             f'<button id="fb" type="button">{x["importer"]}</button><div id="fl"></div></div></aside>'
             f'<div id="fz" hidden><div class="tf"><p><b id="ft"></b></p><div class="coin">'
