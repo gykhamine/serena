@@ -90,7 +90,7 @@ TEXTES = {"menu": "Menu", "actions": "Actions", "fermer": "Fermer", "arborescenc
           "fp_remplacer": "Remplacer",
           "fp_editer": "Éditer",
           "fp_enregistrer": "Enregistrer",
-          "fp_copier": "Copier", "fp_coller": "Coller", "fp_copie": "Copié", "fp_coller_aide": "Collage bloqué par le navigateur : appui long ou Ctrl+V", "fp_annuler": "Fermer l'éditeur",
+          "fp_copier": "Copier", "fp_coller": "Coller", "fp_copie": "Copié", "fp_lignes": "Lignes", "fp_coller_aide": "Collage bloqué par le navigateur : appui long ou Ctrl+V", "fp_annuler": "Fermer l'éditeur",
           "fp_vide": "Dossier vide",
           "fp_confirmer": "Remplacer ce fichier ?",
           "fp_abandonner": "Abandonner les modifications non enregistrées ?",
@@ -639,7 +639,9 @@ def _css_code() -> str:
         return "".join(f".gy-{g}{{color:{_PALETTE.lisible(c, clair)}}}" for g, c in _PALETTE.PALETTE.items())
     return (regles(True) + "@media(prefers-color-scheme:dark){" + regles(False) + "}"
             + ".gy-comment,.gy-builtin{font-style:italic}#fe,#ce{font:var(--z,14px) monospace;white-space:pre;overflow:auto;"
-              "max-height:70vh;border:1px solid #8886;border-radius:8px;padding:12px;margin:8px 0}")
+              "max-height:70vh;border:1px solid #8886;border-radius:8px;padding:12px;margin:8px 0;display:flex;align-items:flex-start}"
+            "#fe code,#ce code{font:inherit}.nl{flex:none;position:sticky;left:0;background:Canvas;color:#888;text-align:right;"
+            "padding-right:.8em;margin-right:.8em;border-right:1px solid #8886;user-select:none;-webkit-user-select:none}")
 
 
 _PAGE = """<!doctype html><html><head><meta charset="utf-8">
@@ -748,13 +750,18 @@ if($("m")){
  $("a").onchange=cocher;$("mb").onclick=()=>volet(true);$("mx").onclick=$("mv").onclick=()=>volet(false);
  addEventListener("keydown",e=>{if(e.key=="Escape")volet(false)});
  $("m").onchange=()=>{voir();lire()};$("x").onchange=lire;voir()}
+function numeroter(pre,html,titre,nom){
+  const code=document.createElement("code");code.innerHTML=html;
+  const n=code.textContent?code.textContent.replace(/\\r?\\n$/,"").split("\\n").length:0;
+  const nums=document.createElement("span");nums.className="nl";nums.setAttribute("aria-hidden","true");nums.textContent=Array.from({length:n},(_,i)=>i+1).join("\\n");
+  pre.replaceChildren(nums,code);titre.textContent=nom+" — "+T.fp_lignes+" : "+n}
 async function voirZip(nom){const x=entrees.find(e=>e.nom==nom);if(!x||!zip)return;
  try{const v=new DataView(zip.buffer),d=x.debut+30+v.getUint16(x.debut+26,true)+v.getUint16(x.debut+28,true),c=new DataView(x.cd.buffer);
   let octets=new Blob([zip.subarray(d,d+c.getUint32(20,true))]);
   if(c.getUint16(10,true))octets=await new Response(octets.stream().pipeThrough(new DecompressionStream("deflate-raw"))).blob();
   const r=await fetch("/colorer?nom="+encodeURIComponent(nom.split("/").pop()),{method:"POST",headers:{"X-Code":$("c").value.trim()},body:octets});
   if(!r.ok)throw r.status==403?T.refus:await r.text()||T.echec;
-  $("ce").innerHTML=(await r.json()).html;$("cn").textContent=nom;$("cv").hidden=false;$("ce").scrollTo(0,0)
+  numeroter($("ce"),(await r.json()).html,$("cn"),nom);$("cv").hidden=false;$("ce").scrollTo(0,0)
  }catch(e){noter(typeof e=="string"?e:T.echec,false)}}
 let zoom=14;try{zoom=+localStorage.getItem("zoom")||14}catch(e){}
 function zoomer(d){if(d)zoom=Math.max(.5,+(zoom*(d>0?1.2:1/1.2)).toFixed(2));document.documentElement.style.setProperty("--z",zoom+"px");try{localStorage.setItem("zoom",zoom)}catch(e){}}
@@ -908,8 +915,8 @@ if($("fp")){let dossier="",ouvert=null,vise=null,lien=null;
     [T.fp_telecharger,()=>{const a=document.createElement("a");a.href=url;a.download=n;a.click()}],[T.fp_supprimer,()=>supprimer(pre+n)]]).dataset.chemin=pre+n;
   if(!boite.children.length)boite.textContent=T.fp_vide};
  const montrer=(d="")=>essayer(async()=>{if(!q.value){$("fn").hidden=true;return}dossier=d;await niveau("",$("fl"),0);$("fn").hidden=false;$("fd").textContent="/"+d});
- const editer=chemin=>essayer(async()=>{const c=await appel("/lire",{chemin});$("fe").innerHTML=c.html;$("fe").scrollTo(0,0);
-  ouvert={chemin,texte:c.texte};$("ft").textContent=chemin;$("fz").hidden=false;lateral(false);$("fz").scrollIntoView()});
+ const editer=chemin=>essayer(async()=>{const c=await appel("/lire",{chemin});$("fe").scrollTo(0,0);
+  ouvert={chemin,texte:c.texte};numeroter($("fe"),c.html,$("ft"),chemin);$("fz").hidden=false;lateral(false);$("fz").scrollIntoView()});
   $("fx").onclick=fermer;
  $("fdl").onclick=()=>{const a=document.createElement("a");a.href=lien[0];a.download=lien[1];a.click()};
  $("frp").onclick=()=>{$("fr").value="";$("fr").click()};

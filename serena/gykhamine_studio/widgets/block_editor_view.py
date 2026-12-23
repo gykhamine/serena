@@ -522,7 +522,35 @@ class BlockEditorView(Gtk.Box):
         ligne.set_orientation(Gtk.Orientation.VERTICAL)
         self.remove(self._toolbar_rows)
         panneau.prepend(self._toolbar_rows)
+        panneau.prepend(self._rangee_repli_et_stats())   # rangée jamais masquée : elle permet de tout réafficher
         self.btn_toggle_toolbar_rows.set_active(False)   # boutons visibles dès l'ouverture
+
+    def _rangee_repli_et_stats(self):
+        """Sidebar : le bouton masquer/afficher et le bouton des statistiques (bulle). L'éditeur garde toute la place."""
+        rangee = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=4)
+        set_margins(rangee, 8)
+        repli = self.btn_toggle_toolbar_rows
+        repli.get_parent().remove(repli)
+        set_margins(repli, 0)
+        rangee.append(repli)
+
+        stats = self._stats_row
+        separateur = stats.get_next_sibling()
+        if isinstance(separateur, Gtk.Separator):
+            self.remove(separateur)
+        self.remove(stats)
+        stats.set_orientation(Gtk.Orientation.VERTICAL)
+        for enfant in (self.lbl_count, self.dot_fichier):
+            enfant.set_halign(Gtk.Align.START)
+        self.lbl_types.set_ellipsize(Pango.EllipsizeMode.NONE)
+        bulle = Gtk.Popover(child=stats)
+        self.btn_stats = Gtk.MenuButton(icon_name="x-office-spreadsheet-symbolic", popover=bulle)
+        self.btn_stats.set_tooltip_text(t("widgets/block_editor_view.py:stats:titre"))
+        self.btn_stats.add_css_class("toolbar-btn")
+        rangee.append(self.btn_stats)
+        self._stats_en_bulle = True
+        self._refresh_type_breakdown()
+        return rangee
 
     def _on_toggle_toolbar_rows(self, btn):
         """Masque/réaffiche la rangée recherche + la rangée boutons d'un
@@ -2095,6 +2123,8 @@ class BlockEditorView(Gtk.Box):
             self._toolbar_rows.set_visible(not self.btn_toggle_toolbar_rows.get_active())
             self._stats_row.set_visible(True)
         self.btn_toggle_toolbar_rows.set_sensitive(not on)
+        if getattr(self, "btn_stats", None):
+            self.btn_stats.set_sensitive(not on)
 
     def _clear_editor_content(self):
         """Vide blocs, cartes (animations arrêtées), tampon mono et historique : plus aucun reste du fichier précédent."""
@@ -2696,6 +2726,8 @@ class BlockEditorView(Gtk.Box):
     def _signaler_fichier(self, n: int):
         """Point rouge si le fichier dépasse la norme (1000 lignes). Signal seulement : rien n'est bloqué."""
         signaler(self.dot_fichier, n, "fichier")
+        if getattr(self, "btn_stats", None):      # le point rouge est dans la bulle : le bouton le signale aussi
+            (self.btn_stats.add_css_class if self.dot_fichier.get_visible() else self.btn_stats.remove_css_class)("error")
         self.lbl_lignes.set_text(tf("widgets/block_editor_view.py:stats:lignes", n))
 
     def _refresh_type_breakdown(self):
@@ -2708,6 +2740,8 @@ class BlockEditorView(Gtk.Box):
         ordre = par_type.most_common()
         self.lbl_types.set_text(" · ".join(f"{t_} {n}" for t_, n in ordre))
         detail = "\n".join(f"{t_} : {n} bloc(s), {lignes[t_]} ligne(s)" for t_, n in ordre)
+        if getattr(self, "_stats_en_bulle", False):
+            self.lbl_types.set_text(detail)        # une ligne par type, avec ses lignes de code
         self.lbl_types.set_tooltip_text(detail)
         self.lbl_count.set_tooltip_text(detail)
         self._signaler_fichier(sum(nb_lignes(b.get("code")) for b in self.blocks))
