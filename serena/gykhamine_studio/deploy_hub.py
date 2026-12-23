@@ -22,26 +22,12 @@ from pathlib import Path
 
 from . import github_source
 from .i18n import t
-from .serena_hub import TYPES
+from .types_projets import TYPES, type_projet
 
 K = "deploy_hub.py:"
 DOSSIER = "deploy"
 FICHIERS = ("hub.json", "description.txt", "LISEZMOI.md")   # LISEZMOI.md : le contrat, à côté du gabarit
 _IGNORE = {"deploy", "deploy/", "/deploy", "/deploy/", "deploy/*", "/deploy/*", "**/deploy", "**/deploy/"}
-
-
-def type_projet(racine) -> str:
-    """Type de carte deviné d'après le contenu du projet (voir serena_hub.TYPES) ; « projet » si rien ne le désigne."""
-    r = Path(racine)
-    if (r / "plugin.json").is_file():
-        return "plugin"
-    if (r / "extension.json").is_file() or (r / "extension.py").is_file():
-        return "extension"
-    if (r / "manage.py").is_file():
-        return "django"
-    if (r / ".gscode_gtk.json").is_file():
-        return "gtk"
-    return "projet"
 
 
 def compte_origine(racine) -> str:

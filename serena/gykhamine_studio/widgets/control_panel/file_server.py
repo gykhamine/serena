@@ -553,12 +553,12 @@ class FileServerMixin:
         if action == "fetch_merge":
             code, sortie = git_support.fetch_merge(racine)
         elif action == "push":
-            code, sortie = git_support.commande(racine, "push", quiet=True)
+            code, sortie = git_support.pousser_fusionner(racine)
         else:
             code, sortie = git_support.commande(racine, "commit_all", message or _k("page_maj_message"))
             # commit réussi, ou rien à valider (la mise à jour par zip a déjà fait le commit) : on pousse
             if not code or git_support.run(shutil.which("git") or "git", str(racine), ["status", "--porcelain"]) == (0, ""):
-                code, envoi = git_support.commande(racine, "push", quiet=True)
+                code, envoi = git_support.pousser_fusionner(racine)
                 sortie += "\n" + envoi
         aide = git_support.diagnostic(sortie) if code else None
         if aide:

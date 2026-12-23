@@ -28,11 +28,13 @@ from urllib.parse import quote
 
 from . import git_support, github_source, remote_fetch
 from .i18n import t
+from .types_projets import TYPES
 
 K = "serena_hub.py:"
 COMPTE = "gykhamine"          # le compte officiel (source par défaut)
 PAR_PAGE = 5                  # cartes par page (image + description : pas plus)
-TYPES = ("serena", "plugin", "extension", "gtk", "django", "blackops", "api", "projet")
+COULEURS = {"serena": "#e0b030", "plugin": "#a67bd1", "extension": "#e69138", "gtk": "#5b9dd9",    # mêmes teintes que les cartes (styles.py)
+            "django": "#57b36a", "api": "#d9625b", "blackops": "#2ecc9a", "projet": "#8a929a"}
 
 
 GENRES = ("github", "gitlab", "gitea", "git")

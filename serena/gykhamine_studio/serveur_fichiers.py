@@ -33,8 +33,10 @@ from pathlib import Path
 
 try:
     from . import serveurs_projet
+    from .types_projets import COULEURS, type_carte
 except ImportError:
     import serveurs_projet
+    from types_projets import COULEURS, type_carte
 from urllib.parse import parse_qs, quote, unquote, urlsplit
 
 PORT = 8899
@@ -639,6 +641,12 @@ def _colorer(texte: str, nom: str) -> str:
                    for g, t in jetons)
 
 
+def _css_types() -> str:
+    """Couleurs des types de projet, comme les cartes du Serena Hub (fond léger, liseré en haut)."""
+    return "".join(f".t-{t}{{background:{c}2e!important;border-top:3px solid {c}!important}}option.t-{t}{{background:color-mix(in srgb,{c} 25%,Canvas)!important}}"
+                   for t, c in COULEURS.items())
+
+
 def _css_code() -> str:
     def regles(clair):
         return "".join(f".gy-{g}{{color:{_PALETTE.lisible(c, clair)}}}" for g, c in _PALETTE.PALETTE.items())
@@ -681,6 +689,9 @@ __LOGO__
 __FP____SERENA__
 <details class="carte" open data-onglet="__TELECHARGER__"><summary>__TELECHARGER__</summary><button id="v" type="button">__AFFICHER__</button><div id="t"></div></details>__CREER____FORK__<div id="cv" hidden><div class="actions"><button type="button" class="zm" data-d="-2">A−</button><button type="button" class="zm" data-d="2">A+</button><button type="button" id="cx">✕</button></div><p><b id="cn"></b></p><pre id="ce" tabindex="0"></pre></div><script>
 const T=__JS__,$=i=>document.getElementById(i);
+function teinter(s){const t=s.selectedOptions[0]?.dataset.t;s.className=t?"t-"+t:""}
+for(const s of document.querySelectorAll("select"))if(s.querySelector("option[data-t]")){
+ for(const o of s.options)if(o.dataset.t)o.className="t-"+o.dataset.t;s.addEventListener("change",()=>teinter(s));setTimeout(()=>teinter(s))}
 function memoire(v){try{if(v===undefined)return localStorage.getItem("code")||"";localStorage.setItem("code",v)}catch(e){return ""}}
 $("c").value=location.hash.slice(1)||memoire();
 let minuterie;
@@ -878,9 +889,9 @@ const GENRES=[["#c77700",/\\.(zip|tar|gz|xz|7z|rar)$/i],["#c0392b",/\\.pdf$/i],[
 function poids(n){const u=["o","Ko","Mo","Go"];let i=0;while(n>=1024&&i<3){n/=1024;i++}return (i?n.toFixed(1):n)+" "+u[i]}
 function carte(f){const el=(t,c,x)=>{const e=document.createElement(t);e.className=c;if(x)e.textContent=x;return e};
  const a=el("a","dl"),v=el("span","vg"),n=el("span","dn"),ext=f.nom.includes(".")?f.nom.split(".").pop().slice(0,4).toUpperCase():"—";
- a.href=f.url;a.download=f.nom;v.textContent=ext;const g=GENRES.find(x=>x[1].test(f.nom));if(g)v.style.background=g[0];
+ a.href=f.url;a.download=f.nom;v.textContent=ext;if(f.type)a.classList.add("t-"+f.type);const g=GENRES.find(x=>x[1].test(f.nom));if(g)v.style.background=g[0];
  if(/\\.(png|jpe?g|gif|webp|bmp)$/i.test(f.nom)&&f.taille<8388608){const i=el("img","");i.alt="";i.loading="lazy";i.onerror=()=>i.remove();i.src=f.url;v.append(i)}
- n.append(el("b","",f.nom),el("small","",poids(f.taille)));a.append(v,n,el("span","fl","↓"));return a}
+ n.append(el("b","",f.nom),el("small","",[poids(f.taille),f.type].filter(Boolean).join(" · ")));a.append(v,n,el("span","fl","↓"));return a}
 async function liste(){
  const w=attente(T.attente);
  try{const r=await fetch("/liste",{method:"POST",headers:{"X-Code":$("c").value.trim()}});
@@ -1623,9 +1634,18 @@ class ServeurDepot:
     def jeton(self, zone: str, nom: str) -> str:
         return hmac.new(self._secret, f"{zone}/{nom}".encode("utf-8", errors="surrogateescape"), hashlib.sha256).hexdigest()
 
+    def _type(self, nom: str, dossier: Path | None = None) -> str:
+        """Type Serena Hub d'un projet exposé (dossier donné) ou d'un zip de la zone « projets »."""
+        if dossier is None:
+            zone = self.partages.get("projets")
+            origine = _origine_zip(zone / nom) if zone and nom.endswith(".zip") else ""
+            dossier = Path(origine) if os.path.isabs(origine) and os.path.isdir(origine) else None
+        return type_carte(dossier) if dossier else ""
+
     def contenu(self) -> dict:
         """Ce qui est téléchargeable maintenant (relu à chaque demande : le bac se remplit à tout moment)."""
-        return {z: [{"nom": n, "taille": taille, "url": f"/f/{z}/{quote(n, safe='')}?j={self.jeton(z, n)}"}
+        return {z: [{"nom": n, "taille": taille, "url": f"/f/{z}/{quote(n, safe='')}?j={self.jeton(z, n)}",
+                     **({"type": self._type(n)} if z == "projets" else {})}
                     for n, taille in (lister(self.partages[z]) if z in self.partages else [])]
                 for z in ZONES}
 
@@ -1655,7 +1675,7 @@ class ServeurDepot:
         for n, d in self.emplacements().items():
             ici = bool(ouvert) and d.resolve() == ouvert.resolve()
             libelle = self.textes["creer_ouvert" if ici else "creer_dans"]
-            options += (f'<option value="{html.escape(n)}"{" selected" if ici and (d / ".git").exists() else ""}>'
+            options += (f'<option value="{html.escape(n)}" {"selected " if ici and (d / ".git").exists() else ""}data-t="{self._type(n, d)}">'
                         f'{html.escape(libelle)} « {html.escape(n)} »</option>')
         return (f'<div id="nl" hidden><label for="nq">{html.escape(self.textes["creer_emplacement"])}</label>'
                 f'<select id="nq">{options}</select></div>')
@@ -1693,10 +1713,10 @@ class ServeurDepot:
 
     def page(self, public: bool | None = None) -> str:
         public = self.public if public is None else public
-        page = _PAGE.replace("__CSS_CODE__", _css_code())
+        page = _PAGE.replace("__CSS_CODE__", _css_code() + _css_types())
         cibles = [] if public or not self.appliquer else list(self.cibles())
         x = {k: html.escape(self.textes["maj_" + k]) for k in ("case", "cible", "choisir_cible", "consigne")}
-        options = "".join(f'<option value="{html.escape(n)}"{"" if any((p / ".git").exists() for p in (d, *d.parents)) else " data-sansgit=1"}{" data-serveur=1" if serveurs_projet.detecter(d) else ""}{" data-django=1" if serveurs_projet.manage_py(d) else ""}>{html.escape(n)}</option>'
+        options = "".join(f'<option value="{html.escape(n)}" data-t="{self._type(n, d)}"{"" if any((p / ".git").exists() for p in (d, *d.parents)) else " data-sansgit=1"}{" data-serveur=1" if serveurs_projet.detecter(d) else ""}{" data-django=1" if serveurs_projet.manage_py(d) else ""}>{html.escape(n)}</option>'
                           for n, d in (self.cibles().items() if cibles else ()))
         bloc = "" if not cibles else (
             f'<label><input id="m" type="checkbox" style="display:inline;width:auto"> {x["case"]}</label>'
@@ -1708,7 +1728,8 @@ class ServeurDepot:
         page = page.replace("__MAJ__", bloc)
         x = {k: html.escape(self.textes["installer_" + k]) for k in ("case", "nom")}
         y = {k: html.escape(self.textes["creer_" + k]) for k in ("titre", "nom", "bouton", "type", "uuid", "description")}
-        types = "".join(f'<option value="{k}" data-champs="{" ".join(champs)}">{html.escape(self.textes["creer_type_" + k])}</option>'
+        hub = {"dossier": "projet", "agentgy": "django", "gnome": "extension"}      # type de création -> type Serena Hub
+        types = "".join(f'<option value="{k}" data-t="{hub.get(k, k)}" data-champs="{" ".join(champs)}">{html.escape(self.textes["creer_type_" + k])}</option>'
                         for k, champs in self.types.items())
         page = page.replace("__CREER__", "" if public or self.projets is None else (
             f'<details class="carte" open data-onglet="{y["titre"]}"><summary>{y["titre"]}</summary><form id="nf">'
@@ -1734,7 +1755,7 @@ class ServeurDepot:
         exposes = {} if public or not self.git else self.cibles()
         ouvert = self.projet() if exposes else None
         x = {k: html.escape(self.textes["git_" + k]) for k in ("message", "commit", "push", "fetch_merge", "cible", "choisir", "branche", "nouvelle", "creer_branche")}
-        liste = "".join(f'<option value="{html.escape(n)}"{" selected" if ouvert and d == ouvert.resolve() else ""}>{html.escape(n)}</option>'
+        liste = "".join(f'<option value="{html.escape(n)}" data-t="{self._type(n, d)}"{" selected" if ouvert and d == ouvert.resolve() else ""}>{html.escape(n)}</option>'
                         for n, d in exposes.items())
         page = page.replace("__GIT__", "" if not exposes else (
             f'<details class="carte" open id="g" data-onglet="Git"><summary>Git</summary>'
@@ -1758,7 +1779,8 @@ class ServeurDepot:
         page = page.replace("__SERENA__", onglet)
         noms = [] if public else list(self.cibles())
         x = {k[3:]: html.escape(v) for k, v in self.textes.items() if k.startswith("fp_")}
-        options = "".join(f'<option value="{html.escape(n)}">{html.escape(n)}</option>' for n in noms)
+        dossiers = self.cibles() if noms else {}
+        options = "".join(f'<option value="{html.escape(n)}" data-t="{self._type(n, dossiers.get(n))}">{html.escape(n)}</option>' for n in noms)
         choix = x["choisir"]
         y = {k: html.escape(self.textes[k]) for k in ("arborescence", "fermer", "actions")}
         page = page.replace("__FP__", "" if not noms else (

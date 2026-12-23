@@ -45,7 +45,7 @@ class Cibles(unittest.TestCase):
 
     def test_cible_choisie(self):
         self.assertEqual(self.depot.cibles(), {"site": self.a, "site (2)": self.b})
-        self.assertIn('<option value="site (2)">', self.depot.page())
+        self.assertIn('<option value="site (2)" data-t="projet">', self.depot.page())
         self.assertEqual(self.envoyer("site (2)"), 200)
         self.assertEqual(self.recus, [self.b])
 

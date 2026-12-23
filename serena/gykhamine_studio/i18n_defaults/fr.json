@@ -11343,5 +11343,7 @@
   "widgets/serena_hub_dialog.py:tiers_oui": "Faire confiance et continuer",
   "serena_hub.py:source_invalide": "Source invalide : vérifiez le serveur, l'utilisateur ou l'adresse du dépôt.",
   "deploy_hub.py:contrat": "# Contrat de déploiement Serena Hub\n\nModifiez le gabarit de ce dossier, puis faites un commit et un push : la fiche apparaît au prochain chargement du Serena Hub.\n\n- hub.json : nom, version, date (AAAA-MM-JJ), type ({0}), developpeur, compte, logo, captures (liste des noms d'images).\n- description.txt : le texte de la carte.\n- logo.png : l'image principale, à déposer ici.\n- captures : les images de démonstration, à déposer ici et à citer dans « captures ».\n\nDans Serena Hub, choisissez la source (GitHub, GitLab, Gitea ou Git simple) et votre utilisateur. Le dépôt doit être public pour GitHub, GitLab et Gitea.",
-  "widgets/expression_builder.py:globale": "globale"
+  "widgets/expression_builder.py:globale": "globale",
+  "git_support.py:fusion_auto": "Conflit résolu par fusion automatique. Fichiers concernés : {0}. Sur les passages en conflit, la version de cet ordinateur a été gardée ; la version distante reste dans l'historique (commit {1}).",
+  "git_support.py:fusion_echec": "La fusion automatique n'a pas abouti, elle a été annulée : {0}"
 }

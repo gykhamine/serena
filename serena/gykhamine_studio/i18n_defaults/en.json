@@ -11343,5 +11343,7 @@
   "widgets/serena_hub_dialog.py:tiers_oui": "Trust and continue",
   "serena_hub.py:source_invalide": "Invalid source: check the server, user or repository address.",
   "deploy_hub.py:contrat": "# Serena Hub deployment contract\n\nEdit the template in this folder, then commit and push: the card appears the next time Serena Hub loads.\n\n- hub.json: nom, version, date (YYYY-MM-DD), type ({0}), developpeur, compte, logo, captures (list of image names).\n- description.txt: the text of the card.\n- logo.png: the main image, to put here.\n- captures: demo images, to put here and list in \"captures\".\n\nIn Serena Hub, pick the source (GitHub, GitLab, Gitea or plain Git) and your user. The repository must be public for GitHub, GitLab and Gitea.",
-  "widgets/expression_builder.py:globale": "global"
+  "widgets/expression_builder.py:globale": "global",
+  "git_support.py:fusion_auto": "Conflict resolved by automatic merge. Files concerned: {0}. On conflicting passages, this computer's version was kept; the remote version remains in the history (commit {1}).",
+  "git_support.py:fusion_echec": "The automatic merge failed and was cancelled: {0}"
 }

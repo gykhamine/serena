@@ -18,6 +18,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+from .i18n import tf
+
 _ASKPASS = Path(__file__).resolve().parent / "scripts" / "git_askpass.py"
 
 
@@ -735,17 +737,62 @@ def commande(cwd, key, text="", extra=(), git="git", quiet=False):
 
 def fetch_merge(cwd, git="git"):
     """`fetch --all --prune` puis merge de la branche suivie : (code, sortie).
-    En cas de conflit, le merge est annulé : la page ne sait pas le résoudre et « Commit » validerait les marqueurs."""
+    En cas de conflit, fusion automatique (_fusion_auto) ; les marqueurs de conflit ne sont jamais validés."""
     code, sortie = commande(cwd, "fetch", git=git, quiet=True)
     if code:
         return code, sortie
-    en_cours = lambda: run(git, str(cwd), ["rev-parse", "-q", "--verify", "MERGE_HEAD"], ok=(), quiet=True)[0] == 0
-    deja = en_cours()
+    deja = _fusion_en_cours(git, cwd)      # fusion commencée à la main : on n'y touche pas
     code, fusion = commande(cwd, "merge", "@{u}", git=git, quiet=True)
     sortie += "\n" + fusion
-    if code and not deja and en_cours():
-        sortie += "\n" + commande(cwd, "merge_abort", git=git, quiet=True)[1]
+    if code and not deja and _fusion_en_cours(git, cwd):
+        code, auto = _fusion_auto(cwd, git)
+        sortie += "\n" + auto
     return code, sortie
+
+
+def _fusion_en_cours(git, cwd) -> bool:
+    return run(git, str(cwd), ["rev-parse", "-q", "--verify", "MERGE_HEAD"], ok=(), quiet=True)[0] == 0
+
+
+def _fusion_auto(cwd, git="git"):
+    """Reprend un merge en conflit sans intervention : (code, message).
+    Sur les passages en conflit, la version de cet ordinateur (la mise à jour) l'emporte ; le reste de la version distante est gardé.
+    La version distante complète reste dans l'historique (second parent du commit de fusion). Si la fusion ne peut pas aboutir,
+    elle est annulée et le dépôt revient à son état d'avant."""
+    racine = run(git, str(cwd), ["rev-parse", "--show-toplevel"], quiet=True)[1].strip() or str(cwd)   # chemins relatifs à la racine du dépôt
+    g = lambda *a: run(git, racine, list(a), quiet=True)
+    noms = lambda *a: [x for x in g(*a, "-z")[1].split("\0") if x]
+    conflits = noms("diff", "--name-only", "--diff-filter=U")
+    distant = g("rev-parse", "--short", "MERGE_HEAD")[1].strip()
+    g("merge", "--abort")
+    code, detail = g("merge", "--no-edit", "-X", "ours", "@{u}")
+    if code and _fusion_en_cours(git, cwd):        # supprimé d'un côté, modifié de l'autre ; renommages : -X ours ne tranche pas
+        for nom in noms("diff", "--name-only", "--diff-filter=U"):
+            etapes = {e.split()[2] for e in g("ls-files", "-u", "-z", "--", nom)[1].split("\0") if e}
+            if "2" in etapes:       # présent sur l'ordinateur
+                g("checkout", "--ours", "--", nom)
+                g("add", "--", nom)
+            else:
+                g("rm", "-q", "-f", "--", nom)
+        code, detail = g("commit", "--no-edit")
+    if code or _fusion_en_cours(git, cwd):
+        g("merge", "--abort")
+        return 1, tf("git_support.py:fusion_echec", detail.strip())
+    invalides = [n for n in noms("diff", "--name-only", "--diff-filter=AM", "HEAD^1", "HEAD")
+                 if n.endswith(".py") and not _compile(Path(racine, n))]
+    repris = [n for n in invalides if not g("checkout", "HEAD^1", "--", n)[0]]   # mélange invalide : fichier de l'ordinateur en entier
+    if repris and g("commit", "--amend", "--no-edit")[0]:
+        repris = []
+    fichiers = ", ".join(dict.fromkeys(conflits + repris))
+    return 0, tf("git_support.py:fusion_auto", fichiers, distant)
+
+
+def _compile(chemin: Path) -> bool:
+    try:
+        compile(chemin.read_bytes(), str(chemin), "exec")
+        return True
+    except (OSError, SyntaxError, ValueError):
+        return False
 
 
 def pousser_auto(cwd, git="git"):
@@ -754,7 +801,22 @@ def pousser_auto(cwd, git="git"):
     if not run(git, str(cwd), ["remote"], quiet=True)[1].strip():
         return 0, ""
     suivie = not run(git, str(cwd), ["rev-parse", "--abbrev-ref", "@{u}"], quiet=True)[0]
-    return commande(cwd, "push" if suivie else "push_upstream", git=git, quiet=True)
+    return pousser_fusionner(cwd, git, "push" if suivie else "push_upstream")
+
+
+def pousser_fusionner(cwd, git="git", cle="push"):
+    """Push ; refusé parce que le dépôt distant a avancé : fetch, fusion automatique, puis nouveau push."""
+    code, sortie = commande(cwd, cle, git=git, quiet=True)
+    if not code or run(git, str(cwd), ["fetch", "--quiet"], quiet=True)[0]:
+        return code, sortie
+    if run(git, str(cwd), ["rev-list", "--count", "HEAD..@{u}"], quiet=True)[1].strip() in ("", "0"):
+        return code, sortie      # refus pour une autre raison (droits, hook, branche protégée)
+    code, fusion = fetch_merge(cwd, git)
+    sortie += "\n" + fusion
+    if not code:
+        code, envoi = commande(cwd, cle, git=git, quiet=True)
+        sortie += "\n" + envoi
+    return code, sortie
 
 
 def parse_status(out):
