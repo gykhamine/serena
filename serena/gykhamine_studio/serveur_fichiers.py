@@ -89,7 +89,7 @@ TEXTES = {"log": "Log", "log_vider": "Vider le log", "menu": "Menu", "actions": 
           "installer_ok": "Projet installé et exposé",
           "installer_non_expose": "Projet installé, mais non exposé",
           "installer_refuse": "Installation refusée : accès public ou zip invalide",
-          "fp_titre": "Fichiers du projet",
+          "fp_titre": "Fichiers du projet", "fp_mettre_a_jour": "Terminé : mettre à jour", "fp_maj_message": "Mise à jour des fichiers du projet",
           "fp_projet": "Projet",
           "fp_choisir": "Choisissez le projet",
           "fp_parent": "Dossier parent",
@@ -970,7 +970,12 @@ if($("fp")){let dossier="",ouvert=null,vise=null,lien=null;
  $("fi").onchange=()=>essayer(async()=>{const noms=[];
   try{for(const f of [...$("fi").files]){const c=await appel("/ecrire",{chemin:joindre(f.name),mode:"importer"},f);noms.push(c.nom)}}
   finally{await montrer(dossier)}dire(T.fp_importe+" : "+noms.join(", "))});
- q.onchange=()=>{fermer();ouverts.clear();montrer()};
+ const publiable=()=>{$("fu").hidden=!q.selectedOptions[0]?.dataset.git};publiable();
+ $("fu").onclick=async()=>{const projet=q.value,titre=projet+" — "+$("fu").textContent+" : ",w=attente(titre);$("fu").disabled=q.disabled=true;
+  try{const r=await fetch("/git?action=commit&projet="+encodeURIComponent(projet),{method:"POST",headers:{"X-Code":$("c").value.trim()},body:T.fp_maj_message});
+   const t=await r.text();noter(titre+(r.status==403?T.refus:(r.ok?T.git_ok:T.echec)+"\\n"+t),r.ok,r.ok?5000:12000);if(r.ok)await montrer(dossier)
+  }catch(e){noter(titre+T.echec,false,12000)}w.fin();$("fu").disabled=q.disabled=false};
+ q.onchange=()=>{fermer();ouverts.clear();publiable();montrer()};
  if($("c").value)montrer();$("c").addEventListener("change",()=>{if(!ouvert)montrer(dossier)})}
 </script></body></html>"""
 
@@ -1786,12 +1791,12 @@ class ServeurDepot:
         noms = [] if public else list(self.cibles())
         x = {k[3:]: html.escape(v) for k, v in self.textes.items() if k.startswith("fp_")}
         dossiers = self.cibles() if noms else {}
-        options = "".join(f'<option value="{html.escape(n)}" data-t="{self._type(n, dossiers.get(n))}">{html.escape(n)}</option>' for n in noms)
+        options = "".join(f'<option value="{html.escape(n)}" data-t="{self._type(n, dossiers.get(n))}"{" data-git=1" if self.git and n in dossiers and any((p / ".git").exists() for p in (dossiers[n], *dossiers[n].parents)) else ""}>{html.escape(n)}</option>' for n in noms)
         choix = x["choisir"]
         y = {k: html.escape(self.textes[k]) for k in ("arborescence", "fermer", "actions")}
         page = page.replace("__FP__", "" if not noms else (
             f'<details class="carte" open id="fp" data-onglet="{x["titre"]}"><summary>{x["titre"]}</summary>'
-            f'<button id="fo" type="button">📁 {y["arborescence"]}</button><div id="vo" hidden></div>'
+            f'<button id="fo" type="button">📁 {y["arborescence"]}</button><button id="fu" type="button" hidden>{x["mettre_a_jour"]}</button><div id="vo" hidden></div>'
             f'<aside id="sb" aria-label="{y["arborescence"]}"><button id="sx" type="button">✕ {y["fermer"]}</button>'
             f'<label for="fq">{x["projet"]}</label><select id="fq">{"" if len(noms) == 1 else f"<option value={chr(34) * 2}>{choix}</option>"}{options}</select>'
             f'<div id="fn" hidden><p><b id="fd"></b></p>'

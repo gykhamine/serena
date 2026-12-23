@@ -11250,6 +11250,8 @@
   "serveur_fichiers:page_maj_supprimes": "Fichiers supprimés",
   "serveur_fichiers:page_maj_commit": "Commit effectué",
   "serveur_fichiers:page_fp_titre": "Fichiers du projet",
+  "serveur_fichiers:page_fp_mettre_a_jour": "Terminé : mettre à jour",
+  "serveur_fichiers:page_fp_maj_message": "Mise à jour des fichiers du projet",
   "serveur_fichiers:page_fp_projet": "Projet",
   "serveur_fichiers:page_fp_choisir": "Choisissez le projet",
   "serveur_fichiers:page_fp_parent": "Dossier parent",

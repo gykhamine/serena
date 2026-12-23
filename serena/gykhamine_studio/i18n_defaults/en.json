@@ -11250,6 +11250,8 @@
   "serveur_fichiers:page_maj_supprimes": "Files deleted",
   "serveur_fichiers:page_maj_commit": "Committed",
   "serveur_fichiers:page_fp_titre": "Project files",
+  "serveur_fichiers:page_fp_mettre_a_jour": "Done: publish the update",
+  "serveur_fichiers:page_fp_maj_message": "Project files update",
   "serveur_fichiers:page_fp_projet": "Project",
   "serveur_fichiers:page_fp_choisir": "Choose the project",
   "serveur_fichiers:page_fp_parent": "Parent folder",
