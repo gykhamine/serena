@@ -613,11 +613,11 @@ _DIAG = (
     ("no_gui", r"could not read (username|password)|terminal prompts disabled"),
     ("auth", r"authentication failed|invalid username or password|returned error: (401|403)|http (401|403)|permission to .+ denied to|support for password authentication was removed"),
     ("noremote", r"does not appear to be a git repository|no such remote|no configured push destination"),
+    ("network", r"could not resolve host|timed out|operation too slow|failed to connect|unable to access|connection (refused|reset)|network is unreachable|early eof|rpc failed"),
     ("ssh", r"permission denied \(publickey|host key verification failed|no matching host key|could not read from remote repository"),
     ("notfound", r"repository not found|repository .* not found|project you were looking for could not be found|returned error: 404"),
     ("protected", r"protected branch|gh006|pre-receive hook declined|you are not allowed to push"),
     ("rejected", r"non-fast-forward|fetch first|updates were rejected|failed to push some refs"),
-    ("network", r"could not resolve host|timed out|operation too slow|failed to connect|unable to access|connection (refused|reset)|network is unreachable|early eof|rpc failed"),
     ("nocommit", r"src refspec .* does not match any|no commits yet"),
 )
 

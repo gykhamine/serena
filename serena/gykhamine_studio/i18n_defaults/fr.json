@@ -1,4 +1,5 @@
 {
+  "serveur_fichiers:page_hors_ligne": "Pas d'accès à Internet : à refaire quand la connexion revient",
   "serveur_fichiers:page_param_titre": "Paramètres de {0}",
   "serveur_fichiers:page_param_commande": "Commande",
   "serveur_fichiers:page_param_defaut": "(par défaut)",

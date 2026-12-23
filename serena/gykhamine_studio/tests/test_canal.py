@@ -77,6 +77,17 @@ class CanalRetour(unittest.TestCase):
         self.assertEqual(envoi(["a b", True])[0], 200)
         self.assertIn("nom='a b', fort=True", self.attendre("reussi")["journal"])
 
+    def test_hors_ligne(self):
+        self.depot.git = lambda *a: (sf.HORS_LIGNE, "commit fait")
+        self.assertEqual(self.appel("git", action="push", projet="site")[0], 202)
+        d = self.depot.dossier / "copie"
+        os.system(f"git init -q {d} && git -C {d} remote add origin http://hote.invalid/x.git")
+        (d / ".git" / "serena_source").write_text("http://hote.invalid/x.git\n", encoding="utf-8")
+        with self.assertRaises(RuntimeError) as e:
+            sf.synchroniser_git("http://hote.invalid/x.git", "", d)
+        self.assertTrue(sf.hors_ligne(e.exception), e.exception)
+        self.assertTrue((d / ".git").is_dir())
+
     def test_arreter(self):
         self.appel("executer", projet="site", chemin="lent.py")
         self.appel("canal", action="arreter", id=self.attendre("cours")["id"])

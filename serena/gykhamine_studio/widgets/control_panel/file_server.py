@@ -15,7 +15,7 @@ from ..serena_update_dialog import redemarrer_serena
 from ...i18n import t, tf
 from ...canal import Canal
 from ...plugin_api_server import acces_interne
-from ...serveur_fichiers import ServeurDepot, _origine_zip, TEXTES, PORT, LOGO, chemins_certificat, contexte_tls, dossier_personnel, telechargements, ZONES, lister, preparer_partage, ajouter_au_bac, exporter_projet, lire_etat, ecrire_etat, nouveau_code, synchroniser_git
+from ...serveur_fichiers import ServeurDepot, _origine_zip, TEXTES, PORT, LOGO, chemins_certificat, contexte_tls, dossier_personnel, telechargements, ZONES, lister, preparer_partage, ajouter_au_bac, exporter_projet, lire_etat, ecrire_etat, nouveau_code, synchroniser_git, HORS_LIGNE
 from ...config import set_margins, enable_window_controls, get_graphical_session_user, work_subdir
 from ...database import save_config, get_recent_projects
 from ...ui_icons import tab_label_box
@@ -717,6 +717,9 @@ class FileServerMixin:
                 code, envoi = git_support.pousser_fusionner(racine)
                 sortie += "\n" + envoi
         aide = git_support.diagnostic(sortie) if code else None
+        if aide == "network":       # rien de fautif : le commit reste fait, on le note seulement
+            code, aide = HORS_LIGNE, None
+            sortie += "\n" + _k("page_hors_ligne")
         if aide:
             sortie += "\n" + t("widgets/control_panel/git_commands.py:hint:" + aide)
         GLib.idle_add(self.terminal._log, sortie)
@@ -831,7 +834,7 @@ class FileServerMixin:
             code, envoi = git_support.pousser_auto(racine)
             aide = git_support.diagnostic(envoi) if code else None
             if aide:
-                envoi += "\n" + t("widgets/control_panel/git_commands.py:hint:" + aide)
+                envoi += "\n" + (_k("page_hors_ligne") if aide == "network" else t("widgets/control_panel/git_commands.py:hint:" + aide))
             r["git_output"] = "\n".join(x for x in (r["git_output"], envoi) if x)
         if r["git_output"]:
             GLib.idle_add(self.terminal._log, r["git_output"])

@@ -57,7 +57,7 @@ BLOC = 256 * 1024
 MARGE_DISQUE = 200 * 1024 * 1024
 MEMOIRE_MAX = 1024 * 1024      # état de la page gardé côté serveur
 
-TEXTES = {"param_titre": "Paramètres de {0}", "param_commande": "Commande", "param_defaut": "(par défaut)", "param_si_vide": "Si vide : {0}", "param_plusieurs": "Plusieurs valeurs séparées par des espaces", "param_libres": "Arguments supplémentaires (facultatif)", "param_requis": "Champ obligatoire : {0}", "param_invalide": "Valeur invalide : {0}", "param_lancer": "Lancer", "otp_titre": "Code reçu par SMS ou e-mail", "otp_valider": "Valider le code", "otp_faux": "Code faux ou expiré", "otp_envoi": "Le code n'a pas pu être envoyé", "log": "Log", "log_vider": "Vider le log", "menu": "Menu", "actions": "Actions", "fermer": "Fermer", "arborescence": "Arborescence", "attente": "Chargement…", "traitement": "Traitement sur l'ordinateur…", "reste": "reste environ", 
+TEXTES = {"hors_ligne": "Pas d'accès à Internet : à refaire quand la connexion revient", "param_titre": "Paramètres de {0}", "param_commande": "Commande", "param_defaut": "(par défaut)", "param_si_vide": "Si vide : {0}", "param_plusieurs": "Plusieurs valeurs séparées par des espaces", "param_libres": "Arguments supplémentaires (facultatif)", "param_requis": "Champ obligatoire : {0}", "param_invalide": "Valeur invalide : {0}", "param_lancer": "Lancer", "otp_titre": "Code reçu par SMS ou e-mail", "otp_valider": "Valider le code", "otp_faux": "Code faux ou expiré", "otp_envoi": "Le code n'a pas pu être envoyé", "log": "Log", "log_vider": "Vider le log", "menu": "Menu", "actions": "Actions", "fermer": "Fermer", "arborescence": "Arborescence", "attente": "Chargement…", "traitement": "Traitement sur l'ordinateur…", "reste": "reste environ", 
           "titre": "Serena", "code": "Code affiché sur l'ordinateur", "choisir": "Fichiers",
           "envoyer": "Envoyer", "recu": "Reçu", "refus": "Code refusé", "occupe": "Une session est déjà ouverte sur un autre appareil", "echec": "Échec", "destination": "Destination",
           "telecharger": "À télécharger", "afficher": "Afficher la liste", "voir_code": "Afficher", "masquer_code": "Masquer", "projets": "Projets", "bac": "Fichiers",
@@ -638,6 +638,14 @@ def completer_zip(donnees: bytes, identiques: dict) -> bytes:
     return tampon.getvalue()
 
 
+HORS_LIGNE = -2        # code rendu par depot.git : opération en ligne impossible, réponse 202, simplement notée au log
+_SANS_RESEAU = re.compile(r"could not resolve host|timed out|operation too slow|failed to connect|network is unreachable|connection (refused|reset)", re.I)
+
+
+def hors_ligne(message) -> bool:
+    return bool(_SANS_RESEAU.search(str(message)))
+
+
 def synchroniser_git(url: str, branche: str, dossier: Path, env=None) -> Path:
     """Copie locale du dépôt gardée d'une fois à l'autre : git ne télécharge que les objets dont le hash est nouveau.
     Copie absente, d'un autre dépôt ou abîmée : nouveau clonage."""
@@ -646,7 +654,10 @@ def synchroniser_git(url: str, branche: str, dossier: Path, env=None) -> Path:
         raise RuntimeError("git introuvable")
 
     def lancer(*args):
-        r = subprocess.run([git, *args], capture_output=True, text=True, errors="replace", timeout=600, env=env)
+        try:
+            r = subprocess.run([git, *args], capture_output=True, text=True, errors="replace", timeout=600, env=env)
+        except subprocess.TimeoutExpired:     # son message contiendrait l'adresse du dépôt (jeton possible)
+            raise RuntimeError("timed out") from None
         if r.returncode:
             raise RuntimeError((r.stderr or r.stdout).strip()[-400:])
 
@@ -659,8 +670,9 @@ def synchroniser_git(url: str, branche: str, dossier: Path, env=None) -> Path:
             lancer("-C", d, "reset", "--hard", "-q", "FETCH_HEAD")
             lancer("-C", d, "clean", "-ffdxq")
             return dossier
-    except (OSError, RuntimeError):
-        pass
+    except (OSError, RuntimeError) as exc:
+        if hors_ligne(exc):      # la copie est saine : on la garde pour la prochaine fois
+            raise
     shutil.rmtree(dossier, ignore_errors=True)
     dossier.parent.mkdir(parents=True, exist_ok=True)
     lancer("clone", "--depth", "1", *(["--branch", branche] if branche else []), "--", url, str(dossier))
@@ -987,7 +999,7 @@ async function appliquer(){
 async function git(action){const q=$("gq"),projet=q.value;if(!projet)return noter(T.git_choisir,false,4000);
  $("n").hidden=true;q.disabled=$("gd").disabled=$("commit").disabled=$("push").disabled=$("fm_git").disabled=true;const w=attente(projet+" — "+action);
  try{const r=await fetch("/git?action="+action+"&projet="+encodeURIComponent(projet),{method:"POST",headers:{"X-Code":$("c").value.trim()},body:$("gm").value});
-  const texte=await r.text();noter(projet+" — "+action+" : "+(r.status==403?T.refus:(r.ok?T.git_ok:T.echec)+"\\n"+texte),r.ok,r.ok?5000:12000)
+  const texte=await r.text();if(r.status==202)consigner(projet+" — "+action+" : "+T.hors_ligne+"\\n"+texte);else noter(projet+" — "+action+" : "+(r.status==403?T.refus:(r.ok?T.git_ok:T.echec)+"\\n"+texte),r.ok,r.ok?5000:12000)
  }catch(e){noter(projet+" — "+action+" : "+T.echec,false,12000)}w.fin();q.disabled=$("gd").disabled=$("commit").disabled=$("push").disabled=$("fm_git").disabled=false}
 if($("zz")){const q=$("q"),voir=()=>{const o=q.selectedOptions[0];$("zz").hidden=!q.value;$("zg").hidden=!o.dataset.sansgit;$("zf").hidden=true;$("zr").hidden=!o.dataset.serveur;$("zj").hidden=!o.dataset.django;
   if($("zn"))$("zn").value=q.value.replace(/[^A-Za-z0-9._-]+/g,"-").replace(/^[-.]+|[-.]+$/g,"")};
@@ -1087,7 +1099,7 @@ if($("sl"))$("sl").onclick=()=>{$("sd").hidden=false;const a=$("sad");
  if(a&&!a.value){noter(T.serena_admin_seul,true,8000);a.focus()}else serena("maj")};
 async function serena(action){if(action=="maj"&&!confirm(T.serena_maj+" ?"))return;const b=[$("sv"),$("sm"),$("sl")];b.forEach(x=>x.disabled=true);const w=attente(T.git_cours);
  try{const r=await fetch("/serena?action="+action,{method:"POST",headers:{"X-Code":$("c").value.trim(),"X-Admin":$("sad")?encodeURIComponent($("sad").value.trim()):""}});
-  if(r.status==403)throw T.refus;const d=await r.json();noter(d.texte,r.ok,12000);
+  if(r.status==403)throw T.refus;const d=await r.json();if(r.status==202)consigner(d.texte);else noter(d.texte,r.ok,12000);
   if(r.ok)memoire($("c").value.trim());
   if(d.redemarre){noter(T.serena_redemarre,true);attente(T.serena_redemarre);w.fin();await new Promise(ok=>setTimeout(ok,6000));
    for(;;){try{if((await fetch("/",{cache:"no-store"})).ok)break}catch(e){}await new Promise(ok=>setTimeout(ok,3000))}location.reload();return}
@@ -1154,7 +1166,7 @@ if($("fp")){let dossier="",ouvert=null,vise=null,lien=null;
  const publiable=()=>{$("fu").hidden=!q.selectedOptions[0]?.dataset.git};publiable();
  $("fu").onclick=async()=>{const projet=q.value,titre=projet+" — "+$("fu").textContent+" : ",w=attente(titre);$("fu").disabled=q.disabled=true;
   try{const r=await fetch("/git?action=commit&projet="+encodeURIComponent(projet),{method:"POST",headers:{"X-Code":$("c").value.trim()},body:T.fp_maj_message});
-   const t=await r.text();noter(titre+(r.status==403?T.refus:(r.ok?T.git_ok:T.echec)+"\\n"+t),r.ok,r.ok?5000:12000);if(r.ok)await montrer(dossier)
+   const t=await r.text();if(r.status==202)consigner(titre+T.hors_ligne+"\\n"+t);else noter(titre+(r.status==403?T.refus:(r.ok?T.git_ok:T.echec)+"\\n"+t),r.ok,r.ok?5000:12000);if(r.ok)await montrer(dossier)
   }catch(e){noter(titre+T.echec,false,12000)}w.fin();$("fu").disabled=q.disabled=false};
  q.onchange=()=>{fermer();ouverts.clear();publiable();montrer()};
  fpEtat={lire:()=>({projet:q.value,dossier,ouverts:[...ouverts],fichier:ouvert&&ouvert.chemin,lien}),
@@ -1984,7 +1996,7 @@ class _Requete(BaseHTTPRequestHandler):
             return self._repondre(409, depot.textes["git_refuse"].encode())
         try:
             code, sortie = depot.git(projet, action, self.rfile.read(taille).decode(errors="replace").strip())
-            self._repondre(200 if code == 0 else 500, sortie.encode(errors="replace"))
+            self._repondre({0: 200, HORS_LIGNE: 202}.get(code, 500), sortie.encode(errors="replace"))
         except Exception as exc:
             depot.sur_erreur(exc)
             self._repondre(500, str(exc).encode())
@@ -2016,8 +2028,11 @@ class _Requete(BaseHTTPRequestHandler):
             try:
                 statut, reponse = 200, depot.serena(action)
             except Exception as exc:
-                depot.sur_erreur(exc)
-                statut, reponse = 500, {"texte": str(exc)}
+                if hors_ligne(exc):
+                    statut, reponse = 202, {"texte": depot.textes["hors_ligne"]}
+                else:
+                    depot.sur_erreur(exc)
+                    statut, reponse = 500, {"texte": str(exc)}
             finally:
                 depot.serena_verrou.release()
         self._repondre(statut, json.dumps(reponse).encode(), "application/json")
@@ -2325,7 +2340,7 @@ class ServeurDepot:
             page = page.replace(f"__{cle.upper()}__", html.escape(self.textes[cle]))
         js = json.dumps({**{k: v for k, v in self.textes.items() if k.startswith("param_")}, "param_fermer": self.textes["fermer"], **{k: self.textes[k] for k in ("otp_titre", "otp_valider", "otp_faux", "attente", "traitement", "reste", "recu", "refus", "occupe", "echec", "projets", "bac", "vide", "maj_analyse", "maj_illisible", "maj_choisir", "maj_choisir_cible", "maj_vide",
                                                     "maj_cours", "maj_identiques", "maj_examen", "maj_nouveaux", "maj_modifies", "maj_rien", "maj_valider", "maj_annuler", "maj_ecrits", "maj_supprimes", "maj_commit",
-                                                    "git_cours", "git_ok", "git_choisir", "serena_redemarre", "serena_maj", "serena_admin_seul", "depot_confirmer", "depot_public",
+                                                    "hors_ligne", "git_cours", "git_ok", "git_choisir", "serena_redemarre", "serena_maj", "serena_admin_seul", "depot_confirmer", "depot_public",
                                                     "installer_cours", "installer_ok", "installer_non_expose",
                                                     "creer_cours", "creer_ok", "creer_non_expose", "compte",
                                                     *(k for k in self.textes if k.startswith(("fp_", "canal_", "bac_"))))}}).replace("<", "\\u003c")

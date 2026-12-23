@@ -1,4 +1,5 @@
 {
+  "serveur_fichiers:page_hors_ligne": "No Internet access: try again when the connection is back",
   "serveur_fichiers:page_param_titre": "Parameters for {0}",
   "serveur_fichiers:page_param_commande": "Command",
   "serveur_fichiers:page_param_defaut": "(default)",
