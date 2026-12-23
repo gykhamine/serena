@@ -1094,6 +1094,7 @@ class _Requete(BaseHTTPRequestHandler):
                 return self._repondre(403)
             if not self._prendre_session():
                 return self._repondre(423, depot.textes["occupe"].encode())
+            depot.exposer_projets(attente=5)      # projet ajouté depuis le démarrage
             contenu = depot.contenu()
             if not self._restreint():
                 try:
@@ -1521,7 +1522,7 @@ class ServeurDepot:
                  code: str = "", serena=None, serena_git=lambda: False, serena_depot=lambda: False,
                  projets=None, sur_installe=lambda p: None, sur_modifie=lambda racine, fichier: None,
                  createur=None, types: dict | None = None, utilisateur=lambda: None,
-                 sur_deplace=lambda racine, ecrits, supprimes: None, hotes=lambda: (), session_unique: bool = False):
+                 sur_deplace=lambda racine, ecrits, supprimes: None, hotes=lambda: (), session_unique: bool = False, tous_projets: bool = False):
         self.hotes = hotes
         self.session_unique, self.session, self.verrou_session = session_unique, "", threading.Lock()
         self.sur_deplace = sur_deplace
@@ -1531,6 +1532,8 @@ class ServeurDepot:
         self.sur_modifie, self.ecriture = sur_modifie, threading.Lock()
         self.comparaisons = {}
         self.projets, self.sur_installe = projets, sur_installe
+        self.tous_projets, self._exposition, self._sans_export = tous_projets, None, set()
+        self._verrou_exposition = threading.Lock()
         self.projet, self.appliquer, self.git = projet, appliquer, git
         self.examiner = examiner
         self.serena_depot = serena_depot
@@ -1686,8 +1689,37 @@ class ServeurDepot:
         page = page.replace("__LONGUEUR__", str(len(self.code)))
         return page.replace("__JS__", js).replace("__DOSSIER__", html.escape(self.dossier.name))
 
+    def exposer_projets(self, attente: float = 0):
+        """Tout dossier de `projets` sans ZIP est exporté, en tâche de fond (au plus `attente` secondes d'attente).
+        Le ZIP n'est fait qu'une fois ici : chaque téléchargement le refabrique."""
+        if not self.tous_projets or self.projets is None or "projets" not in self.partages:
+            return
+        with self._verrou_exposition:
+            if self._exposition is None or not self._exposition.is_alive():
+                self._exposition = threading.Thread(target=self._exporter_manquants, daemon=True)
+                self._exposition.start()
+            fil = self._exposition
+        fil.join(attente)
+
+    def _exporter_manquants(self):
+        try:
+            dossier = self.partages["projets"]
+            exportes = {_origine_zip(dossier / n) for n, _t in lister(dossier) if n.endswith(".zip")}
+            for projet in sorted(Path(self.projets).iterdir()):
+                racine = str(projet.resolve())
+                if projet.name.startswith(".") or not projet.is_dir() or racine in exportes | self._sans_export:
+                    continue
+                try:
+                    exporter_projet(racine, dossier)
+                except Exception as exc:      # un projet illisible n'empêche pas les autres
+                    self._sans_export.add(racine)
+                    self.sur_erreur(exc)
+        except OSError as exc:
+            self.sur_erreur(exc)
+
     def demarrer(self):
         threading.Thread(target=self._http.serve_forever, daemon=True).start()
+        self.exposer_projets()
 
     def fermer(self):
         self._http.server_close()      # jamais démarré : libère seulement le port

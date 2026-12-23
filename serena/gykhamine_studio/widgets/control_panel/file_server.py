@@ -379,6 +379,7 @@ class FileServerMixin:
                 public=self._depot_reglage("acces") == "public",
                 git=self._depot_git,
                 session_unique=True,
+                tous_projets=True,
                 hotes=lambda: [h for h, _u in git_support.list_logins()],
                 code=str(etat.get("code") or ""),
                 serena=self._depot_serena,
