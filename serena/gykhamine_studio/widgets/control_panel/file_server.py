@@ -13,6 +13,7 @@ from ...project_update_server import apply_update, examiner_update, signaler_ecr
 from ... import authors, creation_projets, deploy_hub, git_support, maj_choix, serena_update, serveurs_projet, venv_projet, double_facteur
 from ..serena_update_dialog import redemarrer_serena
 from ...i18n import t, tf
+from ...canal import Canal
 from ...serveur_fichiers import ServeurDepot, _origine_zip, TEXTES, PORT, LOGO, chemins_certificat, contexte_tls, dossier_personnel, telechargements, ZONES, lister, preparer_partage, ajouter_au_bac, exporter_projet, lire_etat, ecrire_etat, nouveau_code, synchroniser_git
 from ...config import set_margins, enable_window_controls, get_graphical_session_user, work_subdir
 from ...database import save_config, get_recent_projects
@@ -47,6 +48,9 @@ def _png_qr(donnees: str):
             return None
     r = subprocess.run(["qrencode", "-o", chemin, "-s", "8", donnees], capture_output=True, timeout=15)
     return chemin if r.returncode == 0 else None
+
+
+_MASQUE = "******"
 
 
 def _k(cle):
@@ -151,6 +155,10 @@ class FileServerMixin:
         reinit = Gtk.Button(); reinit.set_child(tab_label_box("view-refresh-symbolic", _k("reinit_code")))
         reinit.connect("clicked", self._depot_reinitialiser_code); boite.append(reinit)
         self._depot_section_2fa(boite)
+        ui["voir"] = Gtk.ToggleButton()      # code et QR masqués tant qu'on ne les demande pas (capture d'écran)
+        ui["voir"].connect("toggled", lambda *_: self._depot_afficher())
+        ui["voir"].connect("unmap", lambda b: b.set_active(False))      # fenêtre réduite ou fermée : de nouveau masqués
+        boite.append(ui["voir"])
         ui["qr"] = Gtk.Picture(); ui["qr"].set_size_request(240, 240); ui["qr"].set_halign(Gtk.Align.CENTER)
         boite.append(ui["qr"])
         ui["info"] = Gtk.Label(wrap=True, selectable=True, justify=Gtk.Justification.CENTER)
@@ -378,24 +386,29 @@ class FileServerMixin:
         ui["demarrer"].set_sensitive(libre)
         ui["eteindre"].set_sensitive(depot is not None)
         ui["avis"].set_visible(self._depot_reglage("acces") == "public")
+        ui["voir"].set_visible(depot is not None)
+        if not depot:
+            ui["voir"].set_active(False)
+        voir = ui["voir"].get_active()
+        ui["voir"].set_label(_k("masquer_code" if voir else "voir_code"))
         if not depot:
             ui["info"].set_label(_k("demarrage" if self._depot_demarrage else "arrete"))
             ui["qr"].set_visible(False)
             return
-        texte = tf("serveur_fichiers:actif", depot.url, depot.code, depot.dossier)
+        texte = tf("serveur_fichiers:actif", depot.url, depot.code if voir else _MASQUE, depot.dossier)
         if self._depot_onion:
             texte += "\n" + tf("serveur_fichiers:tor_adresse", self._depot_onion)
         if depot.https:
             texte += "\n" + _k("avis_certificat")
         image = None
-        try:
-            image = _png_qr(f"{self._depot_onion or depot.url}#{depot.code}")
-        except Exception:
-            signaler_erreur()
-        if image:
-            ui["qr"].set_filename(image)
-        else:
-            texte += "\n" + _k("qr_absent")
+        if voir:      # le QR contient le code : ni fabriqué ni affiché tant qu'il est masqué
+            try:
+                image = _png_qr(f"{self._depot_onion or depot.url}#{depot.code}")
+            except Exception:
+                signaler_erreur()
+            if not image:
+                texte += "\n" + _k("qr_absent")
+        ui["qr"].set_filename(image)
         ui["qr"].set_visible(bool(image))
         ui["info"].set_label(texte)
 
@@ -480,6 +493,8 @@ class FileServerMixin:
                 tous_projets=True,
                 exclus=_exclus,
                 facteur=double_facteur.DoubleFacteur(_config_2fa),
+                canal=Canal(work_subdir("canal"), python=lambda racine: venv_projet.python_projet(racine, self.get_config()),
+                            sur_erreur=lambda e: GLib.idle_add(self.terminal._log, tf("serveur_fichiers:erreur", e))),
                 cloner=self._depot_cloner,
                 hotes=lambda: [h for h, _u in git_support.list_logins()],
                 code=str(etat.get("code") or ""),
@@ -568,7 +583,7 @@ class FileServerMixin:
         ouvert = ouvert or (etat.get("parefeu") if etat.get("port") == depot.port else None)   # port déjà ouvert par nous avant le redémarrage
         ecrire_etat(_fichier_etat(), actif=True, code=depot.code, port=depot.port, parefeu=ouvert)
         self._depot, self._depot_parefeu = depot, ouvert
-        self.terminal._log(tf("serveur_fichiers:actif", depot.url, depot.code, depot.dossier))
+        self.terminal._log(tf("serveur_fichiers:actif", depot.url, _MASQUE, depot.dossier))
         self._set_dot("serveur_fichiers", True)
         self._depot_afficher()
         if self._depot_tor_voulu or etat.get("tor"):
@@ -704,7 +719,7 @@ class FileServerMixin:
         manage = serveurs_projet.manage_py(racine)
         if not manage:
             return 1, "manage.py ?"
-        r = subprocess.run([venv_projet.python_projet(racine, self.get_config()), str(manage), commande, "--noinput"], cwd=manage.parent,
+        r = subprocess.run([venv_projet.venv_projet.python_projet(racine, self.get_config()), str(manage), commande, "--noinput"], cwd=manage.parent,
                            stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace",
                            timeout=600, env={**os.environ, "DJANGO_COLORS": "nocolor", "PYTHONDONTWRITEBYTECODE": "1"})
         sortie = "\n".join([f"▶ manage.py {commande}", *r.stdout.splitlines()[-200:]])
