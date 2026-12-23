@@ -10,7 +10,7 @@ from gi.repository import Gtk, GLib, Gio
 
 from ...erreurs import signaler_erreur
 from ...project_update_server import apply_update, examiner_update, signaler_ecriture
-from ... import authors, creation_projets, deploy_hub, git_support, maj_choix, serena_update, serveurs_projet, venv_projet
+from ... import authors, creation_projets, deploy_hub, git_support, maj_choix, serena_update, serveurs_projet, venv_projet, double_facteur
 from ..serena_update_dialog import redemarrer_serena
 from ...i18n import t, tf
 from ...serveur_fichiers import ServeurDepot, _origine_zip, TEXTES, PORT, LOGO, chemins_certificat, contexte_tls, dossier_personnel, telechargements, ZONES, lister, preparer_partage, ajouter_au_bac, exporter_projet, lire_etat, ecrire_etat, nouveau_code, synchroniser_git
@@ -55,6 +55,14 @@ def _k(cle):
 
 def _fichier_etat() -> Path:
     return work_subdir("conf") / "serveur_fichiers_etat.json"
+
+
+def _fichier_2fa() -> Path:
+    return work_subdir("conf") / "serveur_fichiers_2fa.json"
+
+
+def _config_2fa() -> dict:
+    return lire_etat(_fichier_2fa())
 
 
 def _exclus() -> list:
@@ -142,6 +150,7 @@ class FileServerMixin:
         boite.append(rangee)
         reinit = Gtk.Button(); reinit.set_child(tab_label_box("view-refresh-symbolic", _k("reinit_code")))
         reinit.connect("clicked", self._depot_reinitialiser_code); boite.append(reinit)
+        self._depot_section_2fa(boite)
         ui["qr"] = Gtk.Picture(); ui["qr"].set_size_request(240, 240); ui["qr"].set_halign(Gtk.Align.CENTER)
         boite.append(ui["qr"])
         ui["info"] = Gtk.Label(wrap=True, selectable=True, justify=Gtk.Justification.CENTER)
@@ -155,6 +164,53 @@ class FileServerMixin:
         self._depot_afficher()
         self._depot_lister()
         dialog.present()
+
+    def _depot_section_2fa(self, boite):
+        cfg = _config_2fa()
+        cadre = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+        actif = Gtk.CheckButton(label=_k("f2a_actif")); actif.set_active(bool(cfg.get("actif"))); cadre.append(actif)
+        canaux = ("sms", "email")
+        canal = Gtk.DropDown.new_from_strings([_k("f2a_sms"), _k("f2a_email")])
+        canal.set_selected(canaux.index(cfg.get("canal", "sms"))); cadre.append(canal)
+        if not double_facteur.modem_disponible():
+            cadre.append(Gtk.Label(label=_k("f2a_sans_modem"), wrap=True, xalign=0))
+        champs = {}
+        for cle in ("numero", "ussd", "email", "smtp_hote", "smtp_port", "smtp_user", "smtp_mdp"):
+            cadre.append(Gtk.Label(label=_k("f2a_" + cle), xalign=0))
+            champ = Gtk.PasswordEntry(show_peek_icon=True) if cle == "smtp_mdp" else Gtk.Entry()
+            champ.set_text(str(cfg.get(cle, ""))); cadre.append(champ)
+            champs[cle] = champ
+
+        def saisie():
+            return {"canal": canaux[canal.get_selected()], **{k: c.get_text().strip() for k, c in champs.items()}}
+
+        def enregistrer(*_):
+            neuf = saisie()
+            neuf["actif"] = actif.get_active()
+            if neuf["actif"] and not double_facteur.complet(neuf):
+                self.show_toast(_k("f2a_incomplet")); return
+            try:
+                ecrire_etat(_fichier_2fa(), **neuf)
+                self.show_toast(_k("f2a_enregistre"))
+            except OSError as exc:
+                self.show_toast(tf("serveur_fichiers:erreur", exc))
+
+        def essayer(*_):
+            essai = saisie()
+            if not double_facteur.complet(essai):
+                self.show_toast(_k("f2a_incomplet")); return
+
+            def travail():
+                try:
+                    double_facteur.envoyer(essai, "Serena : 000000", "000000")
+                    GLib.idle_add(self.show_toast, _k("f2a_envoye"))
+                except Exception as exc:
+                    GLib.idle_add(self._depot_signaler, exc)
+            threading.Thread(target=travail, daemon=True).start()
+
+        for nom, action in (("f2a_enregistrer", enregistrer), ("f2a_essai", essayer)):
+            bouton = Gtk.Button(label=_k(nom)); bouton.connect("clicked", action); cadre.append(bouton)
+        depliant = Gtk.Expander(label=_k("f2a_titre")); depliant.set_child(cadre); boite.append(depliant)
 
     # ── À télécharger : projets exportés en ZIP et fichiers du bac ──────────
     def _depot_section_partage(self, dialog, boite, ui):
@@ -423,6 +479,7 @@ class FileServerMixin:
                 memoire=_fichier_etat().with_name("serveur_fichiers_memoire.json"),
                 tous_projets=True,
                 exclus=_exclus,
+                facteur=double_facteur.DoubleFacteur(_config_2fa),
                 cloner=self._depot_cloner,
                 hotes=lambda: [h for h, _u in git_support.list_logins()],
                 code=str(etat.get("code") or ""),

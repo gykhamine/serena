@@ -49,7 +49,7 @@ BLOC = 256 * 1024
 MARGE_DISQUE = 200 * 1024 * 1024
 MEMOIRE_MAX = 1024 * 1024      # état de la page gardé côté serveur
 
-TEXTES = {"log": "Log", "log_vider": "Vider le log", "menu": "Menu", "actions": "Actions", "fermer": "Fermer", "arborescence": "Arborescence", "attente": "Chargement…", "traitement": "Traitement sur l'ordinateur…", "reste": "reste environ", 
+TEXTES = {"otp_titre": "Code reçu par SMS ou e-mail", "otp_valider": "Valider le code", "otp_faux": "Code faux ou expiré", "otp_envoi": "Le code n'a pas pu être envoyé", "log": "Log", "log_vider": "Vider le log", "menu": "Menu", "actions": "Actions", "fermer": "Fermer", "arborescence": "Arborescence", "attente": "Chargement…", "traitement": "Traitement sur l'ordinateur…", "reste": "reste environ", 
           "titre": "Serena", "code": "Code affiché sur l'ordinateur", "choisir": "Fichiers",
           "envoyer": "Envoyer", "recu": "Reçu", "refus": "Code refusé", "occupe": "Une session est déjà ouverte sur un autre appareil", "echec": "Échec", "destination": "Destination",
           "telecharger": "À télécharger", "afficher": "Afficher la liste", "projets": "Projets", "bac": "Fichiers",
@@ -900,9 +900,19 @@ function carte(f){const el=(t,c,x)=>{const e=document.createElement(t);e.classNa
  a.href=f.url;a.download=f.nom;v.textContent=ext;if(f.type)a.classList.add("t-"+f.type);const g=GENRES.find(x=>x[1].test(f.nom));if(g)v.style.background=g[0];
  if(/\\.(png|jpe?g|gif|webp|bmp)$/i.test(f.nom)&&f.taille<8388608){const i=el("img","");i.alt="";i.loading="lazy";i.onerror=()=>i.remove();i.src=f.url;v.append(i)}
  n.append(el("b","",f.nom),el("small","",[poids(f.taille),f.type].filter(Boolean).join(" · ")));a.append(v,n,el("span","fl","↓"));return a}
+function secondCode(){
+ const el=(t,c,x)=>{const e=document.createElement(t);e.className=c;if(x)e.textContent=x;return e};
+ const champ=el("input",""),bouton=el("button","",T.otp_valider);champ.inputMode="numeric";champ.maxLength=6;champ.autocomplete="one-time-code";champ.dataset.otp=1;
+ bouton.type="button";$("t").replaceChildren(el("p","",T.otp_titre),champ,bouton);$("t").closest("details").open=true;
+ const i=cartes.findIndex(c=>c.contains($("t")));if(i>=0)onglet(i);champ.focus();
+ bouton.onclick=async()=>{bouton.disabled=true;
+  const r=await fetch("/otp",{method:"POST",headers:{"X-Code":$("c").value.trim()},body:champ.value}).catch(()=>null);
+  if(r&&r.ok){memoire($("c").value.trim());location.reload()}else{bouton.disabled=false;noter(T.otp_faux,false)}}}
 async function liste(){
  const w=attente(T.attente);
  try{const r=await fetch("/liste",{method:"POST",headers:{"X-Code":$("c").value.trim()}});
+  if(r.status==428){qui();return secondCode()}
+  if(r.status==503){const m=await r.text();noter(m,false);return dire(m)}
   if(!r.ok){qui();const m=r.status==403?T.refus:r.status==423?T.occupe:T.echec;noter(m,false);return dire(m)}
   memoire($("c").value.trim());if($("gb"))branches();
   const d=await r.json();$("t").replaceChildren();qui(d.utilisateur);
@@ -985,7 +995,7 @@ if($("fp")){let dossier="",ouvert=null,vise=null,lien=null;
  $("c").addEventListener("change",()=>{if(!ouvert)montrer(dossier)})}
 // état de la page gardé côté serveur : rendu à chaque rechargement
 {let pret=false,enCours=false,minuteur;const avant=journal.length;
- const champs=()=>[...document.querySelectorAll("input[id],select[id]")].filter(x=>x.type!="file"&&!["c","gb"].includes(x.id));
+ const champs=()=>[...document.querySelectorAll("input[id],select[id]")].filter(x=>x.type!="file"&&!x.dataset.otp&&!["c","gb"].includes(x.id));
  const envoyer=(corps,plus)=>fetch("/memoire",{method:"POST",headers:{"X-Code":$("c").value.trim()},body:corps,...plus});
  const etat=()=>JSON.stringify({onglet:cartes.find(c=>!c.hidden)?.dataset.onglet,zoom,defile:scrollY,fp:fpEtat&&fpEtat.lire(),
   journal:journal.slice(-100).map(x=>({...x,texte:x.texte.slice(0,2000)})),
@@ -1084,6 +1094,25 @@ class _Requete(BaseHTTPRequestHandler):
             return False
         return True
 
+    def _verifie(self) -> bool:
+        """Vrai sans double facteur, ou si cet appareil a saisi le code reçu."""
+        facteur = self.server.depot.facteur
+        if facteur is None or not facteur.actif():
+            return True
+        nom = f"serena2f_{self.server.depot.port}="
+        return facteur.reconnu(c.strip()[len(nom):] for c in self.headers.get("Cookie", "").split(";")
+                               if c.strip().startswith(nom))
+
+    def _second_code(self, taille: int):
+        depot = self.server.depot
+        saisi = self.rfile.read(min(taille, 64)).decode(errors="replace")
+        jeton = depot.facteur.verifier(saisi) if depot.facteur else ""
+        if not jeton:
+            return self._repondre(401)
+        self.nouveau_cookie = (f"serena2f_{depot.port}={jeton}; Path=/; Max-Age=2592000; HttpOnly; SameSite=Strict"
+                               + ("; Secure" if depot.https else ""))
+        self._repondre(200)
+
     def _telecharger(self):
         """GET /f/<zone>/<nom>?j=<jeton> : le jeton n'est donné qu'à qui a fourni le bon code (/liste)."""
         depot, url = self.server.depot, urlsplit(self.path)
@@ -1142,6 +1171,8 @@ class _Requete(BaseHTTPRequestHandler):
             return self._repondre(403)
         if urlsplit(self.path).path not in ("/", "/logo.png") and self._occupe():   # lien recopié sur un autre appareil
             return self._repondre(423)
+        if (urlsplit(self.path).path.startswith("/f/") or urlsplit(self.path).path == "/p") and not self._verifie():
+            return self._repondre(403)
         if urlsplit(self.path).path.startswith("/f/"):
             return self._telecharger()
         if urlsplit(self.path).path == "/p":
@@ -1171,6 +1202,13 @@ class _Requete(BaseHTTPRequestHandler):
                 return self._repondre(423, depot.textes["occupe"].encode())
             if not self._code_bon():
                 return self._repondre(403)
+            if not self._verifie():
+                try:
+                    depot.facteur.demander()
+                except Exception as exc:
+                    depot.sur_erreur(exc)
+                    return self._repondre(503, depot.textes["otp_envoi"].encode())
+                return self._repondre(428)
             if not self._prendre_session():
                 return self._repondre(423, depot.textes["occupe"].encode())
             depot.exposer_projets(attente=5)      # projet ajouté depuis le démarrage
@@ -1188,7 +1226,7 @@ class _Requete(BaseHTTPRequestHandler):
                 except Exception as exc:
                     depot.sur_erreur(exc)
             return self._repondre(200, json.dumps(contenu).encode(), "application/json")
-        if url.path not in ("/envoi", "/maj", "/comparer", "/git", "/serena", "/installer", "/creer", "/cloner", "/colorer", "/fichiers", "/lire", "/ecrire", "/memoire"):
+        if url.path not in ("/envoi", "/maj", "/comparer", "/git", "/serena", "/installer", "/creer", "/cloner", "/colorer", "/fichiers", "/lire", "/ecrire", "/memoire", "/otp"):
             return self._repondre(404)
         try:
             taille = int(self.headers.get("Content-Length", ""))
@@ -1202,6 +1240,11 @@ class _Requete(BaseHTTPRequestHandler):
         if not self._code_bon():
             self._vider(taille)
             return self._repondre(403)
+        if url.path == "/otp":      # avant la session : le code seul ne doit pas la réserver
+            return self._second_code(taille)
+        if not self._verifie():
+            self._vider(taille)
+            return self._repondre(428)
         if not self._prendre_session():
             self._vider(taille)
             return self._repondre(423, depot.textes["occupe"].encode())
@@ -1657,7 +1700,8 @@ class ServeurDepot:
                  code: str = "", serena=None, serena_git=lambda: False, serena_depot=lambda: False,
                  projets=None, sur_installe=lambda p: None, sur_modifie=lambda racine, fichier: None,
                  createur=None, types: dict | None = None, utilisateur=lambda: None,
-                 sur_deplace=lambda racine, ecrits, supprimes: None, hotes=lambda: (), session_unique: bool = False, tous_projets: bool = False, cloner=None, memoire=None, exclus=lambda: ()):
+                 sur_deplace=lambda racine, ecrits, supprimes: None, hotes=lambda: (), session_unique: bool = False, tous_projets: bool = False, cloner=None, memoire=None, exclus=lambda: (), facteur=None):
+        self.facteur = facteur
         self.exclus = exclus      # dossiers des projets retirés par l'utilisateur : jamais réexportés d'office
         self.fichier_memoire, self._memoire, self._verrou_memoire = memoire, {}, threading.Lock()
         self.hotes = hotes
@@ -1887,7 +1931,7 @@ class ServeurDepot:
             '<input id="fi" type="file" multiple hidden><input id="fr" type="file" hidden></details>'))
         for cle in ("log", "log_vider", "titre", "destination", "code", "choisir", "envoyer", "telecharger", "afficher", "menu"):
             page = page.replace(f"__{cle.upper()}__", html.escape(self.textes[cle]))
-        js = json.dumps({k: self.textes[k] for k in ("attente", "traitement", "reste", "recu", "refus", "occupe", "echec", "projets", "bac", "vide", "maj_analyse", "maj_illisible", "maj_choisir", "maj_choisir_cible", "maj_vide",
+        js = json.dumps({k: self.textes[k] for k in ("otp_titre", "otp_valider", "otp_faux", "attente", "traitement", "reste", "recu", "refus", "occupe", "echec", "projets", "bac", "vide", "maj_analyse", "maj_illisible", "maj_choisir", "maj_choisir_cible", "maj_vide",
                                                     "maj_cours", "maj_identiques", "maj_examen", "maj_nouveaux", "maj_modifies", "maj_rien", "maj_valider", "maj_annuler", "maj_ecrits", "maj_supprimes", "maj_commit",
                                                     "git_cours", "git_ok", "git_choisir", "serena_redemarre", "depot_confirmer", "depot_public",
                                                     "installer_cours", "installer_ok", "installer_non_expose",
