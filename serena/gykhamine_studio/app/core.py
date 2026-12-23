@@ -784,6 +784,8 @@ class GykhamineStudioApp(ServersMixin, ShellMixin, NetworkMixin, ProjectsMixin, 
             last_gyboard = self.config.get("last_gyboard_path", "")
             last = self.config.get("last_project", "")
             opened = False
+            # état lu AVANT toute ouverture (qui l'écrase) ; une mise à jour ou installation plus récente désigne le projet à rouvrir
+            last_gyboard, last = self._preparer_reprise(last_gyboard, last)
             if last_gyboard and Path(last_gyboard).is_file():
                 self._open_gyboard_file(Path(last_gyboard), silent=True)
                 opened = True
@@ -799,6 +801,8 @@ class GykhamineStudioApp(ServersMixin, ShellMixin, NetworkMixin, ProjectsMixin, 
 
             if not opened and len(sys.argv) > 1 and Path(sys.argv[1]).exists():
                 self._open_project_path(Path(sys.argv[1]), silent=True)
+
+            self._terminer_reprise()   # dernier fichier + rappel de la dernière mise à jour / installation
 
             self._projet_gtk_verifier_demarrage()   # projet GTK à lancement automatique : vérifié aussi au démarrage
 

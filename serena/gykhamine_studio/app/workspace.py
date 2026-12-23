@@ -13,7 +13,9 @@ from ..config import as_session_user, env_graphique_sans_vulkan, global_log, app
 from ..async_utils import run_async
 from ..process_registry import REGISTRY
 from ..process_registry import REGISTRY
-from ..database import load_config, save_config, get_last_work_dir, save_last_work_dir, carry_token_usage
+from ..database import load_config, save_config, get_last_work_dir, save_last_work_dir, carry_token_usage, get_recent_projects
+from .. import etat_session
+from ..config import get_projects_root
 from ..widgets.live_web_editor import LiveWebEditorDialog
 from ..widgets.conf_dialog import ConfDialog
 from ..widgets.parametres_dialog import demander_parametres
@@ -94,6 +96,43 @@ class WorkspaceMixin:
             return open_native(self, path)
         self.editor_view.load_file(path, line)
         self._go_home()
+
+    # -- reprise de session (etat_session.py) ------------------------------------------------------------------------------------------
+    def _preparer_reprise(self, last_gyboard: str, last: str):
+        """Fige l'état de la session précédente. Si le dernier travail est la mise à jour ou l'installation d'un PROJET, c'est lui qu'on rouvre."""
+        self._reprise = etat_session.lire()
+        travail = etat_session.travail_recent(self._reprise)
+        if travail:
+            cible = Path(travail["cible"])
+            projets = get_projects_root(self.config.get("work_dir")).resolve()
+            if cible.is_dir() and (str(cible) in get_recent_projects(self.config) or cible.resolve().parent == projets):
+                return "", str(cible)
+        return last_gyboard, last
+
+    def _reprendre_fichier(self, cle, racine=None):
+        """Rouvre le dernier fichier du projet `cle`, une seule fois, pendant la reprise du démarrage."""
+        etat = getattr(self, "_reprise", None)
+        if not etat:
+            return
+        chemin = etat_session.fichier_du_projet(etat, cle, racine)
+        if chemin:
+            self._reprise = None
+            self.editor_view.load_file(chemin)
+            self._update_status_bar(str(chemin))
+
+    def _terminer_reprise(self):
+        etat = getattr(self, "_reprise", None)
+        if not etat:
+            return
+        travail = etat_session.travail_recent(etat)
+        if travail:
+            cle = "etat_session.py:maj" if travail.get("genre") == "maj" else "etat_session.py:installation"
+            from ..serena_update import est_installation_courante
+            nom = "Serena" if est_installation_courante(travail["cible"]) else Path(travail["cible"]).name
+            self._show_toast(tf(cle, nom))
+        if self.project_root and not self.config.get("last_gyboard_path"):   # un .gyboard se décompresse en thread : repris dans gyboard.py
+            self._reprendre_fichier(self.project_root)
+            self._reprise = None
 
     def _on_file_selected(self, path: Path):
         self._open_file_for_edit(path)

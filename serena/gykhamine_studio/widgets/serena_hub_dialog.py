@@ -490,7 +490,8 @@ class SerenaHubDialog(Gtk.Window):
             finally:
                 got.cleanup()
             return cible
-        run_async(travail, lambda c: (self.etat.set_text(tf(K + "ok_blackops", str(c))), ok()), erreur)
+        from .. import etat_session
+        run_async(travail, lambda c: (etat_session.noter_travail("installation", c), self.etat.set_text(tf(K + "ok_blackops", str(c))), ok()), erreur)
 
     def _importer_projet(self, f, adr, tor, ask, ok, ko, erreur):
         parent = get_projects_root(self.app.config.get("work_dir"))
@@ -513,6 +514,8 @@ class SerenaHubDialog(Gtk.Window):
                 hi.associer(hub.cle(f["depot"], f["source"]), f["type"], dest, hi.chemin_cache())
                 self.app.file_panel.stack.set_visible_child_name("files")
                 self.etat.set_text(tf(K + "ok_projet", str(dest)))
+                from .. import etat_session
+                etat_session.noter_travail("installation", dest)
                 ok()
             else:
                 shutil.rmtree(dest, ignore_errors=True); ko()

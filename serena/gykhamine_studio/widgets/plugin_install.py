@@ -145,6 +145,8 @@ def _noter(plugins_dir: Path, noms, genre: str, valeur: str, branche: str = "", 
     from .addon_update import ecrire_origine
     for n in noms:
         ecrire_origine(Path(plugins_dir) / n, genre, valeur, branche, (sous or {}).get(n, ""))
+        from .. import etat_session
+        etat_session.noter_travail("installation", Path(plugins_dir) / n)
 
 
 def _rel(d: Path, racine: Path) -> str:

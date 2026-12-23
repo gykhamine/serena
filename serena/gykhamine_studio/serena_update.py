@@ -282,6 +282,8 @@ def appliquer(plan: Plan, cible: Path = None) -> None:
     global APPLIQUEES
     _appliquer(plan, cible)
     APPLIQUEES += 1
+    from . import etat_session
+    etat_session.noter_travail("maj", cible or plan.cible or INSTALL_DIR)
 
 
 def _appliquer(plan: Plan, cible: Path = None) -> None:

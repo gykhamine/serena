@@ -11414,5 +11414,7 @@
   "widgets/comptes_mail_ui.py:session_absente": "Session introuvable : retirez puis ajoutez de nouveau ce compte.",
   "widgets/comptes_mail_ui.py:erreur_adresse": "Adresse mail invalide.",
   "widgets/comptes_mail_ui.py:erreur_url": "Adresse du webmail invalide (https).",
-  "widgets/comptes_mail_ui.py:erreur_existe": "Ce compte est déjà dans la liste."
+  "widgets/comptes_mail_ui.py:erreur_existe": "Ce compte est déjà dans la liste.",
+  "etat_session.py:maj": "Dernier travail : mise à jour de {0}",
+  "etat_session.py:installation": "Dernier travail : installation de {0}"
 }

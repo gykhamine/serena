@@ -2348,6 +2348,8 @@ class BlockEditorView(Gtk.Box):
         binary = not (self._pdf_viewable(path) or self._media_viewable(path)) and self._looks_binary(path)
         if not binary:
             self._leave_active_tab(str(path))
+            from .. import etat_session
+            etat_session.noter_fichier(path)   # « dernier fichier ouvert », repris au démarrage
 
         # PDF : Poppler natif ; illisible/chiffré -> « Ouvrir avec... »
         if self._pdf_viewable(path):

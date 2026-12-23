@@ -307,11 +307,16 @@ def ajouter_au_bac(source, bac) -> Path:
 
 def _origine_zip(chemin: Path) -> str:
     """Dossier du projet dont ce ZIP est l'export (inscrit en commentaire), sinon chaîne vide."""
-    try:
-        with zipfile.ZipFile(chemin) as z:
-            return z.comment.decode("utf-8", errors="replace")
-    except (OSError, zipfile.BadZipFile):
+    try:        # la fin du fichier suffit : ZipFile lirait tout l'index, des secondes pour un gros projet
+        with open(chemin, "rb") as f:
+            f.seek(max(0, f.seek(0, os.SEEK_END) - 65557))
+            fin = f.read()
+    except OSError:
         return ""
+    i = fin.rfind(b"PK\x05\x06")
+    if i < 0 or len(fin) < i + 22:
+        return ""
+    return fin[i + 22:i + 22 + int.from_bytes(fin[i + 20:i + 22], "little")].decode("utf-8", errors="replace")
 
 
 def lire_exclusions(racine) -> set[str]:

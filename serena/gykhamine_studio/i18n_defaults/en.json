@@ -11414,5 +11414,7 @@
   "widgets/comptes_mail_ui.py:session_absente": "Session not found: remove this account and add it again.",
   "widgets/comptes_mail_ui.py:erreur_adresse": "Invalid email address.",
   "widgets/comptes_mail_ui.py:erreur_url": "Invalid webmail address (https).",
-  "widgets/comptes_mail_ui.py:erreur_existe": "This account is already listed."
+  "widgets/comptes_mail_ui.py:erreur_existe": "This account is already listed.",
+  "etat_session.py:maj": "Last job: update of {0}",
+  "etat_session.py:installation": "Last job: installation of {0}"
 }

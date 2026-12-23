@@ -404,6 +404,8 @@ class ProjectsMixin:
             self.config["last_project"] = str(path)
             self.config["last_gyboard_path"] = ""
             add_recent_project(str(path), self.config)
+            from .. import etat_session
+            etat_session.noter_projet(path)
         save_config(self.config)
         self.file_panel.load_project(path, self.config)
         self.win.set_title(tf("app.py:1406:29", path.name))

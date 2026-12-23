@@ -182,6 +182,9 @@ class GyboardMixin:
                     self._gyboard_password = password  # réutilisé par repack_from_memory (save/autosave) pour que le livrable reste chiffré s'il l'était
                     self._load_project(workdir, is_gyboard_workdir=True)
                     self.config["last_gyboard_path"] = str(gyboard_path)
+                    from .. import etat_session
+                    etat_session.noter_projet(gyboard_path, workdir)
+                    self._reprendre_fichier(gyboard_path, workdir)
                     # C'est le fichier .gyboard SOURCE (pas le dossier temporaire) qui
                     # doit apparaître dans "Récents" et servir de filet de sécurité au
                     # prochain démarrage — voir _open_recent_entry.
