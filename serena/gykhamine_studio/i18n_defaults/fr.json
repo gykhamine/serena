@@ -11199,7 +11199,7 @@
   "serveur_fichiers:page_canal_echec": "Échec",
   "serveur_fichiers:page_canal_arrete": "Arrêté",
   "serveur_fichiers:page_canal_journal": "Sortie du script",
-  "serveur_fichiers:page_canal_doc": "Canal de retour de Serena. Écris un script Python placé dans mon projet ; je l'exécute avec Serena (dossier courant = racine du projet, aucun bac à sable, pas de saisie au clavier). Pour me rendre un résultat, appelle envoyer_au_canal(chemin) sur chaque fichier ou dossier à me renvoyer : je le télécharge depuis l'onglet Canal. Les print() apparaissent dans la sortie du script. Copie cette fonction telle quelle dans le script :",
+  "serveur_fichiers:page_canal_doc": "Canal de retour de Serena. Écris un script Python placé dans mon projet ; je l'exécute avec Serena (dossier courant = racine du projet, aucun bac à sable, pas de saisie au clavier). Pour me rendre un résultat, appelle envoyer_au_canal(chemin) sur chaque fichier ou dossier à me renvoyer : je le télécharge depuis l'onglet Canal. Les print() apparaissent dans le Log. Le script pilote aussi Serena avec api(route, corps) : api('/control/actions') liste les actions du Control Panel, api('/control/action', {'name': '_run_pg_rundb'}) en lance une (elle démarre sans attendre sa fin), api('/control/services') dit quels services sont actifs, api('/routes') donne toutes les routes. Copie ces fonctions telles quelles dans le script :",
   "serveur_fichiers:reinit_code": "Réinitialiser le code d'accès",
   "serveur_fichiers:code_reinitialise": "Code d'accès réinitialisé",
   "serveur_fichiers:serena_a_jour": "Serena est à jour",

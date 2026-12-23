@@ -49,7 +49,10 @@ http://127.0.0.1:47421/api/v1
   POST /ai/speak                {text}
 
 ━━ Panneau de contrôle (ControlPanel) ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-  POST /control/action          {name}   — méthode ou label bouton
+  POST /control/action          {name, args?, kwargs?} — méthode ou label bouton ; erreur si introuvable
+  GET  /control/actions                  — actions appelables (sans argument / avec arguments)
+  GET  /control/services                 — {service: actif}
+  GET  /routes                           — cette liste
   POST /control/open_models_builder
   POST /control/open_forms_builder
   POST /control/open_views_builder
@@ -168,6 +171,7 @@ http://127.0.0.1:47421/api/v1
 """
 
 from .erreurs import journaliser_erreur
+import inspect
 import json
 import secrets
 import ssl
@@ -425,12 +429,33 @@ def _ensure_plugin_tagging(app):
     cp._gyapi_plugin_tagging = True
 
 
+# ── Accès interne (scripts du Canal) ───────────────────────────────────────
+_interne: tuple[str, str] | None = None
+_interne_verrou = threading.Lock()
+
+
+def acces_interne(app) -> tuple[str, str]:
+    """(url, jeton) d'une API privée : mêmes routes, 127.0.0.1 sur un port libre, jeton propre à ce processus.
+    Indépendante de PluginAPIServer : répond qu'il soit allumé, éteint, en réseau ou en onion."""
+    global _interne
+    with _interne_verrou:
+        if _interne is None:
+            jeton = secrets.token_urlsafe(32)
+            classe = type("_Interne", (_Handler,), {"app": app, "token": jeton, "interne": True})
+            serveur = ThreadingHTTPServer(("127.0.0.1", 0), classe)
+            serveur.daemon_threads = True
+            threading.Thread(target=serveur.serve_forever, name="APIInterne", daemon=True).start()
+            _interne = (f"http://127.0.0.1:{serveur.server_address[1]}{API_PREFIX}", jeton)
+        return _interne
+
+
 # ── Handler ────────────────────────────────────────────────────────────────
 
 class _Handler(BaseHTTPRequestHandler):
 
     app:   "GykhamineStudioApp" = None
     token: str = ""
+    interne: bool = False      # accès des scripts du Canal (voir acces_interne)
 
     def _send(self, code: int, body: bytes):
         self.send_response(code)
@@ -471,10 +496,11 @@ class _Handler(BaseHTTPRequestHandler):
     def _dispatch(self, method: str):
         ip = self.client_address[0] if self.client_address else "?"
         blocked_permanently = ip in (self.app.config.get("plugin_api_blocked_ips", []) if self.app else [])
-        if ip in _SESSION_BANNED or blocked_permanently:
-            self._send(*_err("Accès refusé — IP bannie", 403)); return
-        info = _CONNECTIONS.setdefault(ip, {"first_seen": time.time(), "count": 0})
-        info["last_seen"] = time.time(); info["count"] += 1; info["last_route"] = self.path
+        if not self.interne:
+            if ip in _SESSION_BANNED or blocked_permanently:
+                self._send(*_err("Accès refusé — IP bannie", 403)); return
+            info = _CONNECTIONS.setdefault(ip, {"first_seen": time.time(), "count": 0})
+            info["last_seen"] = time.time(); info["count"] += 1; info["last_route"] = self.path
         if not self._auth():
             self._send(*_err("Token invalide", 403)); return
         route = self.path.split("?")[0].rstrip("/")
@@ -822,13 +848,54 @@ class _Handler(BaseHTTPRequestHandler):
                 if hasattr(cp, m): getattr(cp, m)()
             return _glib_fire(_do)
 
+        if method == "GET"  and route == "/routes":
+            return _ok({"routes": __doc__})
+
+        if method == "GET"  and route == "/control/actions":
+            def _get():
+                cp = a.control_panel
+                simples, avec_arguments = [], {}
+                for n in dir(type(cp)):
+                    if not n.startswith(("_run_", "_start_", "_stop_")):
+                        continue
+                    fn = getattr(cp, n, None)
+                    if not callable(fn):
+                        continue
+                    try:
+                        signature = inspect.signature(fn)
+                    except (TypeError, ValueError):
+                        continue
+                    try:
+                        signature.bind()
+                        simples.append(n)
+                    except TypeError:
+                        avec_arguments[n] = str(signature)
+                return {"actions": simples, "avec_arguments": avec_arguments}
+            return _glib_run(_get)
+
+        if method == "GET"  and route == "/control/services":
+            cp = a.control_panel
+            def _voyants():
+                return {n: any(d.has_css_class("status-dot-on") for d in dots)
+                        for n, dots in list(getattr(cp, "_status_dots", {}).items())}
+            code, resp = _glib_run(_voyants)
+            if code != 200:
+                return code, resp
+            etats = json.loads(resp).get("data") or {}
+            sondes = {*cp._SERVICE_PATTERNS, *cp._SERVICE_PROBES}
+            for n in etats:                  # état réel (processus), sans attendre le prochain recalage des voyants
+                if n in sondes:
+                    etats[n] = cp._service_alive(n)
+            return _ok(etats)
+
         if method == "POST" and route == "/control/action":
             name = body.get("name","").strip()
             if not name: return _err("'name' requis")
+            args, kwargs = body.get("args", []), body.get("kwargs", {})
             def _do():
                 cp = a.control_panel
-                if hasattr(cp, name):
-                    getattr(cp, name)(); return
+                if callable(getattr(cp, name, None)):
+                    return _call_method(cp, name, args, kwargs)
                 # Recherche bouton par label/tooltip dans l'arbre GTK
                 def _find(widget, label):
                     try:
@@ -844,8 +911,9 @@ class _Handler(BaseHTTPRequestHandler):
                         if _find(child, label): return True
                         child = child.get_next_sibling()
                     return False
-                _find(cp, name)
-            return _glib_fire(_do)
+                if not _find(cp, name):
+                    raise LookupError(f"Action introuvable : {name}")
+            return _glib_run(_do)
 
         if method == "POST" and route == "/control/install_plugin":
             p = body.get("path","").strip()

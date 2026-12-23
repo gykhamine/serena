@@ -11199,7 +11199,7 @@
   "serveur_fichiers:page_canal_echec": "Failed",
   "serveur_fichiers:page_canal_arrete": "Stopped",
   "serveur_fichiers:page_canal_journal": "Script output",
-  "serveur_fichiers:page_canal_doc": "Serena return channel. Write a Python script that lives in my project; I run it with Serena (working directory = project root, no sandbox, no keyboard input). To hand me a result, call envoyer_au_canal(path) on each file or folder to send back: I download it from the Channel tab. print() output shows in the script output. Copy this function into the script as is:",
+  "serveur_fichiers:page_canal_doc": "Serena return channel. Write a Python script that lives in my project; I run it with Serena (working directory = project root, no sandbox, no keyboard input). To hand me a result, call envoyer_au_canal(path) on each file or folder to send back: I download it from the Channel tab. print() output shows in the Log. The script can also drive Serena with api(route, body): api('/control/actions') lists the Control Panel actions, api('/control/action', {'name': '_run_pg_rundb'}) starts one (without waiting for it to finish), api('/control/services') tells which services are running, api('/routes') lists every route. Copy these functions into the script as is:",
   "serveur_fichiers:reinit_code": "Reset the access code",
   "serveur_fichiers:code_reinitialise": "Access code reset",
   "serveur_fichiers:serena_a_jour": "Serena is up to date",

@@ -1,7 +1,8 @@
 """canal — exécute un script Python d'un projet et rend ses fichiers par le « canal de retour » du serveur de fichiers.
 
 Protocole : le script reçoit SERENA_CANAL (dossier de retour de CETTE exécution) et SERENA_PROJET (racine du projet) ;
-tout fichier posé dans SERENA_CANAL est proposé au téléchargement. Aucun bac à sable : le script a les droits de Serena.
+tout fichier posé dans SERENA_CANAL est proposé au téléchargement.
+SERENA_API_URL et SERENA_API_TOKEN donnent l'API interne (plugin_api_server.acces_interne). Aucun bac à sable : le script a les droits de Serena.
 Tests : tests/test_canal.py"""
 from __future__ import annotations
 
@@ -33,16 +34,29 @@ FONCTION = '''def envoyer_au_canal(source, nom=None):
     cible = os.path.join(canal, nom)
     os.replace(temp, cible)    # apparaît d'un coup, jamais à moitié écrit
     return cible
+
+
+def api(route, corps=None):
+    """API interne de Serena (Control Panel, fichiers, terminal...). Sans corps : GET ; avec un dict : POST."""
+    import json, os, urllib.error, urllib.request
+    requete = urllib.request.Request(os.environ["SERENA_API_URL"] + route,
+                                     None if corps is None else json.dumps(corps).encode(),
+                                     {"X-GY-Plugin-Token": os.environ["SERENA_API_TOKEN"], "Content-Type": "application/json"})
+    try:
+        with urllib.request.build_opener(urllib.request.ProxyHandler({})).open(requete) as reponse:
+            resultat = json.load(reponse)
+    except urllib.error.HTTPError as exc:
+        raise RuntimeError(json.load(exc).get("error", str(exc))) from None
+    return resultat.get("data")
 '''
 
-JOURNAL_MAX = 20000
 _PROCESSUS: dict[str, subprocess.Popen] = {}     # au niveau du module : survit à l'arrêt / redémarrage du serveur
 _VERROU = threading.Lock()
 
 
 class Canal:
-    def __init__(self, dossier, python=lambda racine: sys.executable, sur_erreur=lambda e: None):
-        self.dossier, self.python, self.sur_erreur = Path(dossier), python, sur_erreur
+    def __init__(self, dossier, python=lambda racine: sys.executable, sur_erreur=lambda e: None, env=lambda: {}):
+        self.dossier, self.python, self.sur_erreur, self.env = Path(dossier), python, sur_erreur, env
 
     def _exec(self, ident: str) -> Path:
         if not ident.replace("-", "").isdigit() or not (self.dossier / ident / "etat.json").is_file():
@@ -63,6 +77,10 @@ class Canal:
             (dossier / "fichiers").mkdir(parents=True)
         env = dict(os.environ, SERENA_CANAL=str((dossier / "fichiers").resolve()), SERENA_PROJET=str(racine),
                    PYTHONUNBUFFERED="1", PYTHONPATH=os.pathsep.join(filter(None, [str(racine), os.environ.get("PYTHONPATH")])))
+        try:
+            env.update(self.env())      # accès à l'API interne ; en cas d'échec le script tourne quand même
+        except Exception as exc:
+            self.sur_erreur(exc)
         etat = {"id": ident, "projet": projet, "script": script.relative_to(Path(racine).resolve()).as_posix(),
                 "etat": "cours", "code": None, "debut": time.strftime("%d/%m %H:%M:%S")}
         self._ecrire(dossier, etat)
@@ -95,7 +113,6 @@ class Canal:
             try:
                 etat = json.loads((dossier / "etat.json").read_text(encoding="utf-8"))
                 with open(dossier / "journal.txt", "rb") as f:
-                    f.seek(max(0, f.seek(0, os.SEEK_END) - JOURNAL_MAX))
                     etat["journal"] = f.read().decode(errors="replace")
                 etat["fichiers"] = sorted((f.name, f.stat().st_size) for f in (dossier / "fichiers").iterdir()
                                           if f.is_file() and not f.is_symlink() and not f.name.startswith("."))

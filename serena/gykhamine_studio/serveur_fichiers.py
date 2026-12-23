@@ -115,7 +115,7 @@ TEXTES = {"otp_titre": "Code reçu par SMS ou e-mail", "otp_valider": "Valider l
           "fp_encodage": "Un caractère n'existe pas dans l'encodage de ce fichier, rien n'est écrit",
           "fp_conflit": "Le fichier a changé sur l'ordinateur : rouvrez-le",
           "fp_python": "Code Python invalide, rien n'est écrit",
-          "canal_titre": "Canal", "canal_voir": "Voir la documentation", "canal_executer": "Exécuter", "canal_arguments": "Arguments du script (vide si aucun). Valider pour exécuter.", "canal_copier": "Copier la documentation pour l'IA", "canal_arreter": "Arrêter", "canal_supprimer": "Supprimer", "canal_confirmer": "Supprimer cette exécution et ses fichiers ?", "canal_vide": "Aucune exécution. Ouvrez un script Python dans « Fichiers du projet » puis « Exécuter ».", "canal_cours": "En cours", "canal_reussi": "Terminé", "canal_echec": "Échec", "canal_arrete": "Arrêté", "canal_journal": "Sortie du script", "canal_doc": "Canal de retour de Serena. Écris un script Python placé dans mon projet ; je l'exécute avec Serena (dossier courant = racine du projet, aucun bac à sable, pas de saisie au clavier). Pour me rendre un résultat, appelle envoyer_au_canal(chemin) sur chaque fichier ou dossier à me renvoyer : je le télécharge depuis l'onglet Canal. Les print() apparaissent dans la sortie du script. Copie cette fonction telle quelle dans le script :"}
+          "canal_titre": "Canal", "canal_voir": "Voir la documentation", "canal_executer": "Exécuter", "canal_arguments": "Arguments du script (vide si aucun). Valider pour exécuter.", "canal_copier": "Copier la documentation pour l'IA", "canal_arreter": "Arrêter", "canal_supprimer": "Supprimer", "canal_confirmer": "Supprimer cette exécution et ses fichiers ?", "canal_vide": "Aucune exécution. Ouvrez un script Python dans « Fichiers du projet » puis « Exécuter ».", "canal_cours": "En cours", "canal_reussi": "Terminé", "canal_echec": "Échec", "canal_arrete": "Arrêté", "canal_journal": "Sortie du script", "canal_doc": "Canal de retour de Serena. Écris un script Python placé dans mon projet ; je l'exécute avec Serena (dossier courant = racine du projet, aucun bac à sable, pas de saisie au clavier). Pour me rendre un résultat, appelle envoyer_au_canal(chemin) sur chaque fichier ou dossier à me renvoyer : je le télécharge depuis l'onglet Canal. Les print() apparaissent dans le Log. Le script pilote aussi Serena avec api(route, corps) : api('/control/actions') liste les actions du Control Panel, api('/control/action', {'name': '_run_pg_rundb'}) en lance une (elle démarre sans attendre sa fin), api('/control/services') dit quels services sont actifs, api('/routes') donne toutes les routes. Copie ces fonctions telles quelles dans le script :"}
 ZONES = ("projets", "bac")     # ce qui se télécharge : un dossier par zone
 # À la racine du projet : un chemin par ligne, relatif au projet, à ne pas exporter (le fichier lui-même ne l'est jamais).
 FICHIER_EXCLUSIONS = "serena_excludes.txt"
@@ -678,7 +678,7 @@ body{padding-top:4.2em}#t h3{font-size:.8em;text-transform:uppercase;letter-spac
 #w{position:fixed;left:.5em;right:.5em;bottom:.5em;margin:0 auto;max-width:30em;z-index:8;display:flex;gap:.7em;align-items:center;background:#222e;color:#fff;padding:.8em;border-radius:.5em;overflow-wrap:anywhere}
 #w i{flex:none;width:1.4em;height:1.4em;border:.22em solid #fff5;border-top-color:#fff;border-radius:50%;animation:tourne .8s linear infinite}@keyframes tourne{to{transform:rotate(360deg)}}body{padding-bottom:5em}
 @media(prefers-reduced-motion:reduce){.menu,#sb,#ma{transition:none}}
-#n{position:fixed;top:.5em;left:.5em;right:.5em;margin:0 auto;max-width:30em;background:#1b6e3a;color:#fff;padding:.8em;border-radius:.5em;white-space:pre-wrap;overflow-wrap:anywhere;max-height:40vh;overflow:auto;z-index:9}#n.err{background:#a12a2a}#lj p{margin:.5em 0;padding:.4em .6em;border-left:.3em solid #1b6e3a;background:#8881;white-space:pre-wrap;overflow-wrap:anywhere;font-size:.85em}#lj p.err{border-left-color:#a12a2a}#lj small{display:block;opacity:.65}__CSS_CODE__</style></head><body>
+#n{position:fixed;top:.5em;left:.5em;right:.5em;margin:0 auto;max-width:30em;background:#1b6e3a;color:#fff;padding:.8em;border-radius:.5em;white-space:pre-wrap;overflow-wrap:anywhere;max-height:40vh;overflow:auto;z-index:9}#n.err{background:#a12a2a}#lj p{margin:.5em 0;padding:.4em .6em;border-left:.3em solid #1b6e3a;background:#8881;white-space:pre-wrap;overflow-wrap:anywhere;font-size:.85em}#lj p.err{border-left-color:#a12a2a}#lj small{display:flex;justify-content:space-between;align-items:center;gap:.5em;opacity:.65}#lj small button{width:auto;flex:none;margin:0;padding:.3em .7em;border:1px solid #8886;border-radius:.4em;background:none;color:inherit;font-size:1em}__CSS_CODE__</style></head><body>
 <header id="tete"><div id="av" hidden><svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><circle cx="12" cy="9" r="4.2"/><path d="M3.5 22c.6-4.8 4.1-7.5 8.5-7.5s7.9 2.7 8.5 7.5z"/></svg><img id="ph" alt="" hidden></div><div id="qui" hidden><b id="qn"></b><span id="qd"></span></div>
 <input id="c" form="f" type="password" autocomplete="off" inputmode="numeric" maxlength="__LONGUEUR__" placeholder="__CODE__" aria-label="__CODE__" title="__CODE__" required>
 <button id="cc" type="button" data-masquer="__MASQUER_CODE__">__VOIR_CODE__</button>
@@ -705,10 +705,18 @@ $("cc").dataset.voir=$("cc").textContent;$("cc").onclick=()=>voirCode($("c").typ
 document.addEventListener("visibilitychange",()=>{if(document.hidden)voirCode(false)});
 let minuterie;
 let journal=[];try{journal=JSON.parse(sessionStorage.getItem("log"))||[]}catch(e){}
-function ligne(x){const p=document.createElement("p"),h=document.createElement("small");p.className=x.ok?"":"err";h.textContent=x.heure;p.append(h,x.texte);$("lj").prepend(p)}
+async function copier(t){try{await navigator.clipboard.writeText(t);return true}catch(e){const z=document.createElement("textarea");z.value=t;document.body.append(z);z.select();const ok=document.execCommand("copy");z.remove();return ok}}
+const lignes=new WeakMap();
+function ligne(x){const p=document.createElement("p"),h=document.createElement("small"),s=document.createElement("span"),b=document.createElement("button");p.className=x.ok?"":"err";s.textContent=x.heure;
+ b.type="button";b.textContent=T.fp_copier;b.onclick=async()=>{b.textContent=await copier(x.texte)?T.fp_copie:T.echec;setTimeout(()=>b.textContent=T.fp_copier,1500)};
+ h.append(s,b);p.append(h,x.texte);lignes.set(x,p);$("lj").prepend(p)}
 journal.forEach(ligne);
 let garder=()=>{},fpEtat=null;
 function consigner(texte,ok=true){const x={texte:String(texte).slice(0,20000),ok,heure:new Date().toLocaleTimeString()};journal=[...journal,x].slice(-200);ligne(x);try{sessionStorage.setItem("log",JSON.stringify(journal))}catch(e){}garder()}
+function sortie(id,texte,ok=true){let x=journal.find(j=>j.id==id);
+ if(!x){x={id,texte,ok,heure:new Date().toLocaleTimeString()};journal=[...journal,x].slice(-200);ligne(x)}
+ else if(x.texte!=texte||x.ok!=ok){x.texte=texte;x.ok=ok;const p=lignes.get(x);if(p){p.className=ok?"":"err";p.lastChild.textContent=texte}}else return;
+ try{sessionStorage.setItem("log",JSON.stringify(journal))}catch(e){}garder()}
 $("lv").onclick=()=>{journal=[];$("lj").replaceChildren();try{sessionStorage.removeItem("log")}catch(e){}};
 function noter(texte,ok=true,duree=ok?4000:8000){consigner(texte,ok);clearTimeout(minuterie);const n=$("n");minuterie=setTimeout(()=>n.hidden=true,duree);n.textContent=String(texte).split("\\n")[0];n.className=ok?"":"err";n.hidden=false;if(navigator.vibrate)navigator.vibrate(ok?200:[100,80,100])}
 $("n").onclick=()=>{$("n").hidden=true;onglet(cartes.findIndex(c=>c.id=="lg"))};
@@ -987,7 +995,7 @@ if($("fp")){let dossier="",ouvert=null,vise=null,lien=null;
  const supprimer=(chemin,estDossier)=>{if(confirm((estDossier?T.fp_confirmer_suppr_dossier:T.fp_confirmer_suppr)+"\\n"+chemin))
   essayer(async()=>{await appel("/ecrire",{chemin,mode:"supprimer"});dire(T.fp_supprime+" : "+chemin);await apres(chemin,null)})};
  const executer=chemin=>{const a=prompt(T.canal_arguments+"\\n"+chemin,"");
-  if(a!==null)essayer(async()=>{await appel("/executer",{chemin},a);lateral(false);onglet(cartes.findIndex(c=>c.id=="exe"));await window.suivreCanal()})};
+  if(a!==null)essayer(async()=>{const r=await appel("/executer",{chemin},a);sortie(r.id,T.canal_cours+" : "+q.value+" / "+chemin);lateral(false);onglet(cartes.findIndex(c=>c.id=="lg"));await window.suivreCanal()})};
  $("fex").onclick=()=>executer(ouvert.chemin);
  $("frn").onclick=()=>renommer(vise);$("fsu").onclick=()=>supprimer(vise);
  $("fb").onclick=()=>{$("fi").value="";$("fi").click()};
@@ -1004,24 +1012,25 @@ if($("fp")){let dossier="",ouvert=null,vise=null,lien=null;
   restaurer:async e=>{if(e&&[...q.options].some(o=>o.value==e.projet)){q.value=e.projet;publiable();dossier=e.dossier||"";ouverts.clear();(e.ouverts||[]).forEach(o=>ouverts.add(o))}
    await montrer(dossier);if(e&&e.fichier&&q.value==e.projet){vise=e.fichier;lien=e.lien;await editer(e.fichier)}}};
  $("c").addEventListener("change",()=>{if(!ouvert)montrer(dossier)})}
-if($("exe")){const deplies=new Set();let minuteur=0,dernier="";
+if($("exe")){let minuteur=0,dernier="";
+ const titre=e=>T["canal_"+e.etat]+" : "+e.projet+" / "+e.script+" ("+e.debut+(e.code?", code "+e.code:"")+")";
+ const versLog=e=>sortie(e.id,titre(e)+(e.journal?"\\n"+e.journal:""),!["echec","arrete"].includes(e.etat));
  const suivre=async(action="liste",id="")=>{clearTimeout(minuteur);if($("c").value.trim().length!=$("c").maxLength)return;let encours=false;
   try{const r=await fetch("/canal?"+new URLSearchParams({action,id}),{method:"POST",headers:{"X-Code":$("c").value.trim()}});
    if(!r.ok)return;const d=await r.json(),brut=JSON.stringify(d);encours=d.executions.some(e=>e.etat=="cours");
-   if(brut!=dernier){dernier=brut;$("exel").replaceChildren(...d.executions.map(carte));if(!d.executions.length)$("exel").textContent=T.canal_vide}}
+   if(brut!=dernier){dernier=brut;for(const e of d.executions)if(journal.some(x=>x.id==e.id))versLog(e);$("exel").replaceChildren(...d.executions.map(carte));if(!d.executions.length)$("exel").textContent=T.canal_vide}}
   catch(e){encours=true}
-  if(encours&&!$("exe").hidden)minuteur=setTimeout(suivre,2000)};
+  if(encours)minuteur=setTimeout(suivre,2000)};
  const el=(nom,texte)=>{const x=document.createElement(nom);if(texte!==undefined)x.textContent=texte;return x};
- const carte=e=>{const c=el("div"),s=el("details"),p=el("pre",e.journal);c.className="carte";
-  c.append(el("b",T["canal_"+e.etat]+" : "+e.projet+" / "+e.script+" ("+e.debut+(e.code?", code "+e.code:"")+")"));
+ const carte=e=>{const c=el("div");c.className="carte";
+  c.append(el("b",titre(e)));
   for(const [n,taille,url] of e.fichiers){const a=el("a",n+" ("+(taille<1048576?(taille/1024).toFixed(1)+" Ko":(taille/1048576).toFixed(2)+" Mo")+")");a.className="dl";a.href=url;a.download=n;c.append(a)}
-  s.open=deplies.has(e.id);s.ontoggle=()=>s.open?deplies.add(e.id):deplies.delete(e.id);p.style.cssText="white-space:pre-wrap;max-height:40vh;overflow:auto";
-  s.append(el("summary",T.canal_journal),p);c.append(s);
+  const v=el("button",T.canal_journal);v.type="button";v.onclick=()=>{versLog(e);onglet(cartes.findIndex(x=>x.id=="lg"))};c.append(v);
   const b=el("button",e.etat=="cours"?T.canal_arreter:T.canal_supprimer);b.type="button";
   b.onclick=()=>{if(e.etat=="cours")suivre("arreter",e.id);else if(confirm(T.canal_confirmer))suivre("supprimer",e.id)};c.append(b);return c};
  $("execp").onclick=async()=>{const t=T.canal_doc+"\\n\\n"+$("exed").textContent;
-  try{await navigator.clipboard.writeText(t)}catch(e){const z=el("textarea",t);document.body.append(z);z.select();const ok=document.execCommand("copy");z.remove();if(!ok)return noter(T.echec,false)}noter(T.fp_copie)};
- window.suivreCanal=()=>suivre();
+  if(!await copier(t))return noter(T.echec,false);noter(T.fp_copie)};
+ window.suivreCanal=()=>{dernier="";return suivre()};
  new MutationObserver(()=>{if(!$("exe").hidden)suivre()}).observe($("exe"),{attributes:true,attributeFilter:["hidden"]});
  $("c").addEventListener("change",()=>suivre());suivre()}
 // état de la page gardé côté serveur : rendu à chaque rechargement
@@ -1046,6 +1055,7 @@ if($("exe")){const deplies=new Set();let minuteur=0,dernier="";
     else if(x.tagName=="SELECT"&&existe(x)&&(v[x.id]||x.id!="q")){x.value=v[x.id];x.dispatchEvent(new Event("change"))}}
    for(const x of champs())if(x.id in v&&x.tagName=="INPUT"&&x.type!="checkbox")x.value=v[x.id];
    if(fpEtat)await fpEtat.restaurer(e.fp);
+   if(window.suivreCanal)await window.suivreCanal();
    const i=cartes.findIndex(c=>c.dataset.onglet==e.onglet);if(i>=0)onglet(i);
    setTimeout(()=>scrollTo(0,e.defile||0),100)
   }finally{pret=true;enCours=false}}

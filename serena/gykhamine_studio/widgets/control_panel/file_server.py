@@ -14,6 +14,7 @@ from ... import authors, creation_projets, deploy_hub, git_support, maj_choix, s
 from ..serena_update_dialog import redemarrer_serena
 from ...i18n import t, tf
 from ...canal import Canal
+from ...plugin_api_server import acces_interne
 from ...serveur_fichiers import ServeurDepot, _origine_zip, TEXTES, PORT, LOGO, chemins_certificat, contexte_tls, dossier_personnel, telechargements, ZONES, lister, preparer_partage, ajouter_au_bac, exporter_projet, lire_etat, ecrire_etat, nouveau_code, synchroniser_git
 from ...config import set_margins, enable_window_controls, get_graphical_session_user, work_subdir
 from ...database import save_config, get_recent_projects
@@ -494,6 +495,7 @@ class FileServerMixin:
                 exclus=_exclus,
                 facteur=double_facteur.DoubleFacteur(_config_2fa),
                 canal=Canal(work_subdir("canal"), python=lambda racine: venv_projet.python_projet(racine, self.get_config()),
+                            env=lambda: dict(zip(("SERENA_API_URL", "SERENA_API_TOKEN"), acces_interne(self.app_principale))),
                             sur_erreur=lambda e: GLib.idle_add(self.terminal._log, tf("serveur_fichiers:erreur", e))),
                 cloner=self._depot_cloner,
                 hotes=lambda: [h for h, _u in git_support.list_logins()],
