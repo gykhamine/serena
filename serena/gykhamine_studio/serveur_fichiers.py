@@ -57,7 +57,11 @@ BLOC = 256 * 1024
 MARGE_DISQUE = 200 * 1024 * 1024
 MEMOIRE_MAX = 1024 * 1024      # état de la page gardé côté serveur
 
-TEXTES = {"hors_ligne": "Pas d'accès à Internet : à refaire quand la connexion revient", "param_titre": "Paramètres de {0}", "param_commande": "Commande", "param_defaut": "(par défaut)", "param_si_vide": "Si vide : {0}", "param_plusieurs": "Plusieurs valeurs séparées par des espaces", "param_libres": "Arguments supplémentaires (facultatif)", "param_requis": "Champ obligatoire : {0}", "param_invalide": "Valeur invalide : {0}", "param_lancer": "Lancer", "otp_titre": "Code reçu par SMS ou e-mail", "otp_valider": "Valider le code", "otp_faux": "Code faux ou expiré", "otp_envoi": "Le code n'a pas pu être envoyé", "log": "Log", "log_vider": "Vider le log", "menu": "Menu", "actions": "Actions", "fermer": "Fermer", "arborescence": "Arborescence", "attente": "Chargement…", "traitement": "Traitement sur l'ordinateur…", "reste": "reste environ", 
+# Service worker minimal : un clic sur une notification ramène la page au premier plan.
+SERVICE_NOTIF = (b'self.addEventListener("notificationclick",e=>{e.notification.close();'
+                 b'e.waitUntil(clients.matchAll({type:"window",includeUncontrolled:true}).then(l=>l[0]&&l[0].focus()))});')
+
+TEXTES = {"hors_ligne": "Pas d'accès à Internet : à refaire quand la connexion revient", "param_titre": "Paramètres de {0}", "param_commande": "Commande", "param_defaut": "(par défaut)", "param_si_vide": "Si vide : {0}", "param_plusieurs": "Plusieurs valeurs séparées par des espaces", "param_libres": "Arguments supplémentaires (facultatif)", "param_requis": "Champ obligatoire : {0}", "param_invalide": "Valeur invalide : {0}", "param_lancer": "Lancer", "otp_titre": "Code reçu par SMS ou e-mail", "otp_valider": "Valider le code", "otp_faux": "Code faux ou expiré", "otp_envoi": "Le code n'a pas pu être envoyé", "log": "Log", "log_vider": "Vider le log", "notif_activer": "Activer les notifications", "notif_desactiver": "Désactiver les notifications", "notif_ok": "Notifications activées : le log arrive sur les notifications du système", "notif_coupe": "Notifications désactivées", "notif_refus": "Notifications refusées : autorisez-les dans les réglages du navigateur pour ce site", "notif_https": "Les notifications exigent une connexion HTTPS", "notif_absent": "Ce navigateur ne permet pas les notifications", "menu": "Menu", "actions": "Actions", "fermer": "Fermer", "arborescence": "Arborescence", "attente": "Chargement…", "traitement": "Traitement sur l'ordinateur…", "reste": "reste environ", 
           "titre": "Serena", "code": "Code affiché sur l'ordinateur", "choisir": "Fichiers",
           "envoyer": "Envoyer", "recu": "Reçu", "refus": "Code refusé", "occupe": "Une session est déjà ouverte sur un autre appareil", "echec": "Échec", "destination": "Destination",
           "telecharger": "À télécharger", "afficher": "Afficher la liste", "voir_code": "Afficher", "masquer_code": "Masquer", "projets": "Projets", "bac": "Fichiers",
@@ -798,7 +802,7 @@ __LOGO__
 <label for="x">__CHOISIR__</label><input id="x" type="file" multiple required><div id="xn" role="status" style="white-space:pre-wrap;overflow-wrap:anywhere;font-weight:bold"></div>__MAJ____INSTALLER__<button id="b">__ENVOYER__</button></form>
 <ul id="l"></ul></details>__GIT__
 __FP____CANAL____DOCAPI____SERENA__
-<details class="carte" open data-onglet="__TELECHARGER__"><summary>__TELECHARGER__</summary><button id="v" type="button">__AFFICHER__</button><div id="t"></div></details>__CREER____FORK__<details class="carte" open id="lg" data-onglet="__LOG__"><summary>__LOG__</summary><button id="lv" type="button">__LOG_VIDER__</button><div id="lj" role="log"></div></details><div id="cv" hidden><div class="actions"><button type="button" class="zm" data-d="-2">A−</button><button type="button" class="zm" data-d="2">A+</button><button type="button" id="cx">✕</button></div><p><b id="cn"></b></p><pre id="ce" tabindex="0"></pre></div><script>
+<details class="carte" open data-onglet="__TELECHARGER__"><summary>__TELECHARGER__</summary><button id="v" type="button">__AFFICHER__</button><div id="t"></div></details>__CREER____FORK__<details class="carte" open id="lg" data-onglet="__LOG__"><summary>__LOG__</summary><button id="lv" type="button">__LOG_VIDER__</button><button id="bnotif" type="button" hidden></button><div id="lj" role="log"></div></details><div id="cv" hidden><div class="actions"><button type="button" class="zm" data-d="-2">A−</button><button type="button" class="zm" data-d="2">A+</button><button type="button" id="cx">✕</button></div><p><b id="cn"></b></p><pre id="ce" tabindex="0"></pre></div><script>
 const T=__JS__,$=i=>document.getElementById(i);
 function teinter(s){const t=s.selectedOptions[0]?.dataset.t;s.className=t?"t-"+t:""}
 for(const s of document.querySelectorAll("select"))if(s.querySelector("option[data-t]")){
@@ -862,13 +866,29 @@ function ligne(x){const p=document.createElement("p"),h=document.createElement("
  h.append(s,b,d);p.append(h,x.texte,retours(x.fichiers));lignes.set(x,p);$("lj").prepend(p)}
 journal.forEach(ligne);
 let garder=()=>{},fpEtat=null;
-function consigner(texte,ok=true){const x={texte:String(texte).slice(0,20000),ok,heure:instant()};journal=[...journal,x].slice(-200);ligne(x);try{sessionStorage.setItem("log",JSON.stringify(journal))}catch(e){}garder()}
+// log envoyé sur les notifications du système : permission demandée au navigateur, sur clic seulement
+let notifOui=false,swPret=null,numero=0;try{notifOui=localStorage.getItem("notifs")=="1"}catch(e){}
+const notifActives=()=>notifOui&&window.isSecureContext&&"Notification" in window&&Notification.permission=="granted";
+async function notifier(x){if(!notifActives())return;
+ const[titre,...suite]=x.texte.split("\\n"),options={body:suite.join("\\n").trim().slice(-300),tag:String(x.id||"log-"+Date.now()+"-"+ ++numero),renotify:true,icon:"/logo.png"};
+ // Android n'accepte que la notification d'un service worker ; à défaut, notification directe
+ swPret||=navigator.serviceWorker?navigator.serviceWorker.register("/sw.js").then(()=>navigator.serviceWorker.ready).catch(()=>null):Promise.resolve(null);
+ try{const r=await swPret;if(r)await r.showNotification(titre.slice(0,120),options);else new Notification(titre.slice(0,120),options).onclick=()=>window.focus()}catch(e){console.warn(e)}}
+function consigner(texte,ok=true){const x={texte:String(texte).slice(0,20000),ok,heure:instant()};journal=[...journal,x].slice(-200);ligne(x);notifier(x);try{sessionStorage.setItem("log",JSON.stringify(journal))}catch(e){}garder()}
 function sortie(id,texte,ok=true,fichiers=[]){let x=journal.find(j=>j.id==id);
- if(!x){x={id,texte,ok,fichiers,heure:instant()};journal=[...journal,x].slice(-200);ligne(x)}
- else if(x.texte!=texte||x.ok!=ok||JSON.stringify(x.fichiers||[])!=JSON.stringify(fichiers)){Object.assign(x,{texte,ok,fichiers});const p=lignes.get(x);if(p){p.className=ok?"":"err";p.childNodes[1].textContent=texte;p.lastChild.replaceWith(retours(fichiers))}}else return;
+ if(!x){x={id,texte,ok,fichiers,heure:instant()};journal=[...journal,x].slice(-200);ligne(x);notifier(x)}
+ else if(x.texte!=texte||x.ok!=ok||JSON.stringify(x.fichiers||[])!=JSON.stringify(fichiers)){const change=x.ok!=ok||x.texte.split("\\n")[0]!=texte.split("\\n")[0];Object.assign(x,{texte,ok,fichiers});if(change)notifier(x);const p=lignes.get(x);if(p){p.className=ok?"":"err";p.childNodes[1].textContent=texte;p.lastChild.replaceWith(retours(fichiers))}}else return;
  try{sessionStorage.setItem("log",JSON.stringify(journal))}catch(e){}garder()}
 $("lv").onclick=()=>{journal=[];$("lj").replaceChildren();try{sessionStorage.removeItem("log")}catch(e){}};
 function noter(texte,ok=true,duree=ok?4000:8000){consigner(texte,ok);clearTimeout(minuterie);const n=$("n");minuterie=setTimeout(()=>n.hidden=true,duree);n.textContent=String(texte).split("\\n")[0];n.className=ok?"":"err";n.hidden=false;if(navigator.vibrate)navigator.vibrate(ok?200:[100,80,100])}
+{const b=$("bnotif"),libelle=()=>b.textContent=notifActives()?T.notif_desactiver:T.notif_activer,
+  choisir=oui=>{notifOui=oui;try{localStorage.setItem("notifs",oui?"1":"0")}catch(e){}libelle()};
+ b.hidden=false;libelle();
+ b.onclick=async()=>{if(notifActives()){choisir(false);return noter(T.notif_coupe)}
+  if(!window.isSecureContext)return noter(T.notif_https,false);
+  if(!("Notification" in window))return noter(T.notif_absent,false);
+  if(await Notification.requestPermission()!="granted")return noter(T.notif_refus,false);
+  choisir(true);noter(T.notif_ok)}}
 $("n").onclick=()=>{$("n").hidden=true;onglet(cartes.findIndex(c=>c.id=="lg"))};
 for(const b of document.querySelectorAll(".dc"))b.onclick=async()=>{const d=b.dataset.s,t=[...document.querySelectorAll(d?"#"+d:"#doc pre")].map(p=>p.textContent).join("\\n\\n");
  b.textContent=await copier(t)?"Copied":"Copy failed";setTimeout(()=>b.textContent=d?"Copy":"Copy all",1500)};
@@ -1174,11 +1194,15 @@ if($("fp")){let dossier="",ouvert=null,vise=null,lien=null;
    await montrer(dossier);if(e&&e.fichier&&q.value==e.projet){vise=e.fichier;lien=e.lien;await editer(e.fichier)}}};
  $("c").addEventListener("change",()=>{if(!ouvert)montrer(dossier)})}
 if($("exe")){let minuteur=0,dernier="";
+ const tournent=new Map();      // spinner tant qu'un script tourne : une attente par exécution en cours
+ const spinner=liste=>{const cours=liste.filter(e=>e.etat=="cours");
+  for(const e of cours)if(!tournent.has(e.id))tournent.set(e.id,attente(T.canal_cours+" : "+e.projet+" / "+e.script));
+  for(const[id,w]of tournent)if(!cours.some(e=>e.id==id)){w.fin();tournent.delete(id)}};
  const titre=e=>T["canal_"+e.etat]+" : "+e.projet+" / "+e.script+" ("+e.debut+(e.code?", code "+e.code:"")+")";
  const versLog=e=>sortie(e.id,titre(e)+(e.journal?"\\n"+e.journal:""),!["echec","arrete"].includes(e.etat),e.fichiers);
  const suivre=async(action="liste",id="")=>{clearTimeout(minuteur);if($("c").value.trim().length!=$("c").maxLength)return;let encours=false;
   try{const r=await fetch("/canal?"+new URLSearchParams({action,id}),{method:"POST",headers:{"X-Code":$("c").value.trim()}});
-   if(!r.ok)return;const d=await r.json(),brut=JSON.stringify(d);encours=d.executions.some(e=>e.etat=="cours");
+   if(!r.ok)return spinner([]);const d=await r.json(),brut=JSON.stringify(d);encours=d.executions.some(e=>e.etat=="cours");spinner(d.executions);
    if(brut!=dernier){dernier=brut;for(const e of d.executions)if(journal.some(x=>x.id==e.id))versLog(e);$("exel").replaceChildren(...d.executions.map(carte));if(!d.executions.length)$("exel").textContent=T.canal_vide}}
   catch(e){encours=true}
   if(encours)minuteur=setTimeout(suivre,2000)};
@@ -1533,7 +1557,7 @@ class _Requete(BaseHTTPRequestHandler):
     def do_GET(self):
         if not self._local():
             return self._repondre(403)
-        if urlsplit(self.path).path not in ("/", "/logo.png") and self._occupe():   # lien recopié sur un autre appareil
+        if urlsplit(self.path).path not in ("/", "/logo.png", "/sw.js") and self._occupe():   # lien recopié sur un autre appareil
             return self._repondre(423)
         if (urlsplit(self.path).path.startswith("/f/") or urlsplit(self.path).path in ("/p", "/c")) and not self._verifie():
             return self._repondre(403)
@@ -1545,6 +1569,8 @@ class _Requete(BaseHTTPRequestHandler):
             return self._telecharger_canal()
         if urlsplit(self.path).path == "/logo.png" and LOGO.is_file():
             return self._repondre(200, LOGO.read_bytes(), "image/png")
+        if urlsplit(self.path).path == "/sw.js":      # service worker des notifications du log
+            return self._repondre(200, SERVICE_NOTIF, "text/javascript; charset=utf-8")
         if urlsplit(self.path).path == "/photo":
             depot, jeton = self.server.depot, parse_qs(urlsplit(self.path).query).get("j", [""])[0]
             chemin = depot.photo
@@ -2343,7 +2369,7 @@ class ServeurDepot:
                                                     "hors_ligne", "git_cours", "git_ok", "git_choisir", "serena_redemarre", "serena_maj", "serena_admin_seul", "depot_confirmer", "depot_public",
                                                     "installer_cours", "installer_ok", "installer_non_expose",
                                                     "creer_cours", "creer_ok", "creer_non_expose", "compte",
-                                                    *(k for k in self.textes if k.startswith(("fp_", "canal_", "bac_"))))}}).replace("<", "\\u003c")
+                                                    *(k for k in self.textes if k.startswith(("fp_", "canal_", "bac_", "notif_"))))}}).replace("<", "\\u003c")
         page = page.replace("__LOGO__", '<img src="/logo.png" alt="Serena">' if LOGO.is_file() else "")
         page = page.replace("__LONGUEUR__", str(len(self.code)))
         return page.replace("__JS__", js).replace("__DOSSIER__", html.escape(self.dossier.name))
