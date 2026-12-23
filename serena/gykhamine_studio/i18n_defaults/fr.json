@@ -11311,6 +11311,8 @@
   "serveur_fichiers:exporter": "Exporter le projet (ZIP)",
   "serveur_fichiers:ajouter_bac": "Ajouter des fichiers au bac",
   "serveur_fichiers:aucun_projet": "Aucun projet",
+  "serveur_fichiers:exclus": "Projets retirés",
+  "serveur_fichiers:reexposer": "Réexposer",
   "serveur_fichiers:retirer": "Retirer de la liste",
   "serveur_fichiers:export_en_cours": "Export de {0}…",
   "serveur_fichiers:disponible": "Prêt à télécharger : {0}",

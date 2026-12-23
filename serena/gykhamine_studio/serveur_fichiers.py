@@ -1651,7 +1651,8 @@ class ServeurDepot:
                  code: str = "", serena=None, serena_git=lambda: False, serena_depot=lambda: False,
                  projets=None, sur_installe=lambda p: None, sur_modifie=lambda racine, fichier: None,
                  createur=None, types: dict | None = None, utilisateur=lambda: None,
-                 sur_deplace=lambda racine, ecrits, supprimes: None, hotes=lambda: (), session_unique: bool = False, tous_projets: bool = False, cloner=None, memoire=None):
+                 sur_deplace=lambda racine, ecrits, supprimes: None, hotes=lambda: (), session_unique: bool = False, tous_projets: bool = False, cloner=None, memoire=None, exclus=lambda: ()):
+        self.exclus = exclus      # dossiers des projets retirés par l'utilisateur : jamais réexportés d'office
         self.fichier_memoire, self._memoire, self._verrou_memoire = memoire, {}, threading.Lock()
         self.hotes = hotes
         self.session_unique, self.session, self.verrou_session = session_unique, "", threading.Lock()
@@ -1907,7 +1908,7 @@ class ServeurDepot:
             exportes = {_origine_zip(dossier / n) for n, _t in lister(dossier) if n.endswith(".zip")}
             for projet in sorted(Path(self.projets).iterdir()):
                 racine = str(projet.resolve())
-                if projet.name.startswith(".") or not projet.is_dir() or racine in exportes | self._sans_export:
+                if projet.name.startswith(".") or not projet.is_dir() or racine in exportes | self._sans_export or racine in set(self.exclus()):
                     continue
                 try:
                     exporter_projet(racine, dossier)

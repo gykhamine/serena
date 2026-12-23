@@ -11311,6 +11311,8 @@
   "serveur_fichiers:exporter": "Export project (ZIP)",
   "serveur_fichiers:ajouter_bac": "Add files to the tray",
   "serveur_fichiers:aucun_projet": "No project",
+  "serveur_fichiers:exclus": "Removed projects",
+  "serveur_fichiers:reexposer": "Expose again",
   "serveur_fichiers:retirer": "Remove from the list",
   "serveur_fichiers:export_en_cours": "Exporting {0}…",
   "serveur_fichiers:disponible": "Ready to download: {0}",
