@@ -66,6 +66,17 @@ class CanalRetour(unittest.TestCase):
         self.appel("canal", action="supprimer", id=e["id"])
         self.assertEqual(json.loads(self.appel("canal")[1])["executions"], [])
 
+    def test_formulaire(self):
+        racine = self.depot.cibles()["site"]
+        (racine / "p.py").write_text("import argparse\np=argparse.ArgumentParser()\np.add_argument('nom')\n"
+                                     "p.add_argument('--fort', action='store_true')\nprint(p.parse_args())\n")
+        champs = json.loads(self.appel("executer", projet="site", chemin="p.py", formulaire="champs")[1])["formulaire"]["champs"]
+        self.assertEqual([c["nom"] for c in champs], ["nom", "fort"])
+        envoi = lambda v: self.appel("executer", json.dumps({"valeurs": v}).encode(), projet="site", chemin="p.py", formulaire="valeurs")
+        self.assertEqual(envoi(["", False])[0], 422)
+        self.assertEqual(envoi(["a b", True])[0], 200)
+        self.assertIn("nom='a b', fort=True", self.attendre("reussi")["journal"])
+
     def test_arreter(self):
         self.appel("executer", projet="site", chemin="lent.py")
         self.appel("canal", action="arreter", id=self.attendre("cours")["id"])
