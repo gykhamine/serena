@@ -150,7 +150,7 @@ def _on_show_notification(wv, notif):
     title, body = (notif.get_title() or host or "Serena"), (notif.get_body() or "")
     global_log(tf("widgets/embedded_browser_permissions.py:log:145:15", host or '?', title))
     import shutil, subprocess
-    from ..notifications import notifier
+    from ..notifications import notifier, _LOGO
     from ..config import as_session_user
     exe, cfg = shutil.which("notify-send"), getattr(_STACK_HOST.get("app"), "config", None)
     if not exe or (isinstance(cfg, dict) and cfg.get("system_notifications") is False):
@@ -158,8 +158,9 @@ def _on_show_notification(wv, notif):
         return True
 
     def _work():
-        base = [exe, f"--app-name={host or 'Serena'}", "--icon=web-browser-symbolic", "--expire-time=8000"]
-        txt = [GLib.markup_escape_text(title), GLib.markup_escape_text(body)] if body else [GLib.markup_escape_text(title)]
+        base = [exe, "--app-name=Serena", f"--icon={_LOGO if _LOGO.is_file() else 'web-browser-symbolic'}", "--expire-time=8000"]
+        detail = "\n".join(x for x in (title if title != "Serena" else "", body, host) if x)
+        txt = [GLib.markup_escape_text("Serena")] + ([GLib.markup_escape_text(detail)] if detail else [])
         clicked = False
         try:  # avec action « Ouvrir » (libnotify >= 0.8) : le clic revient à la page ; sinon notification simple
             r = subprocess.run(as_session_user(base + ["--action=default=" + t(K + "ouvrir"), "--wait", "--"] + txt),

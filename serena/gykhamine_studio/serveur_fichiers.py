@@ -52,6 +52,7 @@ ESSAIS_TOTAL = 100         # accès public : au-delà, plus aucun envoi (jusqu'a
 LONGUEUR_CODE = 8          # code permanent (gardé entre deux démarrages, réinitialisable depuis Serena)
 CONNEXIONS_MAX = 16
 LOGO = Path(__file__).resolve().parent / "icon" / "serena_logo.png"
+ICONE = LOGO.with_name("serena_logo_192.png")   # légère : barre d'adresse, onglet, notifications
 ESSAIS_MAX = 10            # codes faux avant blocage d'un appareil (jusqu'à l'arrêt du serveur)
 BLOC = 256 * 1024
 MARGE_DISQUE = 200 * 1024 * 1024
@@ -758,7 +759,7 @@ def _css_code() -> str:
 
 
 _PAGE = """<!doctype html><html><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,minimum-scale=0.1,maximum-scale=10"><title>__TITRE__</title><link rel="icon" href="/logo.png"><style>
+<meta name="viewport" content="width=device-width,initial-scale=1,minimum-scale=0.1,maximum-scale=10"><title>__TITRE__</title><link rel="icon" type="image/png" sizes="192x192" href="/icone.png"><link rel="apple-touch-icon" href="/icone.png"><style>
 img{display:block;width:96px;height:96px;object-fit:contain;margin:0 auto}.nom{text-align:center;font-size:1.6em;font-weight:bold;margin:.2em 0 0}h1{text-align:center}
 :root{background:Canvas;color-scheme:light dark;-webkit-text-size-adjust:none;text-size-adjust:none}body{overflow-wrap:anywhere;font:17px system-ui,sans-serif;max-width:30em;margin:0 auto;padding:1em}
 label,input,button{display:block;width:100%;box-sizing:border-box;margin:.4em 0}select{display:block;width:100%;box-sizing:border-box;margin:.4em 0}input,button,select{font:inherit;padding:.7em}
@@ -870,7 +871,7 @@ let garder=()=>{},fpEtat=null;
 let notifOui=false,swPret=null,numero=0;try{notifOui=localStorage.getItem("notifs")=="1"}catch(e){}
 const notifActives=()=>notifOui&&window.isSecureContext&&"Notification" in window&&Notification.permission=="granted";
 async function notifier(x){if(!notifActives())return;
- const[titre,...suite]=x.texte.split("\\n"),options={body:suite.join("\\n").trim().slice(-300),tag:String(x.id||"log-"+Date.now()+"-"+ ++numero),renotify:true,icon:"/logo.png"};
+ const titre="Serena",options={body:x.texte.trim().slice(-300),tag:String(x.id||"log-"+Date.now()+"-"+ ++numero),renotify:true,icon:"/icone.png"};
  // Android n'accepte que la notification d'un service worker ; à défaut, notification directe
  swPret||=navigator.serviceWorker?navigator.serviceWorker.register("/sw.js").then(()=>navigator.serviceWorker.ready).catch(()=>null):Promise.resolve(null);
  try{const r=await swPret;if(r)await r.showNotification(titre.slice(0,120),options);else new Notification(titre.slice(0,120),options).onclick=()=>window.focus()}catch(e){console.warn(e)}}
@@ -1557,7 +1558,7 @@ class _Requete(BaseHTTPRequestHandler):
     def do_GET(self):
         if not self._local():
             return self._repondre(403)
-        if urlsplit(self.path).path not in ("/", "/logo.png", "/sw.js") and self._occupe():   # lien recopié sur un autre appareil
+        if urlsplit(self.path).path not in ("/", "/logo.png", "/icone.png", "/favicon.ico", "/sw.js") and self._occupe():   # lien recopié sur un autre appareil
             return self._repondre(423)
         if (urlsplit(self.path).path.startswith("/f/") or urlsplit(self.path).path in ("/p", "/c")) and not self._verifie():
             return self._repondre(403)
@@ -1569,6 +1570,8 @@ class _Requete(BaseHTTPRequestHandler):
             return self._telecharger_canal()
         if urlsplit(self.path).path == "/logo.png" and LOGO.is_file():
             return self._repondre(200, LOGO.read_bytes(), "image/png")
+        if urlsplit(self.path).path in ("/icone.png", "/favicon.ico") and ICONE.is_file():
+            return self._repondre(200, ICONE.read_bytes(), "image/png")
         if urlsplit(self.path).path == "/sw.js":      # service worker des notifications du log
             return self._repondre(200, SERVICE_NOTIF, "text/javascript; charset=utf-8")
         if urlsplit(self.path).path == "/photo":

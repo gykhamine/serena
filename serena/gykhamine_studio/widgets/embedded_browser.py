@@ -633,8 +633,12 @@ class EmbeddedBrowser(BrowserHomeMixin, BrowserTestMixin, BrowserDownloadsMixin,
             ("grp_privacy", [self._btn_tor, self._btn_loc, self._clear_cache_btn]),
         ], close_on=(btn_new_tab, btn_open_file, btn_find, btn_fs, btn_hide, btn_deeper, btn_mail, btn_add_bm, btn_guide),
             )   # chaque BoutonSousPanneau relit son contenu à l'ouverture (panneau.a_louverture), plus de popover
+        from ..notifications import _LOGO
+        self._logo_url = Gtk.Image.new_from_file(str(_LOGO))
+        self._logo_url.set_pixel_size(24)
+        self._logo_url.set_tooltip_text("Serena")
         for w in (btn_back, btn_forward, self._btn_reload,
-                  self._security_icon, self._tor_badge, self._url_entry, btn_go, self._tools_btn):
+                  self._logo_url, self._security_icon, self._tor_badge, self._url_entry, btn_go, self._tools_btn):
             self._navbar.append(w)
 
         self._navbar.set_layout_manager(WrapLayout(4))  # à la ligne au lieu d'écraser la barre d'adresse (portrait)

@@ -121,6 +121,11 @@ class DjangoWebViewDialog(Gtk.Window):
         toolbar.append(btn_forward)
         toolbar.append(btn_reload)
         toolbar.append(btn_tor)
+        from ..notifications import _LOGO
+        self._logo_url = Gtk.Image.new_from_file(str(_LOGO))
+        self._logo_url.set_pixel_size(24)
+        self._logo_url.set_tooltip_text("Serena")
+        toolbar.append(self._logo_url)
         toolbar.append(self._security_icon)
         toolbar.append(self._url_entry)
         toolbar.append(btn_go)

@@ -5,10 +5,12 @@ toast Adw si notify-send est absent, désactivé (config "system_notifications":
 ou en échec. Une action qui exige l'appli (Annuler, Bloquer...) garde aussi son toast.
 """
 import shutil, subprocess, threading, time
+from pathlib import Path
 from gi.repository import Adw, GLib
 from .config import _STACK_HOST, as_session_user
 
 _NOM = "Serena"
+_LOGO = Path(__file__).resolve().parent / "icon" / "serena_logo_192.png"
 _dernier = ["", 0.0]
 
 
@@ -41,9 +43,8 @@ def notifier(msg, overlay=None, bouton=None, cb=None):
     debut = msg.lstrip()[:1]
     urgence, icone = (("critical", "dialog-error-symbolic") if debut in ("\u274c", "\U0001f6ab")
                       else ("normal", "dialog-warning-symbolic") if debut == "\u26a0"
-                      else ("normal", "dialog-information-symbolic"))
-    court = len(msg) <= 60 and "\n" not in msg
-    textes = [msg] if court else [_NOM, msg]
+                      else ("normal", str(_LOGO) if _LOGO.is_file() else "dialog-information-symbolic"))
+    textes = [_NOM, msg]   # titre : toujours le nom de l'application
     cmd = as_session_user([exe, f"--app-name={_NOM}", f"--icon={icone}", f"--urgency={urgence}",
                            "--expire-time=5000", "--"] + [GLib.markup_escape_text(x) for x in textes])
 
