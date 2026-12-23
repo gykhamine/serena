@@ -892,7 +892,7 @@ $("f").onsubmit=async e=>{e.preventDefault();$("b").disabled=true;
  for(const f of [...$("x").files])if(!await un(f))break;$("b").disabled=false};
 function dire(texte){const p=document.createElement("p");p.textContent=texte;$("t").replaceChildren(p)}
 function qui(u){$("dest").textContent=u&&u.nom||$("dest").dataset.d;$("qui").hidden=$("av").hidden=!u;const p=$("ph");p.hidden=true;p.onload=()=>p.hidden=false;p.onerror=()=>p.hidden=true;
- if(u&&u.photo)p.src=u.photo;else p.removeAttribute("src");if(u){$("qn").textContent=u.nom||u.compte;$("qd").textContent=[u.profession,"@"+u.compte].filter(Boolean).join("\\n")}}
+ if(u&&u.photo)p.src=u.photo;else p.removeAttribute("src");if(u){$("qn").textContent=u.nom||u.compte;$("qd").textContent=u.profession||""}}
 const GENRES=[["#c77700",/\\.(zip|tar|gz|xz|7z|rar)$/i],["#c0392b",/\\.pdf$/i],["#1e8e5a",/\\.(csv|xlsx?|json|parquet|ods)$/i],["#2a7de1",/\\.(py|js|ts|html|css|c|h|cpp|sh|md|txt|docx?|odt)$/i],["#8e44ad",/\\.(mp3|wav|ogg|mp4|mkv|webm)$/i],["#00838f",/\\.(png|jpe?g|gif|webp|bmp)$/i]];
 function poids(n){const u=["o","Ko","Mo","Go"];let i=0;while(n>=1024&&i<3){n/=1024;i++}return (i?n.toFixed(1):n)+" "+u[i]}
 function carte(f){const el=(t,c,x)=>{const e=document.createElement(t);e.className=c;if(x)e.textContent=x;return e};
