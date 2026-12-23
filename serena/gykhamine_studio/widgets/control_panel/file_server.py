@@ -397,6 +397,8 @@ class FileServerMixin:
             ui["qr"].set_visible(False)
             return
         texte = tf("serveur_fichiers:actif", depot.url, depot.code if voir else _MASQUE, depot.dossier)
+        if voir:
+            texte += "\n" + tf("serveur_fichiers:code_admin", depot.code_admin)
         if self._depot_onion:
             texte += "\n" + tf("serveur_fichiers:tor_adresse", self._depot_onion)
         if depot.https:
@@ -422,10 +424,11 @@ class FileServerMixin:
 
     def _depot_reinitialiser_code(self, *_):
         """Nouveau jeton : les appareils qui avaient l'ancien doivent saisir celui-ci."""
-        code = nouveau_code()
-        ecrire_etat(_fichier_etat(), code=code)
+        code, admin = nouveau_code(), nouveau_code()
+        ecrire_etat(_fichier_etat(), code=code, code_admin=admin)
         if self._depot:
             self._depot.code = code
+            self._depot.code_admin, self._depot.essais_admin = admin, 0
             self._depot.essais.clear()
             self._depot.session = ""      # libère la session : le prochain appareil avec le nouveau code la prend
         self.show_toast(_k("code_reinitialise"))
@@ -441,6 +444,12 @@ class FileServerMixin:
         self._run_file_server_start(reprise=True)
         return False
 
+    def _depot_serena_etat(self):
+        """Veilleuse de la page : texte de la mise à jour en attente (serena_veille), "" si à jour."""
+        veille = getattr(self.app_principale, "_veille_serena", None)
+        r = veille.etat() if veille else None
+        return tf("serena_veille.py:disponible", r["nouveaux"], r["modifies"], r["supprimes"]) if r else ""
+
     def _depot_serena(self, action):
         """Vérifier / mettre à jour Serena depuis la page (fil du serveur). Aucun fichier absent de la source n'est supprimé."""
         cfg = self.app_principale.config
@@ -452,6 +461,8 @@ class FileServerMixin:
         copie = synchroniser_git(depot, branche, work_subdir("cache", "serveur_fichiers") / "serena", git_support.clone_env(shutil.which("git") or "git"))
         plan = serena_update.analyser("dossier", str(copie), "", cible, list(cfg.get("serena_update_conserves") or []), maj_choix.omis_de(cfg, cible))
         try:
+            if veille := getattr(self.app_principale, "_veille_serena", None):
+                veille.noter(None if plan.vide else {"nouveaux": len(plan.nouveaux), "modifies": len(plan.modifies), "supprimes": len(plan.supprimes)})
             if plan.vide:
                 return {"texte": _k("serena_a_jour")}
             resume = tf("serena_veille.py:disponible", len(plan.nouveaux), len(plan.modifies), len(plan.supprimes))
@@ -501,6 +512,8 @@ class FileServerMixin:
                 hotes=lambda: [h for h, _u in git_support.list_logins()],
                 code=str(etat.get("code") or ""),
                 serena=self._depot_serena,
+                serena_etat=self._depot_serena_etat,
+                code_admin=str(etat.get("code_admin") or nouveau_code()),
                 serena_git=lambda: _source_serena(self.app_principale.config) is not None,
                 serena_depot=lambda: bool((self.app_principale.config.get("serena_update_repo") or "").strip()),
                 projet=lambda: Path(r) if (r := self.get_project_root()) else None,
@@ -583,7 +596,7 @@ class FileServerMixin:
         depot.demarrer()
         etat = lire_etat(_fichier_etat())
         ouvert = ouvert or (etat.get("parefeu") if etat.get("port") == depot.port else None)   # port déjà ouvert par nous avant le redémarrage
-        ecrire_etat(_fichier_etat(), actif=True, code=depot.code, port=depot.port, parefeu=ouvert)
+        ecrire_etat(_fichier_etat(), actif=True, code=depot.code, code_admin=depot.code_admin, port=depot.port, parefeu=ouvert)
         self._depot, self._depot_parefeu = depot, ouvert
         self.terminal._log(tf("serveur_fichiers:actif", depot.url, _MASQUE, depot.dossier))
         self._set_dot("serveur_fichiers", True)

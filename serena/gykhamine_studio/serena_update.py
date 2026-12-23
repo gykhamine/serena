@@ -19,6 +19,7 @@ from .i18n import tf
 from .maj_choix import EXT_CODE, EXT_SENSIBLES, Entree, couvert, regrouper
 
 INSTALL_DIR = Path(__file__).resolve().parent
+APPLIQUEES = 0   # mises à jour appliquées depuis le démarrage : la veille sait ainsi que son signal est périmé
 LISTE_SUPPRESSION = ".gyboard_delete.txt"
 # Jamais touchés : réglages locaux (env/), caches, dépôt et environnements.
 CORBEILLE = ".gyboard_corbeille"   # copie de sécurité des fichiers supprimés : <cible>/.gyboard_corbeille/<date>/<chemin>
@@ -278,6 +279,12 @@ def est_installation_courante(cible) -> bool:
 
 
 def appliquer(plan: Plan, cible: Path = None) -> None:
+    global APPLIQUEES
+    _appliquer(plan, cible)
+    APPLIQUEES += 1
+
+
+def _appliquer(plan: Plan, cible: Path = None) -> None:
     """Écrit les seuls fichiers du plan. Dossier protégé (lecture seule ou root) : une seule élévation (sudo -n, sinon pkexec) ; la partition de
     chaque fichier touché est vérifiée et remontée en lecture-écriture si besoin, comme l'éditeur du .env (elle reste inscriptible)."""
     cible = Path(cible).joinpath(*plan.decalage) if cible else Path(plan.cible or INSTALL_DIR)   # cible explicite = dossier choisi : on y ajoute l'enveloppe appariée

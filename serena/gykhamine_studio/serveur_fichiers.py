@@ -34,11 +34,13 @@ from pathlib import Path
 try:
     from . import serveurs_projet
     from .canal import FONCTION
+    from .doc_api import SECTIONS as DOC_API
     from .types_projets import COULEURS, type_carte
 except ImportError:
     import serveurs_projet
     from types_projets import COULEURS, type_carte
     from canal import FONCTION
+    from doc_api import SECTIONS as DOC_API
 from urllib.parse import parse_qs, quote, unquote, urlsplit
 
 PORT = 8899
@@ -64,6 +66,7 @@ TEXTES = {"otp_titre": "Code reçu par SMS ou e-mail", "otp_valider": "Valider l
           "depot_titre": "Créer le dépôt distant", "depot_nom": "Nom du dépôt", "depot_description": "Description (facultative)", "depot_hote": "Hébergeur", "depot_prive": "Dépôt privé", "depot_bouton": "Créer le dépôt", "depot_confirmer": "Créer ce dépôt ?", "depot_public": "public", "depot_sans_login": "Aucun compte connecté : ajoutez un jeton dans Serena, sur l'ordinateur.", "depot_lie": "Ce projet est déjà relié à un dépôt distant : rien n'a été changé", "git_choisir": "Choisissez le projet",
           "serena_verifier": "Vérifier la mise à jour", "serena_maj": "Mettre Serena à jour", "serena_basculer": "Passer à la mise à jour par Git", "serena_bascule": "Mise à jour par Git activée", "serena_sans_git": "La source de mise à jour de Serena n'est pas un dépôt Git",
           "serena_redemarre": "Serena redémarre, la page se rechargera", "serena_occupe": "Une opération est déjà en cours",
+          "serena_dispo": "Mise à jour disponible", "serena_admin": "Code administrateur", "serena_admin_refus": "Code administrateur incorrect ou bloqué", "serena_admin_seul": "Seul l'administrateur peut installer la mise à jour : prévenez-le.",
           "maj_case": "Ce zip est une mise à jour de projet",
           "maj_cible": "Cible de la mise à jour",
           "maj_choisir_cible": "Choisissez le projet à mettre à jour",
@@ -676,6 +679,7 @@ body{padding-top:4.2em}#t h3{font-size:.8em;text-transform:uppercase;letter-spac
 #sb,#ma{position:fixed;top:0;bottom:0;left:0;width:min(22em,85vw);box-sizing:border-box;z-index:7;background:Canvas;border-right:1px solid #8886;padding:.8em;overflow:auto;overscroll-behavior:contain;transform:translateX(-105%);visibility:hidden;transition:transform .25s,visibility .25s}
 #sb.ouvert,#ma.ouvert{transform:none;visibility:visible}#ma #a{max-height:none;overflow:visible}#vo,#mv{position:fixed;inset:0;z-index:6;background:#0007}
 #w{position:fixed;left:.5em;right:.5em;bottom:.5em;margin:0 auto;max-width:30em;z-index:8;display:flex;gap:.7em;align-items:center;background:#222e;color:#fff;padding:.8em;border-radius:.5em;overflow-wrap:anywhere}
+#sl i,#o .alerte::after,#om.alerte::after{content:"";display:inline-block;width:.7em;height:.7em;border-radius:50%;background:#f39c12;box-shadow:0 0 .5em #f39c12;margin:0 .5em;animation:veille 1.4s ease-in-out infinite}@keyframes veille{50%{opacity:.3}}@media(prefers-reduced-motion:reduce){#sl i,.alerte::after{animation:none}}
 #w i{flex:none;width:1.4em;height:1.4em;border:.22em solid #fff5;border-top-color:#fff;border-radius:50%;animation:tourne .8s linear infinite}@keyframes tourne{to{transform:rotate(360deg)}}body{padding-bottom:5em}
 @media(prefers-reduced-motion:reduce){.menu,#sb,#ma{transition:none}}
 #n{position:fixed;top:.5em;left:.5em;right:.5em;margin:0 auto;max-width:30em;background:#1b6e3a;color:#fff;padding:.8em;border-radius:.5em;white-space:pre-wrap;overflow-wrap:anywhere;max-height:40vh;overflow:auto;z-index:9}#n.err{background:#a12a2a}#lj p{margin:.5em 0;padding:.4em .6em;border-left:.3em solid #1b6e3a;background:#8881;white-space:pre-wrap;overflow-wrap:anywhere;font-size:.85em}#lj p.err{border-left-color:#a12a2a}#lj small{display:flex;justify-content:space-between;align-items:center;gap:.5em;opacity:.65}#lj small button{width:auto;flex:none;margin:0;padding:.3em .7em;border:1px solid #8886;border-radius:.4em;background:none;color:inherit;font-size:1em}__CSS_CODE__</style></head><body>
@@ -691,7 +695,7 @@ __LOGO__
 <details class="carte" open data-onglet="__ENVOYER__"><summary>__ENVOYER__</summary><form id="f">
 <label for="x">__CHOISIR__</label><input id="x" type="file" multiple required><div id="xn" role="status" style="white-space:pre-wrap;overflow-wrap:anywhere;font-weight:bold"></div>__MAJ____INSTALLER__<button id="b">__ENVOYER__</button></form>
 <ul id="l"></ul></details>__GIT__
-__FP____CANAL____SERENA__
+__FP____CANAL____DOCAPI____SERENA__
 <details class="carte" open data-onglet="__TELECHARGER__"><summary>__TELECHARGER__</summary><button id="v" type="button">__AFFICHER__</button><div id="t"></div></details>__CREER____FORK__<details class="carte" open id="lg" data-onglet="__LOG__"><summary>__LOG__</summary><button id="lv" type="button">__LOG_VIDER__</button><div id="lj" role="log"></div></details><div id="cv" hidden><div class="actions"><button type="button" class="zm" data-d="-2">A−</button><button type="button" class="zm" data-d="2">A+</button><button type="button" id="cx">✕</button></div><p><b id="cn"></b></p><pre id="ce" tabindex="0"></pre></div><script>
 const T=__JS__,$=i=>document.getElementById(i);
 function teinter(s){const t=s.selectedOptions[0]?.dataset.t;s.className=t?"t-"+t:""}
@@ -720,6 +724,8 @@ function sortie(id,texte,ok=true){let x=journal.find(j=>j.id==id);
 $("lv").onclick=()=>{journal=[];$("lj").replaceChildren();try{sessionStorage.removeItem("log")}catch(e){}};
 function noter(texte,ok=true,duree=ok?4000:8000){consigner(texte,ok);clearTimeout(minuterie);const n=$("n");minuterie=setTimeout(()=>n.hidden=true,duree);n.textContent=String(texte).split("\\n")[0];n.className=ok?"":"err";n.hidden=false;if(navigator.vibrate)navigator.vibrate(ok?200:[100,80,100])}
 $("n").onclick=()=>{$("n").hidden=true;onglet(cartes.findIndex(c=>c.id=="lg"))};
+for(const b of document.querySelectorAll(".dc"))b.onclick=async()=>{const d=b.dataset.s,t=[...document.querySelectorAll(d?"#"+d:"#doc pre")].map(p=>p.textContent).join("\\n\\n");
+ b.textContent=await copier(t)?"Copied":"Copy failed";setTimeout(()=>b.textContent=d?"Copy":"Copy all",1500)};
 const cartes=[...document.querySelectorAll("[data-onglet]")];
 function deplier(bouton,menu,oui){menu.classList.toggle("ouvert",oui);bouton.setAttribute("aria-expanded",oui)}
 function menu(bouton,boite){bouton.onclick=()=>deplier(bouton,boite,!boite.classList.contains("ouvert"));
@@ -931,18 +937,27 @@ async function liste(){
   if(r.status==503){const m=await r.text();noter(m,false);return dire(m)}
   if(!r.ok){qui();const m=r.status==403?T.refus:r.status==423?T.occupe:T.echec;noter(m,false);return dire(m)}
   memoire($("c").value.trim());if($("gb"))branches();
-  const d=await r.json();$("t").replaceChildren();qui(d.utilisateur);
+  const d=await r.json();$("t").replaceChildren();qui(d.utilisateur);veiller(true);
   for(const z of ["projets","bac"]){if(!d[z].length)continue;
    const h=document.createElement("h3");h.textContent=T[z];$("t").append(h,...d[z].map(carte))}
   if(!$("t").children.length)dire(T.vide)
  }catch(e){noter(T.echec,false);dire(T.echec)}finally{w.fin()}}
-async function serena(action){const b=[$("sv"),$("sm")];b.forEach(x=>x.disabled=true);const w=attente(T.git_cours);
- try{const r=await fetch("/serena?action="+action,{method:"POST",headers:{"X-Code":$("c").value.trim()}});
+let veille=false;
+function signaler(texte){const i=cartes.indexOf($("s"));$("sl").hidden=!texte;$("sd").textContent=texte;if(!texte)$("sd").hidden=true;
+ $("o").children[i].classList.toggle("alerte",!!texte);$("om").classList.toggle("alerte",!!texte)}
+async function veiller(oui){if(oui!==undefined)veille=oui;if(!veille||!$("s")||document.hidden)return;
+ try{const r=await fetch("/serena?action=etat",{method:"POST",headers:{"X-Code":$("c").value.trim()}});
+  if(!r.ok){veille=false;return}signaler((await r.json()).maj)}catch(e){}}
+setInterval(veiller,60000);document.addEventListener("visibilitychange",()=>veiller());
+if($("sl"))$("sl").onclick=()=>{$("sd").hidden=false;const a=$("sad");
+ if(a&&!a.value){noter(T.serena_admin_seul,true,8000);a.focus()}else serena("maj")};
+async function serena(action){if(action=="maj"&&!confirm(T.serena_maj+" ?"))return;const b=[$("sv"),$("sm"),$("sl")];b.forEach(x=>x.disabled=true);const w=attente(T.git_cours);
+ try{const r=await fetch("/serena?action="+action,{method:"POST",headers:{"X-Code":$("c").value.trim(),"X-Admin":$("sad")?$("sad").value.trim():""}});
   if(r.status==403)throw T.refus;const d=await r.json();noter(d.texte,r.ok,12000);
   if(r.ok)memoire($("c").value.trim());
   if(d.redemarre){noter(T.serena_redemarre,true);attente(T.serena_redemarre);w.fin();await new Promise(ok=>setTimeout(ok,6000));
    for(;;){try{if((await fetch("/",{cache:"no-store"})).ok)break}catch(e){}await new Promise(ok=>setTimeout(ok,3000))}location.reload();return}
- }catch(e){noter(typeof e=="string"?e:T.echec,false)}w.fin();b.forEach(x=>x.disabled=false)}
+ }catch(e){noter(typeof e=="string"?e:T.echec,false)}w.fin();b.forEach(x=>x.disabled=false);veiller()}
 if($("sg"))$("sg").onclick=async()=>{await serena("basculer");setTimeout(()=>location.reload(),2000)};
 if($("s")){$("sv").onclick=()=>serena("verifier");$("sm").onclick=()=>serena("maj")}
 $("v").onclick=liste;if($("c").value)liste();
@@ -1724,12 +1739,27 @@ class _Requete(BaseHTTPRequestHandler):
             depot.sur_erreur(exc)
             self._repondre(500, str(exc).encode())
 
+    def _admin(self) -> bool:
+        """Installer une mise à jour demande le code administrateur ; trop d'erreurs le bloquent jusqu'à sa réinitialisation."""
+        depot = self.server.depot
+        if not depot.code_admin:
+            return True
+        if depot.essais_admin >= ESSAIS_MAX:
+            return False
+        bon = secrets.compare_digest(self.headers.get("X-Admin", "").encode(), depot.code_admin.encode())
+        depot.essais_admin += 0 if bon else 1
+        return bon
+
     def _serena(self, action: str):
         """Vérifie ou met à jour Serena. Jamais en accès public ; une seule opération à la fois."""
         depot = self.server.depot
         statut, reponse = 409, {"texte": depot.textes["serena_occupe"]}
-        if self._restreint() or not depot.serena or action not in ("verifier", "maj", "basculer"):
+        if self._restreint() or not depot.serena or action not in ("etat", "verifier", "maj", "basculer"):
             reponse = {"texte": depot.textes["git_refuse"]}
+        elif action == "etat":      # lecture seule : sans verrou
+            statut, reponse = 200, {"maj": depot.serena_etat()}
+        elif action != "verifier" and not self._admin():
+            statut, reponse = 401, {"texte": depot.textes["serena_admin_refus"]}
         elif not (depot.serena_depot() if action == "basculer" else depot.serena_git()):
             reponse = {"texte": depot.textes["serena_sans_git"]}
         elif depot.serena_verrou.acquire(blocking=False):
@@ -1789,6 +1819,7 @@ class ServeurDepot:
                  sur_recu=lambda p: None, sur_erreur=lambda e: None,
                  public: bool = False, partages: dict | None = None,
                  projet=lambda: None, appliquer=None, examiner=None, git=None,
+                 serena_etat=lambda: "", code_admin: str = "",
                  code: str = "", serena=None, serena_git=lambda: False, serena_depot=lambda: False,
                  projets=None, sur_installe=lambda p: None, sur_modifie=lambda racine, fichier: None,
                  createur=None, types: dict | None = None, utilisateur=lambda: None,
@@ -1811,6 +1842,7 @@ class ServeurDepot:
         self.projet, self.appliquer, self.git = projet, appliquer, git
         self.examiner, self.cloner = examiner, cloner
         self.serena_depot = serena_depot
+        self.serena_etat, self.code_admin, self.essais_admin = serena_etat, code_admin, 0
         self.serena, self.serena_git, self.serena_verrou = serena, serena_git, threading.Lock()
         self.dossier = Path(dossier).resolve()
         if not self.dossier.is_dir():
@@ -1999,7 +2031,10 @@ class ServeurDepot:
             actif = "" if git else " disabled"
             x = {k: html.escape(self.textes["serena_" + k]) for k in ("verifier", "maj", "sans_git", "basculer")}
             bascule = "" if git or not self.serena_depot() else f'<button id="sg" type="button">{x["basculer"]}</button>'
-            onglet = (f'<details class="carte" open id="s" data-onglet="Serena"><summary>Serena</summary>{bascule}'
+            a = {k: html.escape(self.textes["serena_" + k]) for k in ("dispo", "admin")}
+            veilleuse = f'<button id="sl" type="button" hidden><i></i><b>{a["dispo"]}</b></button><p id="sd" role="status" hidden></p>'
+            admin = f'<label for="sad">{a["admin"]}</label><input id="sad" type="password" inputmode="numeric" autocomplete="off">' if self.code_admin else ""
+            onglet = (f'<details class="carte" open id="s" data-onglet="Serena"><summary>Serena</summary>{veilleuse}{admin}{bascule}'
                       f'<button id="sv" type="button"{actif}>{x["verifier"]}</button><button id="sm" type="button"{actif}>{x["maj"]}</button>'
                       f'{"" if git else "<p>" + x["sans_git"] + "</p>"}</details>')
         page = page.replace("__SERENA__", onglet)
@@ -2008,6 +2043,12 @@ class ServeurDepot:
             f'<details class="carte" open id="exe" data-onglet="{k["titre"]}"><summary>{k["titre"]}</summary>'
             f'<button id="execp" type="button">{k["copier"]}</button><details><summary>{k["voir"]}</summary><p>{k["doc"]}</p>'
             f'<pre id="exed" style="overflow:auto">{html.escape(FONCTION)}</pre></details><div id="exel"></div></details>'))
+        page = page.replace("__DOCAPI__", "" if public or not self.canal else (
+            '<details class="carte" open id="doc" lang="en" data-onglet="API docs"><summary>API docs</summary><button type="button" class="dc" data-s="">Copy all</button>'
+            + "".join(f'<h3>{html.escape(titre)}</h3><button type="button" class="dc" data-s="doc{i}">Copy</button>'
+                      f'<pre id="doc{i}" style="white-space:pre-wrap;overflow-wrap:anywhere">{html.escape(texte)}</pre>'
+                      for i, (titre, texte) in enumerate(DOC_API)) +
+            '</details>'))
         noms = [] if public else list(self.cibles())
         x = {k[3:]: html.escape(v) for k, v in self.textes.items() if k.startswith("fp_")}
         dossiers = self.cibles() if noms else {}
@@ -2031,7 +2072,7 @@ class ServeurDepot:
             page = page.replace(f"__{cle.upper()}__", html.escape(self.textes[cle]))
         js = json.dumps({k: self.textes[k] for k in ("otp_titre", "otp_valider", "otp_faux", "attente", "traitement", "reste", "recu", "refus", "occupe", "echec", "projets", "bac", "vide", "maj_analyse", "maj_illisible", "maj_choisir", "maj_choisir_cible", "maj_vide",
                                                     "maj_cours", "maj_identiques", "maj_examen", "maj_nouveaux", "maj_modifies", "maj_rien", "maj_valider", "maj_annuler", "maj_ecrits", "maj_supprimes", "maj_commit",
-                                                    "git_cours", "git_ok", "git_choisir", "serena_redemarre", "depot_confirmer", "depot_public",
+                                                    "git_cours", "git_ok", "git_choisir", "serena_redemarre", "serena_maj", "serena_admin_seul", "depot_confirmer", "depot_public",
                                                     "installer_cours", "installer_ok", "installer_non_expose",
                                                     "creer_cours", "creer_ok", "creer_non_expose", "compte",
                                                     *(k for k in self.textes if k.startswith(("fp_", "canal_"))))}).replace("<", "\\u003c")

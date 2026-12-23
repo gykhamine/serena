@@ -65,6 +65,7 @@ class Veille(threading.Thread):
         self._dernier = None        # dernier commit examiné pendant cette session
         self._echecs = 0
         self._panne = False         # un problème est déjà journalisé : pas de répétition tant qu'il dure
+        self._resume, self._generation = None, maj.APPLIQUEES
 
     def stop(self) -> None:
         self._stop_evt.set()
@@ -93,10 +94,25 @@ class Veille(threading.Thread):
         except Exception:
             pass
 
+    # -- état (veilleuse de la page mobile) ----------------------------------------------------------------------------------------------------
+    def noter(self, resume) -> None:
+        """Résultat d'un examen (None : à jour), qu'il vienne de la veille ou d'une vérification demandée."""
+        self._resume, self._generation = resume, maj.APPLIQUEES
+
+    def etat(self):
+        """Résumé de la mise à jour en attente, sinon None. Ne touche ni au réseau ni au disque."""
+        if self._generation != maj.APPLIQUEES or self._source() is None:
+            return None
+        return self._resume
+
     # -- un tour ---------------------------------------------------------------------------------------------------------------------------
     def _tour(self) -> None:
+        if self._generation != maj.APPLIQUEES:   # mise à jour installée entre-temps : on réexamine
+            self._dernier = None
+            self.noter(None)
         src = self._source()
         if src is None:
+            self._resume = None
             self._dernier = None   # réglages changés ou veille coupée : on repart d'un regard complet au retour
             return
         depot, branche, cible = src
@@ -109,6 +125,7 @@ class Veille(threading.Thread):
             plan = maj.analyser("git", depot, branche, Path(cible), deja, omis)
         except ValueError as e:   # source inutilisable tant que ce commit reste en tête (ex. .py cassé) : inutile de recloner en boucle
             self._dernier = sha
+            self.noter(None)
             self._log(tf(K + "echec_analyse", e))
             return
         try:
@@ -117,6 +134,7 @@ class Veille(threading.Thread):
         finally:
             plan.nettoyer()
         self._dernier = sha
+        self.noter(resume if disponible else None)
         if disponible:
             self.on_update(resume)
 
