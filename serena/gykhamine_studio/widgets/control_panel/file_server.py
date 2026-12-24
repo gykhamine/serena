@@ -14,14 +14,15 @@ from ...project_update_server import apply_update, examiner_update, signaler_ecr
 from ... import authors, creation_projets, deploy_hub, git_support, maj_choix, serena_update, serveurs_projet, venv_projet, double_facteur
 from ..serena_update_dialog import redemarrer_serena
 from ...i18n import t, tf
+from urllib.parse import quote
 from ...canal import Canal
 from ... import annonce
 from ...page_hub import PageHub
 from ...page_ia import PageIA
 from ...plugin_api_server import acces_interne
-from ...serveur_fichiers import ServeurDepot, _origine_zip, TEXTES, PORT, LOGO, chemins_certificat, contexte_tls, dossier_personnel, telechargements, ZONES, lister, preparer_partage, ajouter_au_bac, exporter_projet, lire_etat, ecrire_etat, nouveau_code, synchroniser_git, HORS_LIGNE
+from ...serveur_fichiers import suppression_permise, code_valide, ServeurDepot, _origine_zip, TEXTES, PORT, LOGO, chemins_certificat, contexte_tls, dossier_personnel, telechargements, ZONES, lister, preparer_partage, ajouter_au_bac, exporter_projet, lire_etat, ecrire_etat, nouveau_code, synchroniser_git, HORS_LIGNE
 from ...config import set_margins, enable_window_controls, get_graphical_session_user, work_subdir
-from ...database import save_config, get_recent_projects
+from ...database import save_config, get_recent_projects, get_recent_projects_full, delete_recent_project
 from ...ui_icons import tab_label_box
 from .. import tor_hidden_service_dialog as tor
 
@@ -187,6 +188,10 @@ class FileServerMixin:
         boite.append(rangee)
         reinit = Gtk.Button(); reinit.set_child(tab_label_box("view-refresh-symbolic", _k("reinit_code")))
         reinit.connect("clicked", self._depot_reinitialiser_code); boite.append(reinit)
+        saisie = Gtk.PasswordEntry(show_peek_icon=True, placeholder_text=_k("code_nouveau"))
+        saisie.connect("activate", self._depot_changer_code); boite.append(saisie)
+        garder = Gtk.Button(label=_k("code_enregistrer"))
+        garder.connect("clicked", lambda _b, e=saisie: self._depot_changer_code(e)); boite.append(garder)
         champ = Gtk.PasswordEntry(show_peek_icon=True, placeholder_text=_k("code_admin_nouveau"))
         champ.connect("activate", self._depot_changer_code_admin); boite.append(champ)
         valider = Gtk.Button(label=_k("code_admin_enregistrer"))
@@ -454,7 +459,7 @@ class FileServerMixin:
         image = None
         if voir:      # le QR contient le code : ni fabriqué ni affiché tant qu'il est masqué
             try:
-                image = _png_qr(f"{self._depot_onion or depot.url}#{depot.code}")
+                image = _png_qr(f"{self._depot_onion or depot.url}#{quote(depot.code, safe='')}")
             except Exception:
                 signaler_erreur()
             if not image:
@@ -469,6 +474,21 @@ class FileServerMixin:
             return self._require_project()
         personnel = dossier_personnel(get_graphical_session_user()[1])   # ~ de l'utilisateur, pas /root
         return personnel if choix == "personnel" else telechargements(personnel)
+
+    def _depot_changer_code(self, champ):
+        """Code de connexion choisi par l'utilisateur, pris en compte sans redémarrer."""
+        code = champ.get_text().strip()
+        if not code_valide(code):
+            self.show_toast(_k("code_invalide"))
+            return
+        ecrire_etat(_fichier_etat(), code=code)
+        if self._depot:
+            self._depot.code = code
+            self._depot.essais.clear()
+            self._depot.session = ""      # les appareils connectés doivent saisir le nouveau code
+        champ.set_text("")
+        self.show_toast(_k("code_ok"))
+        self._depot_afficher()
 
     def _depot_changer_code_admin(self, champ):
         """Code administrateur choisi par l'utilisateur : 8 chiffres, pris en compte sans redémarrer."""
@@ -584,6 +604,8 @@ class FileServerMixin:
                 hub=PageHub(self.app_principale, work_subdir("conf") / "hub_sources.json", apres_maj=lambda d: GLib.idle_add(self._depot_hub_maj, d)),
                 serena_etat=self._depot_serena_etat,
                 code_admin=str(etat.get("code_admin") or nouveau_code()),
+                comptes=self._depot_comptes,
+                gestion=self._depot_gestion,
                 serena_git=lambda: _source_serena(self.app_principale.config) is not None,
                 serena_depot=lambda: bool((self.app_principale.config.get("serena_update_repo") or "").strip()),
                 projet=lambda: Path(r) if (r := self.get_project_root()) else None,
@@ -747,6 +769,93 @@ class FileServerMixin:
         self._set_dot("serveur_fichiers_tor", False)
         self._depot_afficher()
         threading.Thread(target=tor.remove_hidden_service, args=(_SERVICE_ONION, self._depot_log), daemon=True).start()
+
+    def _depot_gestion(self, action, d):
+        """Liste, ouvre ou supprime un projet depuis la page (fil du serveur)."""
+        racine = work_subdir("projects").resolve()
+        connus = {p.resolve() for p in racine.iterdir() if p.is_dir() and not p.name.startswith(".")} if racine.is_dir() else set()
+        connus |= set(self._depot_projets())
+        actif = Path(r).resolve() if (r := self.get_project_root()) else None
+        if action == "etat":
+            return {"projets": [{"nom": p.name, "chemin": str(p), "actif": p == actif}
+                                for p in sorted(connus, key=lambda p: (p != actif, p.name.lower()))]}
+        cible = Path(str(d.get("chemin", ""))).resolve()
+        if cible not in connus:      # seuls les projets listés : jamais un chemin libre
+            raise ValueError("protege")
+        if action == "ouvrir":
+            fini = threading.Event()
+
+            def ouvrir():
+                try:
+                    self.app_principale._open_project_path(cible, silent=True)      # sur place, sans fenêtre
+                finally:
+                    fini.set()
+                return False
+            GLib.idle_add(ouvrir)
+            if not fini.wait(30) or not (r := self.get_project_root()) or Path(r).resolve() != cible:
+                raise ValueError("echecouvrir")
+            return {}
+        if cible == actif:
+            raise ValueError("ouvert")
+        if d.get("nom") != cible.name:
+            raise ValueError("nom")
+        if not suppression_permise(cible, git_support._home(), [racine.parent, racine]):
+            raise ValueError("protege")
+        shutil.rmtree(cible)
+        for ligne in get_recent_projects_full(self.get_config()):
+            if Path(ligne["path"]).resolve() == cible:
+                delete_recent_project(self.get_config(), ligne["id"])
+        partage = preparer_partage(_dossiers_partage()["projets"])
+        for nom, _taille in lister(partage):      # son export n'est plus proposé au téléchargement
+            if nom.endswith(".zip") and Path(_origine_zip(partage / nom) or "/").resolve() == cible:
+                (partage / nom).unlink(missing_ok=True)
+        return {}
+
+    def _depot_comptes(self, action, d):
+        """Identifiants changés depuis la page (fil du serveur). Les jetons ne sont jamais renvoyés."""
+        git, homes = shutil.which("git") or "git", {str(git_support._home()), str(Path.home())}
+
+        def config(home, *args):
+            return subprocess.run([git, "config", "--global", *args], capture_output=True, text=True, timeout=10,
+                                  env={**os.environ, "HOME": home})
+        if action == "etat":
+            home = str(git_support._home())
+            return {"logins": git_support.list_logins(), "nom": config(home, "--get", "user.name").stdout.strip(),
+                    "email": config(home, "--get", "user.email").stdout.strip()}
+        if action == "git":
+            git_support.save_token(d.get("hote"), d.get("utilisateur"), d.get("jeton"))
+            git_support.ensure_global_helper(git)
+        elif action == "retirer":
+            git_support.remove_login(d.get("hote"))
+        elif action == "identite":
+            nom, email = d.get("nom", ""), d.get("email", "")
+            if not nom.isprintable() or not nom or email.count("@") != 1 or any(c.isspace() for c in email):
+                raise ValueError(action)
+            for home in homes:
+                for cle, valeur in (("user.name", nom), ("user.email", email)):
+                    config(home, cle, valeur).check_returncode()
+                if os.geteuid() == 0:      # le fichier reste à son propriétaire
+                    proprietaire = os.stat(home)
+                    os.chown(os.path.join(home, ".gitconfig"), proprietaire.st_uid, proprietaire.st_gid)
+        elif action == "api":
+            jeton = d.get("valeur", "")
+            if len(jeton) < 16 or not code_valide(jeton):
+                raise ValueError(action)
+
+            def appliquer():
+                app = self.app_principale
+                app.config["plugin_api_token"] = jeton
+                save_config(app.config)
+                serveur = getattr(app, "plugin_api_server", None)
+                if serveur:
+                    serveur._token = jeton
+                    if serveur._thread and serveur._thread.is_alive():
+                        serveur.restart()
+                return False
+            GLib.idle_add(appliquer)
+        else:
+            ecrire_etat(_fichier_etat(), **{"code" if action == "code" else "code_admin": d["valeur"]})
+        return {}
 
     def _depot_git(self, racine, action, message):
         """Commit (suivi du push s'il réussit) ou push seul, demandé par la page (fil du serveur) ; la même sortie va au terminal et à la page."""

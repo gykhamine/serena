@@ -112,7 +112,7 @@ if(!existant&&(!nom||nom.includes("/")))return h("ianom").focus();
 const demande={projet:h("iap").value,chemin:existant||(d?d+"/":"")+nom,nouveau:!existant,instruction:h("iaq").value};
 oublier();h("iag").disabled=true;const j=await post("/ia",JSON.stringify(demande));h("iag").disabled=false;
 if(j){cible={...demande,empreinte:j.empreinte};h("iat").value=j.texte;h("iar").hidden=false}};
-h("ias").onclick=async()=>{if(!cible||!confirm(L.enregistrer+" : "+cible.chemin+" ?"))return;h("ias").disabled=true;
+h("ias").onclick=async()=>{if(!cible||!await demander(L.enregistrer+" : "+cible.chemin+" ?"))return;h("ias").disabled=true;
 const q=new URLSearchParams({projet:cible.projet,chemin:cible.chemin,mode:cible.nouveau?"importer":"editer",empreinte:cible.empreinte||""});
 const j=await post("/ecrire?"+q,h("iat").value);h("ias").disabled=false;
 if(j){noter(L.ecrit+" : "+j.nom);await ouvrir(h("iad").options[0].value)}}})()</script>"""

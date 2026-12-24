@@ -488,7 +488,8 @@ class Canal:
         paquets = [str(d) for d in self._paquets(script)] if script.is_relative_to(self.bac.resolve()) else []
         env = dict(os.environ, SERENA_CANAL=str((dossier / "fichiers").resolve()), SERENA_PROJET=str(racine),
                    SERENA_ETAPES=str((dossier / "etapes.jsonl").resolve()),
-                   PYTHONUNBUFFERED="1", PYTHONPATH=os.pathsep.join(filter(None, [str(Path(__file__).resolve().parent / "pont"), *paquets, str(racine), origine and str(origine[1]), os.environ.get("PYTHONPATH")])))
+                   SERENA_DEMANDE=str((dossier / "demande.json").resolve()), PYTHONIOENCODING="utf-8",
+                   PYTHONUNBUFFERED="1", PYTHONPATH=os.pathsep.join(filter(None, [str(Path(__file__).resolve().parent / "pont_saisie"), str(Path(__file__).resolve().parent / "pont"), *paquets, str(racine), origine and str(origine[1]), os.environ.get("PYTHONPATH")])))
         try:
             env.update(self.env())      # accès à l'API interne ; en cas d'échec le script tourne quand même
         except Exception as exc:
@@ -499,7 +500,7 @@ class Canal:
         self._ecrire(dossier, etat)
         try:
             with open(dossier / "journal.txt", "wb") as journal:
-                p = subprocess.Popen([self.python(racine), str(script), *args], cwd=str(racine), env=env, stdin=subprocess.DEVNULL,
+                p = subprocess.Popen([self.python(racine), str(script), *args], cwd=str(racine), env=env, stdin=subprocess.PIPE,
                                      stdout=journal, stderr=subprocess.STDOUT, start_new_session=True)
         except Exception:
             shutil.rmtree(dossier, ignore_errors=True)
@@ -517,6 +518,10 @@ class Canal:
                 self.sur_erreur(exc)
             finally:
                 _PROCESSUS.pop(ident, None)
+                try:
+                    p.stdin.close()
+                except OSError:
+                    pass
         threading.Thread(target=attendre, daemon=True).start()
         return ident
 
@@ -535,9 +540,42 @@ class Canal:
                 continue
             if etat["etat"] == "cours" and not vivant:      # Serena a redémarré pendant l'exécution
                 etat["etat"] = "arrete"
+            if etat["etat"] == "cours":
+                try:
+                    etat["demande"] = json.loads((dossier / "demande.json").read_text(encoding="utf-8"))
+                except (OSError, ValueError):
+                    pass
             trouves.append(etat)
         self._suivre(trouves)
         return trouves
+
+    def repondre(self, ident: str, numero: str, valeur: str):
+        """Envoie la réponse à la question en attente ; ValueError si elle n'est plus d'actualité."""
+        fichier = self._exec(ident) / "demande.json"
+        with _VERROU:
+            p = _PROCESSUS.get(ident)
+            try:
+                if not p or json.loads(fichier.read_text(encoding="utf-8"))["n"] != numero or "\n" in valeur:
+                    raise ValueError(numero)
+                fichier.unlink()
+                p.stdin.write((valeur + "\n").encode())
+                p.stdin.flush()
+            except OSError as exc:
+                raise ValueError(numero) from exc
+
+    def arbre(self, racine) -> list[str]:
+        racine = Path(racine).resolve()
+        return sorted(f.relative_to(racine).as_posix() for f in _fichiers_de(racine))[:3000]
+
+    def recevoir(self, nom: str, donnees: bytes) -> str:
+        """Garde un fichier envoyé depuis l'appareil et rend son chemin sur le serveur."""
+        nom = os.path.basename(nom).lstrip(".")
+        if not nom:
+            raise ValueError(nom)
+        dossier = self.dossier.with_name("entrees") / str(time.time_ns())
+        dossier.mkdir(parents=True)
+        (dossier / nom).write_bytes(donnees)
+        return str((dossier / nom).resolve())
 
     def _processus(self, idents: list[str]) -> dict[str, list[dict]]:
         return suivi.processus({i: (str((self.dossier / i / "fichiers").resolve()), p.pid if (p := _PROCESSUS.get(i)) else None) for i in idents})

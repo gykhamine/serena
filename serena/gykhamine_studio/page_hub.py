@@ -272,8 +272,8 @@ const g=el("div",{style:"display:flex;gap:.5em;overflow-x:auto"});g.append(...j.
 zone.append(g,el("pre",{textContent:j.texte,style:"white-space:pre-wrap;overflow-wrap:anywhere"}));zone.hidden=false};
 c.append(lire);
 if(f.type=="serena")c.append(el("p",{textContent:L.serena}));else{const b=el("button",{type:"button"});let mode=f.installe?"verifier":"installer";const nommer=()=>b.textContent=L[mode];nommer();
-b.onclick=async()=>{if(mode=="maj"&&!confirm(L.maj+" ?"))return;b.disabled=true;const d={depot:f.depot};let j=await appel(mode,d);
-while(j&&j.confirmer){const oui=confirm(j.texte);if(j.confirmer=="tiers"){if(!oui){j=null;break}d.tiers=true}else d.meme=oui?"oui":"non";j=await appel(mode,d)}
+b.onclick=async()=>{if(mode=="maj"&&!await demander(L.maj+" ?"))return;b.disabled=true;const d={depot:f.depot};let j=await appel(mode,d);
+while(j&&j.confirmer){const oui=await demander(j.texte);if(j.confirmer=="tiers"){if(!oui){j=null;break}d.tiers=true}else d.meme=oui?"oui":"non";j=await appel(mode,d)}
 if(j){etat.textContent=[j.texte,...(j.fichiers||[])].join("\n");noter(j.texte);mode=j.maj?"maj":j.installe?"verifier":"installer";nommer();if(j.projet)liste()}b.disabled=false};c.append(b)}
 c.append(etat,zone);return c}
 h("hbs").onchange=()=>{h("hbr").disabled=!+h("hbs").value;cartes()};

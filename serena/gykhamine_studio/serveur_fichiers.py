@@ -135,7 +135,7 @@ TEXTES = {"sys_titre": "État du serveur", "sys_batterie": "Batterie", "sys_sans
           "fp_encodage": "Un caractère n'existe pas dans l'encodage de ce fichier, rien n'est écrit",
           "fp_conflit": "Le fichier a changé sur l'ordinateur : rouvrez-le",
           "fp_python": "Code Python invalide, rien n'est écrit",
-          "bac_titre": "Compétences", "bac_ajouter": "Ajouter des scripts", "bac_aide": "Scripts rangés une fois, exécutés sur le projet sélectionné.", "bac_vide": "Le bac est vide.", "bac_confirmer": "Retirer cette compétence du bac ?", "bac_sans_projet": "Choisissez d'abord un projet", "bac_ranger": "Ranger dans les compétences", "bac_copier": "Copier dans le conteneur", "bac_existe": "Une compétence de ce nom existe déjà ici. La remplacer ?", "bac_sous": "Nouveau sous-dossier (facultatif)", "bac_deps": "Ajouter les modules importés", "bac_garder": "Garder l’arborescence du projet", "bac_tous_skills": "Les scripts de ce dossier sont des skills", "bac_range": "Rangé dans les compétences", "canal_titre": "Canal", "canal_voir": "Voir la documentation", "canal_ouvrir": "Ouvrir dans un onglet", "canal_executer": "Exécuter", "canal_copier": "Copier la documentation pour l'IA", "canal_tuer": "Tuer", "canal_pause": "Pause", "canal_reprendre": "Reprendre", "canal_nettoyer": "Nettoyer", "canal_en_pause": "En pause", "canal_actif": "processus encore actifs", "profil_titre": "Mon profil", "profil_prenom": "Prénom", "profil_nom": "Nom", "profil_profession": "Profession", "profil_raison": "Raison d'utiliser Serena", "profil_biographie": "Biographie", "profil_publier": "Ajouter aux nouveaux projets", "profil_ia": "Faire connaître mon profil à Serena (IA)", "profil_photo": "Changer la photo", "profil_retirer": "Retirer la photo", "profil_enregistrer": "Enregistrer", "profil_ok": "Profil enregistré", "profil_refus": "Image ou saisie refusée", "bac_dossier": "Nouveau dossier", "bac_deplacer": "Déplacer", "bac_ici": "Ajouter ici", "bac_racine": "Racine", "bac_dans": "Dossier de destination", "bac_nom": "Nom", "bac_valider": "Valider", "bac_annuler": "Annuler", "bac_boite": "Boîte", "bac_sans_boite": "Sans boîte", "bac_nouvelle_boite": "Nouvelle boîte", "canal_arreter": "Arrêter", "canal_supprimer": "Supprimer", "canal_confirmer": "Supprimer cette exécution et ses fichiers ?", "canal_vide": "Aucune exécution. Ouvrez un script Python dans « Fichiers du projet » puis « Exécuter ».", "canal_cours": "En cours", "canal_reussi": "Terminé", "canal_echec": "Échec", "canal_arrete": "Arrêté", "canal_journal": "Sortie du script", "canal_doc": "Canal de retour de Serena. Écris un script Python placé dans mon projet ; je l'exécute avec Serena (dossier courant = racine du projet, aucun bac à sable, pas de saisie au clavier). Pour me rendre un résultat, appelle envoyer_au_canal(chemin) sur chaque fichier ou dossier à me renvoyer : je le télécharge depuis l'onglet Canal. Les print() apparaissent dans le Log. Le script pilote aussi Serena avec api(route, corps) : api('/control/actions') liste les actions du Control Panel, api('/control/action', {'name': '_run_pg_rundb'}) en lance une (elle démarre sans attendre sa fin), api('/control/services') dit quels services sont actifs, api('/routes') donne toutes les routes. Copie ces fonctions telles quelles dans le script :"}
+          "canal_oui": "Oui", "canal_non": "Non", "canal_valider": "Valider", "canal_repondre": "Répondre", "canal_question": "Le script attend une réponse", "canal_arbre": "Fichiers du projet", "canal_appareil": "Envoyer depuis mon appareil", "canal_chemin": "Chemin sur le serveur", "canal_choisir": "Choisir un fichier", "cp_titre": "Comptes", "cp_admin": "Code administrateur", "cp_hote": "Serveur Git", "cp_utilisateur": "Nom d’utilisateur", "cp_jeton": "Token (GitHub, GitLab…)", "cp_nom": "Nom des commits", "cp_email": "E-mail", "cp_code": "Nouveau code de connexion", "cp_code_admin": "Nouveau code administrateur", "cp_api": "Nouveau token de l’API Serena", "cp_enregistrer": "Enregistrer", "cp_retirer": "Retirer", "cp_ok": "Enregistré", "cp_invalide": "Valeur refusée", "cp_http": "Connexion non chiffrée : les secrets circulent en clair sur le réseau.", "pj_titre": "Projets", "pj_ouvrir": "Ouvrir", "pj_actif": "Projet ouvert", "pj_supprimer": "Supprimer du disque", "pj_confirmer": "Suppression définitive. Tapez le nom du projet pour confirmer :", "pj_admin": "Code administrateur (pour supprimer)", "pj_nom": "Le nom ne correspond pas", "pj_ouvert": "Ouvrez d’abord un autre projet", "pj_protege": "Dossier protégé : suppression refusée", "pj_echecouvrir": "Le projet ne s’est pas ouvert", "bac_titre": "Compétences", "bac_ajouter": "Ajouter des scripts", "bac_aide": "Scripts rangés une fois, exécutés sur le projet sélectionné.", "bac_vide": "Le bac est vide.", "bac_confirmer": "Retirer cette compétence du bac ?", "bac_sans_projet": "Choisissez d'abord un projet", "bac_ranger": "Ranger dans les compétences", "bac_copier": "Copier dans le conteneur", "bac_existe": "Une compétence de ce nom existe déjà ici. La remplacer ?", "bac_sous": "Nouveau sous-dossier (facultatif)", "bac_deps": "Ajouter les modules importés", "bac_garder": "Garder l’arborescence du projet", "bac_tous_skills": "Les scripts de ce dossier sont des skills", "bac_range": "Rangé dans les compétences", "canal_titre": "Canal", "canal_voir": "Voir la documentation", "canal_ouvrir": "Ouvrir dans un onglet", "canal_executer": "Exécuter", "canal_copier": "Copier la documentation pour l'IA", "canal_tuer": "Tuer", "canal_pause": "Pause", "canal_reprendre": "Reprendre", "canal_nettoyer": "Nettoyer", "canal_en_pause": "En pause", "canal_actif": "processus encore actifs", "profil_titre": "Mon profil", "profil_prenom": "Prénom", "profil_nom": "Nom", "profil_profession": "Profession", "profil_raison": "Raison d'utiliser Serena", "profil_biographie": "Biographie", "profil_publier": "Ajouter aux nouveaux projets", "profil_ia": "Faire connaître mon profil à Serena (IA)", "profil_photo": "Changer la photo", "profil_retirer": "Retirer la photo", "profil_enregistrer": "Enregistrer", "profil_ok": "Profil enregistré", "profil_refus": "Image ou saisie refusée", "bac_dossier": "Nouveau dossier", "bac_deplacer": "Déplacer", "bac_ici": "Ajouter ici", "bac_racine": "Racine", "bac_dans": "Dossier de destination", "bac_nom": "Nom", "bac_valider": "Valider", "bac_annuler": "Annuler", "bac_boite": "Boîte", "bac_sans_boite": "Sans boîte", "bac_nouvelle_boite": "Nouvelle boîte", "canal_arreter": "Arrêter", "canal_supprimer": "Supprimer", "canal_confirmer": "Supprimer cette exécution et ses fichiers ?", "canal_vide": "Aucune exécution. Ouvrez un script Python dans « Fichiers du projet » puis « Exécuter ».", "canal_cours": "En cours", "canal_reussi": "Terminé", "canal_echec": "Échec", "canal_arrete": "Arrêté", "canal_journal": "Sortie du script", "canal_doc": "Canal de retour de Serena. Écris un script Python placé dans mon projet ; je l'exécute avec Serena (dossier courant = racine du projet, aucun bac à sable, pas de saisie au clavier). Pour me rendre un résultat, appelle envoyer_au_canal(chemin) sur chaque fichier ou dossier à me renvoyer : je le télécharge depuis l'onglet Canal. Les print() apparaissent dans le Log. Le script pilote aussi Serena avec api(route, corps) : api('/control/actions') liste les actions du Control Panel, api('/control/action', {'name': '_run_pg_rundb'}) en lance une (elle démarre sans attendre sa fin), api('/control/services') dit quels services sont actifs, api('/routes') donne toutes les routes. Copie ces fonctions telles quelles dans le script :"}
 ZONES = ("projets", "bac")     # ce qui se télécharge : un dossier par zone
 # À la racine du projet : un chemin par ligne, relatif au projet, à ne pas exporter (le fichier lui-même ne l'est jamais).
 FICHIER_EXCLUSIONS = "serena_excludes.txt"
@@ -271,6 +271,28 @@ def _reserver(dossier: Path, nom: str) -> Path:
 
 def nouveau_code() -> str:
     return f"{secrets.randbelow(10**LONGUEUR_CODE):0{LONGUEUR_CODE}d}"
+
+
+def code_valide(code: str) -> bool:
+    """Code de connexion accepté : 8 à 64 caractères ASCII visibles, sans espace (il voyage dans un en-tête HTTP)."""
+    return 8 <= len(code) <= 64 and all("!" <= c <= "~" for c in code)
+
+
+def suppression_permise(chemin, home, proteges=()) -> bool:
+    """Garde-fou avant d'effacer un projet du disque : jamais un dossier système, personnel ou de Serena."""
+    c, home = Path(chemin).resolve(), Path(home).resolve()
+    proteges = [home, Path(__file__).resolve().parent, *(Path(p).resolve() for p in proteges)]
+    if any(p == c or p.is_relative_to(c) for p in proteges):
+        return False
+    if not any(c.is_relative_to(b) for b in (home, *proteges[2:], Path("/media"), Path("/mnt"), Path("/run/media"))):
+        return False
+    personnels = {"Desktop", "Bureau", "Documents", "Downloads", "Téléchargements", "Pictures", "Images", "Music", "Musique",
+                  "Videos", "Vidéos", "Public", "Templates", "Modèles"}
+    if c.is_relative_to(home):
+        parties = c.relative_to(home).parts
+        if parties[0].startswith(".") or len(parties) == 1 and parties[0] in personnels:
+            return False
+    return True
 
 
 def lire_etat(fichier) -> dict:
@@ -816,6 +838,7 @@ button:active,a.dl:active,#fm button:hover{background:rgba(var(--t),.45)!importa
 /* actions d'un fichier : une seule teinte, de plus en plus sombre jusqu'au noir de « Fermer » */
 #fm>div{background:#000}#fm button{color:#fff!important;border:1px solid #fff3!important;box-shadow:none}#fm button:hover,#fm button:active{box-shadow:inset 0 0 0 2px #fff9}
 #fm #fex{background:rgba(255,255,255,.45)!important}#fm #fbc{background:rgba(255,255,255,.39)!important}#fm #fcp{background:rgba(255,255,255,.33)!important}#fm #fdl{background:rgba(255,255,255,.27)!important}#fm #frp{background:rgba(255,255,255,.21)!important}#fm #frn{background:rgba(255,255,255,.15)!important}#fm #fsu{background:rgba(255,255,255,.09)!important}#fm #fx{background:rgba(255,255,255,0)!important}
+dialog.integre{position:static;display:block;box-sizing:border-box;width:auto!important;max-width:100%;max-height:none!important;margin:.8em auto!important;grid-column:1/-1;border:1px solid #8886;border-radius:.8em;background:Canvas;color:CanvasText}dialog.integre:not([open]){display:none}
 </style></head><body>
 <header id="tete"><div id="av" hidden><svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><circle cx="12" cy="9" r="4.2"/><path d="M3.5 22c.6-4.8 4.1-7.5 8.5-7.5s7.9 2.7 8.5 7.5z"/></svg><img id="ph" alt="" hidden></div><div id="qui" hidden><b id="qn"></b><span id="qd"></span></div>
 <input id="c" form="f" type="password" autocomplete="off" inputmode="numeric" maxlength="__LONGUEUR__" placeholder="__CODE__" aria-label="__CODE__" title="__CODE__" required>
@@ -835,7 +858,7 @@ function teinter(s){const t=s.selectedOptions[0]?.dataset.t;s.className=t?"t-"+t
 for(const s of document.querySelectorAll("select"))if(s.querySelector("option[data-t]")){
  for(const o of s.options)if(o.dataset.t)o.className="t-"+o.dataset.t;s.addEventListener("change",()=>teinter(s));setTimeout(()=>teinter(s))}
 function memoire(){try{localStorage.removeItem("code")}catch(e){}}
-memoire();$("c").value=location.hash.slice(1)||$("c").value;
+memoire();$("c").value=decodeURIComponent(location.hash.slice(1))||$("c").value;
 if(location.hash){history.replaceState(null,"",location.pathname+location.search)}
 let admis=$("c").value.trim().length==$("c").maxLength;
 const champCode=oui=>{if(oui!==undefined)admis=oui;$("c").hidden=admis&&$("c").type=="password"};
@@ -845,7 +868,59 @@ document.addEventListener("visibilitychange",()=>{if(document.hidden)voirCode(fa
 let minuterie;
 let journal=[];try{journal=JSON.parse(sessionStorage.getItem("log"))||[]}catch(e){}
 async function copier(t){try{await navigator.clipboard.writeText(t);return true}catch(e){const z=document.createElement("textarea");z.value=t;document.body.append(z);z.select();const ok=document.execCommand("copy");z.remove();return ok}}
+const creerEl=(n,p={})=>Object.assign(document.createElement(n),p);
+function boite(titre){const d=creerEl("dialog");d.style.cssText="width:min(26em,92vw);max-height:85vh;box-sizing:border-box;overflow:auto;border:1px solid #8886;border-radius:.8em;background:Canvas;color:CanvasText";
+ d.append(creerEl("b",{textContent:titre}));document.body.append(d);d.addEventListener("close",()=>d.remove());return d}
+const bouton=(texte,f)=>creerEl("button",{type:"button",textContent:texte,onclick:f});
+const canalAppel=async(q,corps)=>{const r=await fetch("/canal?"+new URLSearchParams(q),{method:"POST",headers:{"X-Code":$("c").value.trim()},body:corps});if(!r.ok)throw await r.text()||T.echec;return r.json()};
+// fichier : arbre du projet, envoi depuis l'appareil, ou chemin sur le serveur
+function zoneFichier(projet,choisi){const z=creerEl("div"),arbre=creerEl("div"),envoi=creerEl("input",{type:"file"}),chemin=creerEl("input",{autocomplete:"off",autocapitalize:"none",spellcheck:false});
+ z.append(bouton(T.canal_arbre,async()=>{try{const d=await canalAppel({action:"arbre",projet}),dossiers=new Map([["",arbre]]);arbre.replaceChildren();
+   for(const f of d.fichiers){const parties=f.split("/");let cle="",parent=arbre;
+    for(const nom of parties.slice(0,-1)){cle+=nom+"/";let n=dossiers.get(cle);if(!n){n=creerEl("details");n.style.marginLeft=".8em";n.append(creerEl("summary",{textContent:"📁 "+nom}));parent.append(n);dossiers.set(cle,n)}parent=n}
+    parent.append(bouton("📄 "+parties.at(-1),()=>choisi(f)))}}catch(e){noter(String(e),false)}}),arbre,
+  creerEl("label",{textContent:T.canal_appareil}),envoi,creerEl("label",{textContent:T.canal_chemin}),chemin,bouton(T.canal_valider,()=>{if(chemin.value.trim())choisi(chemin.value.trim())}));
+ envoi.onchange=async()=>{const f=envoi.files[0];if(!f)return;const w=attente(T.attente);try{choisi((await canalAppel({action:"envoyer",projet,nom:f.name},f)).chemin)}catch(e){noter(String(e),false)}w.fin()};
+ return z}
+const questions=new Set();let questionOuverte=null;
+function questionner(e,suite,forcer){const q=e.demande;if(!q||questionOuverte||!forcer&&questions.has(q.n))return;questions.add(q.n);
+ const d=questionOuverte=boite(e.projet+" / "+e.script);d.addEventListener("close",()=>{questionOuverte=null});
+ const texte=creerEl("p",{textContent:q.invite||T.canal_question});texte.style.whiteSpace="pre-wrap";d.append(texte);
+ let parti=false;const repondre=async v=>{if(parti)return;parti=true;try{await canalAppel({action:"repondre",id:e.id,n:q.n},v)}catch(x){noter(String(x),false)}d.close();suite()};
+ if(q.genre=="oui_non")d.append(bouton(T.canal_oui,()=>repondre(q.oui)),bouton(T.canal_non,()=>repondre(q.non)));
+ else if(q.genre=="chemin")d.append(zoneFichier(e.projet,repondre));
+ else{const f=creerEl("form"),s=creerEl("input",{type:q.secret?"password":"text",autocomplete:"off",autocapitalize:"none",spellcheck:false});f.append(s,creerEl("button",{textContent:T.canal_valider}));f.onsubmit=x=>{x.preventDefault();repondre(s.value)};d.append(f)}
+ d.append(bouton(T.fermer,()=>d.close()));integrer(d,true)}
+let dernierClic=null;addEventListener("click",e=>{dernierClic=e.target},true);
+// tout s'affiche dans la page, à côté de ce qui l'a demandé ; partout=true : en tête de page
+function integrer(d,partout){const c=!partout&&(dernierClic?.isConnected&&dernierClic.closest("dialog,aside,details.carte")||document.querySelector("#sb.ouvert,#ma.ouvert"));
+ d.classList.add("integre");if(c&&c!==d&&c.firstElementChild)c.firstElementChild.after(d);else $("w").after(d);d.show();d.scrollIntoView({block:"nearest"})}
+// demander(texte) : true ou false ; demander(texte,defaut) : texte saisi, ou null
+function demander(texte,defaut){return new Promise(fin=>{const saisie=defaut!==undefined,d=boite(""),p=creerEl("p",{textContent:texte});let v=saisie?null:false;p.style.whiteSpace="pre-wrap";d.append(p);
+ const clore=x=>{v=x;d.close()};d.addEventListener("close",()=>fin(v));
+ if(saisie){const f=creerEl("form"),s=creerEl("input",{value:defaut,autocomplete:"off",autocapitalize:"none",spellcheck:false});f.append(s,creerEl("button",{textContent:T.canal_valider}),bouton(T.fermer,()=>d.close()));f.onsubmit=e=>{e.preventDefault();clore(s.value)};d.append(f);integrer(d);s.focus()}
+ else{d.append(bouton(T.canal_oui,()=>clore(true)),bouton(T.canal_non,()=>clore(false)));integrer(d)}})}
 const saisies=new Map();
+if($("pj")){const t=$("pj").dataset;
+ const agir=async(action,donnees)=>{try{const r=await fetch("/gestion?action="+action,{method:"POST",headers:{"X-Code":$("c").value.trim(),"X-Admin":encodeURIComponent($("pja")?$("pja").value.trim():"")},body:JSON.stringify(donnees||{})});
+   if(!r.ok)throw await r.text()||T.echec;return await r.json()}catch(e){noter(String(e),false)}};
+ const charger=async()=>{const d=await agir("etat");if(!d)return;$("pjl").replaceChildren(...d.projets.map(p=>{const bloc=creerEl("div");
+   bloc.append(creerEl("p",{textContent:(p.actif?"✅ "+t.actif+" : ":"📁 ")+p.nom}),creerEl("small",{textContent:p.chemin}));
+   if(!p.actif)bloc.append(creerEl("br"),bouton(t.ouvrir,async()=>{if(await agir("ouvrir",{chemin:p.chemin}))location.reload()}),
+     bouton(t.supprimer,async()=>{const nom=await demander(t.confirmer+" "+p.nom,"");if(nom!==null&&await agir("supprimer",{chemin:p.chemin,nom}))location.reload()}));return bloc}))};
+ charger()}
+if($("cp")){const v=n=>$("cp_"+n)?$("cp_"+n).value.trim():"";
+ const agir=async(action,donnees)=>{try{const r=await fetch("/comptes?action="+action,{method:"POST",headers:{"X-Code":$("c").value.trim(),"X-Admin":encodeURIComponent(v("admin"))},body:JSON.stringify(donnees||{})});
+   if(!r.ok)throw await r.text()||T.echec;return await r.json()}catch(e){noter(String(e),false)}};
+ const charger=async()=>{const d=await agir("etat");if(!d)return;$("cp_nom").value=d.nom;$("cp_email").value=d.email;
+  $("cpl").replaceChildren(...d.logins.map(([hote,u])=>{const l=creerEl("p",{textContent:hote+" · "+u+" "});l.append(bouton($("cp").dataset.retirer,async()=>{if(await demander($("cp").dataset.retirer+" "+hote+" ?")&&await agir("retirer",{hote}))charger()}));return l}))};
+ $("cp").addEventListener("toggle",()=>{if($("cp").open)charger()});
+ for(const b of document.querySelectorAll("[data-cp]"))b.onclick=async()=>{const a=b.dataset.cp,champs={git:["hote","utilisateur","jeton"],identite:["nom","email"],api:["api"],code:["code"],admin:["code_admin"]}[a];
+  const donnees=a=="git"||a=="identite"?Object.fromEntries(champs.map(n=>[n,v(n)])):{valeur:v(champs[0])};
+  if(!await agir(a,donnees))return;noter($("cp").dataset.ok);
+  if(a=="code"){$("c").value=donnees.valeur;location.reload();return}
+  if(a=="admin"&&$("cp_admin"))$("cp_admin").value=donnees.valeur;
+  for(const n of ["jeton","api","code_admin"])$("cp_"+n).value="";charger()}}
 async function parametres(appel,q,titre,parti){
  const i=(await appel("/executer",{...q,formulaire:"champs"})).formulaire;
  if(!i)return parti(await appel("/executer",q,""));
@@ -862,7 +937,9 @@ async function parametres(appel,q,titre,parti){
    if(c.genre=="choix"||c.genre=="bascule"){const v=(c.requis?[]:[""]).concat(c.choix),p=a??c.defaut;w=el("select");w.append(...v.map(x=>new Option(x||T.param_defaut,x)));if(v.includes(p))w.value=p}
    else{w=el("input",{type:c.secret?"password":"text",value:a||"",autocomplete:"off",autocapitalize:"none",spellcheck:false,
      placeholder:c.defaut!==null?T.param_si_vide.replace("{0}",c.defaut):c.multiple||c.repeter?T.param_plusieurs:""})}
-   bloc.append(w)}
+   bloc.append(w);
+   if(!c.secret&&c.genre!="choix"&&c.genre!="bascule"&&["fichier","file","chemin","path"].some(x=>(c.nom+" "+c.aide).toLowerCase().includes(x))){
+    const champ=w;bloc.append(bouton("📁 "+T.canal_choisir,()=>{const b=boite(c.nom);b.append(zoneFichier(q.projet,v=>{const p=v.includes(" ")?"'"+v+"'":v;champ.value=c.multiple||c.repeter?(champ.value+" "+(c.multiple||c.repeter?p:v)).trim():v;b.close()}),bouton(T.fermer,()=>b.close()));integrer(b)}))}}
   lecteurs.push([k,c,()=>c.genre=="drapeau"?w.checked:w.value]);lignes.push([c,bloc]);f.append(bloc)}
  const extra=el("input",{value:m.extra,autocomplete:"off",autocapitalize:"none"}),ok=el("button",{textContent:T.param_lancer}),non=el("button",{type:"button",textContent:T.param_fermer,onclick:()=>d.close()});
  f.append(el("label",{textContent:T.param_libres}),extra,erreur,ok,non);
@@ -873,7 +950,7 @@ async function parametres(appel,q,titre,parti){
   try{const r=await appel("/executer",{...q,formulaire:"valeurs"},JSON.stringify({valeurs,commande,extra:extra.value}));
    saisies.set(cle,{commande,extra:extra.value,v:Object.fromEntries(lecteurs.flatMap(([k,c],n)=>c.secret?[]:[[k,valeurs[n]]]))});
    d.close();await parti(r)}catch(x){erreur.textContent=String(x);ok.disabled=false}};
- d.onclose=()=>d.remove();d.append(f);document.body.append(d);d.showModal()}
+ d.onclose=()=>d.remove();d.append(f);document.body.append(d);integrer(d)}
 const lignes=new WeakMap();
 const TONS={vert:["#b","#ba","#fb","#fdl","#nb","#kb","#gc","#commit","a[download]","fp_telecharger","maj_valider","otp_valider"],violet:["#fex","canal_executer","param_lancer"],
  ambre:["#fu","#push","#fm_git","#sm","#sg","#frp","#frn","fp_renommer","fp_remplacer"],rouge:["#fsu","#lv","fp_supprimer","canal_supprimer","canal_arreter"],gris:["#cx","#sx","#fx","#mx","maj_annuler","param_fermer"]};
@@ -918,13 +995,13 @@ async function abonnerPush(){const s=navigator.serviceWorker;if(!s||!window.Push
  if(a&&new Uint8Array(a.options.applicationServerKey).join()!=octets.join()){await a.unsubscribe();a=null}
  a||=await r.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:octets});
  await appelPush("abonner",JSON.stringify(a));pushActif=true}
-async function couperPush(){pushActif=false;try{const a=await(await navigator.serviceWorker.ready).pushManager.getSubscription();if(a){await appelPush("retirer",JSON.stringify(a));await a.unsubscribe()}}catch(e){console.warn(e)}}
+async function couperPush(){pushActif=false;try{const a=await(await navigator.serviceWorker.ready).pushManager.getSubscription();if(a){await appelPush("retirer",JSON.stringify(a));await a.unsubscribe()}}catch(e){consigner(String(e),false)}}
 async function notifier(x){if(!notifActives()||pushActif&&/^\\d{15,}$/.test(x.id))return;
  const titre="Serena",options={body:x.texte.trim().slice(-300),tag:String(x.id||"log-"+Date.now()+"-"+ ++numero),renotify:true,icon:"/icone.png"};
  // Android n'accepte que la notification d'un service worker ; à défaut, notification directe
  swPret||=navigator.serviceWorker?navigator.serviceWorker.register("/sw.js").then(()=>navigator.serviceWorker.ready).catch(()=>null):Promise.resolve(null);
- try{const r=await swPret;if(r)await r.showNotification(titre.slice(0,120),options);else new Notification(titre.slice(0,120),options).onclick=()=>window.focus()}catch(e){console.warn(e)}}
-function consigner(texte,ok=true){const x={texte:String(texte).slice(0,20000),ok,heure:instant()};journal=[...journal,x].slice(-200);ligne(x);notifier(x);try{sessionStorage.setItem("log",JSON.stringify(journal))}catch(e){}garder()}
+ try{const r=await swPret;if(r)await r.showNotification(titre.slice(0,120),options);else new Notification(titre.slice(0,120),options).onclick=()=>window.focus()}catch(e){consigner(String(e),false,true)}}
+function consigner(texte,ok=true,muet=false){const x={texte:String(texte).slice(0,20000),ok,heure:instant()};journal=[...journal,x].slice(-200);ligne(x);if(!muet)notifier(x);try{sessionStorage.setItem("log",JSON.stringify(journal))}catch(e){}garder()}
 function sortie(id,texte,ok=true,fichiers=[]){let x=journal.find(j=>j.id==id);
  if(!x){x={id,texte,ok,fichiers,heure:instant()};journal=[...journal,x].slice(-200);ligne(x);notifier(x)}
  else if(x.texte!=texte||x.ok!=ok||JSON.stringify(x.fichiers||[])!=JSON.stringify(fichiers)){const memes=JSON.stringify(x.fichiers||[])==JSON.stringify(fichiers),change=x.ok!=ok||x.texte.split("\\n")[0]!=texte.split("\\n")[0];Object.assign(x,{texte,ok,fichiers});if(change)notifier(x);const p=lignes.get(x);if(p){p.className=ok?"":"err";p.childNodes[1].textContent=texte;if(!memes)p.lastChild.replaceWith(retours(fichiers))}}else return;
@@ -939,7 +1016,7 @@ function noter(texte,ok=true,duree=ok?4000:8000){consigner(texte,ok);clearTimeou
   if(!("Notification" in window))return noter(T.notif_absent,false);
   if(await Notification.requestPermission()!="granted")return noter(T.notif_refus,false);
   choisir(true);try{await abonnerPush();noter(T.notif_push)}catch(e){noter(T.notif_sans_push+" : "+e,false)}};
- if(notifActives()&&$("c").value.trim().length==$("c").maxLength)abonnerPush().catch(e=>console.warn(e))}
+ if(notifActives()&&$("c").value.trim().length==$("c").maxLength)abonnerPush().catch(e=>consigner(String(e),false))}
 $("n").onclick=()=>{$("n").hidden=true;onglet(cartes.findIndex(c=>c.id=="lg"))};
 for(const b of document.querySelectorAll(".dc"))b.onclick=async()=>{const d=b.dataset.s,t=[...document.querySelectorAll(d?"#"+d:"#doc pre")].map(p=>p.textContent).join("\\n\\n");
  b.textContent=await copier(t)?"Copied":"Copy failed";setTimeout(()=>b.textContent=d?"Copy":"Copy all",1500)};
@@ -964,10 +1041,10 @@ function peindre(){const t=[...taches].pop();$("w").hidden=!t;if(!t){clearInterv
 function attente(texte){const t={texte,debut:Date.now(),part:null};taches.add(t);tictac||=setInterval(peindre,500);peindre();
  return {avance(p){t.part=p;peindre()},fin(){taches.delete(t);peindre()}}}
 // un .txt reçoit son extension finale ; null : annulé
-function extension(nom){if(!/\\.txt$/i.test(nom))return "";const dans=nom.slice(0,-4).match(/\\.([A-Za-z0-9]{1,8})$/);
- const e=prompt(T.fp_ext_finale.replace("{0}",nom),dans?dans[1]:"");if(e===null)return null;const x=e.trim().replace(/^\\./,"");
+async function extension(nom){if(!/\\.txt$/i.test(nom))return "";const dans=nom.slice(0,-4).match(/\\.([A-Za-z0-9]{1,8})$/);
+ const e=await demander(T.fp_ext_finale.replace("{0}",nom),dans?dans[1]:"");if(e===null)return null;const x=e.trim().replace(/^\\./,"");
  if(x&&x!="-"&&!/^[A-Za-z0-9][A-Za-z0-9._+-]{0,19}$/.test(x)){noter(T.fp_nom_invalide+" : "+x,false);return null}return x}
-function un(file){const ext=extension(file.name);if(ext===null)return Promise.resolve(true);return new Promise(fin=>{
+async function un(file){const ext=await extension(file.name);if(ext===null)return Promise.resolve(true);return new Promise(fin=>{
  const li=document.createElement("li"),p=document.createElement("progress"),s=document.createElement("span");
  s.textContent=file.name;li.append(s,p);$("l").prepend(li);p.max=1;p.value=0;
  const w=attente(file.name),r=new XMLHttpRequest();r.open("POST","/envoi?"+new URLSearchParams({nom:file.name,ext}));
@@ -1084,7 +1161,7 @@ if($("zz")){const q=$("q"),voir=()=>{const o=q.selectedOptions[0];$("zz").hidden
   }catch(e){noter(nom+T.echec,false,12000)}w.fin();bouton.disabled=q.disabled=false;return ok};
  q.addEventListener("change",voir);voir();$("zo").onclick=()=>{$("zf").hidden=!$("zf").hidden};$("zy").onclick=()=>demander("deploy","",$("zy"));$("zr").onclick=()=>demander("restart","",$("zr"));for(const b of $("zj").children)b.onclick=()=>demander(b.dataset.dj,"",b);
  if($("zb"))$("zb").onclick=async()=>{const nom=$("zn").value.trim(),prive=$("zp").checked;if(!nom)return $("zn").focus();
-  if(!confirm(T.depot_confirmer+"\\n"+$("zh").value+" / "+nom+(prive?"":" ("+T.depot_public+")")))return;
+  if(!await demander(T.depot_confirmer+"\\n"+$("zh").value+" / "+nom+(prive?"":" ("+T.depot_public+")")))return;
   if(await demander("creer_depot",JSON.stringify({nom,prive,hote:$("zh").value,description:$("ze").value.trim()}),$("zb"))){delete q.selectedOptions[0].dataset.sansgit;$("zg").hidden=true}}}
 if($("g")){$("gq").onchange=()=>{$("n").hidden=true};$("gd").onclick=()=>git("deploy");$("commit").onclick=()=>git("commit");$("push").onclick=()=>git("push");$("fm_git").onclick=()=>git("fetch_merge")}
 async function branches(){const q=$("gq"),b=$("gb"),projet=q.value;b.replaceChildren();if(!projet||!$("c").value)return;
@@ -1111,7 +1188,7 @@ if($("rb")){const proposer=()=>{$("rn").value=$("gq").value.replace(/[^A-Za-z0-9
  $("gq").addEventListener("change",proposer);proposer();
  $("rb").onclick=async()=>{const projet=$("gq").value,nom=$("rn").value.trim(),prive=$("rp").checked;
   if(!projet)return noter(T.git_choisir,false,4000);if(!nom)return $("rn").focus();
-  if(!confirm(T.depot_confirmer+"\\n"+$("rh").value+" / "+nom+(prive?"":" ("+T.depot_public+")")))return;
+  if(!await demander(T.depot_confirmer+"\\n"+$("rh").value+" / "+nom+(prive?"":" ("+T.depot_public+")")))return;
   $("rb").disabled=true;const w=attente(nom);
   try{const r=await fetch("/git?action=creer_depot&projet="+encodeURIComponent(projet),{method:"POST",headers:{"X-Code":$("c").value.trim()},
     body:JSON.stringify({nom,prive,hote:$("rh").value,description:$("re").value.trim()})});
@@ -1176,7 +1253,7 @@ async function veiller(oui){if(oui!==undefined)veille=oui;if(!veille||!$("s")||d
 setInterval(veiller,60000);document.addEventListener("visibilitychange",()=>veiller());
 if($("sl"))$("sl").onclick=()=>{$("sd").hidden=false;const a=$("sad");
  if(a&&!a.value){noter(T.serena_admin_seul,true,8000);a.focus()}else serena("maj")};
-async function serena(action){if(action=="maj"&&!confirm(T.serena_maj+" ?"))return;const b=[$("sv"),$("sm"),$("sl")];b.forEach(x=>x.disabled=true);const w=attente(T.git_cours);
+async function serena(action){if(action=="maj"&&!await demander(T.serena_maj+" ?"))return;const b=[$("sv"),$("sm"),$("sl")];b.forEach(x=>x.disabled=true);const w=attente(T.git_cours);
  try{const r=await fetch("/serena?action="+action,{method:"POST",headers:{"X-Code":$("c").value.trim(),"X-Admin":$("sad")?encodeURIComponent($("sad").value.trim()):""}});
   if(r.status==403)throw T.refus;const d=await r.json();if(r.status==202)consigner(d.texte);else noter(d.texte,r.ok,12000);
   if(r.ok)memoire($("c").value.trim());
@@ -1225,17 +1302,17 @@ if($("fp")){let dossier="",ouvert=null,vise=null,lien=null;
  $("frp").onclick=()=>{$("fr").value="";$("fr").click()};
  $("fcp").onclick=async()=>{const sel=getSelection(),choix=$("fe").contains(sel.anchorNode)?sel.toString():"";
   try{await navigator.clipboard.writeText(choix||ouvert.texte)}catch(e){if(!choix)sel.selectAllChildren($("fe"));if(!document.execCommand("copy"))return dire(T.echec,false)}dire(T.fp_copie)};
- $("fr").onchange=()=>{const f=$("fr").files[0];if(f&&confirm(T.fp_confirmer+"\\n"+vise+"  <  "+f.name))essayer(async()=>{
+ $("fr").onchange=async()=>{const f=$("fr").files[0];if(f&&await demander(T.fp_confirmer+"\\n"+vise+"  <  "+f.name))essayer(async()=>{
   await appel("/ecrire",{chemin:vise,mode:"remplacer"},f);dire(T.fp_remplace+" : "+vise);ouvert=null;$("fz").hidden=true;await montrer(dossier)})};
  const parent=c=>c.split("/").slice(0,-1).join("/"),dedans=(x,c)=>x==c||x.startsWith(c+"/");
  const apres=async(chemin,neuf)=>{        // chemin renommé (neuf) ou supprimé (null) : dossiers ouverts et fichier affiché suivent
   for(const o of [...ouverts])if(dedans(o,chemin)){ouverts.delete(o);if(neuf!==null)ouverts.add(neuf+o.slice(chemin.length))}
   if(ouvert&&dedans(ouvert.chemin,chemin))fermer();
   await montrer(dedans(dossier,chemin)?(neuf===null?parent(chemin):neuf+dossier.slice(chemin.length)):dossier)};
- const renommer=chemin=>{const ancien=chemin.split("/").pop(),nom=(prompt(T.fp_nouveau_nom,ancien)||"").trim();
+ const renommer=async chemin=>{const ancien=chemin.split("/").pop(),nom=(await demander(T.fp_nouveau_nom,ancien)||"").trim();
   if(nom&&nom!=ancien)essayer(async()=>{const c=await appel("/ecrire",{chemin,mode:"renommer",nom});dire(T.fp_renomme+" : "+ancien+" → "+c.nom);
    await apres(chemin,(parent(chemin)?parent(chemin)+"/":"")+c.nom)})};
- const supprimer=(chemin,estDossier)=>{if(confirm((estDossier?T.fp_confirmer_suppr_dossier:T.fp_confirmer_suppr)+"\\n"+chemin))
+ const supprimer=async(chemin,estDossier)=>{if(await demander((estDossier?T.fp_confirmer_suppr_dossier:T.fp_confirmer_suppr)+"\\n"+chemin))
   essayer(async()=>{await appel("/ecrire",{chemin,mode:"supprimer"});dire(T.fp_supprime+" : "+chemin);await apres(chemin,null)})};
  const executer=chemin=>essayer(()=>parametres(appel,{projet:q.value,chemin},chemin.split("/").pop(),
   async r=>{sortie(r.id,T.canal_cours+" : "+q.value+" / "+chemin);lateral(false);onglet(cartes.findIndex(c=>c.id=="lg"));await window.suivreCanal()}));
@@ -1243,7 +1320,7 @@ if($("fp")){let dossier="",ouvert=null,vise=null,lien=null;
  $("frn").onclick=()=>renommer(vise);$("fsu").onclick=()=>supprimer(vise);
  $("fb").onclick=()=>{$("fi").value="";$("fi").click()};
  $("fi").onchange=()=>essayer(async()=>{const noms=[];
-  try{for(const f of [...$("fi").files]){const ext=extension(f.name);if(ext===null)continue;const c=await appel("/ecrire",{chemin:joindre(f.name),mode:"importer",ext},f);noms.push(c.nom)}}
+  try{for(const f of [...$("fi").files]){const ext=await extension(f.name);if(ext===null)continue;const c=await appel("/ecrire",{chemin:joindre(f.name),mode:"importer",ext},f);noms.push(c.nom)}}
   finally{await montrer(dossier)}dire(T.fp_importe+" : "+noms.join(", "))});
  const publiable=()=>{$("fu").hidden=!q.selectedOptions[0]?.dataset.git};publiable();
  $("fu").onclick=async()=>{const projet=q.value,titre=projet+" — "+$("fu").textContent+" : ",w=attente(titre);$("fu").disabled=q.disabled=true;
@@ -1285,7 +1362,8 @@ if($("exe")){let minuteur=0,dernier="";
  const suivre=async(action="liste",id="")=>{clearTimeout(minuteur);if($("c").value.trim().length!=$("c").maxLength)return;let encours=false;
   try{const r=await fetch("/canal?"+new URLSearchParams({action,id}),{method:"POST",headers:{"X-Code":$("c").value.trim()}});
    if(!r.ok)return spinner([]);const d=await r.json(),brut=JSON.stringify(d);encours=d.executions.some(e=>e.etat=="cours"||e.ressources);spinner(d.executions);
-   if(brut!=dernier){dernier=brut;for(const e of d.executions)if(journal.some(x=>x.id==e.id))versLog(e);afficher(d.executions)}}
+   if(brut!=dernier){dernier=brut;for(const e of d.executions)if(journal.some(x=>x.id==e.id))versLog(e);afficher(d.executions)}
+   for(const e of d.executions)questionner(e,suivre)}
   catch(e){encours=true}
   if(encours)minuteur=setTimeout(suivre,2000)};
  const el=(nom,texte)=>{const x=document.createElement(nom);if(texte!==undefined)x.textContent=texte;return x};
@@ -1299,7 +1377,7 @@ if($("exe")){let minuteur=0,dernier="";
   if(e.journal){const d=el("details"),p=el("pre",e.journal.slice(-3000));p.style.cssText="overflow:auto;max-height:12em";d.open=deplies.has(e.id);
    d.ontoggle=()=>d.open?deplies.add(e.id):deplies.delete(e.id);d.append(el("summary",T.canal_journal),p);c.append(d)}
   if(r){action(c,e.pause?T.canal_reprendre:T.canal_pause,()=>suivre(e.pause?"reprendre":"pause",e.id));action(c,T.canal_arreter,()=>suivre("terminer",e.id));action(c,T.canal_tuer,()=>suivre("arreter",e.id))}
-  action(c,T.canal_nettoyer,()=>{if(confirm(T.canal_confirmer))suivre("supprimer",e.id)});return c};
+  action(c,T.canal_nettoyer,()=>{demander(T.canal_confirmer).then(oui=>{if(oui)suivre("supprimer",e.id)})});return c};
  const gardees=new Map();
  const afficher=liste=>{const zone=$("exel");
   for(const[id,g]of gardees)if(!liste.some(e=>e.id==id)){g.noeud.remove();gardees.delete(id)}
@@ -1311,10 +1389,11 @@ if($("exe")){let minuteur=0,dernier="";
    if(g.noeud==avant)avant=avant.nextSibling;else zone.insertBefore(g.noeud,avant)}};
  const carte=e=>{const c=el("div");
   c.append(el("b",titre(e)));
+  if(e.demande)action(c,T.canal_repondre,()=>questionner(e,suivre,true));
   if(e.skill)return skill(c,e);
   const v=el("button",T.canal_journal);v.type="button";v.onclick=()=>{versLog(e);onglet(cartes.findIndex(x=>x.id=="lg"))};c.append(v);
   const b=el("button",e.etat=="cours"?T.canal_arreter:T.canal_supprimer);b.type="button";
-  b.onclick=()=>{if(e.etat=="cours")suivre("arreter",e.id);else if(confirm(T.canal_confirmer))suivre("supprimer",e.id)};c.append(b);return c};
+  b.onclick=()=>{if(e.etat=="cours")suivre("arreter",e.id);else demander(T.canal_confirmer).then(oui=>{if(oui)suivre("supprimer",e.id)})};c.append(b);return c};
  $("execp").onclick=async()=>{const t=T.canal_doc+"\\n\\n"+$("exed").textContent;
   if(!await copier(t))return noter(T.echec,false);noter(T.fp_copie)};
  window.suivreCanal=()=>{dernier="";return suivre()};
@@ -1348,17 +1427,17 @@ if($("bc")){
  const bouton=(texte,action)=>{const b=document.createElement("button");b.type="button";b.textContent=texte;b.onclick=action;return b};
  const ouvertsBac=new Set(),base=n=>n.split("/").pop(),parentBac=n=>n.split("/").slice(0,-1).join("/");
  const agir=q=>essayer(async()=>maj(await appel("/competences",q)));
- const nouveauDossier=dans=>{const n=(prompt(T.bac_dossier)||"").trim();if(!n)return;if(dans)ouvertsBac.add(dans);agir({action:"creer_dossier",nom:(dans?dans+"/":"")+n})};
+ const nouveauDossier=async dans=>{const n=(await demander(T.bac_dossier,"")||"").trim();if(!n)return;if(dans)ouvertsBac.add(dans);agir({action:"creer_dossier",nom:(dans?dans+"/":"")+n})};
  // destination choisie dans la liste exacte des dossiers, nom modifiable
  const deplacement=(boite,nom,dossiers)=>{boite.querySelector(":scope>.dep")?.remove();const f=document.createElement("div"),s=document.createElement("select"),i=document.createElement("input");f.className="dep";
   for(const x of ["",...dossiers].filter(x=>x!=nom&&!x.startsWith(nom+"/"))){const o=new Option(x||T.bac_racine,x);s.add(o)}
   s.value=parentBac(nom);i.value=base(nom);s.setAttribute("aria-label",T.bac_dans);i.setAttribute("aria-label",T.bac_nom);
   f.append(s,i,bouton(T.bac_valider,()=>{const vers=(s.value?s.value+"/":"")+i.value.trim();if(vers==nom)return f.remove();if(s.value)ouvertsBac.add(s.value);agir({action:"deplacer",nom,vers})}),bouton(T.bac_annuler,()=>f.remove()));boite.append(f)};
- const retirer=nom=>bouton(T.fp_supprimer,()=>{if(confirm(T.bac_confirmer+"\\n"+nom))agir({action:"supprimer",nom})});
+ const retirer=nom=>bouton(T.fp_supprimer,async()=>{if(await demander(T.bac_confirmer+"\\n"+nom))agir({action:"supprimer",nom})});
  const court=n=>base(n).replace(/\\.py$/,"");
  const lancer=nom=>{const projet=$("bq").value;if(!projet)return noter(T.bac_sans_projet,false);
   essayer(()=>parametres(appel,{projet,competence:nom},court(nom),async r=>{sortie(r.id,T.canal_cours+" : "+projet+" / "+nom);onglet(cartes.findIndex(x=>x.id=="lg"));await window.suivreCanal()}))};
- const montrerTexte=(titre,texte)=>{const p=document.createElement("dialog"),h=document.createElement("h3"),t=document.createElement("p");p.className="pop";h.textContent=titre;t.textContent=texte;p.append(h,t,bouton(T.fermer,()=>p.close()));p.onclose=()=>p.remove();document.body.append(p);p.showModal()};
+ const montrerTexte=(titre,texte)=>{const p=document.createElement("dialog"),h=document.createElement("h3"),t=document.createElement("p");p.className="pop";h.textContent=titre;t.textContent=texte;p.append(h,t,bouton(T.fermer,()=>p.close()));p.onclose=()=>p.remove();document.body.append(p);integrer(p)};
  const logoDe=(nom,d)=>{const i=new Image();i.src=d.fiches[nom]?.logo||"/icone.png";i.alt="";return i};
  // image réduite dans le navigateur : une photo du téléphone convient telle quelle
  const reduire=async f=>{const b=await createImageBitmap(f),c=document.createElement("canvas"),k=Math.min(1,200/Math.max(b.width,b.height));c.width=c.height=Math.round(Math.max(b.width,b.height)*k);
@@ -1389,9 +1468,9 @@ if($("bc")){
  const popup=d=>{const p=document.createElement("dialog"),t=document.createElement("p");t.textContent=T.bac_boite;p.style.cssText="width:min(20em,90vw);border-radius:.8em";
   const choix=(texte,nom)=>{const b=bouton(texte,()=>{p.close();agir({action:"boite",nom})});if(nom==boite)b.setAttribute("aria-current","true");return b};
   p.append(t,choix((boite?"":"✓ ")+T.bac_sans_boite,""),...d.boites.map(x=>choix((x==boite?"✓ ":"")+"📦 "+x,x)),
-   bouton("＋ "+T.bac_nouvelle_boite,()=>{const n=(prompt(T.bac_nouvelle_boite)||"").trim();if(!n||n.includes("/"))return;p.close();
+   bouton("＋ "+T.bac_nouvelle_boite,async()=>{const n=(await demander(T.bac_nouvelle_boite,"")||"").trim();if(!n||n.includes("/"))return;p.close();
     essayer(async()=>{await appel("/competences",{action:"creer_dossier",nom:n});maj(await appel("/competences",{action:"boite",nom:n}))})}),bouton(T.bac_annuler,()=>p.close()));
-  p.onclose=()=>p.remove();document.body.append(p);p.showModal()};
+  p.onclose=()=>p.remove();document.body.append(p);integrer(p)};
  const montrer=d=>{boite=d.boite;const tete=document.createElement("div"),duProjet=boite[0]=="@";tete.append(bouton("📦 "+(boite||T.bac_sans_boite)+" ▾",()=>popup(d)),bouton("⚙️ "+(config?T.bac_fini:T.bac_config),()=>{config=!config;montrer(d)}));
   $("ba").hidden=duProjet||!config;
   if(config&&boite&&!duProjet)tete.append(bouton("📁 "+T.bac_dossier,()=>nouveauDossier(boite)),bouton(T.bac_deplacer,()=>deplacement(tete,boite,d.dossiers)),retirer(boite));
@@ -1425,9 +1504,9 @@ if($("bc")){
   const copier=async remplacer=>{const dossier=[s.value,n.value.trim()].filter(Boolean).join("/");if(!choisis.size)return;
    const demande={projet,chemins:[...choisis],dossier,nom:i.hidden||i.value.trim()==base([...choisis][0])?"":i.value.trim(),deps,garder,skills_dossiers:[...dossiersSkills],remplacer};
    let r;try{r=await appel("/competences",{action:"ranger"},JSON.stringify(demande))}
-   catch(e){if(typeof e=="string"&&e.startsWith(T.bac_existe)){if(confirm(e))await copier(true);return}throw e}
+   catch(e){if(typeof e=="string"&&e.startsWith(T.bac_existe)){if(await demander(e))await copier(true);return}throw e}
    p.close();noter(T.bac_range+" :\\n"+[...r.copie.skills.map(x=>"★ "+x),...r.copie.accompagnement.map(x=>"· "+x)].join("\\n"));charger();window.majArbre?.()};
-  p.append(h,arbre,coche(T.bac_deps,true,v=>deps=v),coche(T.bac_garder,true,v=>garder=v),s,n,i,bouton(T.bac_valider,()=>essayer(()=>copier(false))),bouton(T.bac_annuler,()=>p.close()));p.onclose=()=>p.remove();document.body.append(p);p.showModal()});
+  p.append(h,arbre,coche(T.bac_deps,true,v=>deps=v),coche(T.bac_garder,true,v=>garder=v),s,n,i,bouton(T.bac_valider,()=>essayer(()=>copier(false))),bouton(T.bac_annuler,()=>p.close()));p.onclose=()=>p.remove();document.body.append(p);integrer(p)});
  $("fbc").onclick=()=>prendre($("fq").value,$("fbc").dataset.c);
  new MutationObserver(()=>{if(!$("bc").hidden)charger()}).observe($("bc"),{attributes:true,attributeFilter:["hidden"]});
  $("c").addEventListener("change",charger);charger()}
@@ -1472,7 +1551,7 @@ const relever=async()=>libelle(await lire("batterie"));
 c.addEventListener("input",relever);setInterval(relever,60000);setTimeout(relever,500);
 b.onclick=async()=>{const p=document.createElement("dialog"),h=document.createElement("h3"),t=document.createElement("p"),f=document.createElement("button");
  p.className="pop";h.textContent=b.title;t.textContent="…";t.style.cssText="white-space:pre-wrap;overflow-wrap:anywhere;text-align:left;max-height:60vh;overflow:auto";f.type="button";f.textContent="✕";f.onclick=()=>p.close();
- p.onclose=()=>p.remove();p.append(h,t,f);document.body.append(p);p.showModal();
+ p.onclose=()=>p.remove();p.append(h,t,f);document.body.append(p);integrer(p);
  while(p.open){const j=await lire("tout");if(j){libelle(j);t.textContent=j.texte}await new Promise(ok=>setTimeout(ok,j?2000:5000))}}})();
 // Toute URL affichée devient un lien : logs, retours, descriptions, code. Le texte lui-même ne change pas.
 (()=>{const URL_=/(?:https?:\\/\\/|www\\.)[^\\s<>"'`]+/gi,HORS="a,button,textarea,input,select,option,script,style,[contenteditable]",LOCAL=["127.0.0.1","0.0.0.0","localhost","[::1]","[::]"];
@@ -1535,7 +1614,7 @@ $("f").onsubmit=async e=>{e.preventDefault();$("b").disabled=true;$("m").textCon
 try{if(!$("o").hidden){const r=await post("/otp",$("o").value.trim());if(!r.ok)throw T.otp_faux}
 const r=await post("/connexion");if(r.status==428){$("o").hidden=false;$("o").required=true;$("b").textContent="__otp_valider__";$("o").focus()}
 else if(r.ok)return location.reload();else throw await r.text()||T.refus}catch(x){$("m").textContent=typeof x=="string"?x:T.echec}$("b").disabled=false};
-const scan=location.hash.slice(1);if(scan){history.replaceState(null,"",location.pathname);$("c").value=scan;$("f").requestSubmit()}</script></body></html>"""
+const scan=decodeURIComponent(location.hash.slice(1));if(scan){history.replaceState(null,"",location.pathname);$("c").value=scan;$("f").requestSubmit()}</script></body></html>"""
 
 
 class _Requete(BaseHTTPRequestHandler):
@@ -1774,12 +1853,13 @@ class _Requete(BaseHTTPRequestHandler):
         def refuser():
             self._repondre(409, depot.textes["fp_refuse"].encode())
 
-        if self._restreint() or not depot.canal or taille > (1_000_000 if route == "/competences" else 10_000):
+        envoi = route == "/canal" and q.get("action") == "envoyer"
+        if self._restreint() or not depot.canal or taille > (50_000_000 if envoi else 1_000_000 if route == "/competences" else 10_000):
             self._vider(taille)
             return refuser()
         try:
             brut = self.rfile.read(taille)
-            if route == "/competences" and q.get("action") == "logo":
+            if envoi or route == "/competences" and q.get("action") == "logo":
                 corps = ""
             else:
                 corps = brut.decode()
@@ -1853,6 +1933,16 @@ class _Requete(BaseHTTPRequestHandler):
                     donnees = {"id": depot.canal.lancer(projet, racine.resolve(), cible, corps)}
             else:
                 action = q.get("action", "")
+                if action in ("arbre", "envoyer"):
+                    racine = depot.cibles().get(q.get("projet", ""))
+                    if racine is None:
+                        return refuser()
+                    d = ({"fichiers": depot.canal.arbre(racine)} if action == "arbre"
+                         else {"chemin": depot.canal.recevoir(q.get("nom", ""), brut)})
+                    return self._repondre(200, json.dumps(d).encode(), "application/json")
+                if action == "repondre":
+                    depot.canal.repondre(q.get("id", ""), q.get("n", ""), corps)
+                    action = "liste"
                 if action in ("terminer", "pause", "reprendre", "arreter", "supprimer"):
                     getattr(depot.canal, action)(q.get("id", ""))
                 donnees = {"executions": depot.canal.liste(), "fonction": FONCTION}
@@ -1946,7 +2036,7 @@ class _Requete(BaseHTTPRequestHandler):
         depot = self.server.depot
         if not self._connecte():      # rien du serveur avant la connexion : ni noms de projets, ni onglets
             return self._repondre(200, depot.page_connexion().encode(), "text/html; charset=utf-8")
-        page = depot.page(self._restreint()).replace('id="c" ', f'id="c" value="{depot.code}" ', 1)
+        page = depot.page(self._restreint()).replace('id="c" ', f'id="c" value="{html.escape(depot.code)}" ', 1)
         self._repondre(200, page.encode(), "text/html; charset=utf-8")
 
     def do_POST(self):
@@ -2000,7 +2090,7 @@ class _Requete(BaseHTTPRequestHandler):
                 except Exception as exc:
                     depot.sur_erreur(exc)
             return self._repondre(200, json.dumps(contenu).encode(), "application/json")
-        if url.path not in ("/push", "/inventaire", "/envoi", "/maj", "/comparer", "/git", "/serena", "/hub", "/ia", "/installer", "/creer", "/cloner", "/colorer", "/fichiers", "/lire", "/ecrire", "/memoire", "/otp", "/executer", "/canal", "/competences", "/profil", "/systeme"):
+        if url.path not in ("/push", "/inventaire", "/envoi", "/maj", "/comparer", "/git", "/serena", "/hub", "/ia", "/installer", "/creer", "/cloner", "/colorer", "/fichiers", "/lire", "/ecrire", "/memoire", "/otp", "/executer", "/canal", "/competences", "/profil", "/systeme", "/comptes", "/gestion"):
             return self._repondre(404)
         try:
             taille = int(self.headers.get("Content-Length", ""))
@@ -2034,6 +2124,10 @@ class _Requete(BaseHTTPRequestHandler):
         if url.path == "/inventaire":
             self._vider(taille)
             return self._inventaire({k: v[0] for k, v in parse_qs(url.query).items()})
+        if url.path == "/gestion":
+            return self._gestion(taille, parse_qs(url.query).get("action", [""])[0])
+        if url.path == "/comptes":
+            return self._comptes(taille, parse_qs(url.query).get("action", [""])[0])
         if url.path in ("/executer", "/canal", "/competences"):
             return self._canal(url.path, taille, {k: v[0] for k, v in parse_qs(url.query).items()})
         if url.path in ("/fichiers", "/lire", "/ecrire"):
@@ -2441,6 +2535,54 @@ class _Requete(BaseHTTPRequestHandler):
         depot.essais_admin += 0 if bon else 1
         return bon
 
+    def _comptes(self, taille: int, action: str):
+        """Identifiants réglés depuis la page. Jamais en accès public ; tout changement demande le code administrateur."""
+        depot = self.server.depot
+        if self._restreint() or not depot.comptes or taille > 10_000 or action not in ("etat", "git", "retirer", "identite", "api", "code", "admin"):
+            self._vider(taille)
+            return self._repondre(409, depot.textes["git_refuse"].encode())
+        brut = self.rfile.read(taille)
+        if action != "etat" and not self._admin():
+            return self._repondre(403, depot.textes["refus"].encode())
+        try:
+            d = json.loads(brut or b"{}")
+            d = {str(k): str(v).strip() for k, v in d.items()}
+            if action in ("code", "admin"):
+                neuf = d.get("valeur", "")
+                if not code_valide(neuf):
+                    raise ValueError(action)
+            reponse = depot.comptes(action, d)
+            if action == "code":      # cet appareil reste connecté avec le nouveau code
+                depot.code = neuf
+                self.cookie_connexion = (f"serena_auth_{depot.port}={depot.jeton('connexion', neuf)}; Path=/; Max-Age=2592000; HttpOnly; SameSite=Strict"
+                                         + ("; Secure" if depot.https else ""))
+            elif action == "admin":
+                depot.code_admin, depot.essais_admin = neuf, 0
+            self._repondre(200, json.dumps(reponse).encode(), "application/json")
+        except (ValueError, AttributeError):
+            self._repondre(422, depot.textes["cp_invalide"].encode())
+        except Exception as exc:
+            depot.sur_erreur(exc)
+            self._repondre(500, depot.textes["echec"].encode())
+
+    def _gestion(self, taille: int, action: str):
+        """Changer de projet ou en supprimer un (code administrateur). Jamais en accès public."""
+        depot = self.server.depot
+        if self._restreint() or not depot.gestion or taille > 10_000 or action not in ("etat", "ouvrir", "supprimer"):
+            self._vider(taille)
+            return self._repondre(409, depot.textes["git_refuse"].encode())
+        brut = self.rfile.read(taille)
+        if action == "supprimer" and not self._admin():
+            return self._repondre(403, depot.textes["refus"].encode())
+        try:
+            reponse = depot.gestion(action, json.loads(brut or b"{}"))
+            self._repondre(200, json.dumps(reponse).encode(), "application/json")
+        except ValueError as exc:      # la raison est une clé de texte
+            self._repondre(422, depot.textes.get(f"pj_{exc}", depot.textes["echec"]).encode())
+        except Exception as exc:
+            depot.sur_erreur(exc)
+            self._repondre(500, str(exc).encode())
+
     def _serena(self, action: str):
         """Vérifie ou met à jour Serena. Jamais en accès public ; une seule opération à la fois."""
         depot = self.server.depot
@@ -2593,9 +2735,10 @@ class ServeurDepot:
                  serena_etat=lambda: "", code_admin: str = "",
                  code: str = "", serena=None, serena_git=lambda: False, serena_depot=lambda: False,
                  projets=None, hub=None, ia=None, sur_installe=lambda p: None, sur_modifie=lambda racine, fichier: None,
-                 createur=None, types: dict | None = None, utilisateur=lambda: None, profil=None,
+                 createur=None, comptes=None, gestion=None, types: dict | None = None, utilisateur=lambda: None, profil=None,
                  sur_deplace=lambda racine, ecrits, supprimes: None, hotes=lambda: (), session_unique: bool = False, tous_projets: bool = False, cloner=None, memoire=None, exclus=lambda: (), facteur=None, canal=None):
         self.hub, self.ia = hub, ia
+        self.comptes, self.gestion = comptes, gestion
         self.canal = canal
         self.push = None
         if canal:
@@ -2639,7 +2782,7 @@ class ServeurDepot:
         self.public, self.https = public, False
         self.partages = {z: Path(d) for z, d in (partages or {}).items() if z in ZONES}
         self._secret = secrets.token_bytes(32)     # signe les liens de téléchargement, jusqu'à l'arrêt du serveur
-        self.code = code if len(code) == LONGUEUR_CODE and code.isdigit() else nouveau_code()
+        self.code = code if code_valide(code) else nouveau_code()
         self.essais: dict[str, int] = {}
         for p in [*range(port, port + 20), 0]:   # port occupé : le suivant
             try:
@@ -2766,7 +2909,9 @@ class ServeurDepot:
         for k in ("code", "connexion_bouton", "otp_titre", "otp_valider"):
             page = page.replace(f"__{k}__", html.escape(t[k]))
         js = json.dumps({k: t[k] for k in ("refus", "echec", "otp_faux")}).replace("<", "\\u003c")
-        return page.replace("__LONGUEUR__", str(len(self.code))).replace("__JS__", js)
+        if not self.code.isdigit():
+            page = page.replace(' inputmode="numeric" maxlength', ' autocapitalize="none" spellcheck="false" maxlength')
+        return page.replace("__LONGUEUR__", "64").replace("__JS__", js)
 
     def page(self, public: bool | None = None) -> str:
         public = self.public if public is None else public
@@ -2846,6 +2991,26 @@ class ServeurDepot:
             onglet = (f'<details class="carte" open id="s" data-onglet="Serena"><summary>Serena</summary>{veilleuse}{admin}{bascule}'
                       f'<button id="sv" type="button"{actif}>{x["verifier"]}</button><button id="sm" type="button"{actif}>{x["maj"]}</button>'
                       f'{"" if git else "<p>" + x["sans_git"] + "</p>"}</details>')
+        if self.comptes and not public:
+            x = {k[3:]: html.escape(v) for k, v in self.textes.items() if k.startswith("cp_")}
+            def champ(nom, type_="text", valeur=""):
+                return (f'<label for="cp_{nom}">{x[nom]}</label><input id="cp_{nom}" type="{type_}" value="{valeur}" '
+                        f'autocomplete="{"new-password" if type_ == "password" else "off"}" autocapitalize="none" spellcheck="false">')
+            def valider(action):
+                return f'<button type="button" data-cp="{action}">{x["enregistrer"]}</button>'
+            onglet += (f'<details class="carte" id="cp" data-onglet="{x["titre"]}" data-ok="{x["ok"]}" data-retirer="{x["retirer"]}"><summary>{x["titre"]}</summary>'
+                       + ("" if self.https else f'<p>{x["http"]}</p>')
+                       + (champ("admin", "password") if self.code_admin else "")
+                       + champ("hote", valeur="github.com") + champ("utilisateur") + champ("jeton", "password") + valider("git") + '<div id="cpl"></div>'
+                       + champ("nom") + champ("email", "email") + valider("identite")
+                       + champ("api", "password") + valider("api")
+                       + champ("code", "password") + valider("code")
+                       + champ("code_admin", "password") + valider("admin") + '</details>')
+        if self.gestion and not public:
+            x = {k[3:]: html.escape(v) for k, v in self.textes.items() if k.startswith("pj_")}
+            admin = f'<label for="pja">{x["admin"]}</label><input id="pja" type="password" autocomplete="off">' if self.code_admin else ""
+            onglet = (f'<details class="carte" open id="pj" data-onglet="{x["titre"]}" data-ouvrir="{x["ouvrir"]}" data-actif="{x["actif"]}" '
+                      f'data-supprimer="{x["supprimer"]}" data-confirmer="{x["confirmer"]}"><summary>{x["titre"]}</summary>{admin}<div id="pjl"></div></details>') + onglet
         page = page.replace("__SERENA__", onglet)
         if self.hub and not public:
             try:
@@ -2923,6 +3088,8 @@ class ServeurDepot:
                                                     "creer_cours", "creer_ok", "creer_non_expose", "compte", "fermer",
                                                     *(k for k in self.textes if k.startswith(("fp_", "canal_", "bac_", "notif_", "inv_"))))}}).replace("<", "\\u003c")
         page = page.replace("__LOGO__", '<img src="/logo.png" alt="Serena">' if LOGO.is_file() else "")
+        if not self.code.isdigit():
+            page = page.replace(' inputmode="numeric" maxlength="__LONGUEUR__"', ' autocapitalize="none" spellcheck="false" maxlength="__LONGUEUR__"')
         page = page.replace("__LONGUEUR__", str(len(self.code)))
         return page.replace("__JS__", js)
 
