@@ -1,10 +1,10 @@
 """Pont vers Serena en marche, pour les scripts lancés par Serena :  import serena
 
     serena.panneau._run_pg_rundb()                   # Control Panel : comme le clic sur le bouton
-    serena.fichiers.load_project("/chemin", serena.app.config.lire())     # gestionnaire de fichiers
+    serena.fichiers.load_project(serena.app.project_root.lire(), serena.app.config.lire())  # gestionnaire de fichiers
     serena.serena_hub.readme("depot")                # n'importe quel module de Serena
     print(serena.panneau.liste())                    # ce qui est disponible
-    serena.app.project_root.lire()                   # lire une valeur (sans l'appeler)
+    serena.app.config.lire()                         # lire une valeur (sans l'appeler)
 
 Chaque appel s'exécute DANS Serena, sur sa boucle GTK. Ce qui n'est pas une valeur simple revient comme un nouveau
 pont (utilisable de même, et en argument). Les fonctions Python (rappels) ne peuvent pas être passées en argument.

@@ -13,5 +13,20 @@ Application mobile Serena : chaque script de `actions/` est un bouton (« Compé
 
 - Page: `envoyer_page("pages/accueil.html", "Title")` opens a self-contained HTML page in place of the Serena page, with a "Back to Serena" bar.
 
+## Module Serena (le pont `import serena`)
+Un bouton peut piloter Serena : l'appel s'exécute dans Serena, sur son ordinateur, pas sur le téléphone.
+
+```python
+import serena
+
+print(serena.panneau.liste())              # ce que le Control Panel offre
+serena.panneau._run_pg_rundb()             # comme un clic
+print(serena.app.project_root.as_posix())      # lire une valeur
+```
+
+- Seulement dans un script lancé par Serena ; un échec lève `RuntimeError`.
+- Pas de fonction de rappel en argument ; un appel long fige la fenêtre de Serena.
+- Documentation complète : page du serveur de fichiers, « Documentation API », section 8.
+
 ## Test
 `python -m unittest discover -s tests`

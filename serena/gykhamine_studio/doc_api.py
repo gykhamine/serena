@@ -55,10 +55,17 @@ POST /terminal/log {msg}
 POST /ui/toast {msg}
 POST /ai/prompt {prompt}       -> {response}""",
     'pont': r"""import serena
+
 serena.panneau._run_pg_rundb()
-serena.panneau.liste()
-serena.app.project_root.lire()
-serena.serena_hub.readme("repo")""",
+print(serena.panneau.liste())
+print(serena.app.project_root.as_posix())
+print(serena.app.config.get("language"))
+print(serena.serena_hub.readme("repo"))""",
+    'pont_erreur': r"""import sys, serena
+try:
+    serena.panneau._run_redis_start()
+except RuntimeError as e:
+    sys.exit(str(e))""",
     'extension': r"""def activate(api): ...
 def deactivate(): ...
 api.on("file.saved", cb)
@@ -74,7 +81,7 @@ envoyer_page("pages/home.html", "Home")""",
 }
 
 # Ce qu'on veut construire -> numéros des sections (api_t<n>) copiées avec l'introduction.
-BUTS = {"script": (1, 2, 3, 4, 5, 6, 8, 9, 18, 17), "mobile": (1, 2, 7, 15, 16, 18, 17), "plugin": (13, 9, 10, 17),
+BUTS = {"script": (1, 2, 3, 4, 5, 6, 8, 9, 10, 18, 17), "mobile": (1, 2, 7, 15, 9, 10, 16, 18, 17), "pont": (1, 9, 10, 17), "plugin": (13, 9, 10, 17),
         "extension": (14, 9, 10, 17), "gtk": (12, 9, 10, 17), "gnome": (19, 17), "hub": (11, 17)}
 
 # Français par défaut (sans Serena) ; les autres langues viennent de i18n_defaults/.
@@ -155,13 +162,38 @@ Sans lui, chaque fichier .py du projet est une compétence. La boîte est en lec
 5. Rendre journaux ou sauvegardes avec envoyer_au_canal(chemin).
 6. Le script doit pouvoir être lancé deux fois (vérifier avant de démarrer un service).
 Rends un seul fichier .py complet et dis quelles étapes ne peuvent pas être vérifiées.""",
-    'api_t9': r"""8. Pont direct : import serena""",
-    'api_p9': r"""Au lieu de réécrire les fonctions de Serena, appelle-les. Elles s'exécutent dans Serena, sur la boucle principale GTK.
+    'api_t9': r"""8. Module Serena : le pont (import serena)""",
+    'api_p9': r"""Le module Serena (import serena) est un pont vers Serena en marche : au lieu de réécrire une fonction de Serena, ton script l'appelle. L'appel s'exécute dans Serena, sur la boucle principale GTK, et le résultat revient au script.
+
+Disponibilité : seulement dans un script lancé par Serena (compétence, application mobile, fichier exécuté depuis cette page). Rien à installer. Lancé ailleurs, le premier appel lève RuntimeError. L'API réseau n'a pas accès au pont.
+
+Points d'entrée : serena.app, serena.panneau (Control Panel), serena.fichiers (gestionnaire de fichiers), serena.<module> (modules de la section 9).
 
 [pont]
 
-Dans l'ordre : appeler une méthode du Control Panel comme un clic, lister les noms disponibles (aussi serena.fichiers, serena.app), lire une valeur, utiliser un module de Serena.
-On ne peut pas passer de fonction de rappel en argument. Les dialogues s'ouvrent sur l'ordinateur de Serena. Un appel long fige sa fenêtre.""",
+Trois opérations :
+- objet(...) appelle une fonction ou une méthode, avec arguments positionnels et nommés.
+- objet.lire() renvoie la valeur sans l'appeler.
+- objet.liste() donne les noms disponibles.
+
+Valeurs échangées :
+- Textes, nombres, booléens, None, listes et dictionnaires à clés texte sont copiés. Tuples et ensembles arrivent en listes.
+- Tout autre objet revient comme un pont : appelle ses méthodes, lis ses attributs, repasse-le en argument. Serena garde les 1000 derniers.
+- Un chemin de Serena (Path) est un de ces objets : .as_posix() donne son texte.
+- En argument : valeurs simples et objets rendus par Serena ; un chemin créé par ton script arrive en texte. Pour serena.app.x, passe serena.app.x.lire().
+
+Limites :
+- Pas de fonction de rappel en argument.
+- serena.app.x = valeur ne change rien dans Serena : appelle une méthode.
+- Les noms entre doubles soulignés (__nom__) sont refusés.
+- lire et liste sont pris par le pont. Pour une fonction de Serena qui porte ce nom : serena.Pont("module:etat_session", ("lire",))()
+- Les dialogues s'ouvrent sur l'ordinateur de Serena. Un appel long fige sa fenêtre ; après 300 s le pont abandonne, mais l'action continue peut-être.
+
+Erreurs : un échec dans Serena lève RuntimeError avec le type et le message d'origine.
+
+[pont_erreur]
+
+Application mobile : le même module sert dans actions/<nom>.py. L'effet se produit sur l'ordinateur de Serena, pas sur le téléphone : affiche le résultat avec print() ou renvoie une page (section 15).""",
     'api_t10': r"""9. Modules de Serena (import serena)""",
     'api_p10': r"""serena.app       l'application : app.config, app.project_root, app.win, app.extensions
 serena.panneau   le Control Panel (serveurs, bases, venv, git...) ; serena.panneau.liste() liste ce qu'il offre
@@ -208,7 +240,8 @@ N'importe GTK que dans les fonctions qui en ont besoin. En cas de conflit, l'ext
 mobile.json {"name","description","version"} ; skill/skill.json {"scripts": ["actions/*.py"]}
 actions/<nom>.py = un bouton, lancé depuis la racine du projet. Fiche facultative : skill/actions/<nom>.txt et <nom>.png.
 input() et getpass.getpass() ouvrent un formulaire sur le téléphone ; « (y/n) » donne des boutons Oui / Non ; une question contenant "file" ou "path" ouvre le sélecteur de fichiers.
-commun.py contient les fonctions de la section 2.""",
+commun.py contient les fonctions de la section 2.
+Pour piloter Serena depuis un bouton : import serena (sections 8 et 9).""",
     'api_t16': r"""15. Renvoyer une page""",
     'api_p16': r"""Un script peut répondre par une page web avec envoyer_page (section 2) : un fichier .html, ou le HTML lui-même. À la fin du script, elle s'ouvre dans le même onglet du navigateur, sous une barre « Retour à Serena » fournie par Serena : n'en ajoute pas.
 
@@ -219,6 +252,7 @@ Elle est isolée : elle ne peut lire ni la page de Serena, ni son code d'accès,
     'api_pour': r"""Copier pour l'IA, selon ce que je veux construire :""",
     'api_but_script': r"""Script""",
     'api_but_mobile': r"""Application mobile""",
+    'api_but_pont': r"""Module Serena (pont)""",
     'api_but_plugin': r"""Plugin""",
     'api_but_extension': r"""Extension Serena""",
     'api_but_gtk': r"""Projet GTK""",

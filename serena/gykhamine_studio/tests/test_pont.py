@@ -18,6 +18,7 @@ o = serena.panneau.objet()
 assert serena.panneau.nom_de(o) == "Chose"
 assert "ajouter" in serena.panneau.liste()
 assert serena.types_projets.TYPES.lire()
+assert isinstance(serena.Pont("module:etat_session", ("lire",))(), dict)
 try:
     serena.panneau.sortir()
 except RuntimeError as e:

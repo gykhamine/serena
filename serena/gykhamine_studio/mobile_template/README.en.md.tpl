@@ -11,5 +11,20 @@ Serena mobile app: every script in `actions/` is a button ("Skills") on the file
 - `commun.py`: `envoyer_au_canal(source)`, `etape(name, state)`, `envoyer_page(path_or_html, title)`, `api(route, body)`, `projet_ouvert()`.
 - `import serena`: drive Serena (`serena.app`, `serena.panneau`, `serena.fichiers`, `serena.<module>`).
 
+## Serena module (the `import serena` bridge)
+A button can drive Serena: the call runs inside Serena, on its computer, not on the phone.
+
+```python
+import serena
+
+print(serena.panneau.liste())              # what the Control Panel offers
+serena.panneau._run_pg_rundb()             # like a click
+print(serena.app.project_root.as_posix())      # read a value
+```
+
+- Only in a script started by Serena; a failure raises `RuntimeError`.
+- No callbacks as arguments; a long call freezes the Serena window.
+- Full documentation: file server page, "API documentation", section 8.
+
 ## Test
 `python -m unittest discover -s tests`
