@@ -1,4 +1,4 @@
-"""etat_systeme — batterie, durée de fonctionnement, volumes et débits réseau de la machine. Sans GTK : affiché par la page
+"""etat_systeme — batterie, durée de fonctionnement, processeur, mémoire, volumes et débits réseau de la machine. Sans GTK : affiché par la page
 du serveur de fichiers. Lecture seule de /proc et /sys. Tests : tests/test_etat_systeme.py"""
 from __future__ import annotations
 
@@ -12,7 +12,10 @@ _RESEAU = ("nfs", "nfs4", "cifs", "smb3", "fuseblk", "fuse.sshfs")
 _VIRTUELS = ("/dev/loop", "/dev/ram", "/dev/zram")
 CLES_SYSTEME = ("sys_titre", "sys_batterie", "sys_sans_batterie", "sys_charge", "sys_decharge", "sys_pleine", "sys_uptime",
                 "sys_depuis", "sys_volumes", "sys_libres", "sys_non_monte", "sys_reseau", "sys_coupee",
-                "sys_systeme", "sys_support", "sys_disque", "sys_wifi", "sys_cable")
+                "sys_systeme", "sys_support", "sys_disque", "sys_wifi", "sys_cable",
+                "sys_cpu", "sys_cpu_usage", "sys_cpu_modele", "sys_cpu_coeurs", "sys_cpu_physiques", "sys_cpu_logiques",
+                "sys_cpu_arch", "sys_cpu_frequence", "sys_cpu_max", "sys_cpu_temperature", "sys_cpu_charge",
+                "sys_ram", "sys_ram_utilisee", "sys_ram_disponible", "sys_ram_cache", "sys_ram_swap", "sys_ram_sans_swap")
 
 
 def _lire(chemin) -> str:
@@ -35,6 +38,56 @@ def batteries() -> list[tuple[str, int, str]]:
 def uptime() -> float:
     mots = _lire(PROC / "uptime").split()
     return float(mots[0]) if mots else 0.0
+
+
+def temps_cpu() -> tuple[int, int]:
+    """(temps inactif, temps total) de tous les processeurs depuis le démarrage."""
+    for ligne in _lire(PROC / "stat").splitlines():
+        champs = ligne.split()
+        if champs[:1] == ["cpu"] and len(champs) >= 5:
+            v = [int(x) for x in champs[1:9]]          # au-delà, les invités sont déjà comptés dans user et nice
+            return v[3] + (v[4] if len(v) > 4 else 0), sum(v)
+    return 0, 0
+
+
+def infos_cpu() -> dict:
+    """{modele, logiques, physiques, mhz, mhz_max} ; une valeur inconnue est vide ou nulle."""
+    modele, logiques, coeurs, mhz = "", 0, set(), []
+    for bloc in _lire(PROC / "cpuinfo").split("\n\n"):
+        champs = {c.strip(): v.strip() for c, sep, v in (l.partition(":") for l in bloc.splitlines()) if sep}
+        modele = modele or champs.get("model name") or champs.get("Model") or champs.get("Hardware") or ""
+        if "processor" in champs:
+            logiques += 1
+            if "core id" in champs:
+                coeurs.add((champs.get("physical id"), champs["core id"]))
+            try:
+                mhz.append(float(champs["cpu MHz"]))
+            except (KeyError, ValueError):
+                pass
+    maxis = [int(x) for x in (_lire(f) for f in (SYS / "devices/system/cpu").glob("cpu[0-9]*/cpufreq/cpuinfo_max_freq")) if x.isdigit()]
+    return {"modele": modele, "logiques": logiques, "physiques": len(coeurs),
+            "mhz": sum(mhz) / len(mhz) if mhz else 0, "mhz_max": max(maxis) / 1000 if maxis else 0}
+
+
+def temperature_cpu() -> float | None:
+    """Degrés du processeur (le capteur le plus chaud), ou None sans capteur reconnu."""
+    mesures = [_lire(f) for d in (SYS / "class/hwmon").glob("*") if _lire(d / "name") in ("coretemp", "k10temp", "zenpower", "cpu_thermal")
+               for f in d.glob("temp*_input")]
+    mesures = mesures or [_lire(d / "temp") for d in (SYS / "class/thermal").glob("thermal_zone*")
+                          if _lire(d / "type") in ("x86_pkg_temp", "cpu-thermal", "cpu_thermal")]
+    degres = [int(x) / 1000 for x in mesures if x.isdigit()]
+    return max(degres) if degres else None
+
+
+def memoire() -> dict[str, int]:
+    """Valeurs de /proc/meminfo, en octets."""
+    valeurs = {}
+    for ligne in _lire(PROC / "meminfo").splitlines():
+        nom, sep, reste = ligne.partition(":")
+        mots = reste.split()
+        if sep and mots and mots[0].isdigit():
+            valeurs[nom] = int(mots[0]) * (1024 if mots[1:] == ["kB"] else 1)
+    return valeurs
 
 
 def volumes(statvfs=os.statvfs) -> list[tuple[str, str, int, int]]:
@@ -115,13 +168,44 @@ def rapport(t: dict, delai: float = 1.0) -> dict:
     pourcent = round(sum(b[1] for b in bat) / len(bat)) if bat else None
     if not delai:
         return {"batterie": pourcent, "cartes": [], "texte": ""}
-    avant, debut = compteurs(), time.monotonic()
+    avant, debut, cpu_avant = compteurs(), time.monotonic(), temps_cpu()
     time.sleep(delai)
-    apres, ecoule, actif = compteurs(), time.monotonic() - debut, uptime()
+    apres, ecoule, actif, cpu_apres = compteurs(), time.monotonic() - debut, uptime(), temps_cpu()
     etats = {"Charging": t["sys_charge"], "Discharging": t["sys_decharge"], "Full": t["sys_pleine"]}
     ligne = lambda nom, detail, plein=None: {"nom": nom, "detail": detail, "plein": plein}
     energie = [ligne(f"{p} %", etats.get(etat, ""), p) for _nom, p, etat in bat] or [ligne(t["sys_sans_batterie"], "")]
     marche = [ligne(duree(actif), t["sys_depuis"] + " " + time.strftime("%d/%m/%Y %H:%M", time.localtime(time.time() - actif)))]
+    info, degres, charges = infos_cpu(), temperature_cpu(), _lire(PROC / "loadavg").split()[:3]
+    inactif, total_cpu = cpu_apres[0] - cpu_avant[0], cpu_apres[1] - cpu_avant[1]
+    cpu = []
+    if total_cpu > 0:
+        usage = max(0, min(100, round(100 * (total_cpu - inactif) / total_cpu)))
+        cpu.append(ligne(t["sys_cpu_usage"], f"{usage} %", usage))
+    if info["modele"]:
+        cpu.append(ligne(t["sys_cpu_modele"], info["modele"]))
+    if info["logiques"]:
+        physiques = f"{info['physiques']} {t['sys_cpu_physiques']}, " if info["physiques"] else ""
+        cpu.append(ligne(t["sys_cpu_coeurs"], f"{physiques}{info['logiques']} {t['sys_cpu_logiques']}"))
+    cpu.append(ligne(t["sys_cpu_arch"], os.uname().machine))
+    frequences = [f"{info['mhz'] / 1000:.2f} GHz"] if info["mhz"] else []
+    frequences += [f"{t['sys_cpu_max']} {info['mhz_max'] / 1000:.2f} GHz"] if info["mhz_max"] else []
+    if frequences:
+        cpu.append(ligne(t["sys_cpu_frequence"], ", ".join(frequences)))
+    if degres is not None:
+        cpu.append(ligne(t["sys_cpu_temperature"], f"{degres:.0f} °C"))
+    if charges:
+        cpu.append(ligne(t["sys_cpu_charge"], "  ".join(charges)))
+    mem = memoire()
+    ram = []
+    if mem.get("MemTotal"):
+        total_ram, libre_ram = mem["MemTotal"], mem.get("MemAvailable", mem.get("MemFree", 0))
+        ram.append(ligne(t["sys_ram_utilisee"], f"{taille(total_ram - libre_ram)} / {taille(total_ram)}",
+                         round(100 * (total_ram - libre_ram) / total_ram)))
+        ram.append(ligne(t["sys_ram_disponible"], taille(libre_ram)))
+        ram.append(ligne(t["sys_ram_cache"], taille(mem.get("Cached", 0) + mem.get("Buffers", 0) + mem.get("SReclaimable", 0))))
+        echange, echange_libre = mem.get("SwapTotal", 0), mem.get("SwapFree", 0)
+        ram.append(ligne(t["sys_ram_swap"], f"{taille(echange - echange_libre)} / {taille(echange)}",
+                         round(100 * (echange - echange_libre) / echange)) if echange else ligne(t["sys_ram_swap"], t["sys_ram_sans_swap"]))
     disques = [ligne(nom_volume(point, t), f"{taille(libre)} {t['sys_libres']} / {taille(total)}", round(100 * (total - libre) / total))
                for point, _source, libre, total in volumes()]
     disques += [ligne(nom, f"{t['sys_non_monte']}, {taille(total)}") for nom, total in non_montes()]
@@ -133,6 +217,7 @@ def rapport(t: dict, delai: float = 1.0) -> dict:
                             f"↓ {taille(max(recu - r0, 0) / ecoule)}/s   ↑ {taille(max(envoye - e0, 0) / ecoule)}/s"))
     cartes = [{"titre": titre, "lignes": lignes} for titre, lignes in (
         ("🔋 " + t["sys_batterie"], energie), ("⏱ " + t["sys_uptime"], marche),
+        ("⚙️ " + t["sys_cpu"], cpu), ("🧠 " + t["sys_ram"], ram),
         ("💾 " + t["sys_volumes"], disques), ("🌐 " + t["sys_reseau"], reseau))]
     texte = "\n\n".join("\n".join([c["titre"]] + [f"{l['nom']} : {l['detail']}" if l["detail"] else l["nom"] for l in c["lignes"]])
                         for c in cartes)
