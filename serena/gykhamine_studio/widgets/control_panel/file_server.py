@@ -753,6 +753,8 @@ class FileServerMixin:
 
     def _depot_tor_pret(self, url):
         self._depot_onion = url
+        if self._depot:
+            self._depot.onion = url
         self._set_dot("serveur_fichiers_tor", bool(url))
         message = tf("serveur_fichiers:tor_adresse", url) if url else _k("tor_echec")
         self.terminal._log(message); self.show_toast(message)
@@ -775,6 +777,8 @@ class FileServerMixin:
             return
         ecrire_etat(_fichier_etat(), tor=False)
         self._depot_onion = ""
+        if self._depot:
+            self._depot.onion = ""
         self._set_dot("serveur_fichiers_tor", False)
         self._depot_afficher()
         threading.Thread(target=tor.remove_hidden_service, args=(_SERVICE_ONION, self._depot_log), daemon=True).start()

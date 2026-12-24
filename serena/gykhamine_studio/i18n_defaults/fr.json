@@ -11369,6 +11369,7 @@
   "serveur_fichiers:code_enregistrer": "Changer le code de connexion",
   "serveur_fichiers:code_ok": "Code de connexion enregistré",
   "serveur_fichiers:code_invalide": "8 à 64 caractères, sans espace ni accent",
+  "serveur_fichiers:page_autres_adresses": "Autres adresses de connexion :",
   "serveur_fichiers:page_canal_oui": "Oui",
   "serveur_fichiers:page_canal_non": "Non",
   "serveur_fichiers:page_canal_valider": "Valider",
