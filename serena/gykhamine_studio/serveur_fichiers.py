@@ -67,7 +67,7 @@ SERVICE_NOTIF = (b'self.addEventListener("install",()=>self.skipWaiting());'
                  b'self.addEventListener("notificationclick",e=>{e.notification.close();'
                  b'e.waitUntil(clients.matchAll({type:"window",includeUncontrolled:true}).then(l=>l[0]?l[0].focus():clients.openWindow("/")))});')
 
-TEXTES = {"sys_titre": "État du serveur", "sys_batterie": "Batterie", "sys_sans_batterie": "Aucune batterie détectée", "sys_charge": "(en charge)", "sys_decharge": "(sur batterie)", "sys_pleine": "(pleine)", "sys_uptime": "En fonctionnement depuis le dernier démarrage", "sys_depuis": "Démarré le", "sys_volumes": "Volumes", "sys_libres": "libres", "sys_non_monte": "branché, non monté", "sys_reseau": "Réseau (débit entrant ↓, sortant ↑)", "sys_coupee": "déconnectée", "ia_titre": "IA Serena", "ia_projet": "Projet", "ia_ouvrir": "Ouvrir le projet", "ia_dossier": "Dossier", "ia_fichier": "Fichier", "ia_nouveau": "Nouveau fichier", "ia_nom": "Nom du nouveau fichier", "ia_consigne": "Ce qu’il faut générer ou modifier", "ia_generer": "Générer", "ia_enregistrer": "Enregistrer", "ia_cours": "L’IA travaille…", "ia_ecrit": "Fichier enregistré", "ia_consigne_vide": "Écrivez une consigne", "ia_trop_gros": "Fichier trop gros pour l’IA", "ia_absente": "IA indisponible : démarrez le serveur local ou réglez un moteur externe avec son jeton", "ia_coupe": "Réponse coupée par l’IA : rien n’est proposé", "ia_existe": "Ce fichier existe : choisissez-le dans la liste pour le modifier", 
+TEXTES = {"sys_titre": "État du serveur", "sys_batterie": "Batterie", "sys_sans_batterie": "Aucune batterie détectée", "sys_charge": "(en charge)", "sys_decharge": "(sur batterie)", "sys_pleine": "(pleine)", "sys_uptime": "En fonctionnement depuis le dernier démarrage", "sys_depuis": "Démarré le", "sys_volumes": "Stockage", "sys_systeme": "Système", "sys_support": "Support de démarrage", "sys_disque": "Disque", "sys_wifi": "Wi-Fi", "sys_cable": "Câble réseau", "sys_libres": "libres", "sys_non_monte": "branché, non monté", "sys_reseau": "Réseau (débit entrant ↓, sortant ↑)", "sys_coupee": "déconnectée", "ia_titre": "IA Serena", "ia_projet": "Projet", "ia_ouvrir": "Ouvrir le projet", "ia_dossier": "Dossier", "ia_fichier": "Fichier", "ia_nouveau": "Nouveau fichier", "ia_nom": "Nom du nouveau fichier", "ia_consigne": "Ce qu’il faut générer ou modifier", "ia_generer": "Générer", "ia_enregistrer": "Enregistrer", "ia_cours": "L’IA travaille…", "ia_ecrit": "Fichier enregistré", "ia_consigne_vide": "Écrivez une consigne", "ia_trop_gros": "Fichier trop gros pour l’IA", "ia_absente": "IA indisponible : démarrez le serveur local ou réglez un moteur externe avec son jeton", "ia_coupe": "Réponse coupée par l’IA : rien n’est proposé", "ia_existe": "Ce fichier existe : choisissez-le dans la liste pour le modifier", 
           "connexion_bouton": "Se connecter", "clone_titre": "Cloner un projet", "clone_bouton": "Cloner", "clone_ok": "Projet cloné et exposé : {0}", "clone_existe": "Ce projet existe déjà", "clone_invalide": "Adresse ou nom invalide (https ou ssh)", "clone_echec": "Clonage impossible", 
           "hub_source": "Source", "hub_ajouter": "Ajouter une source", "hub_serveur": "Serveur", "hub_compte": "Compte, ou adresses Git", "hub_ouvrir": "Ouvrir", "hub_retirer": "Retirer la source", "hub_actualiser": "Afficher / actualiser", "hub_explorer": "README et captures", "hub_installer": "Installer", "hub_verifier": "Vérifier la mise à jour", "hub_maj": "Mettre à jour", "hub_cours": "Serena Hub…", "hub_echec": "Échec", "hub_sans_readme": "Pas de README", "hub_serena": "Mise à jour de Serena : voir l’onglet Serena", "hub_installe": "Installé", "hub_absent": "Pas installé", "hub_a_jour": "À jour", "hub_dispo": "Mise à jour : {0} nouveaux, {1} modifiés", "hub_maj_ok": "Mise à jour appliquée", "hub_rien": "Rien d’installable dans ce dépôt", "hub_existe": "Ce dossier est déjà occupé : {0}", "hub_recharger": "Liste périmée : actualisez puis recommencez", "hub_tiers": "Code d’un tiers ({0}). Installer quand même ?", "hub_meme": "Le dossier {0} ressemble à ce dépôt ({1} %). Est-ce le même ? (OK : oui ; Annuler : non, installer)", 
           "fp_ext_finale": "Extension finale de {0} (py, js, html… ; vide : garder .txt ; - : enlever .txt)", "bac_config": "Configurer", "bac_fini": "Terminer", "bac_logo": "Logo", "bac_texte": "Texte .txt", "bac_sans_logo": "Retirer le logo", "bac_sans_texte": "Retirer le texte", "bac_info": "Info sur l'action", "bac_nom_complet": "Nom complet", "bac_prec": "Précédent", "bac_suiv": "Suivant", "notif_push": "Notifications activées : la fin d'un script arrive même si vous quittez la page", "notif_sans_push": "Notifications seulement tant que la page reste ouverte", "inv_titre": "Inventaire", "inv_cat_commandes": "Commande", "inv_cat_modules": "Module Python", "inv_cat_paquets": "Paquet RPM", "inv_natif": "natif", "inv_installe": "installé", "inv_generer": "Générer les listes", "inv_chercher": "Nom à rechercher", "inv_modules": "Modules Python", "inv_paquets": "Paquets RPM", "inv_commandes": "Commandes", "inv_present": "Présent", "inv_absent": "Absent", "inv_non_genere": "Liste non générée", "hors_ligne": "Pas d'accès à Internet : à refaire quand la connexion revient", "param_titre": "Paramètres de {0}", "param_commande": "Commande", "param_defaut": "(par défaut)", "param_si_vide": "Si vide : {0}", "param_plusieurs": "Plusieurs valeurs séparées par des espaces", "param_libres": "Arguments supplémentaires (facultatif)", "param_requis": "Champ obligatoire : {0}", "param_invalide": "Valeur invalide : {0}", "param_lancer": "Lancer", "otp_titre": "Code reçu par SMS ou e-mail", "otp_valider": "Valider le code", "otp_faux": "Code faux ou expiré", "otp_envoi": "Le code n'a pas pu être envoyé", "log": "Log", "log_vider": "Vider le log", "notif_activer": "Activer les notifications", "notif_desactiver": "Désactiver les notifications", "notif_ok": "Notifications activées : le log arrive sur les notifications du système", "notif_coupe": "Notifications désactivées", "notif_refus": "Notifications refusées : autorisez-les dans les réglages du navigateur pour ce site", "notif_https": "Les notifications exigent une connexion HTTPS", "notif_absent": "Ce navigateur ne permet pas les notifications", "menu": "Menu", "actions": "Actions", "fermer": "Fermer", "arborescence": "Arborescence", "attente": "Chargement…", "traitement": "Traitement sur l'ordinateur…", "reste": "reste environ", 
@@ -839,6 +839,8 @@ button:active,a.dl:active,#fm button:hover{background:rgba(var(--t),.45)!importa
 #fm>div{background:#000}#fm button{color:#fff!important;border:1px solid #fff3!important;box-shadow:none}#fm button:hover,#fm button:active{box-shadow:inset 0 0 0 2px #fff9}
 #fm #fex{background:rgba(255,255,255,.45)!important}#fm #fbc{background:rgba(255,255,255,.39)!important}#fm #fcp{background:rgba(255,255,255,.33)!important}#fm #fdl{background:rgba(255,255,255,.27)!important}#fm #frp{background:rgba(255,255,255,.21)!important}#fm #frn{background:rgba(255,255,255,.15)!important}#fm #fsu{background:rgba(255,255,255,.09)!important}#fm #fx{background:rgba(255,255,255,0)!important}
 dialog.integre{position:static;display:block;box-sizing:border-box;width:auto!important;max-width:100%;max-height:none!important;margin:.8em auto!important;grid-column:1/-1;border:1px solid #8886;border-radius:.8em;background:Canvas;color:CanvasText}dialog.integre:not([open]){display:none}
+#etat{width:min(92vw,28em);max-height:85vh;overflow:auto;box-sizing:border-box;border:1px solid #8886;border-radius:1em;background:Canvas;color:CanvasText;text-align:left}#etat::backdrop{background:#000a}#etat section{border:1px solid #8884;border-radius:.8em;padding:.1em .8em .5em;margin:.6em 0}#etat h4{margin:.6em 0 .2em;opacity:.7;font-size:.85em}#etat section div{margin:.4em 0}#etat b,#etat small{display:block}#etat small{opacity:.7;white-space:pre-wrap}#etat progress{width:100%;height:.5em}#etat>button{position:sticky;bottom:0;float:right}
+#tete:has(#c[type=text]:not([hidden])) #qui{display:none}#tete #c[type=text]{flex:1 1 9em}
 </style></head><body>
 <header id="tete"><div id="av" hidden><svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><circle cx="12" cy="9" r="4.2"/><path d="M3.5 22c.6-4.8 4.1-7.5 8.5-7.5s7.9 2.7 8.5 7.5z"/></svg><img id="ph" alt="" hidden></div><div id="qui" hidden><b id="qn"></b><span id="qd"></span></div>
 <input id="c" form="f" type="password" autocomplete="off" inputmode="numeric" maxlength="__LONGUEUR__" placeholder="__CODE__" aria-label="__CODE__" title="__CODE__" required>
@@ -1031,6 +1033,12 @@ function volet(oui){if(!$("ma"))return;$("ma").classList.toggle("ouvert",oui);$(
 function onglet(i){volet(false);cartes.forEach((c,j)=>{c.hidden=i!=j;$("o").children[j].setAttribute("aria-selected",i==j)});$("ot").textContent=cartes[i].dataset.onglet;
  lateral(cartes[i].id=="fp"&&$("fz").hidden);try{sessionStorage.setItem("onglet",i)}catch(e){}}
 cartes.forEach((c,i)=>{const b=document.createElement("button");b.type="button";b.textContent=c.dataset.onglet;b.onclick=()=>onglet(i);$("o").append(b)});
+// chaque champ de code (administrateur, comptes, jeton) a son bouton Afficher ; celui du haut a déjà le sien
+for(const c of document.querySelectorAll("input[type=password]:not(#c)")){const b=document.createElement("button");b.type="button";b.textContent=$("cc").dataset.voir||$("cc").textContent;
+ const voir=b.textContent;b.onclick=()=>{const v=c.type=="password";c.type=v?"text":"password";b.textContent=v?$("cc").dataset.masquer:voir};c.after(b)}
+// le profil s'ouvre par l'avatar, pas par le menu (le bouton reste en place, masqué : le menu suit l'ordre des cartes)
+{const i=cartes.findIndex(c=>c.id=="pr"),a=$("av");if(i>=0){$("o").children[i].style.display="none";a.style.cursor="pointer";a.tabIndex=0;a.setAttribute("role","button");
+ a.title=a.ariaLabel=cartes[i].dataset.onglet;a.onclick=()=>onglet(i);a.onkeydown=e=>{if(e.key=="Enter"||e.key==" "){e.preventDefault();onglet(i)}}}}
 let depart=0;try{depart=+sessionStorage.getItem("onglet")||0}catch(e){}onglet(cartes[depart]?depart:0);
 const taches=new Set();let tictac=0;
 function peindre(){const t=[...taches].pop();$("w").hidden=!t;if(!t){clearInterval(tictac);tictac=0;return}
@@ -1552,9 +1560,11 @@ const libelle=j=>{if(j)b.textContent=j.batterie===null?"📊":"🔋 "+j.batterie
 const relever=async()=>libelle(await lire("batterie"));
 c.addEventListener("input",relever);setInterval(relever,60000);setTimeout(relever,500);
 b.onclick=async()=>{const p=document.createElement("dialog"),h=document.createElement("h3"),t=document.createElement("p"),f=document.createElement("button");
- p.className="pop";h.textContent=b.title;t.textContent="…";t.style.cssText="white-space:pre-wrap;overflow-wrap:anywhere;text-align:left;max-height:60vh;overflow:auto";f.type="button";f.textContent="✕";f.onclick=()=>p.close();
- p.onclose=()=>p.remove();p.append(h,t,f);document.body.append(p);integrer(p);
- while(p.open){const j=await lire("tout");if(j){libelle(j);t.textContent=j.texte}await new Promise(ok=>setTimeout(ok,j?2000:5000))}}})();
+ p.className="pop";h.textContent=b.title;t.textContent="…";t.textContent="…";p.id="etat";f.type="button";f.textContent="✕";f.onclick=()=>p.close();
+ p.onclose=()=>p.remove();p.append(h,t,f);document.body.append(p);p.showModal();
+ const n=(q,x)=>{const e=document.createElement(q);if(x!==undefined)e.textContent=x;return e};
+ const carte=c=>{const s=n("section");s.append(n("h4",c.titre),...c.lignes.map(l=>{const d=n("div");d.append(n("b",l.nom),n("small",l.detail));if(l.plein!==null){const m=n("progress");m.max=100;m.value=l.plein;d.append(m)}return d}));return s};
+ while(p.open){const j=await lire("tout");if(j){libelle(j);t.replaceChildren(...j.cartes.map(carte))}await new Promise(ok=>setTimeout(ok,j?2000:5000))}}})();
 // Toute URL affichée devient un lien : logs, retours, descriptions, code. Le texte lui-même ne change pas.
 (()=>{const URL_=/(?:https?:\\/\\/|www\\.)[^\\s<>"'`]+/gi,HORS="a,button,textarea,input,select,option,script,style,[contenteditable]",LOCAL=["127.0.0.1","0.0.0.0","localhost","[::1]","[::]"];
 const couper=u=>{for(;;){const f=u.slice(-1),o={")":"(","]":"[","}":"{"}[f];if(".,;:!?…»".includes(f)||o&&u.split(o).length<u.split(f).length)u=u.slice(0,-1);else return u}};
@@ -1605,12 +1615,35 @@ def _uid_client(client: tuple, serveur: tuple) -> int | None:
     return None
 
 
+def _cle_durable(memoire) -> bytes:
+    """Clé des sessions de connexion, gardée sur disque (0600) : un redémarrage ne ramène pas à la page de connexion."""
+    fichier = Path(memoire).with_name("serveur_fichiers_session.key")
+    try:
+        cle = fichier.read_bytes()
+        if len(cle) == 32:
+            return cle
+    except OSError:
+        pass
+    cle = secrets.token_bytes(32)
+    try:
+        fichier.parent.mkdir(parents=True, exist_ok=True)
+        with os.fdopen(os.open(fichier, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "wb") as sortie:
+            sortie.write(cle)
+    except OSError:
+        pass      # dossier en lecture seule : la session dure jusqu'à l'arrêt du serveur
+    return cle
+
+
 _CONNEXION = """<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Serena</title>
-<style>:root{color-scheme:light dark}body{font:1.1em sans-serif;max-width:22em;margin:3em auto;padding:0 1em;text-align:center}input,button{font:inherit;width:100%;box-sizing:border-box;padding:.6em;margin:.4em 0}img{width:96px}</style></head><body>
-<img src="/icone.png" alt=""><h1>Serena</h1>
-<form id="f"><input id="c" type="password" autocomplete="new-password" inputmode="numeric" maxlength="__LONGUEUR__" placeholder="__code__" aria-label="__code__" required>
-<input id="o" autocomplete="one-time-code" placeholder="__otp_titre__" aria-label="__otp_titre__" hidden><button id="b">__connexion_bouton__</button></form><p id="m" role="alert"></p>
+<link rel="icon" href="/icone.png"><style>[hidden]{display:none!important}:root{background:Canvas;color-scheme:light dark}body{overflow-wrap:anywhere;font:17px system-ui,sans-serif;max-width:30em;margin:0 auto;padding:1em}
+input,button{display:block;width:100%;box-sizing:border-box;margin:.4em 0;font:inherit;padding:.7em}img{display:block;width:96px;height:96px;object-fit:contain;margin:0 auto}.nom{text-align:center;font-size:1.6em;font-weight:bold;margin:.2em 0 0}.carte{border:1px solid #8886;border-radius:.5em;padding:.4em .8em;margin:.6em 0}
+button{width:fit-content;border-radius:.5em;color:inherit;cursor:pointer;padding:.45em .9em;--t:47,128,237;border:1.5px solid rgba(var(--t),.75);background:linear-gradient(135deg,rgba(var(--t),.30),rgba(var(--t),.12));box-shadow:0 2px 8px rgba(var(--t),.22)}</style></head><body>
+<img src="/logo.png" alt=""><div class="nom">Serena</div>
+<div class="carte"><form id="f"><input id="c" type="password" autocomplete="new-password" inputmode="numeric" maxlength="__LONGUEUR__" placeholder="__code__" aria-label="__code__" required>
+<button id="v" type="button">__voir_code__</button>
+<input id="o" autocomplete="one-time-code" placeholder="__otp_titre__" aria-label="__otp_titre__" hidden><button id="b">__connexion_bouton__</button></form><p id="m" role="alert"></p></div>
 <script>const T=__JS__,$=i=>document.getElementById(i);try{localStorage.removeItem("code")}catch(e){}
+$("v").onclick=()=>{const v=$("c").type=="password";$("c").type=v?"text":"password";$("v").textContent=v?"__masquer_code__":"__voir_code__"};
 const post=(u,corps)=>fetch(u,{method:"POST",headers:{"X-Code":$("c").value.trim()},body:corps});
 $("f").onsubmit=async e=>{e.preventDefault();$("b").disabled=true;$("m").textContent="";
 try{if(!$("o").hidden){const r=await post("/otp",$("o").value.trim());if(!r.ok)throw T.otp_faux}
@@ -2068,7 +2101,7 @@ class _Requete(BaseHTTPRequestHandler):
                 return self._repondre(428)
             if not self._prendre_session():
                 return self._repondre(423, depot.textes["occupe"].encode())
-            self.cookie_connexion = (f"serena_auth_{depot.port}={depot.jeton('connexion', depot.code)}; Path=/; Max-Age=2592000; HttpOnly; SameSite=Strict"
+            self.cookie_connexion = (f"serena_auth_{depot.port}={depot.jeton('connexion', depot.code)}; Path=/; Max-Age=2592000; HttpOnly; SameSite=Lax"
                                      + ("; Secure" if depot.https else ""))
             return self._repondre(200, self._autres_adresses().encode())
         if url.path == "/liste":
@@ -2564,7 +2597,7 @@ class _Requete(BaseHTTPRequestHandler):
             reponse = depot.comptes(action, d)
             if action == "code":      # cet appareil reste connecté avec le nouveau code
                 depot.code = neuf
-                self.cookie_connexion = (f"serena_auth_{depot.port}={depot.jeton('connexion', neuf)}; Path=/; Max-Age=2592000; HttpOnly; SameSite=Strict"
+                self.cookie_connexion = (f"serena_auth_{depot.port}={depot.jeton('connexion', neuf)}; Path=/; Max-Age=2592000; HttpOnly; SameSite=Lax"
                                          + ("; Secure" if depot.https else ""))
             elif action == "admin":
                 depot.code_admin, depot.essais_admin = neuf, 0
@@ -2793,6 +2826,7 @@ class ServeurDepot:
         self.public, self.https = public, False
         self.partages = {z: Path(d) for z, d in (partages or {}).items() if z in ZONES}
         self._secret = secrets.token_bytes(32)     # signe les liens de téléchargement, jusqu'à l'arrêt du serveur
+        self._cle_connexion = _cle_durable(memoire) if memoire else self._secret
         self.code = code if code_valide(code) else nouveau_code()
         self.essais: dict[str, int] = {}
         for p in [*range(port, port + 20), 0]:   # port occupé : le suivant
@@ -2829,7 +2863,7 @@ class ServeurDepot:
                 self._memoire[cle] = etat
 
     def jeton(self, zone: str, nom: str) -> str:
-        return hmac.new(self._secret, f"{zone}/{nom}".encode("utf-8", errors="surrogateescape"), hashlib.sha256).hexdigest()
+        return hmac.new(self._cle_connexion if zone == "connexion" else self._secret, f"{zone}/{nom}".encode("utf-8", errors="surrogateescape"), hashlib.sha256).hexdigest()
 
     def _type(self, nom: str, dossier: Path | None = None) -> str:
         """Type Serena Hub d'un projet exposé (dossier donné) ou d'un zip de la zone « projets »."""
@@ -2917,7 +2951,7 @@ class ServeurDepot:
         """La porte : un champ vide, jamais prérempli ; seul le QR (code après « # ») le remplit."""
         t = self.textes
         page = _CONNEXION
-        for k in ("code", "connexion_bouton", "otp_titre", "otp_valider"):
+        for k in ("code", "connexion_bouton", "otp_titre", "otp_valider", "voir_code", "masquer_code"):
             page = page.replace(f"__{k}__", html.escape(t[k]))
         js = json.dumps({k: t[k] for k in ("refus", "echec", "otp_faux")}).replace("<", "\\u003c")
         if not self.code.isdigit():

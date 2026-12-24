@@ -36,7 +36,8 @@ class Etat(unittest.TestCase):
         self.assertEqual(etat.duree(etat.uptime()), "1 j 1 h 01 min")
         r = etat.rapport({k: k for k in etat.CLES_SYSTEME}, 0.05)
         self.assertEqual(r["batterie"], 85)
-        self.assertIn("eth0 : ↓ 0 o/s", r["texte"])
+        self.assertIn("sys_cable : ↓ 0 o/s", r["texte"])
+        self.assertNotIn("/dev/", r["texte"])
 
 
 if __name__ == "__main__":

@@ -11,7 +11,8 @@ PROC, SYS = Path("/proc"), Path("/sys")
 _RESEAU = ("nfs", "nfs4", "cifs", "smb3", "fuseblk", "fuse.sshfs")
 _VIRTUELS = ("/dev/loop", "/dev/ram", "/dev/zram")
 CLES_SYSTEME = ("sys_titre", "sys_batterie", "sys_sans_batterie", "sys_charge", "sys_decharge", "sys_pleine", "sys_uptime",
-                "sys_depuis", "sys_volumes", "sys_libres", "sys_non_monte", "sys_reseau", "sys_coupee")
+                "sys_depuis", "sys_volumes", "sys_libres", "sys_non_monte", "sys_reseau", "sys_coupee",
+                "sys_systeme", "sys_support", "sys_disque", "sys_wifi", "sys_cable")
 
 
 def _lire(chemin) -> str:
@@ -94,27 +95,45 @@ def duree(secondes: float) -> str:
     return (f"{jours} j " if jours else "") + f"{heures} h {minutes:02d} min"
 
 
+def nom_volume(point: str, t: dict) -> str:
+    """Nom lisible d'un volume : jamais de chemin ni de périphérique (la page s'adresse à un utilisateur)."""
+    if point == "/":
+        return t["sys_systeme"]
+    if point == "/run/initramfs/live":
+        return t["sys_support"]
+    return os.path.basename(point.rstrip("/")) or t["sys_disque"]
+
+
+def nom_carte(nom: str, t: dict) -> str:
+    return t["sys_wifi"] if nom.startswith("wl") else t["sys_cable"] if nom.startswith(("en", "eth")) else nom
+
+
 def rapport(t: dict, delai: float = 1.0) -> dict:
-    """{"batterie": % ou None, "texte": lignes à afficher}. `t` : libellés (clés de TEXTES). Les débits sont mesurés
-    pendant `delai` secondes ; 0 : seulement la batterie (pour le libellé du bouton)."""
+    """{"batterie": % ou None, "cartes": [{titre, lignes: [{nom, detail, plein}]}], "texte": les mêmes en lignes}.
+    `t` : libellés (clés de TEXTES). Les débits sont mesurés pendant `delai` secondes ; 0 : seulement la batterie."""
     bat = batteries()
     pourcent = round(sum(b[1] for b in bat) / len(bat)) if bat else None
     if not delai:
-        return {"batterie": pourcent, "texte": ""}
+        return {"batterie": pourcent, "cartes": [], "texte": ""}
     avant, debut = compteurs(), time.monotonic()
     time.sleep(delai)
     apres, ecoule, actif = compteurs(), time.monotonic() - debut, uptime()
     etats = {"Charging": t["sys_charge"], "Discharging": t["sys_decharge"], "Full": t["sys_pleine"]}
-    lignes = ["🔋 " + t["sys_batterie"]]
-    lignes += [f"{nom} : {p} % {etats.get(etat, '')}".rstrip() for nom, p, etat in bat] or [t["sys_sans_batterie"]]
-    lignes += ["", "⏱ " + t["sys_uptime"], duree(actif),
-               t["sys_depuis"] + " " + time.strftime("%d/%m/%Y %H:%M", time.localtime(time.time() - actif)), "", "💾 " + t["sys_volumes"]]
-    for point, source, libre, total in volumes():
-        lignes.append(f"{point} ({source}) : {taille(libre)} {t['sys_libres']} / {taille(total)}")
-    lignes += [f"{nom} : {t['sys_non_monte']}, {taille(total)}" for nom, total in non_montes()]
-    lignes += ["", "🌐 " + t["sys_reseau"]]
+    ligne = lambda nom, detail, plein=None: {"nom": nom, "detail": detail, "plein": plein}
+    energie = [ligne(f"{p} %", etats.get(etat, ""), p) for _nom, p, etat in bat] or [ligne(t["sys_sans_batterie"], "")]
+    marche = [ligne(duree(actif), t["sys_depuis"] + " " + time.strftime("%d/%m/%Y %H:%M", time.localtime(time.time() - actif)))]
+    disques = [ligne(nom_volume(point, t), f"{taille(libre)} {t['sys_libres']} / {taille(total)}", round(100 * (total - libre) / total))
+               for point, _source, libre, total in volumes()]
+    disques += [ligne(nom, f"{t['sys_non_monte']}, {taille(total)}") for nom, total in non_montes()]
+    reseau = []
     for nom, (recu, envoye) in sorted(apres.items()):
         r0, e0 = avant.get(nom, (recu, envoye))
-        coupee = f" ({t['sys_coupee']})" if _lire(SYS / "class/net" / nom / "operstate") == "down" else ""
-        lignes.append(f"{nom}{coupee} : ↓ {taille(max(recu - r0, 0) / ecoule)}/s   ↑ {taille(max(envoye - e0, 0) / ecoule)}/s")
-    return {"batterie": pourcent, "texte": "\n".join(lignes)}
+        coupee = _lire(SYS / "class/net" / nom / "operstate") == "down"
+        reseau.append(ligne(nom_carte(nom, t), t["sys_coupee"] if coupee else
+                            f"↓ {taille(max(recu - r0, 0) / ecoule)}/s   ↑ {taille(max(envoye - e0, 0) / ecoule)}/s"))
+    cartes = [{"titre": titre, "lignes": lignes} for titre, lignes in (
+        ("🔋 " + t["sys_batterie"], energie), ("⏱ " + t["sys_uptime"], marche),
+        ("💾 " + t["sys_volumes"], disques), ("🌐 " + t["sys_reseau"], reseau))]
+    texte = "\n\n".join("\n".join([c["titre"]] + [f"{l['nom']} : {l['detail']}" if l["detail"] else l["nom"] for l in c["lignes"]])
+                        for c in cartes)
+    return {"batterie": pourcent, "cartes": cartes, "texte": texte}
