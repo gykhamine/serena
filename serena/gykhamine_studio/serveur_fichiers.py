@@ -127,7 +127,7 @@ TEXTES = {"hors_ligne": "Pas d'accès à Internet : à refaire quand la connexio
           "fp_encodage": "Un caractère n'existe pas dans l'encodage de ce fichier, rien n'est écrit",
           "fp_conflit": "Le fichier a changé sur l'ordinateur : rouvrez-le",
           "fp_python": "Code Python invalide, rien n'est écrit",
-          "bac_titre": "Compétences", "bac_ajouter": "Ajouter des scripts", "bac_aide": "Scripts rangés une fois, exécutés sur le projet sélectionné.", "bac_vide": "Le bac est vide.", "bac_confirmer": "Retirer cette compétence du bac ?", "bac_sans_projet": "Choisissez d'abord un projet", "bac_ranger": "Ranger dans les compétences", "bac_range": "Rangé dans les compétences", "canal_titre": "Canal", "canal_voir": "Voir la documentation", "canal_ouvrir": "Ouvrir dans un onglet", "canal_executer": "Exécuter", "canal_copier": "Copier la documentation pour l'IA", "canal_arreter": "Arrêter", "canal_supprimer": "Supprimer", "canal_confirmer": "Supprimer cette exécution et ses fichiers ?", "canal_vide": "Aucune exécution. Ouvrez un script Python dans « Fichiers du projet » puis « Exécuter ».", "canal_cours": "En cours", "canal_reussi": "Terminé", "canal_echec": "Échec", "canal_arrete": "Arrêté", "canal_journal": "Sortie du script", "canal_doc": "Canal de retour de Serena. Écris un script Python placé dans mon projet ; je l'exécute avec Serena (dossier courant = racine du projet, aucun bac à sable, pas de saisie au clavier). Pour me rendre un résultat, appelle envoyer_au_canal(chemin) sur chaque fichier ou dossier à me renvoyer : je le télécharge depuis l'onglet Canal. Les print() apparaissent dans le Log. Le script pilote aussi Serena avec api(route, corps) : api('/control/actions') liste les actions du Control Panel, api('/control/action', {'name': '_run_pg_rundb'}) en lance une (elle démarre sans attendre sa fin), api('/control/services') dit quels services sont actifs, api('/routes') donne toutes les routes. Copie ces fonctions telles quelles dans le script :"}
+          "bac_titre": "Compétences", "bac_ajouter": "Ajouter des scripts", "bac_aide": "Scripts rangés une fois, exécutés sur le projet sélectionné.", "bac_vide": "Le bac est vide.", "bac_confirmer": "Retirer cette compétence du bac ?", "bac_sans_projet": "Choisissez d'abord un projet", "bac_ranger": "Ranger dans les compétences", "bac_range": "Rangé dans les compétences", "canal_titre": "Canal", "canal_voir": "Voir la documentation", "canal_ouvrir": "Ouvrir dans un onglet", "canal_executer": "Exécuter", "canal_copier": "Copier la documentation pour l'IA", "canal_tuer": "Tuer", "canal_pause": "Pause", "canal_reprendre": "Reprendre", "canal_nettoyer": "Nettoyer", "canal_en_pause": "En pause", "canal_actif": "processus encore actifs", "canal_arreter": "Arrêter", "canal_supprimer": "Supprimer", "canal_confirmer": "Supprimer cette exécution et ses fichiers ?", "canal_vide": "Aucune exécution. Ouvrez un script Python dans « Fichiers du projet » puis « Exécuter ».", "canal_cours": "En cours", "canal_reussi": "Terminé", "canal_echec": "Échec", "canal_arrete": "Arrêté", "canal_journal": "Sortie du script", "canal_doc": "Canal de retour de Serena. Écris un script Python placé dans mon projet ; je l'exécute avec Serena (dossier courant = racine du projet, aucun bac à sable, pas de saisie au clavier). Pour me rendre un résultat, appelle envoyer_au_canal(chemin) sur chaque fichier ou dossier à me renvoyer : je le télécharge depuis l'onglet Canal. Les print() apparaissent dans le Log. Le script pilote aussi Serena avec api(route, corps) : api('/control/actions') liste les actions du Control Panel, api('/control/action', {'name': '_run_pg_rundb'}) en lance une (elle démarre sans attendre sa fin), api('/control/services') dit quels services sont actifs, api('/routes') donne toutes les routes. Copie ces fonctions telles quelles dans le script :"}
 ZONES = ("projets", "bac")     # ce qui se télécharge : un dossier par zone
 # À la racine du projet : un chemin par ligne, relatif au projet, à ne pas exporter (le fichier lui-même ne l'est jamais).
 FICHIER_EXCLUSIONS = "serena_excludes.txt"
@@ -777,7 +777,7 @@ body{padding-top:4.2em}#t h3{font-size:.8em;text-transform:uppercase;letter-spac
 #sl i,#o .alerte::after,#om.alerte::after{content:"";display:inline-block;width:.7em;height:.7em;border-radius:50%;background:#f39c12;box-shadow:0 0 .5em #f39c12;margin:0 .5em;animation:veille 1.4s ease-in-out infinite}@keyframes veille{50%{opacity:.3}}@media(prefers-reduced-motion:reduce){#sl i,.alerte::after{animation:none}}
 #w i{flex:none;width:1.4em;height:1.4em;border:.22em solid #fff5;border-top-color:#fff;border-radius:50%;animation:tourne .8s linear infinite}@keyframes tourne{to{transform:rotate(360deg)}}body{padding-bottom:5em}
 @media(prefers-reduced-motion:reduce){.menu,#sb,#ma{transition:none}}
-#n{position:fixed;top:.5em;left:.5em;right:.5em;margin:0 auto;max-width:30em;background:#1b6e3a;color:#fff;padding:.8em;border-radius:.5em;white-space:pre-wrap;overflow-wrap:anywhere;max-height:40vh;overflow:auto;z-index:9}#n.err{background:#a12a2a}#lj p{margin:.5em 0;padding:.4em .6em;border-left:.3em solid #1b6e3a;background:#8881;white-space:pre-wrap;overflow-wrap:anywhere;font-size:.85em}#lj p.err{border-left-color:#a12a2a}#lj small{display:flex;justify-content:space-between;align-items:center;gap:.5em;opacity:.65}#lj small button{width:auto;flex:none;margin:0;padding:.3em .7em;border:1px solid #8886;border-radius:.4em;background:none;color:inherit;font-size:1em}
+#n{position:fixed;top:.5em;left:.5em;right:.5em;margin:0 auto;max-width:30em;background:#1b6e3a;color:#fff;padding:.8em;border-radius:.5em;white-space:pre-wrap;overflow-wrap:anywhere;max-height:40vh;overflow:auto;z-index:9;display:flex;align-items:flex-start;gap:.7em}#n[hidden]{display:none}#n img{width:2.6em;height:2.6em;flex:none;margin:0;border-radius:.4em;background:#fff}#n div{min-width:0}#n b{display:block}#n.err{background:#a12a2a}#lj p{margin:.5em 0;padding:.4em .6em;border-left:.3em solid #1b6e3a;background:#8881;white-space:pre-wrap;overflow-wrap:anywhere;font-size:.85em}#lj p.err{border-left-color:#a12a2a}#lj small{display:flex;justify-content:space-between;align-items:center;gap:.5em;opacity:.65}#lj small button{width:auto;flex:none;margin:0;padding:.3em .7em;border:1px solid #8886;border-radius:.4em;background:none;color:inherit;font-size:1em}
 button{width:fit-content;max-width:100%;padding:.3em .7em;font-size:.82em;border:1px solid #8886;border-radius:.5em;background:#8882;color:inherit;cursor:pointer}button:disabled{opacity:.45}
 .ln,.sm button{width:100%}.ln{border:0;background:none}.oeil,.rg>.pp{border:0;background:none}
 .tf{display:flex;align-items:center;gap:.5em}.tf>p{flex:1;min-width:0}.coin{position:relative;flex:none}#fa{margin:0;width:2em;height:2em;padding:0;border-radius:50%;font-size:1em}
@@ -882,7 +882,7 @@ function sortie(id,texte,ok=true,fichiers=[]){let x=journal.find(j=>j.id==id);
  else if(x.texte!=texte||x.ok!=ok||JSON.stringify(x.fichiers||[])!=JSON.stringify(fichiers)){const change=x.ok!=ok||x.texte.split("\\n")[0]!=texte.split("\\n")[0];Object.assign(x,{texte,ok,fichiers});if(change)notifier(x);const p=lignes.get(x);if(p){p.className=ok?"":"err";p.childNodes[1].textContent=texte;p.lastChild.replaceWith(retours(fichiers))}}else return;
  try{sessionStorage.setItem("log",JSON.stringify(journal))}catch(e){}garder()}
 $("lv").onclick=()=>{journal=[];$("lj").replaceChildren();try{sessionStorage.removeItem("log")}catch(e){}};
-function noter(texte,ok=true,duree=ok?4000:8000){consigner(texte,ok);clearTimeout(minuterie);const n=$("n");minuterie=setTimeout(()=>n.hidden=true,duree);n.textContent=String(texte).split("\\n")[0];n.className=ok?"":"err";n.hidden=false;if(navigator.vibrate)navigator.vibrate(ok?200:[100,80,100])}
+function noter(texte,ok=true,duree=ok?4000:8000){consigner(texte,ok);clearTimeout(minuterie);const n=$("n");minuterie=setTimeout(()=>n.hidden=true,duree);{const i=new Image(),d=document.createElement("div"),t=document.createElement("b");i.src="/icone.png";i.alt="";i.onerror=()=>i.remove();t.textContent="Serena";d.append(t,String(texte).split("\\n")[0]);n.replaceChildren(i,d)}n.className=ok?"":"err";n.hidden=false;if(navigator.vibrate)navigator.vibrate(ok?200:[100,80,100])}
 {const b=$("bnotif"),libelle=()=>b.textContent=notifActives()?T.notif_desactiver:T.notif_activer,
   choisir=oui=>{notifOui=oui;try{localStorage.setItem("notifs",oui?"1":"0")}catch(e){}libelle()};
  b.hidden=false;libelle();
@@ -1207,13 +1207,26 @@ if($("exe")){let minuteur=0,dernier="";
  const versLog=e=>sortie(e.id,titre(e)+(e.journal?"\\n"+e.journal:""),!["echec","arrete"].includes(e.etat),e.fichiers);
  const suivre=async(action="liste",id="")=>{clearTimeout(minuteur);if($("c").value.trim().length!=$("c").maxLength)return;let encours=false;
   try{const r=await fetch("/canal?"+new URLSearchParams({action,id}),{method:"POST",headers:{"X-Code":$("c").value.trim()}});
-   if(!r.ok)return spinner([]);const d=await r.json(),brut=JSON.stringify(d);encours=d.executions.some(e=>e.etat=="cours");spinner(d.executions);
+   if(!r.ok)return spinner([]);const d=await r.json(),brut=JSON.stringify(d);encours=d.executions.some(e=>e.etat=="cours"||e.ressources);spinner(d.executions);
    if(brut!=dernier){dernier=brut;for(const e of d.executions)if(journal.some(x=>x.id==e.id))versLog(e);$("exel").replaceChildren(...d.executions.map(carte));if(!d.executions.length)$("exel").textContent=T.canal_vide}}
   catch(e){encours=true}
   if(encours)minuteur=setTimeout(suivre,2000)};
  const el=(nom,texte)=>{const x=document.createElement(nom);if(texte!==undefined)x.textContent=texte;return x};
+ const deplies=new Set();
+ const action=(c,texte,f)=>{const b=el("button",texte);b.type="button";b.onclick=f;c.append(b)};
+ const skill=(c,e)=>{const i=new Image();i.src="/icone.png";i.alt="";i.style.cssText="width:2.6em;float:right";c.prepend(i);
+  if(e.pause)c.append(el("p","⏸ "+T.canal_en_pause));
+  for(const s of e.etapes)c.append(el("div",({cours:"⏳",fait:"✅",pause:"⏸",echec:"❌"}[s.etat]||"•")+" "+s.nom+(s.port?" — :"+s.port+(s.ouvert?" 🟢":" ⚪"):"")));
+  const r=e.ressources;if(r){c.append(el("p","CPU "+r.cpu+" % · "+(r.memoire/1048576).toFixed(0)+" Mo"+(r.ports.length?" · ports "+r.ports.join(", "):"")));
+   c.append(el("small",r.processus.map(p=>p[1]+" ("+p[0]+")").join(", ")));if(e.etat!="cours")c.append(el("p","🟢 "+T.canal_actif))}
+  if(e.journal){const d=el("details"),p=el("pre",e.journal.slice(-3000));p.style.cssText="overflow:auto;max-height:12em";d.open=deplies.has(e.id);
+   d.ontoggle=()=>d.open?deplies.add(e.id):deplies.delete(e.id);d.append(el("summary",T.canal_journal),p);c.append(d)}
+  c.append(retours(e.fichiers));
+  if(r){action(c,e.pause?T.canal_reprendre:T.canal_pause,()=>suivre(e.pause?"reprendre":"pause",e.id));action(c,T.canal_arreter,()=>suivre("terminer",e.id));action(c,T.canal_tuer,()=>suivre("arreter",e.id))}
+  action(c,T.canal_nettoyer,()=>{if(confirm(T.canal_confirmer))suivre("supprimer",e.id)});return c};
  const carte=e=>{const c=el("div");c.className="carte";
   c.append(el("b",titre(e)));
+  if(e.skill)return skill(c,e);
   c.append(retours(e.fichiers));
   const v=el("button",T.canal_journal);v.type="button";v.onclick=()=>{versLog(e);onglet(cartes.findIndex(x=>x.id=="lg"))};c.append(v);
   const b=el("button",e.etat=="cours"?T.canal_arreter:T.canal_supprimer);b.type="button";
@@ -1504,7 +1517,7 @@ class _Requete(BaseHTTPRequestHandler):
                     donnees = {"id": depot.canal.lancer(projet, racine.resolve(), cible, corps)}
             else:
                 action = q.get("action", "")
-                if action in ("arreter", "supprimer"):
+                if action in ("terminer", "pause", "reprendre", "arreter", "supprimer"):
                     getattr(depot.canal, action)(q.get("id", ""))
                 donnees = {"executions": depot.canal.liste(), "fonction": FONCTION}
                 for e in donnees["executions"]:

@@ -2,6 +2,7 @@
 import json, shutil, subprocess, tempfile, threading
 import os
 import signal
+import sys
 import time
 from pathlib import Path
 import gi
@@ -60,6 +61,34 @@ def _k(cle):
 
 def _fichier_etat() -> Path:
     return work_subdir("conf") / "serveur_fichiers_etat.json"
+
+
+def _fichier_demarrage() -> Path:
+    base = os.environ.get("XDG_CONFIG_HOME") or str(Path.home() / ".config")
+    return Path(base) / "autostart" / "gscode-serveur-fichiers.desktop"
+
+
+def _demarrage_session(actif: bool):
+    """Ouvre Serena à l'ouverture de la session tant que le serveur de fichiers est allumé (il est alors repris, Tor compris)."""
+    fichier = _fichier_demarrage()
+    if not actif:
+        fichier.unlink(missing_ok=True)
+        return
+    paquet = Path(__file__).resolve().parents[2]
+    python = sys.executable.replace("%", "%%")
+    fichier.parent.mkdir(parents=True, exist_ok=True)
+    fichier.write_text("[Desktop Entry]\nType=Application\nName=Serena (serveur de fichiers)\n"
+                       f'Exec="{python}" -m {paquet.name}.app\nPath={paquet.parent}\nTerminal=false\n', encoding="utf-8")
+
+
+def _preparer_tor_au_besoin():
+    """Tor installé, lancé et activé au démarrage de la machine ; déjà le cas = rien à faire (ni mot de passe ni redémarrage)."""
+    def etat(verbe):
+        return subprocess.run(["systemctl", verbe, "tor"], capture_output=True, text=True, timeout=10).stdout.strip()
+    if shutil.which("tor") and etat("is-active") == "active" and etat("is-enabled") == "enabled":
+        return
+    from ... import automation
+    automation._preparer_tor()
 
 
 def _fichier_2fa() -> Path:
@@ -627,6 +656,10 @@ class FileServerMixin:
         ouvert = ouvert or (etat.get("parefeu") if etat.get("port") == depot.port else None)   # port déjà ouvert par nous avant le redémarrage
         ecrire_etat(_fichier_etat(), actif=True, code=depot.code, code_admin=depot.code_admin, port=depot.port, parefeu=ouvert)
         self._depot, self._depot_parefeu = depot, ouvert
+        try:
+            _demarrage_session(True)
+        except OSError as exc:
+            self.terminal._log(tf("serveur_fichiers:erreur", exc))
         self.terminal._log(tf("serveur_fichiers:actif", depot.url, _MASQUE, depot.dossier))
         self._set_dot("serveur_fichiers", True)
         self._depot_afficher()
@@ -637,8 +670,6 @@ class FileServerMixin:
 
     # ── Accès par adresse .onion (même processus Tor que les autres serveurs) ──
     def _run_file_server_tor_start(self, *_):
-        if not shutil.which("tor"):
-            self.show_toast(t("widgets/control_panel/servers.py:102:29")); return
         if self._depot:
             self._depot_exposer_tor(self._depot)
             return
@@ -654,6 +685,7 @@ class FileServerMixin:
 
         def _travail():
             try:
+                _preparer_tor_au_besoin()
                 slug = tor._slugify(_SERVICE_ONION)
                 try:
                     torrc = tor.TORRC_PATH.read_text(encoding="utf-8")
@@ -875,6 +907,10 @@ class FileServerMixin:
         self._run_file_server_tor_stop()
         self._depot = self._depot_parefeu = None
         ecrire_etat(_fichier_etat(), actif=False, parefeu=None)   # arrêt demandé : pas de reprise ; le code est gardé
+        try:
+            _demarrage_session(False)
+        except OSError as exc:
+            self.terminal._log(tf("serveur_fichiers:erreur", exc))
         self._set_dot("serveur_fichiers", False)
         self._depot_afficher()
 

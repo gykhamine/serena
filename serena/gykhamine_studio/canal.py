@@ -17,6 +17,11 @@ import threading
 import time
 from pathlib import Path
 
+try:
+    from . import suivi
+except ImportError:      # importé hors du paquet (tests)
+    import suivi
+
 # La fonction à copier dans un script (ou à donner à une IA) : autonome, rien à importer de Serena.
 FONCTION = '''def envoyer_au_canal(source, nom=None):
     """Place un fichier (ou un dossier, compressé en ZIP) sur le canal de retour de Serena."""
@@ -34,6 +39,15 @@ FONCTION = '''def envoyer_au_canal(source, nom=None):
     cible = os.path.join(canal, nom)
     os.replace(temp, cible)    # apparaît d'un coup, jamais à moitié écrit
     return cible
+
+
+def etape(nom, etat="cours", port=None):
+    """Signale une étape sur la carte de la compétence. etat : cours, fait, pause ou echec ; port : port du serveur lancé."""
+    import json, os
+    if chemin := os.environ.get("SERENA_ETAPES"):
+        with open(chemin, "a", encoding="utf-8") as f:
+            f.write(json.dumps({"nom": nom, "etat": etat, "port": port}) + "\\n")
+    print(f"[{etat}] {nom}", flush=True)
 
 
 def api(route, corps=None):
@@ -97,6 +111,7 @@ class Canal:
             dossier = self.dossier / ident
             (dossier / "fichiers").mkdir(parents=True)
         env = dict(os.environ, SERENA_CANAL=str((dossier / "fichiers").resolve()), SERENA_PROJET=str(racine),
+                   SERENA_ETAPES=str((dossier / "etapes.jsonl").resolve()),
                    PYTHONUNBUFFERED="1", PYTHONPATH=os.pathsep.join(filter(None, [str(racine), os.environ.get("PYTHONPATH")])))
         try:
             env.update(self.env())      # accès à l'API interne ; en cas d'échec le script tourne quand même
@@ -104,7 +119,7 @@ class Canal:
             self.sur_erreur(exc)
         etat = {"id": ident, "projet": projet, "script": (script.relative_to(Path(racine).resolve()).as_posix() if script.is_relative_to(Path(racine).resolve())
                           else "🧰 " + script.name),
-                "etat": "cours", "code": None, "debut": time.strftime("%Y-%m-%d %H:%M:%S")}
+                "etat": "cours", "code": None, "skill": script.name in self.competences(), "debut": time.strftime("%Y-%m-%d %H:%M:%S")}
         self._ecrire(dossier, etat)
         try:
             with open(dossier / "journal.txt", "wb") as journal:
@@ -143,7 +158,35 @@ class Canal:
             if etat["etat"] == "cours" and not vivant:      # Serena a redémarré pendant l'exécution
                 etat["etat"] = "arrete"
             trouves.append(etat)
+        self._suivre(trouves)
         return trouves
+
+    def _processus(self, idents: list[str]) -> dict[str, list[dict]]:
+        return suivi.processus({i: (str((self.dossier / i / "fichiers").resolve()), p.pid if (p := _PROCESSUS.get(i)) else None) for i in idents})
+
+    def _suivre(self, executions: list[dict]):
+        """Ajoute aux compétences leurs étapes et ce qu'elles occupent, y compris les serveurs restés actifs après le script."""
+        skills = [e for e in executions if e.get("skill")]
+        if not skills:
+            return
+        procs, ecoutes = self._processus([e["id"] for e in skills]), suivi.ports_ecoutes()
+        for e in skills:
+            etapes = {}
+            try:
+                lignes = (self.dossier / e["id"] / "etapes.jsonl").read_text(encoding="utf-8").splitlines()
+            except OSError:
+                lignes = []
+            for ligne in lignes[-200:]:
+                try:
+                    x = json.loads(ligne)
+                    etapes[str(x["nom"])] = {"nom": str(x["nom"]), "etat": str(x["etat"]), "port": x.get("port"),
+                                             "ouvert": x.get("port") in ecoutes.values()}
+                except (ValueError, KeyError, TypeError):
+                    continue
+            vivants = procs[e["id"]]
+            e["etapes"] = list(etapes.values())
+            e["ressources"] = suivi.ressources(e["id"], vivants, ecoutes) if vivants else None
+            e["pause"] = bool(vivants) and all(p["pause"] for p in vivants)
 
     def fichier(self, ident: str, nom: str) -> Path:
         chemin = self._exec(ident) / "fichiers" / nom
@@ -151,7 +194,21 @@ class Canal:
             raise ValueError(nom)
         return chemin
 
+    def signal(self, ident: str, sig: signal.Signals):
+        self._exec(ident)
+        suivi.signaler(self._processus([ident])[ident], sig)
+
+    def terminer(self, ident: str):
+        self.signal(ident, signal.SIGTERM)
+
+    def pause(self, ident: str):
+        self.signal(ident, signal.SIGSTOP)
+
+    def reprendre(self, ident: str):
+        self.signal(ident, signal.SIGCONT)
+
     def arreter(self, ident: str):
+        self.signal(ident, signal.SIGKILL)       # y compris les serveurs détachés
         p = _PROCESSUS.get(ident)
         if p and p.poll() is None:
             try:
