@@ -37,7 +37,7 @@ button:active,a.dl:active,#fm button:hover{background:rgba(var(--t),.45)!importa
 [data-ton=vert]{--t:34,160,90}[data-ton=rouge]{--t:220,55,60}[data-ton=ambre]{--t:214,137,16}[data-ton=violet]{--t:142,68,200}[data-ton=gris]{--t:128,128,140}
 .ln{border-width:1px!important;border-color:rgba(var(--t),.35)!important;background:rgba(var(--t),.08)!important;box-shadow:none;border-radius:.5em}
 #mo button[aria-selected=true]{border-left:.35em solid rgb(var(--t))!important;background:rgba(var(--t),.35)!important}
-.tuile{border:1px solid #8886;border-radius:.8em;padding:.8em .3em;background:none}.dossier{font-size:2.4em}.apps{display:grid;grid-template-columns:repeat(var(--c),minmax(0,1fr));gap:.6em}.app{display:flex;flex-direction:column;align-items:center;gap:.2em;min-width:0;text-align:center}.app button{width:auto;margin:.1em;padding:.2em .4em}.app button.envoi{font-size:.62em;line-height:1.2;padding:.2em .3em;border-radius:.4em}.app .logo{background:none;border:0;padding:0}.app .logo img{display:block;width:clamp(50px,18vw,100px);height:clamp(50px,18vw,100px);object-fit:contain;border-radius:18%}.app .nom{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:4;overflow:hidden;overflow-wrap:anywhere;max-width:100%;font-size:.85em}#bl .carte>img{width:50px;height:50px;object-fit:contain;margin-right:.5em}.pop{width:min(30em,90vw);border-radius:.8em;white-space:pre-wrap;overflow-wrap:anywhere}
+.tuile{border:1px solid #8886;border-radius:.8em;padding:.8em .3em;background:none}.dossier{font-size:2.4em}.apps{display:grid;grid-template-columns:repeat(var(--c),minmax(0,1fr));gap:.6em}.app{display:flex;flex-direction:column;align-items:center;gap:.2em;min-width:0;text-align:center}.app button{width:auto;margin:.1em;padding:.2em .4em}.app button.envoi{font-size:.62em;line-height:1.2;padding:.2em .3em;border-radius:.4em}.app .logo{background:none;border:0;padding:0}.app .logo{max-width:100%}.app .logo img{display:block;width:clamp(50px,18vw,100px);max-width:100%;aspect-ratio:1;object-fit:contain;border-radius:18%}.app .nom{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:4;overflow:hidden;overflow-wrap:anywhere;max-width:100%;font-size:.85em}#bl .carte>img{width:50px;height:50px;object-fit:contain;margin-right:.5em}.pop{width:min(30em,90vw);border-radius:.8em;white-space:pre-wrap;overflow-wrap:anywhere}
 #bd{position:fixed;inset:5vh 0 auto;margin:auto;width:min(34em,94vw);max-height:88vh;box-sizing:border-box;overflow:auto;z-index:6;background:Canvas;color:CanvasText;border:1px solid #8886;border-radius:1em;padding:.8em;box-shadow:0 0 0 100vmax #000a}#bc>summary{list-style:none;pointer-events:none;font-weight:700;margin:.4em 0}
 /* actions d'un fichier : une seule teinte, de plus en plus sombre jusqu'au noir de « Fermer » */
 #fm>div{background:#000}#fm button{color:#fff!important;border:1px solid #fff3!important;box-shadow:none}#fm button:hover,#fm button:active{box-shadow:inset 0 0 0 2px #fff9}
@@ -532,6 +532,8 @@ if($("sg"))$("sg").onclick=async()=>{await serena("basculer");setTimeout(()=>loc
 if($("s")){$("sv").onclick=()=>serena("verifier");$("sm").onclick=()=>serena("maj")}
 $("v").onclick=liste;if($("c").value)liste();
 $("c").oninput=()=>{if($("c").value.length==$("c").maxLength)liste();else qui()};
+// grille selon le nom le plus long : 5×5, 3×3, 2×2, sinon liste
+const colonnes=noms=>{const long=Math.max(0,...noms.map(x=>x.length));return long<=12?5:long<=30?3:long<=60?2:1};
 if($("fp")){let dossier="",ouvert=null,vise=null,lien=null;
  const q=$("fq"),dire=(t,ok=true)=>noter(t,ok,ok?4000:12000),joindre=n=>dossier?dossier+"/"+n:n;
  async function appel(route,params,corps){
@@ -549,17 +551,27 @@ if($("fp")){let dossier="",ouvert=null,vise=null,lien=null;
    const r=document.createElement("div"),m=document.createElement("div"),p=bouton("⋮",()=>{m.hidden=!m.hidden;p.setAttribute("aria-expanded",!m.hidden)});
    r.className="rg";p.className="pp";p.setAttribute("aria-label",T.actions+" : "+texte);p.setAttribute("aria-expanded",false);m.className="sm";m.hidden=true;
    for(const [t,f] of choix)m.append(bouton(t,f));r.append(b,p);boite.append(r,m);return b};
-  const lancer=(nom,f)=>{const b=bouton("▶",f);b.className="go";b.title=T.canal_executer;b.setAttribute("aria-label",T.canal_executer+" : "+nom);return b};
   for(const n of c.dossiers){const chemin=pre+n,sous=document.createElement("div");
    const b=ligne("▸ "+n,[...m].some(x=>x.startsWith(n+"/"))?"●":"",()=>essayer(async()=>{
     if(ouverts.delete(chemin)){sous.replaceChildren()}else{ouverts.add(chemin);dossier=chemin;await niveau(chemin,sous,prof+1)}
     $("fd").textContent="/"+dossier;b.textContent=b.textContent.replace(/^./,ouverts.has(chemin)?"▾":"▸");garder()}),
     [...(window.rangerCompetence?[[T.bac_ranger,()=>window.rangerCompetence(q.value,chemin)]]:[]),[T.fp_renommer,()=>renommer(chemin)],[T.fp_supprimer,()=>supprimer(chemin,true)]]);
    boite.append(sous);if(ouverts.has(chemin)){b.textContent=b.textContent.replace("▸","▾");await niveau(chemin,sous,prof+1)}}
-  for(const [n,taille,url] of c.fichiers){const b=ligne(""+n,m.has(n)?"M":"",()=>{fermer();vise=pre+n;lien=[url,n];editer(pre+n)},
-   [...($("exe")&&n.endsWith(".py")?[[T.canal_executer,()=>executer(pre+n)]]:[]),...($("ia")?[[T.fp_ia,()=>modifierIA(pre+n)]]:[]),...(window.rangerCompetence?[[T.bac_ranger,()=>window.rangerCompetence(q.value,pre+n)]]:[]),[T.fp_renommer,()=>renommer(pre+n)],[T.fp_remplacer,()=>{fermer();vise=pre+n;$("fr").value="";$("fr").click()}],
-    [T.fp_telecharger,()=>{const a=document.createElement("a");a.href=url;a.download=n;a.click()}],[T.fp_supprimer,()=>supprimer(pre+n)]]);b.dataset.chemin=pre+n;
-   if($("exe")&&comp.has(n))b.before(lancer(n,()=>executer(pre+n)))}
+  const ouvrir=(n,url)=>{fermer();vise=pre+n;lien=[url,n];editer(pre+n)};
+  const actions=(n,url)=>[...($("exe")&&n.endsWith(".py")?[[T.canal_executer,()=>executer(pre+n)]]:[]),...($("ia")?[[T.fp_ia,()=>modifierIA(pre+n)]]:[]),...(window.rangerCompetence?[[T.bac_ranger,()=>window.rangerCompetence(q.value,pre+n)]]:[]),[T.fp_renommer,()=>renommer(pre+n)],[T.fp_remplacer,()=>{fermer();vise=pre+n;$("fr").value="";$("fr").click()}],
+    [T.fp_telecharger,()=>{const a=document.createElement("a");a.href=url;a.download=n;a.click()}],[T.fp_supprimer,()=>supprimer(pre+n)]];
+  const skills=$("exe")?c.fichiers.filter(([n])=>comp.has(n)):[];
+  if(skills.length){const g=document.createElement("div"),menus=document.createElement("div");g.className="apps";g.style.setProperty("--c",colonnes(skills.map(([n])=>n.replace(/\\.py$/,""))));
+   for(const [n,,url] of skills){const tuile=document.createElement("div"),go=bouton("",()=>executer(pre+n)),i=new Image(),t=document.createElement("span"),menu=document.createElement("div"),titre=document.createElement("small"),
+     p=bouton("⋮",()=>{const voir=menu.hidden;for(const x of menus.children)x.hidden=true;for(const x of g.querySelectorAll(".plus"))x.setAttribute("aria-expanded",false);menu.hidden=!voir;p.setAttribute("aria-expanded",voir);if(voir)menu.scrollIntoView({block:"nearest"})});
+    tuile.className="app";go.className="logo";go.title=T.canal_executer;go.setAttribute("aria-label",T.canal_executer+" : "+n);i.src="/icone.png";i.alt="";go.append(i);
+    t.className="nom";t.textContent=n.replace(/\\.py$/,"")+(m.has(n)?"  M":"");t.title=n;t.tabIndex=0;t.setAttribute("role","button");t.style.cursor="pointer";t.dataset.chemin=pre+n;t.onclick=()=>ouvrir(n,url);t.onkeydown=e=>{if(e.key=="Enter")ouvrir(n,url)};
+    p.className="plus";p.setAttribute("aria-label",T.actions+" : "+n);p.setAttribute("aria-expanded",false);
+    menu.className="sm";menu.hidden=true;titre.textContent=n;menu.append(titre);for(const [x,f] of actions(n,url))menu.append(bouton(x,f));
+    tuile.append(go,t,p);g.append(tuile);menus.append(menu)}
+   boite.append(g,menus)}
+  for(const [n,,url] of c.fichiers){if(skills.some(x=>x[0]==n))continue;
+   ligne(""+n,m.has(n)?"M":"",()=>ouvrir(n,url),actions(n,url)).dataset.chemin=pre+n}
   if(!boite.children.length)boite.textContent=T.fp_vide};
  const montrer=(d="")=>essayer(async()=>{if(!q.value){$("fn").hidden=true;return}dossier=d;await niveau("",$("fl"),0);$("fn").hidden=false;$("fd").textContent="/"+d;garder()});
  window.majArbre=()=>montrer(dossier);
@@ -774,14 +786,18 @@ if($("bc")){
   if(info){const b=bouton(".TXT",()=>montrerTexte(n,info));b.title=T.bac_info;o.append(b)}
   const envoi=bouton(T.bac_envoyer,()=>envoyerProjet(nom));envoi.className="envoi";envoi.title=T.bac_envoyer;envoi.setAttribute("aria-label",T.bac_envoyer+" : "+n);o.append(envoi);
   c.append(go,t,o);return c};
- // grille selon le nom le plus long : 5×5, 3×3, 2×2, sinon liste
- let page=0,config=false,vue="";
- const grille=d=>{const g=document.createElement("div"),nav=document.createElement("div"),long=Math.max(0,...d.competences.map(x=>court(x).length)),cols=long<=12?5:long<=30?3:long<=60?2:1,par=cols>1?cols*cols:8,pages=Math.max(1,Math.ceil(d.competences.length/par));
-  if(vue!=d.boite){vue=d.boite;page=0}page=Math.min(page,pages-1);g.className="apps";g.style.setProperty("--c",cols);g.append(...d.competences.slice(page*par,(page+1)*par).map(x=>application(x,d)));
+ let page=0,config=false,vue="",filtre="";
+ const norme=t=>t.normalize("NFD").replace(/\\p{M}/gu,"").toLowerCase(),trouve=t=>norme(t).includes(norme(filtre.trim()));
+ const trouvees=(liste,boite)=>liste.filter(x=>trouve((boite?x.slice(boite.length+1):x).replace(/\\.py$/,"")));
+ // champ de recherche : seul le résultat est redessiné, la saisie garde le curseur
+ const recherche=(libelle,rendre)=>{const i=document.createElement("input"),z=document.createElement("div");i.type="search";i.value=filtre;i.placeholder=libelle;i.setAttribute("aria-label",libelle);i.style.cssText="width:100%;box-sizing:border-box;margin:.4em 0";
+  const voir=()=>{const r=rendre();z.replaceChildren(...(r.length?r:[T.bac_aucun]))};i.oninput=()=>{filtre=i.value;page=0;voir()};voir();return [i,z]};
+ const grille=(d,liste)=>{const g=document.createElement("div"),nav=document.createElement("div"),cols=colonnes(d.competences.map(court)),par=cols>1?cols*cols:8,pages=Math.max(1,Math.ceil(liste.length/par));
+  page=Math.min(page,pages-1);g.className="apps";g.style.setProperty("--c",cols);g.append(...liste.slice(page*par,(page+1)*par).map(x=>application(x,d)));
   if(pages>1){const a=bouton("‹",()=>{page--;montrer(d)}),b=bouton("›",()=>{page++;montrer(d)});a.disabled=!page;b.disabled=page==pages-1;a.title=T.bac_prec;b.title=T.bac_suiv;nav.append(a," "+(page+1)+" / "+pages+" ",b)}
   // « ⋯ » seulement si le nom ne tient pas
-  requestAnimationFrame(()=>{for(const c of g.children){const t=c.querySelector(".nom");c.querySelector(".plus").hidden=!(t.scrollHeight>t.clientHeight+1||court(d.competences[page*par+[...g.children].indexOf(c)]).length>150)}});
-  return [g,nav]};
+  requestAnimationFrame(()=>{for(const c of g.children){const t=c.querySelector(".nom");c.querySelector(".plus").hidden=!(t.scrollHeight>t.clientHeight+1||court(liste[page*par+[...g.children].indexOf(c)]).length>150)}});
+  return liste.length?[g,nav]:[]};
  const branche=(dans,d)=>[...d.dossiers.filter(x=>parentBac(x)==dans).map(x=>{const p=document.createElement("details"),s=document.createElement("summary");p.className="carte";s.textContent=""+base(x);p.open=ouvertsBac.has(x);
    p.ontoggle=()=>p.open?ouvertsBac.add(x):ouvertsBac.delete(x);
    p.append(s,bouton(T.bac_ici,()=>{ouvertsBac.add(x);choisirFichiers(x)}),bouton(T.bac_dossier,()=>nouveauDossier(x)),versProjet(x),bouton(T.bac_deplacer,()=>deplacement(p,x,d.dossiers)),retirer(x),...branche(x,d));return p}),
@@ -795,16 +811,17 @@ if($("bc")){
   essayer(async()=>{await appel("/competences",{action:"creer_dossier",nom:n});maj(await appel("/competences",{action:"boite",nom:n}))})};
  // gestion de la boîte repliée par défaut, comme les cartes Git ; reste ouverte d'un rafraîchissement à l'autre
  let gestionOuverte=false;
- const montrer=d=>{boite=d.boite;const tete=document.createElement("details"),titre=document.createElement("summary"),duProjet=boite[0]=="@",regler=bouton("⚙ "+(config?T.bac_fini:T.bac_config),()=>{config=!config;montrer(d)});
+ const montrer=d=>{boite=d.boite;if(vue!=boite){vue=boite;page=0;filtre=""}const tete=document.createElement("details"),titre=document.createElement("summary"),duProjet=boite[0]=="@",regler=bouton("⚙ "+(config?T.bac_fini:T.bac_config),()=>{config=!config;montrer(d)});
   $("ba").hidden=!boite||duProjet||!config;
   tete.className="carte";titre.textContent=T.bac_gestion;tete.append(titre);tete.open=gestionOuverte;tete.ontoggle=()=>gestionOuverte=tete.open;
   if(!boite){tete.append(bouton("＋ "+T.bac_nouvelle_boite,nouvelleBoite));
-   const reste=d.competences.length?[Object.assign(document.createElement("h3"),{textContent:T.bac_a_ranger}),...d.competences.map(x=>fiche(x,d))]:[];
-   $("bl").replaceChildren(tete,cartesBoites(d),...reste);return}
+   $("bl").replaceChildren(tete,...recherche(T.bac_chercher_boite,()=>{const boites=d.boites.filter(trouve),libres=trouvees(d.competences,"");
+    return [...(boites.length?[cartesBoites({...d,boites})]:[]),...(libres.length?[Object.assign(document.createElement("h3"),{textContent:T.bac_a_ranger}),...libres.map(x=>fiche(x,d))]:[])]}));return}
   tete.append(bouton("‹ "+T.bac_cartes,()=>agir({action:"boite",nom:""})),regler,...(duProjet?[]:[bouton("⬇ "+T.bac_importer,()=>{const q=$("fq");if(!q?.value)return noter(T.bac_sans_projet,false);prendre(q.value,"")})]));
   if(config&&!duProjet)tete.append(bouton("📁 "+T.bac_dossier,()=>nouveauDossier(boite)),versProjet(boite),bouton(T.bac_deplacer,()=>deplacement(tete,boite,d.dossiers)),retirer(boite));
-  $("bl").replaceChildren(tete,Object.assign(document.createElement("h3"),{textContent:"📦 "+boite}),...(!config?grille(d):!duProjet?branche(boite,d):d.competences.map(x=>fiche(x,d))));
-  if(!d.competences.length&&!d.dossiers.some(x=>x.startsWith(boite+"/")))$("bl").append(T.bac_vide)};
+  $("bl").replaceChildren(tete,Object.assign(document.createElement("h3"),{textContent:"📦 "+boite}),
+   ...(!d.competences.length&&!d.dossiers.some(x=>x.startsWith(boite+"/"))?[T.bac_vide]:recherche(T.bac_chercher,()=>{const liste=trouvees(d.competences,boite);
+    return !config?grille(d,liste):!duProjet&&!filtre.trim()?branche(boite,d):liste.map(x=>fiche(x,d))})))};
  const maj=d=>{montrer(d);window.majArbre?.()};
  const charger=()=>{if($("c").value.trim().length==$("c").maxLength)essayer(async()=>montrer(await appel("/competences",{action:"liste"})))};
  let ajoutDans="";const choisirFichiers=dossier=>{ajoutDans=dossier;$("bi").value="";$("bi").click()};
