@@ -1459,7 +1459,7 @@ if($("bc")){
   f.append(s,i,bouton(T.bac_valider,()=>{const vers=(s.value?s.value+"/":"")+i.value.trim();if(vers==nom)return f.remove();if(s.value)ouvertsBac.add(s.value);agir({action:"deplacer",nom,vers})}),bouton(T.bac_annuler,()=>f.remove()));boite.append(f)};
  const retirer=nom=>bouton(T.fp_supprimer,async()=>{if(await demander(T.bac_confirmer+"\\n"+nom))agir({action:"supprimer",nom})});
  const court=n=>base(n).replace(/\\.py$/,"");
- const lancer=nom=>{const projet=$("bq").value;if(!projet)return noter(T.bac_sans_projet,false);
+ const lancer=nom=>{const projet=$("fq").value;if(!projet)return noter(T.bac_sans_projet,false);
   essayer(()=>parametres(appel,{projet,competence:nom},court(nom),async r=>{sortie(r.id,T.canal_cours+" : "+projet+" / "+nom);onglet(cartes.findIndex(x=>x.id=="lg"));await window.suivreCanal()}))};
  const montrerTexte=(titre,texte)=>{const p=document.createElement("dialog"),h=document.createElement("h3"),t=document.createElement("p");p.className="pop";h.textContent=titre;t.textContent=texte;p.append(h,t,bouton(T.fermer,()=>p.close()));p.onclose=()=>p.remove();document.body.append(p);integrer(p)};
  const logoDe=(nom,d)=>{const i=new Image();i.src=d.fiches[nom]?.logo||"/icone.png";i.alt="";return i};
@@ -1532,7 +1532,7 @@ if($("bc")){
    p.close();noter(T.bac_range+" :\\n"+[...r.copie.skills.map(x=>"★ "+x),...r.copie.accompagnement.map(x=>"· "+x)].join("\\n"));charger();window.majArbre?.()};
   p.append(h,arbre,coche(T.bac_deps,true,v=>deps=v),coche(T.bac_garder,true,v=>garder=v),s,n,i,bouton(T.bac_valider,()=>essayer(()=>copier(false))),bouton(T.bac_annuler,()=>p.close()));p.onclose=()=>p.remove();document.body.append(p);integrer(p)});
  $("fbc").onclick=()=>prendre($("fq").value,$("fbc").dataset.c);
- new MutationObserver(()=>{if(!$("bc").hidden)charger()}).observe($("bc"),{attributes:true,attributeFilter:["hidden"]});
+ new MutationObserver(()=>{if(!$("fp").hidden)charger()}).observe($("fp"),{attributes:true,attributeFilter:["hidden"]});
  $("c").addEventListener("change",charger);charger()}
 // état de la page gardé côté serveur : rendu à chaque rechargement
 {let pret=false,enCours=false,minuteur;const avant=journal.length;
@@ -3167,6 +3167,9 @@ class ServeurDepot:
             f'<aside id="sb" aria-label="{y["arborescence"]}"><button id="sx" type="button">✕ {y["fermer"]}</button>'
             f'<label for="fq">{x["projet"]}</label><select id="fq">{"" if len(noms) == 1 else f"<option value={chr(34) * 2}>{choix}</option>"}{options}</select>'
             f'{gestion}'
+            + ("" if not self.canal else
+               f'<details id="bc"><summary>{html.escape(self.textes["bac_titre"])}</summary>'
+               f'<div id="bl"></div><button id="ba" type="button" hidden>{html.escape(self.textes["bac_ajouter"])}</button><input id="bi" type="file" multiple hidden></details>') +
             f'<div id="fn" hidden><p><b id="fd"></b></p>'
             f'<button id="fb" type="button">{x["importer"]}</button><div id="fl"></div></div></aside>'
             f'<div id="fz" hidden><div class="tf"><p><b id="ft"></b></p><div class="coin">'
@@ -3175,11 +3178,7 @@ class ServeurDepot:
             f'<button id="fdl" type="button">{x["telecharger"]}</button><button id="frp" type="button">{x["remplacer"]}</button><button id="frn" type="button">{x["renommer"]}</button><button id="fsu" type="button">{x["supprimer"]}</button><button id="fx" type="button">{y["fermer"]}</button></div></div></div></div>'
             '<div class="actions"><button type="button" class="zm" data-d="-2">A−</button><button type="button" class="zm" data-d="2">A+</button></div><pre id="fe" tabindex="0"></pre></div>'
             '<input id="fi" type="file" multiple hidden><input id="fr" type="file" hidden></details>'
-            # la boîte à outils a son onglet : des cartes, sans passer par l'arborescence
-            + ("" if not self.canal else
-               f'<details class="carte" open id="bc" data-onglet="{html.escape(self.textes["bac_titre"])}"><summary>🧰 {html.escape(self.textes["bac_titre"])}</summary>'
-               f'<label for="bq">{x["projet"]}</label><select id="bq">{"" if len(noms) == 1 else f"<option value={chr(34) * 2}>{choix}</option>"}{options}</select>'
-               f'<div id="bl"></div><button id="ba" type="button" hidden>{html.escape(self.textes["bac_ajouter"])}</button><input id="bi" type="file" multiple hidden></details>')))
+        ))
         for cle in ("log", "log_vider", "titre", "code", "choisir", "envoyer", "telecharger", "afficher", "menu", "voir_code", "masquer_code"):
             page = page.replace(f"__{cle.upper()}__", html.escape(self.textes[cle]))
         js = json.dumps({**{k: v for k, v in self.textes.items() if k.startswith("param_")}, **{k: v for k, v in self.textes.items() if k.startswith("bac_")}, "profil_ok": self.textes["profil_ok"], "profil_refus": self.textes["profil_refus"], "param_fermer": self.textes["fermer"], **{k: self.textes[k] for k in ("otp_titre", "otp_valider", "otp_faux", "attente", "traitement", "reste", "recu", "refus", "occupe", "echec", "projets", "bac", "vide", "maj_analyse", "maj_illisible", "maj_choisir", "maj_choisir_cible", "maj_vide",
