@@ -28,3 +28,6 @@ print(serena.app.project_root.as_posix())      # read a value
 
 ## Test
 `python -m unittest discover -s tests`
+
+## Buttons in the page
+`pages/accueil.html` has buttons that run the scripts in `actions/`. To add one: create `actions/name.py`, then `<button data-script="actions/name.py">Label</button>`. `input()` questions, output and stop are handled in the page. Open it with the "page" button; only scripts listed by `skill/skill.json` are allowed.

@@ -607,7 +607,7 @@ class Canal:
             env.update(self.env())      # accès à l'API interne ; en cas d'échec le script tourne quand même
         except Exception as exc:
             self.sur_erreur(exc)
-        etat = {"id": ident, "projet": projet, "script": (script.relative_to(Path(racine).resolve()).as_posix() if script.is_relative_to(Path(racine).resolve())
+        etat = {"id": ident, "projet": projet, "boite": origine[0] if origine else None, "script": (script.relative_to(Path(racine).resolve()).as_posix() if script.is_relative_to(Path(racine).resolve())
                           else f"🧰 @{origine[0]}/{origine[2]}" if origine else "🧰 " + (script.relative_to(self.bac.resolve()).as_posix() if script.is_relative_to(self.bac.resolve()) else script.name)),
                 "etat": "cours", "code": None, "skill": bool(origine) or script.is_relative_to(self.bac.resolve()) or script.name in {os.path.basename(n) for n in self.competences()}, "debut": time.strftime("%Y-%m-%d %H:%M:%S")}
         self._ecrire(dossier, etat)
@@ -661,6 +661,17 @@ class Canal:
             trouves.append(etat)
         self._suivre(trouves)
         return trouves
+
+    def boutons(self, ident: str) -> tuple[str, str, list[str]] | None:
+        """(projet visé, boîte, scripts) que la page rendue par cette exécution peut lancer : uniquement les compétences
+        du projet d'où vient son script. None : la page n'a pas de boutons."""
+        try:
+            etat = json.loads((self._exec(ident) / "etat.json").read_text(encoding="utf-8"))
+            boite = etat["boite"]
+            scripts = scripts_projet(self.projets()[boite])
+        except (OSError, ValueError, KeyError, TypeError):
+            return None
+        return (etat["projet"], boite, scripts) if scripts else None
 
     def repondre(self, ident: str, numero: str, valeur: str):
         """Envoie la réponse à la question en attente ; ValueError si elle n'est plus d'actualité."""

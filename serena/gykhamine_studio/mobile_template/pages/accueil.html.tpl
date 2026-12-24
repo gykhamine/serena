@@ -1,7 +1,71 @@
 <!doctype html>
-<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<style>:root{color-scheme:light dark}body{font-family:system-ui,sans-serif;margin:1em}</style></head>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{color-scheme:light dark}
+body{font-family:system-ui,sans-serif;margin:1em}
+button,input{font:inherit;min-height:3em;border-radius:.6em;border:1px solid #8888;padding:0 1em}
+input{box-sizing:border-box;width:100%;margin:.4em 0}
+#boutons{display:grid;gap:.6em}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;border-top:1px solid #8886;padding-top:.8em}
+</style></head>
 <body>
 <h1>@NAME@</h1>
 <p>@DESC@</p>
+
+<!-- Ajouter un bouton : créer actions/nom.py, puis copier une ligne ci-dessous. -->
+<div id="boutons">
+  <button data-script="actions/bonjour.py">Dire bonjour</button>
+  <button data-script="actions/infos.py">Voir le projet ouvert</button>
+  <button data-script="actions/recuperer.py">Télécharger un fichier</button>
+</div>
+
+<p id="statut" role="status"></p>
+<form id="question" hidden>
+  <label id="invite" for="reponse"></label>
+  <input id="reponse" autocomplete="off">
+  <button id="envoyer">Envoyer</button>
+  <button type="button" id="oui">Oui</button>
+  <button type="button" id="non">Non</button>
+</form>
+<button type="button" id="arreter" hidden>Arrêter</button>
+<pre id="journal"></pre>
+
+<script>
+const $ = id => document.getElementById(id);
+const serena = message => parent.postMessage(message, "*");
+const boutons = [...document.querySelectorAll("[data-script]")];
+const libelles = {cours: "En cours…", reussi: "Terminé", echec: "Échec", arrete: "Arrêté", refuse: "Impossible de lancer"};
+let question = null;
+
+boutons.forEach(b => b.onclick = () => serena({serena: "lancer", script: b.dataset.script}));
+$("arreter").onclick = () => serena({serena: "arreter"});
+
+function repondre(valeur) {
+  $("question").hidden = true;
+  serena({serena: "repondre", valeur});
+}
+$("question").onsubmit = e => { e.preventDefault(); if (question.genre !== "oui_non") repondre($("reponse").value); };
+$("oui").onclick = () => repondre(question.oui);
+$("non").onclick = () => repondre(question.non);
+
+addEventListener("message", e => {
+  const m = e.data;
+  if (e.source !== parent || m?.serena !== "etat") return;
+  const cours = m.etat === "cours";
+  boutons.forEach(b => b.disabled = cours);
+  $("arreter").hidden = !cours;
+  $("statut").textContent = libelles[m.etat] || m.etat;
+  $("journal").textContent = m.journal;
+  if (!m.demande) { $("question").hidden = true; question = null; return; }
+  if (question?.n === m.demande.n) return;   // ne pas effacer la saisie en cours
+  question = m.demande;
+  const ouiNon = question.genre === "oui_non";
+  $("invite").textContent = question.invite;
+  $("reponse").value = "";
+  $("reponse").type = question.secret ? "password" : "text";
+  $("reponse").hidden = $("envoyer").hidden = ouiNon;
+  $("oui").hidden = $("non").hidden = !ouiNon;
+  $("question").hidden = false;
+});
+</script>
 </body></html>

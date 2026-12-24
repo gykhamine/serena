@@ -18,6 +18,7 @@ except ImportError:
 from .rendu import (_IMAGES)
 from .projets import (_origine_zip, _zip_en_cache, dans_projet)
 from .fichiers import (lister)
+from .page_pont import script_pont
 
 
 class _Contenus:
@@ -116,13 +117,17 @@ class _Contenus:
             contenu = cible.read_text(encoding="utf-8", errors="replace")
         except OSError:
             return self._repondre(404)
+        depot = self.server.depot      # cible : <exécution>/fichiers/<nom>
+        droits = depot.canal.boutons(cible.parent.parent.name)
+        pont = script_pont(depot.code, *droits) if droits else ""
         corps = ('<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
                  f'<title>{html.escape(nom.removesuffix(".page.html"))}</title><style>:root{{color-scheme:light dark}}'
                  'html,body{margin:0;height:100%}body{display:flex;flex-direction:column;font-family:system-ui,sans-serif}'
                  'a{padding:.8em 1em;border-bottom:1px solid #8886;color:inherit;text-decoration:none;font-weight:bold}'
+                 '#rendus a{display:block}'
                  'iframe{flex:1;border:0;width:100%;background:#fff}</style></head><body>'
                  f'<a href="/" onclick="document.cookie=\'serena_page_{self.server.depot.port}=; Path=/; Max-Age=0\'">&#8592; {html.escape(self.server.depot.textes["page_retour"])}</a>'
-                 f'<iframe sandbox="allow-scripts allow-forms allow-popups allow-modals" srcdoc="{html.escape(contenu)}"></iframe></body></html>')
+                 f'<iframe sandbox="allow-scripts allow-forms allow-popups allow-modals" srcdoc="{html.escape(contenu)}"></iframe><div id="rendus"></div>{pont}</body></html>')
         self._repondre(200, corps.encode(errors="replace"), "text/html; charset=utf-8")
 
     def _push(self, taille: int, action: str):

@@ -13,6 +13,9 @@ Application mobile Serena : chaque script de `actions/` est un bouton (« Compé
 
 - Page: `envoyer_page("pages/accueil.html", "Title")` opens a self-contained HTML page in place of the Serena page, with a "Back to Serena" bar.
 
+## Boutons dans la page
+`pages/accueil.html` contient des boutons qui lancent les scripts de `actions/`. Pour en ajouter un : créer `actions/nom.py`, puis `<button data-script="actions/nom.py">Texte</button>`. Les questions `input()`, le journal et l'arrêt sont gérés dans la page. Ouvrez-la avec le bouton « page » ; seuls les scripts listés par `skill/skill.json` sont autorisés.
+
 ## Module Serena (le pont `import serena`)
 Un bouton peut piloter Serena : l'appel s'exécute dans Serena, sur son ordinateur, pas sur le téléphone.
 
