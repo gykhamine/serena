@@ -11275,7 +11275,7 @@
   "serveur_fichiers:page_bac_confirmer": "Retirer cette compétence du bac ?",
   "serveur_fichiers:page_bac_sans_projet": "Choisissez d'abord un projet",
   "serveur_fichiers:page_bac_ranger": "Ranger dans les compétences",
-  "serveur_fichiers:page_bac_envoyer": "Envoyer dans un projet",
+  "serveur_fichiers:page_bac_envoyer": "Vers projet",
   "serveur_fichiers:page_bac_faire_copie": "Copier",
   "serveur_fichiers:page_bac_confirmer_deplacement": "Déplacer ? L'original sera retiré de son dossier.",
   "serveur_fichiers:page_bac_existe_projet": "Des fichiers différents portent déjà ce nom dans le projet. Les remplacer ?",
