@@ -20,6 +20,7 @@ from ... import annonce
 from ...page_hub import PageHub
 from ...page_ia import PageIA
 from ...plugin_api_server import acces_interne
+from ... import certificat_ssl
 from ...serveur_fichiers import suppression_permise, code_valide, ServeurDepot, _origine_zip, TEXTES, PORT, LOGO, chemins_certificat, contexte_tls, dossier_personnel, telechargements, ZONES, lister, preparer_partage, ajouter_au_bac, exporter_projet, lire_etat, ecrire_etat, nouveau_code, synchroniser_git, HORS_LIGNE
 from ...config import set_margins, enable_window_controls, get_graphical_session_user, work_subdir
 from ...database import save_config, get_recent_projects, get_recent_projects_full, delete_recent_project
@@ -629,6 +630,11 @@ class FileServerMixin:
 
         def _travail():
             if certificats:
+                if certificats[0] == certificat_ssl.CERT:       # adresse IP changée ou ancien certificat : refait
+                    try:
+                        certificat_ssl.assurer(lancer=lambda a: self._depot_root(["sudo", *a], reprise))
+                    except Exception:
+                        signaler_erreur()                       # le certificat en place reste servi
                 try:
                     depot.chiffrer(contexte_tls(*certificats, lambda c: self._depot_lire_protege(c, reprise)))
                 except Exception as exc:

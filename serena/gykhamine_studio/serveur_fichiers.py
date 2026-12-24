@@ -40,10 +40,12 @@ try:
     from .parametres_script import analyser, construire
     from .doc_api import SECTIONS as DOC_API
     from .types_projets import COULEURS, type_carte
+    from . import certificat_ssl
 except ImportError:
     import serveurs_projet
     from types_projets import COULEURS, type_carte
     import inventaire
+    import certificat_ssl
     from canal import FONCTION, scripts_projet
     from parametres_script import analyser, construire
     from doc_api import SECTIONS as DOC_API
@@ -70,7 +72,7 @@ SERVICE_NOTIF = (b'self.addEventListener("install",()=>self.skipWaiting());'
 TEXTES = {"sys_titre": "État du serveur", "sys_batterie": "Batterie", "sys_sans_batterie": "Aucune batterie détectée", "sys_charge": "(en charge)", "sys_decharge": "(sur batterie)", "sys_pleine": "(pleine)", "sys_uptime": "En fonctionnement depuis le dernier démarrage", "sys_depuis": "Démarré le", "sys_volumes": "Stockage", "sys_systeme": "Système", "sys_support": "Support de démarrage", "sys_disque": "Disque", "sys_wifi": "Wi-Fi", "sys_cable": "Câble réseau", "sys_libres": "libres", "sys_non_monte": "branché, non monté", "sys_reseau": "Réseau (débit entrant ↓, sortant ↑)", "sys_coupee": "déconnectée", "ia_titre": "IA Serena", "ia_projet": "Projet", "ia_ouvrir": "Ouvrir le projet", "ia_dossier": "Dossier", "ia_fichier": "Fichier", "ia_nouveau": "Nouveau fichier", "ia_nom": "Nom du nouveau fichier", "ia_consigne": "Ce qu’il faut générer ou modifier", "ia_generer": "Générer", "ia_enregistrer": "Enregistrer", "ia_cours": "L’IA travaille…", "ia_ecrit": "Fichier enregistré", "ia_consigne_vide": "Écrivez une consigne", "ia_trop_gros": "Fichier trop gros pour l’IA", "ia_absente": "IA indisponible : démarrez le serveur local ou réglez un moteur externe avec son jeton", "ia_coupe": "Réponse coupée par l’IA : rien n’est proposé", "ia_existe": "Ce fichier existe : choisissez-le dans la liste pour le modifier", 
           "connexion_bouton": "Se connecter", "clone_titre": "Cloner un projet", "clone_bouton": "Cloner", "clone_ok": "Projet cloné et exposé : {0}", "clone_existe": "Ce projet existe déjà", "clone_invalide": "Adresse ou nom invalide (https ou ssh)", "clone_echec": "Clonage impossible", 
           "hub_source": "Source", "hub_ajouter": "Ajouter une source", "hub_serveur": "Serveur", "hub_compte": "Compte, ou adresses Git", "hub_ouvrir": "Ouvrir", "hub_retirer": "Retirer la source", "hub_actualiser": "Afficher / actualiser", "hub_explorer": "README et captures", "hub_installer": "Installer", "hub_verifier": "Vérifier la mise à jour", "hub_maj": "Mettre à jour", "hub_cours": "Serena Hub…", "hub_echec": "Échec", "hub_sans_readme": "Pas de README", "hub_serena": "Mise à jour de Serena : voir l’onglet Serena", "hub_installe": "Installé", "hub_absent": "Pas installé", "hub_a_jour": "À jour", "hub_dispo": "Mise à jour : {0} nouveaux, {1} modifiés", "hub_maj_ok": "Mise à jour appliquée", "hub_rien": "Rien d’installable dans ce dépôt", "hub_existe": "Ce dossier est déjà occupé : {0}", "hub_recharger": "Liste périmée : actualisez puis recommencez", "hub_tiers": "Code d’un tiers ({0}). Installer quand même ?", "hub_meme": "Le dossier {0} ressemble à ce dépôt ({1} %). Est-ce le même ? (OK : oui ; Annuler : non, installer)", 
-          "fp_ext_finale": "Extension finale de {0} (py, js, html… ; vide : garder .txt ; - : enlever .txt)", "bac_config": "Configurer", "bac_fini": "Terminer", "bac_logo": "Logo", "bac_texte": "Texte .txt", "bac_sans_logo": "Retirer le logo", "bac_sans_texte": "Retirer le texte", "bac_info": "Info sur l'action", "bac_nom_complet": "Nom complet", "bac_prec": "Précédent", "bac_suiv": "Suivant", "notif_push": "Notifications activées : la fin d'un script arrive même si vous quittez la page", "notif_sans_push": "Notifications seulement tant que la page reste ouverte", "inv_titre": "Inventaire", "inv_cat_commandes": "Commande", "inv_cat_modules": "Module Python", "inv_cat_paquets": "Paquet RPM", "inv_natif": "natif", "inv_installe": "installé", "inv_generer": "Générer les listes", "inv_chercher": "Nom à rechercher", "inv_modules": "Modules Python", "inv_paquets": "Paquets RPM", "inv_commandes": "Commandes", "inv_present": "Présent", "inv_absent": "Absent", "inv_non_genere": "Liste non générée", "hors_ligne": "Pas d'accès à Internet : à refaire quand la connexion revient", "param_titre": "Paramètres de {0}", "param_commande": "Commande", "param_defaut": "(par défaut)", "param_si_vide": "Si vide : {0}", "param_plusieurs": "Plusieurs valeurs séparées par des espaces", "param_libres": "Arguments supplémentaires (facultatif)", "param_requis": "Champ obligatoire : {0}", "param_invalide": "Valeur invalide : {0}", "param_lancer": "Lancer", "otp_titre": "Code reçu par SMS ou e-mail", "otp_valider": "Valider le code", "otp_faux": "Code faux ou expiré", "otp_envoi": "Le code n'a pas pu être envoyé", "log": "Log", "log_vider": "Vider le log", "notif_activer": "Activer les notifications", "notif_desactiver": "Désactiver les notifications", "notif_ok": "Notifications activées : le log arrive sur les notifications du système", "notif_coupe": "Notifications désactivées", "notif_refus": "Notifications refusées : autorisez-les dans les réglages du navigateur pour ce site", "notif_https": "Les notifications exigent une connexion HTTPS", "notif_absent": "Ce navigateur ne permet pas les notifications", "menu": "Menu", "actions": "Actions", "fermer": "Fermer", "arborescence": "Arborescence", "attente": "Chargement…", "traitement": "Traitement sur l'ordinateur…", "reste": "reste environ", 
+          "fp_ext_finale": "Extension finale de {0} (py, js, html… ; vide : garder .txt ; - : enlever .txt)", "bac_config": "Configurer", "bac_fini": "Terminer", "bac_logo": "Logo", "bac_texte": "Texte .txt", "bac_sans_logo": "Retirer le logo", "bac_sans_texte": "Retirer le texte", "bac_info": "Info sur l'action", "bac_nom_complet": "Nom complet", "bac_prec": "Précédent", "bac_suiv": "Suivant", "notif_push": "Notifications activées : la fin d'un script arrive même si vous quittez la page", "notif_sans_push": "Notifications seulement tant que la page reste ouverte", "inv_titre": "Inventaire", "inv_cat_commandes": "Commande", "inv_cat_modules": "Module Python", "inv_cat_paquets": "Paquet RPM", "inv_natif": "natif", "inv_installe": "installé", "inv_generer": "Générer les listes", "inv_chercher": "Nom à rechercher", "inv_modules": "Modules Python", "inv_paquets": "Paquets RPM", "inv_commandes": "Commandes", "inv_present": "Présent", "inv_absent": "Absent", "inv_non_genere": "Liste non générée", "hors_ligne": "Pas d'accès à Internet : à refaire quand la connexion revient", "param_titre": "Paramètres de {0}", "param_commande": "Commande", "param_defaut": "(par défaut)", "param_si_vide": "Si vide : {0}", "param_plusieurs": "Plusieurs valeurs séparées par des espaces", "param_libres": "Arguments supplémentaires (facultatif)", "param_requis": "Champ obligatoire : {0}", "param_invalide": "Valeur invalide : {0}", "param_lancer": "Lancer", "otp_titre": "Code reçu par SMS ou e-mail", "otp_valider": "Valider le code", "otp_faux": "Code faux ou expiré", "otp_envoi": "Le code n'a pas pu être envoyé", "log": "Log", "log_vider": "Vider le log", "notif_activer": "Activer les notifications", "notif_desactiver": "Désactiver les notifications", "notif_ok": "Notifications activées : le log arrive sur les notifications du système", "notif_coupe": "Notifications désactivées", "notif_refus": "Notifications refusées : autorisez-les dans les réglages du navigateur pour ce site", "notif_https": "Les notifications exigent une connexion HTTPS", "notif_certificat": "Notifications impossibles : ce téléphone ne fait pas confiance au certificat du serveur. Installez le certificat de Serena (lien sous le bouton), puis fermez et rouvrez le navigateur.", "notif_ac": "Télécharger le certificat de Serena", "notif_absent": "Ce navigateur ne permet pas les notifications", "menu": "Menu", "actions": "Actions", "fermer": "Fermer", "arborescence": "Arborescence", "attente": "Chargement…", "traitement": "Traitement sur l'ordinateur…", "reste": "reste environ", 
           "titre": "Serena", "code": "Code affiché sur l'ordinateur", "choisir": "Fichiers",
           "envoyer": "Envoyer", "recu": "Reçu", "refus": "Code refusé", "occupe": "Une session est déjà ouverte sur un autre appareil", "echec": "Échec",
           "telecharger": "À télécharger", "afficher": "Afficher la liste", "voir_code": "Afficher", "masquer_code": "Masquer", "projets": "Projets", "bac": "Fichiers",
@@ -990,8 +992,13 @@ const notifActives=()=>notifOui&&window.isSecureContext&&"Notification" in windo
 // Web Push : c'est le serveur qui prévient à la fin d'un script, même page quittée
 let pushActif=false;
 const appelPush=async(action,corps)=>{const r=await fetch("/push?action="+action,{method:"POST",headers:{"X-Code":$("c").value.trim()},body:corps});if(!r.ok)throw await r.text();return r.json()};
-async function abonnerPush(){const s=navigator.serviceWorker;if(!s||!window.PushManager)throw"Push API";
- await s.register("/sw.js");const r=await s.ready,{cle}=await appelPush("cle");
+// certificat non reconnu : le service worker est refusé ; un seul message, avec le certificat à installer
+let avisFait=false;
+function avisCertificat(){if(avisFait)return;avisFait=true;const a=document.createElement("a");
+ a.href="/ac.crt";a.download="serena-ac.crt";a.textContent=T.notif_ac;a.className="dl";$("bnotif").after(a);consigner(T.notif_certificat,false,true)}
+const preparerSW=()=>swPret||=navigator.serviceWorker?navigator.serviceWorker.register("/sw.js").then(()=>navigator.serviceWorker.ready).catch(e=>{if(e.name=="SecurityError")avisCertificat();return null}):Promise.resolve(null);
+async function abonnerPush(){if(!window.PushManager)throw"Push API";const r=await preparerSW();if(!r)throw"Service Worker";
+ const{cle}=await appelPush("cle");
  const octets=Uint8Array.from(atob(cle.replace(/-/g,"+").replace(/_/g,"/")),c=>c.charCodeAt(0));
  let a=await r.pushManager.getSubscription();
  if(a&&new Uint8Array(a.options.applicationServerKey).join()!=octets.join()){await a.unsubscribe();a=null}
@@ -1001,8 +1008,7 @@ async function couperPush(){pushActif=false;try{const a=await(await navigator.se
 async function notifier(x){if(!notifActives()||pushActif&&/^\\d{15,}$/.test(x.id))return;
  const titre="Serena",options={body:x.texte.trim().slice(-300),tag:String(x.id||"log-"+Date.now()+"-"+ ++numero),renotify:true,icon:"/icone.png"};
  // Android n'accepte que la notification d'un service worker ; à défaut, notification directe
- swPret||=navigator.serviceWorker?navigator.serviceWorker.register("/sw.js").then(()=>navigator.serviceWorker.ready).catch(()=>null):Promise.resolve(null);
- try{const r=await swPret;if(r)await r.showNotification(titre.slice(0,120),options);else new Notification(titre.slice(0,120),options).onclick=()=>window.focus()}catch(e){consigner(String(e),false,true)}}
+ try{const r=await preparerSW();if(r)await r.showNotification(titre.slice(0,120),options);else new Notification(titre.slice(0,120),options).onclick=()=>window.focus()}catch(e){if(e.name=="TypeError")avisCertificat();else consigner(String(e),false,true)}}
 function consigner(texte,ok=true,muet=false){const x={texte:String(texte).slice(0,20000),ok,heure:instant()};journal=[...journal,x].slice(-200);ligne(x);if(!muet)notifier(x);try{sessionStorage.setItem("log",JSON.stringify(journal))}catch(e){}garder()}
 function sortie(id,texte,ok=true,fichiers=[]){let x=journal.find(j=>j.id==id);
  if(!x){x={id,texte,ok,fichiers,heure:instant()};journal=[...journal,x].slice(-200);ligne(x);notifier(x)}
@@ -1017,8 +1023,10 @@ function noter(texte,ok=true,duree=ok?4000:8000){consigner(texte,ok);clearTimeou
   if(!window.isSecureContext)return noter(T.notif_https,false);
   if(!("Notification" in window))return noter(T.notif_absent,false);
   if(await Notification.requestPermission()!="granted")return noter(T.notif_refus,false);
+  swPret=null;avisFait=false;document.querySelector('a[href="/ac.crt"]')?.remove();
+  if(!await preparerSW()&&/Android/i.test(navigator.userAgent)){choisir(false);return avisCertificat()}
   choisir(true);try{await abonnerPush();noter(T.notif_push)}catch(e){noter(T.notif_sans_push+" : "+e,false)}};
- if(notifActives()&&$("c").value.trim().length==$("c").maxLength)abonnerPush().catch(e=>consigner(String(e),false))}
+ if(notifActives()&&$("c").value.trim().length==$("c").maxLength)abonnerPush().catch(e=>{if(e!="Service Worker")consigner(String(e),false)})}
 $("n").onclick=()=>{$("n").hidden=true;onglet(cartes.findIndex(c=>c.id=="lg"))};
 for(const b of document.querySelectorAll(".dc"))b.onclick=async()=>{const d=b.dataset.s,t=[...document.querySelectorAll(d?"#"+d:"#doc pre")].map(p=>p.textContent).join("\\n\\n");
  b.textContent=await copier(t)?"Copied":"Copy failed";setTimeout(()=>b.textContent=d?"Copy":"Copy all",1500)};
@@ -2064,7 +2072,7 @@ class _Requete(BaseHTTPRequestHandler):
     def do_GET(self):
         if not self._local():
             return self._repondre(403)
-        if urlsplit(self.path).path not in ("/", "/logo.png", "/icone.png", "/favicon.ico", "/sw.js") and self._occupe():   # lien recopié sur un autre appareil
+        if urlsplit(self.path).path not in ("/", "/logo.png", "/icone.png", "/favicon.ico", "/sw.js", "/ac.crt") and self._occupe():   # lien recopié sur un autre appareil
             return self._repondre(423)
         if (urlsplit(self.path).path.startswith("/f/") or urlsplit(self.path).path in ("/p", "/c")) and not self._verifie():
             return self._repondre(403)
@@ -2084,6 +2092,9 @@ class _Requete(BaseHTTPRequestHandler):
             return self._repondre(200, ICONE.read_bytes(), "image/png")
         if urlsplit(self.path).path == "/sw.js":      # service worker des notifications du log
             return self._repondre(200, SERVICE_NOTIF, "text/javascript; charset=utf-8")
+        if urlsplit(self.path).path == "/ac.crt":     # autorité à installer sur le téléphone (certificat public, sans clé)
+            ac = certificat_ssl.certificat_autorite(certificat_ssl.CERT)
+            return self._repondre(200, ac, "application/x-x509-ca-cert") if ac else self._repondre(404)
         if urlsplit(self.path).path == "/photo":
             depot, jeton = self.server.depot, parse_qs(urlsplit(self.path).query).get("j", [""])[0]
             chemin = depot.photo

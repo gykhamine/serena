@@ -11198,6 +11198,8 @@
   "serveur_fichiers:page_notif_coupe": "Notifications disabled",
   "serveur_fichiers:page_notif_refus": "Notifications blocked: allow them for this site in the browser settings",
   "serveur_fichiers:page_notif_https": "Notifications require an HTTPS connection",
+  "serveur_fichiers:page_notif_certificat": "Notifications unavailable: this phone does not trust the server certificate. Install the Serena certificate (link below the button), then close and reopen the browser.",
+  "serveur_fichiers:page_notif_ac": "Download the Serena certificate",
   "serveur_fichiers:page_notif_absent": "This browser does not support notifications",
   "serveur_fichiers:page_actions": "Actions",
   "serveur_fichiers:page_fermer": "Close",

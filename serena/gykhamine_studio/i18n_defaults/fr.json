@@ -11198,6 +11198,8 @@
   "serveur_fichiers:page_notif_coupe": "Notifications désactivées",
   "serveur_fichiers:page_notif_refus": "Notifications refusées : autorisez-les dans les réglages du navigateur pour ce site",
   "serveur_fichiers:page_notif_https": "Les notifications exigent une connexion HTTPS",
+  "serveur_fichiers:page_notif_certificat": "Notifications impossibles : ce téléphone ne fait pas confiance au certificat du serveur. Installez le certificat de Serena (lien sous le bouton), puis fermez et rouvrez le navigateur.",
+  "serveur_fichiers:page_notif_ac": "Télécharger le certificat de Serena",
   "serveur_fichiers:page_notif_absent": "Ce navigateur ne permet pas les notifications",
   "serveur_fichiers:page_actions": "Actions",
   "serveur_fichiers:page_fermer": "Fermer",
