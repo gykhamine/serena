@@ -750,6 +750,11 @@ class ProjectsMixin:
         from ..widgets import plugin_creator
         plugin_creator.open_dialog(self)
 
+    def _open_new_mobile_dialog(self, *_):
+        """Dialog « Créer une application mobile » ; voir widgets/mobile_creator.py."""
+        from ..widgets import mobile_creator
+        mobile_creator.open_dialog(self)
+
     def _open_new_serena_extension_dialog(self, *_):
         """Dialog « Créer une extension Serena » (assisté) : extension complète prête à exécuter (journal de session) + README du contrat des extensions ;
         voir widgets/extension_creator.py. (Les extensions GNOME Shell ont leur propre dialogue : _open_new_extension_dialog.)"""

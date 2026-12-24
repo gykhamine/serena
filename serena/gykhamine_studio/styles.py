@@ -1673,6 +1673,7 @@ textview, textview text, sourceview, sourceview text,
 .hub-type-serena { background-color: rgba(224,176,48,0.18) !important; border-top: 3px solid #e0b030; }
 .hub-type-plugin { background-color: rgba(166,123,209,0.18) !important; border-top: 3px solid #a67bd1; }
 .hub-type-extension { background-color: rgba(230,145,56,0.18) !important; border-top: 3px solid #e69138; }
+.hub-type-mobile { background-color: rgba(224,103,159,0.18) !important; border-top: 3px solid #e0679f; }
 .hub-type-gtk { background-color: rgba(91,157,217,0.18) !important; border-top: 3px solid #5b9dd9; }
 .hub-type-django { background-color: rgba(87,179,106,0.18) !important; border-top: 3px solid #57b36a; }
 .hub-type-api { background-color: rgba(217,98,91,0.18) !important; border-top: 3px solid #d9625b; }

@@ -252,7 +252,7 @@ def analyser(genre: str, valeur: str, branche: str = "", cible: Path = INSTALL_D
         plan.entrees = regrouper(_chercher_orphelins(cible, presents, set(plan.supprimes), set(conserves or ()), omis), presents)
         # par défaut rien n'est supprimé ni omis : rien n'est touché sans choix explicite
         for rel in [*plan.nouveaux, *plan.modifies]:   # un .py cassé empêcherait Serena de redémarrer : refus ici
-            if rel.endswith(".py") and not rel.startswith(("plugin_template/", "extension_template/", "serena_extension_template/", "legal/")):
+            if rel.endswith(".py") and not rel.startswith(("plugin_template/", "extension_template/", "serena_extension_template/", "mobile_template/", "legal/")):
                 try:
                     compile((plan.source / rel).read_bytes(), rel, "exec")
                 except (SyntaxError, ValueError) as e:

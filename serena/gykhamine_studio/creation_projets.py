@@ -11,7 +11,7 @@ import sys
 from pathlib import Path
 
 # type -> champs demandés en plus du nom
-TYPES = {"dossier": (), "django": (), "agentgy": (), "plugin": ("desc",), "extension": ("desc",), "gnome": ("uuid", "desc")}
+TYPES = {"dossier": (), "django": (), "agentgy": (), "plugin": ("desc",), "extension": ("desc",), "mobile": ("desc",), "gnome": ("uuid", "desc")}
 _BASE_AGENTGY = Path(__file__).resolve().parent / "base_projects" / "agentgy"
 
 
@@ -74,6 +74,9 @@ def creer(genre: str, projets: Path, nom: str, uuid: str = "", description: str 
     if genre == "plugin":
         from .widgets import plugin_creator
         return plugin_creator.creer(projets, nom, description=description)
+    if genre == "mobile":
+        from .widgets import mobile_creator
+        return mobile_creator.creer(projets, nom, description=description)
     if genre == "extension":
         from .widgets import extension_creator
         return extension_creator.creer(projets, nom, description=description)

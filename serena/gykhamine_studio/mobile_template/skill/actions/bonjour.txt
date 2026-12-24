@@ -1,0 +1,1 @@
+Pose des questions en cours d'exécution (texte puis oui/non).

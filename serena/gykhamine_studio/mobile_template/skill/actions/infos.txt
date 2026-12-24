@@ -1,0 +1,1 @@
+Affiche le projet ouvert dans Serena (API et module serena).
