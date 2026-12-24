@@ -790,14 +790,14 @@ def _colorer(texte: str, nom: str) -> str:
                    for g, t in jetons)
 
 
-_MARQUES_TYPES = {"serena": ("🟡", "Serena"), "plugin": ("🟣", "Plugin"), "extension": ("🟠", "Extension"), "mobile": ("🌸", "Mobile"),
-                  "gtk": ("🔵", "GTK"), "django": ("🟢", "Django"), "api": ("🔴", "API"), "blackops": ("💠", "Black Ops"), "projet": ("⚪", "")}
+_MARQUES_TYPES = {"serena": "Serena", "plugin": "Plugin", "extension": "Extension", "mobile": "Mobile",
+                  "gtk": "GTK", "django": "Django", "api": "API", "blackops": "Black Ops", "projet": ""}
 
 
 def _libelle_projet(nom: str, type_: str) -> str:
     """Nom dans le sélecteur de projet : pastille et type, lisibles même quand le téléphone ignore les couleurs."""
-    pastille, libelle = _MARQUES_TYPES.get(type_, _MARQUES_TYPES["projet"])
-    return f"{pastille} {html.escape(nom)}" + (f" — {libelle}" if libelle else "")
+    libelle = _MARQUES_TYPES.get(type_, _MARQUES_TYPES["projet"])
+    return html.escape(nom) + (f" — {libelle}" if libelle else "")
 
 
 def _css_types() -> str:
@@ -876,6 +876,7 @@ button:active,a.dl:active,#fm button:hover{background:rgba(var(--t),.45)!importa
 .ln{border-width:1px!important;border-color:rgba(var(--t),.35)!important;background:rgba(var(--t),.08)!important;box-shadow:none;border-radius:.5em}
 #mo button[aria-selected=true]{border-left:.35em solid rgb(var(--t))!important;background:rgba(var(--t),.35)!important}
 .apps{display:grid;grid-template-columns:repeat(var(--c),minmax(0,1fr));gap:.6em}.app{display:flex;flex-direction:column;align-items:center;gap:.2em;min-width:0;text-align:center}.app button{width:auto;margin:.1em;padding:.2em .4em}.app .logo{background:none;border:0;padding:0}.app .logo img{display:block;width:clamp(50px,18vw,100px);height:clamp(50px,18vw,100px);object-fit:contain;border-radius:18%}.app .nom{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:4;overflow:hidden;overflow-wrap:anywhere;max-width:100%;font-size:.85em}#bl .carte>img{width:50px;height:50px;object-fit:contain;margin-right:.5em}.pop{width:min(30em,90vw);border-radius:.8em;white-space:pre-wrap;overflow-wrap:anywhere}
+#bd{position:fixed;inset:5vh 0 auto;margin:auto;width:min(34em,94vw);max-height:88vh;box-sizing:border-box;overflow:auto;z-index:6;background:Canvas;color:CanvasText;border:1px solid #8886;border-radius:1em;padding:.8em;box-shadow:0 0 0 100vmax #000a}#bc>summary{list-style:none;pointer-events:none;font-weight:700;margin:.4em 0}
 /* actions d'un fichier : une seule teinte, de plus en plus sombre jusqu'au noir de « Fermer » */
 #fm>div{background:#000}#fm button{color:#fff!important;border:1px solid #fff3!important;box-shadow:none}#fm button:hover,#fm button:active{box-shadow:inset 0 0 0 2px #fff9}
 #fm #fex{background:rgba(255,255,255,.45)!important}#fm #fbc{background:rgba(255,255,255,.39)!important}#fm #fcp{background:rgba(255,255,255,.33)!important}#fm #fdl{background:rgba(255,255,255,.27)!important}#fm #frp{background:rgba(255,255,255,.21)!important}#fm #frn{background:rgba(255,255,255,.15)!important}#fm #fsu{background:rgba(255,255,255,.09)!important}#fm #fx{background:rgba(255,255,255,0)!important}
@@ -890,7 +891,7 @@ __CSS_CHAMPS__#tete #c{margin:0;padding:.5em .7em;background:linear-gradient(135
 <header id="tete"><div id="av" hidden><svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><circle cx="12" cy="9" r="4.2"/><path d="M3.5 22c.6-4.8 4.1-7.5 8.5-7.5s7.9 2.7 8.5 7.5z"/></svg><img id="ph" alt="" hidden></div><div id="qui" hidden><b id="qn"></b><span id="qd"></span></div>
 <input id="c" form="f" type="password" autocomplete="off" inputmode="numeric" maxlength="__LONGUEUR__" placeholder="__CODE__" aria-label="__CODE__" title="__CODE__" required>
 <button id="cc" type="button" data-masquer="__MASQUER_CODE__">__VOIR_CODE__</button>
-<div id="barre"><button id="sys" type="button" title="__SYS_TITRE__" aria-label="__SYS_TITRE__">📊</button><button id="om" type="button" aria-expanded="false" aria-controls="mo">☰ <b id="ot"></b></button><nav class="menu" id="mo" aria-label="__MENU__"><div id="o"></div></nav></div></header>
+<div id="barre"><button id="sys" type="button" title="__SYS_TITRE__" aria-label="__SYS_TITRE__">__SYS_TITRE__</button><button id="om" type="button" aria-expanded="false" aria-controls="mo">☰ <b id="ot"></b></button><nav class="menu" id="mo" aria-label="__MENU__"><div id="o"></div></nav></div></header>
 __LOGO__
 <div class="nom">Serena</div>
 <div id="n" role="alert" hidden></div>
@@ -923,8 +924,8 @@ const canalAppel=async(q,corps)=>{const r=await fetch("/canal?"+new URLSearchPar
 function zoneFichier(projet,choisi){const z=creerEl("div"),arbre=creerEl("div"),envoi=creerEl("input",{type:"file"}),chemin=creerEl("input",{autocomplete:"off",autocapitalize:"none",spellcheck:false});
  z.append(bouton(T.canal_arbre,async()=>{try{const d=await canalAppel({action:"arbre",projet}),dossiers=new Map([["",arbre]]);arbre.replaceChildren();
    for(const f of d.fichiers){const parties=f.split("/");let cle="",parent=arbre;
-    for(const nom of parties.slice(0,-1)){cle+=nom+"/";let n=dossiers.get(cle);if(!n){n=creerEl("details");n.style.marginLeft=".8em";n.append(creerEl("summary",{textContent:"📁 "+nom}));parent.append(n);dossiers.set(cle,n)}parent=n}
-    parent.append(bouton("📄 "+parties.at(-1),()=>choisi(f)))}}catch(e){noter(String(e),false)}}),arbre,
+    for(const nom of parties.slice(0,-1)){cle+=nom+"/";let n=dossiers.get(cle);if(!n){n=creerEl("details");n.style.marginLeft=".8em";n.append(creerEl("summary",{textContent:""+nom}));parent.append(n);dossiers.set(cle,n)}parent=n}
+    parent.append(bouton(""+parties.at(-1),()=>choisi(f)))}}catch(e){noter(String(e),false)}}),arbre,
   creerEl("label",{textContent:T.canal_appareil}),envoi,creerEl("label",{textContent:T.canal_chemin}),chemin,bouton(T.canal_valider,()=>{if(chemin.value.trim())choisi(chemin.value.trim())}));
  envoi.onchange=async()=>{const f=envoi.files[0];if(!f)return;const w=attente(T.attente);try{choisi((await canalAppel({action:"envoyer",projet,nom:f.name},f)).chemin)}catch(e){noter(String(e),false)}w.fin()};
  return z}
@@ -978,7 +979,7 @@ async function parametres(appel,q,titre,parti){
      placeholder:c.defaut!==null?T.param_si_vide.replace("{0}",c.defaut):c.multiple||c.repeter?T.param_plusieurs:""})}
    bloc.append(w);
    if(!c.secret&&c.genre!="choix"&&c.genre!="bascule"&&["fichier","file","chemin","path"].some(x=>(c.nom+" "+c.aide).toLowerCase().includes(x))){
-    const champ=w;bloc.append(bouton("📁 "+T.canal_choisir,()=>{const b=boite(c.nom);b.append(zoneFichier(q.projet,v=>{const p=v.includes(" ")?"'"+v+"'":v;champ.value=c.multiple||c.repeter?(champ.value+" "+(c.multiple||c.repeter?p:v)).trim():v;b.close()}),bouton(T.fermer,()=>b.close()));integrer(b)}))}}
+    const champ=w;bloc.append(bouton(""+T.canal_choisir,()=>{const b=boite(c.nom);b.append(zoneFichier(q.projet,v=>{const p=v.includes(" ")?"'"+v+"'":v;champ.value=c.multiple||c.repeter?(champ.value+" "+(c.multiple||c.repeter?p:v)).trim():v;b.close()}),bouton(T.fermer,()=>b.close()));integrer(b)}))}}
   lecteurs.push([k,c,()=>c.genre=="drapeau"?w.checked:w.value]);lignes.push([c,bloc]);f.append(bloc)}
  const extra=el("input",{value:m.extra,autocomplete:"off",autocapitalize:"none"}),ok=el("button",{textContent:T.param_lancer}),non=el("button",{type:"button",textContent:T.param_fermer,onclick:()=>d.close()});
  f.append(el("label",{textContent:T.param_libres}),extra,erreur,ok,non);
@@ -1133,8 +1134,8 @@ function branche(n,ouverte){
   const bloc=document.createDocumentFragment(),tri=(x,y)=>x[0].localeCompare(y[0]);
   for(const [nom,enfant] of [...n.d].sort(tri)){
    const d=document.createElement("details"),s=document.createElement("summary"),c=document.createElement("div");
-   d.open=ouverte;s.append(caseACocher(enfant.chemin),"📁 "+nom);c.append(branche(enfant,false));d.append(s,c);bloc.append(d)}
-  for(const [nom,chemin] of [...n.f].sort(tri)){const l=document.createElement("label");const o=document.createElement("button");o.type="button";o.className="oeil";o.textContent="👁";o.setAttribute("aria-label",nom);o.onclick=()=>voirZip(chemin);l.append(caseACocher(chemin),"📄 "+nom,o);bloc.append(l)}
+   d.open=ouverte;s.append(caseACocher(enfant.chemin),""+nom);c.append(branche(enfant,false));d.append(s,c);bloc.append(d)}
+  for(const [nom,chemin] of [...n.f].sort(tri)){const l=document.createElement("label");const o=document.createElement("button");o.type="button";o.className="oeil";o.textContent=T.voir_code;o.setAttribute("aria-label",nom);o.onclick=()=>voirZip(chemin);l.append(caseACocher(chemin),""+nom,o);bloc.append(l)}
   return bloc}
 function cocher(e){
   const b=e.target;let d=b.parentElement.parentElement;
@@ -1352,12 +1353,12 @@ if($("fp")){let dossier="",ouvert=null,vise=null,lien=null;
    for(const [t,f] of choix)m.append(bouton(t,f));r.append(b,p);boite.append(r,m);return b};
   const lancer=(nom,f)=>{const b=bouton("▶",f);b.className="go";b.title=T.canal_executer;b.setAttribute("aria-label",T.canal_executer+" : "+nom);return b};
   for(const n of c.dossiers){const chemin=pre+n,sous=document.createElement("div");
-   const b=ligne("▸ 📁 "+n,[...m].some(x=>x.startsWith(n+"/"))?"●":"",()=>essayer(async()=>{
+   const b=ligne("▸ "+n,[...m].some(x=>x.startsWith(n+"/"))?"●":"",()=>essayer(async()=>{
     if(ouverts.delete(chemin)){sous.replaceChildren()}else{ouverts.add(chemin);dossier=chemin;await niveau(chemin,sous,prof+1)}
     $("fd").textContent="/"+dossier;b.textContent=b.textContent.replace(/^./,ouverts.has(chemin)?"▾":"▸");garder()}),
     [...(window.rangerCompetence?[[T.bac_ranger,()=>window.rangerCompetence(q.value,chemin)]]:[]),[T.fp_renommer,()=>renommer(chemin)],[T.fp_supprimer,()=>supprimer(chemin,true)]]);
    boite.append(sous);if(ouverts.has(chemin)){b.textContent=b.textContent.replace("▸","▾");await niveau(chemin,sous,prof+1)}}
-  for(const [n,taille,url] of c.fichiers){const b=ligne("📄 "+n,m.has(n)?"M":"",()=>{fermer();vise=pre+n;lien=[url,n];editer(pre+n)},
+  for(const [n,taille,url] of c.fichiers){const b=ligne(""+n,m.has(n)?"M":"",()=>{fermer();vise=pre+n;lien=[url,n];editer(pre+n)},
    [...($("exe")&&n.endsWith(".py")?[[T.canal_executer,()=>executer(pre+n)]]:[]),...($("ia")?[[T.fp_ia,()=>modifierIA(pre+n)]]:[]),...(window.rangerCompetence?[[T.bac_ranger,()=>window.rangerCompetence(q.value,pre+n)]]:[]),[T.fp_renommer,()=>renommer(pre+n)],[T.fp_remplacer,()=>{fermer();vise=pre+n;$("fr").value="";$("fr").click()}],
     [T.fp_telecharger,()=>{const a=document.createElement("a");a.href=url;a.download=n;a.click()}],[T.fp_supprimer,()=>supprimer(pre+n)]]);b.dataset.chemin=pre+n;
    if($("exe")&&comp.has(n))b.before(lancer(n,()=>executer(pre+n)))}
@@ -1467,10 +1468,10 @@ if($("exe")){let minuteur=0,dernier="";
  const deplies=new Set();
  const action=(c,texte,f)=>{const b=el("button",texte);b.type="button";b.onclick=f;c.append(b)};
  const skill=(c,e)=>{const i=new Image();i.src="/icone.png";i.alt="";i.style.cssText="width:2.6em;float:right";c.prepend(i);
-  if(e.pause)c.append(el("p","⏸ "+T.canal_en_pause));
-  for(const s of e.etapes)c.append(el("div",({cours:"⏳",fait:"✅",pause:"⏸",echec:"❌"}[s.etat]||"•")+" "+s.nom+(s.port?" — :"+s.port+(s.ouvert?" 🟢":" ⚪"):"")));
+  if(e.pause)c.append(el("p",""+T.canal_en_pause));
+  for(const s of e.etapes)c.append(el("div",({cours:"…",fait:"✓",pause:"‖",echec:"✕"}[s.etat]||"•")+" "+s.nom+(s.port?" — :"+s.port+(s.ouvert?" ●":" ○"):"")));
   const r=e.ressources;if(r){c.append(el("p","CPU "+r.cpu+" % · "+(r.memoire/1048576).toFixed(0)+" Mo"+(r.ports.length?" · ports "+r.ports.join(", "):"")));
-   c.append(el("small",r.processus.map(p=>p[1]+" ("+p[0]+")").join(", ")));if(e.etat!="cours")c.append(el("p","🟢 "+T.canal_actif))}
+   c.append(el("small",r.processus.map(p=>p[1]+" ("+p[0]+")").join(", ")));if(e.etat!="cours")c.append(el("p",""+T.canal_actif))}
   if(e.journal){const d=el("details"),p=el("pre",e.journal.slice(-3000));p.style.cssText="overflow:auto;max-height:12em";d.open=deplies.has(e.id);
    d.ontoggle=()=>d.open?deplies.add(e.id):deplies.delete(e.id);d.append(el("summary",T.canal_journal),p);c.append(d)}
   if(r){action(c,e.pause?T.canal_reprendre:T.canal_pause,()=>suivre(e.pause?"reprendre":"pause",e.id));action(c,T.canal_arreter,()=>suivre("terminer",e.id));action(c,T.canal_tuer,()=>suivre("arreter",e.id))}
@@ -1521,7 +1522,7 @@ if($("inv")){
  const copierListe=(cle,l)=>bouton(T.inv_copier+" : "+T["inv_"+cle],async()=>{const r=await fetch(l.url).catch(()=>null);
   const ok=r&&r.ok&&await copier(T["inv_"+cle]+" ("+l.total+", "+l.date+") :\\n"+await r.text());noter(ok?T.fp_copie:T.echec,!!ok)});
  const listes=d=>{$("invf").replaceChildren(...Object.entries(d.listes).flatMap(([cle,l])=>[carte({nom:l.nom,url:l.url,taille:l.taille,detail:T["inv_"+cle]+" : "+l.total+" · "+l.date}),copierListe(cle,l)]),
-   ...Object.entries(d.erreurs||{}).map(([cle,m])=>ligne("p","⚠ "+T["inv_"+cle]+" : "+m)))};
+   ...Object.entries(d.erreurs||{}).map(([cle,m])=>ligne("p",""+T["inv_"+cle]+" : "+m)))};
  let categorie="commandes";
  const GENRE_INV={commandes:["CMD","#2a7de1"],modules:["PY","#1e8e5a"],paquets:["RPM","#c0392b"]};
  // une ligne de résultat : « nom<tab>détails » ; le nom exact est coché
@@ -1530,7 +1531,7 @@ if($("inv")){
   if(min==voulu||cle=="paquets"&&min.slice(0,min.lastIndexOf("."))==voulu){const ok=ligne("span","✓");ok.className="fl";ok.style.background="#1e8e5a";e.append(ok)}return e};
  const chercher=async()=>{const q=$("invq").value.trim(),cle=categorie,n=++tour;if(!q)return $("invr").replaceChildren();
   try{const d=await demander({action:"chercher",q,liste:cle});if(n!=tour)return;const r=d.resultats[cle],voulu=cle=="modules"?q.toLowerCase().split(".")[0]:q.toLowerCase();
-   const h=ligne("p",r?(r.present?"✅ "+T.inv_present:"❌ "+T.inv_absent):T.inv_non_genere);h.className="bilan";$("invr").replaceChildren(h,...(r?r.resultats.map(x=>resultat(cle,x,voulu)):[]))}
+   const h=ligne("p",r?(r.present?""+T.inv_present:""+T.inv_absent):T.inv_non_genere);h.className="bilan";$("invr").replaceChildren(h,...(r?r.resultats.map(x=>resultat(cle,x,voulu)):[]))}
   catch(e){noter(String(e),false)}};
  for(const b of $("invc").children)b.onclick=()=>{categorie=b.dataset.c;for(const x of $("invc").children)x.setAttribute("aria-pressed",x==b);chercher()};
  let delai;$("invq").oninput=()=>{clearTimeout(delai);delai=setTimeout(chercher,300)};
@@ -1538,6 +1539,11 @@ if($("inv")){
  const charger=async()=>{if($("c").value.trim().length==$("c").maxLength)try{listes(await demander({action:"liste"}))}catch(e){noter(String(e),false)}};
  new MutationObserver(()=>{if(!$("inv").hidden)charger()}).observe($("inv"),{attributes:true,attributeFilter:["hidden"]})}
 if($("bc")){
+ // pop-up des compétences : le choix du projet y reflète celui de l'arborescence
+ const pop=$("bd"),choixProjet=pop.querySelector(":scope>select");
+ $("bo").onclick=()=>{choixProjet.replaceChildren(...[...$("fq").options].map(o=>o.cloneNode(true)));choixProjet.value=$("fq").value;pop.show();charger()};
+ $("bx").onclick=()=>pop.close();
+ choixProjet.onchange=()=>{$("fq").value=choixProjet.value;$("fq").dispatchEvent(new Event("change",{bubbles:true}))};
  const appel=async(route,q,corps)=>{const r=await fetch(route+"?"+new URLSearchParams(q),{method:"POST",headers:{"X-Code":$("c").value.trim()},body:corps});
   if(!r.ok)throw await r.text()||T.echec;return r.json()};
  const essayer=async f=>{try{await f()}catch(e){noter(String(e),false)}};
@@ -1553,7 +1559,7 @@ if($("bc")){
  const retirer=nom=>bouton(T.fp_supprimer,async()=>{if(await demander(T.bac_confirmer+"\\n"+nom))agir({action:"supprimer",nom})});
  const court=n=>base(n).replace(/\\.py$/,"");
  const lancer=nom=>{const projet=$("fq").value;if(!projet)return noter(T.bac_sans_projet,false);
-  essayer(()=>parametres(appel,{projet,competence:nom},court(nom),async r=>{window.attendrePage?.(r.id);sortie(r.id,T.canal_cours+" : "+projet+" / "+nom);montrerLog(r.id);await window.suivreCanal()}).catch(x=>{noter(String(x),false);viser(lignes.get(journal.at(-1)))}))};
+  essayer(()=>parametres(appel,{projet,competence:nom},court(nom),async r=>{$("bd").close();window.attendrePage?.(r.id);sortie(r.id,T.canal_cours+" : "+projet+" / "+nom);montrerLog(r.id);await window.suivreCanal()}).catch(x=>{noter(String(x),false);viser(lignes.get(journal.at(-1)))}))};
  const montrerTexte=(titre,texte)=>{const p=document.createElement("dialog"),h=document.createElement("h3"),t=document.createElement("p");p.className="pop";h.textContent=titre;t.textContent=texte;p.append(h,t,bouton(T.fermer,()=>p.close()));p.onclose=()=>p.remove();document.body.append(p);integrer(p)};
  const logoDe=(nom,d)=>{const i=new Image();i.src=d.fiches[nom]?.logo||"/icone.png";i.alt="";return i};
  // image réduite dans le navigateur : une photo du téléphone convient telle quelle
@@ -1570,7 +1576,7 @@ if($("bc")){
   c.className="app";go.className="logo";go.title=T.canal_executer;go.setAttribute("aria-label",T.canal_executer+" : "+n);go.append(logoDe(nom,d));t.className="nom";t.textContent=n.slice(0,150);
   const plus=bouton("⋯",()=>montrerTexte(T.bac_nom_complet,n));plus.className="plus";plus.title=T.bac_nom_complet;plus.hidden=true;o.append(plus);
   if(info){const b=bouton(".TXT",()=>montrerTexte(n,info));b.title=T.bac_info;o.append(b)}
-  const envoi=bouton("📤",()=>envoyerProjet(nom));envoi.title=T.bac_envoyer;envoi.setAttribute("aria-label",T.bac_envoyer+" : "+n);o.append(envoi);
+  const envoi=bouton(T.bac_envoyer,()=>envoyerProjet(nom));envoi.title=T.bac_envoyer;envoi.setAttribute("aria-label",T.bac_envoyer+" : "+n);o.append(envoi);
   c.append(go,t,o);return c};
  // grille selon le nom le plus long : 5×5, 3×3, 2×2, sinon liste
  let page=0,config=false,vue="";
@@ -1580,19 +1586,19 @@ if($("bc")){
   // « ⋯ » seulement si le nom ne tient pas
   requestAnimationFrame(()=>{for(const c of g.children){const t=c.querySelector(".nom");c.querySelector(".plus").hidden=!(t.scrollHeight>t.clientHeight+1||court(d.competences[page*par+[...g.children].indexOf(c)]).length>150)}});
   return [g,nav]};
- const branche=(dans,d)=>[...d.dossiers.filter(x=>parentBac(x)==dans).map(x=>{const p=document.createElement("details"),s=document.createElement("summary");p.className="carte";s.textContent="📁 "+base(x);p.open=ouvertsBac.has(x);
+ const branche=(dans,d)=>[...d.dossiers.filter(x=>parentBac(x)==dans).map(x=>{const p=document.createElement("details"),s=document.createElement("summary");p.className="carte";s.textContent=""+base(x);p.open=ouvertsBac.has(x);
    p.ontoggle=()=>p.open?ouvertsBac.add(x):ouvertsBac.delete(x);
    p.append(s,bouton(T.bac_ici,()=>{ouvertsBac.add(x);choisirFichiers(x)}),bouton(T.bac_dossier,()=>nouveauDossier(x)),versProjet(x),bouton(T.bac_deplacer,()=>deplacement(p,x,d.dossiers)),retirer(x),...branche(x,d));return p}),
   ...d.competences.filter(x=>parentBac(x)==dans).map(x=>fiche(x,d))];
  const popup=d=>{const p=document.createElement("dialog"),t=document.createElement("p");t.textContent=T.bac_boite;p.style.cssText="width:min(20em,90vw);border-radius:.8em";
   const choix=(texte,nom)=>{const b=bouton(texte,()=>{p.close();agir({action:"boite",nom})});if(nom==boite)b.setAttribute("aria-current","true");return b};
-  p.append(t,choix((boite?"":"✓ ")+T.bac_sans_boite,""),...d.boites.map(x=>choix((x==boite?"✓ ":"")+"📦 "+x,x)),
+  p.append(t,choix((boite?"":"✓ ")+T.bac_sans_boite,""),...d.boites.map(x=>choix((x==boite?"✓ ":"")+""+x,x)),
    bouton("＋ "+T.bac_nouvelle_boite,async()=>{const n=(await demander(T.bac_nouvelle_boite,"")||"").trim();if(!n||n.includes("/"))return;p.close();
     essayer(async()=>{await appel("/competences",{action:"creer_dossier",nom:n});maj(await appel("/competences",{action:"boite",nom:n}))})}),bouton(T.bac_annuler,()=>p.close()));
   p.onclose=()=>p.remove();document.body.append(p);integrer(p)};
- const montrer=d=>{boite=d.boite;const tete=document.createElement("div"),duProjet=boite[0]=="@";tete.append(bouton("📦 "+(boite||T.bac_sans_boite)+" ▾",()=>popup(d)),bouton("⚙️ "+(config?T.bac_fini:T.bac_config),()=>{config=!config;montrer(d)}));
+ const montrer=d=>{boite=d.boite;const tete=document.createElement("div"),duProjet=boite[0]=="@";tete.append(bouton(""+(boite||T.bac_sans_boite)+" ▾",()=>popup(d)),bouton(""+(config?T.bac_fini:T.bac_config),()=>{config=!config;montrer(d)}));
   $("ba").hidden=duProjet||!config;
-  if(config&&boite&&!duProjet)tete.append(bouton("📁 "+T.bac_dossier,()=>nouveauDossier(boite)),versProjet(boite),bouton(T.bac_deplacer,()=>deplacement(tete,boite,d.dossiers)),retirer(boite));
+  if(config&&boite&&!duProjet)tete.append(bouton(""+T.bac_dossier,()=>nouveauDossier(boite)),versProjet(boite),bouton(T.bac_deplacer,()=>deplacement(tete,boite,d.dossiers)),retirer(boite));
   $("bl").replaceChildren(tete,...(!config?grille(d):boite&&!duProjet?branche(boite,d):d.competences.map(x=>fiche(x,d))));
   if(!d.competences.length&&!(boite&&d.dossiers.some(x=>x.startsWith(boite+"/"))))$("bl").append(T.bac_vide)};
  const maj=d=>{montrer(d);window.majArbre?.()};
@@ -1614,7 +1620,7 @@ if($("bc")){
   const niveau=async(dossier,zone)=>{const j=await appel("/fichiers",{projet,chemin:dossier}),pre=dossier?dossier+"/":"";
    for(const x of j.dossiers){const c=pre+x,bloc=document.createElement("details"),titre=document.createElement("summary"),sous=document.createElement("div");estDossier.add(c);sous.style.marginLeft="1.2em";
     const skills=coche(T.bac_tous_skills,false,oui=>oui?dossiersSkills.add(c):dossiersSkills.delete(c));skills.hidden=!choisis.has(c);
-    titre.append(coche("📁 "+x,choisis.has(c),oui=>{skills.hidden=!oui;choisir(c,oui)}));titre.firstChild.style.cssText+=";display:inline-flex;width:auto;vertical-align:middle";
+    titre.append(coche(""+x,choisis.has(c),oui=>{skills.hidden=!oui;choisir(c,oui)}));titre.firstChild.style.cssText+=";display:inline-flex;width:auto;vertical-align:middle";
     let lu=false;const ouvrir=()=>{if(bloc.open&&!lu){lu=true;essayer(()=>niveau(c,sous))}};bloc.ontoggle=ouvrir;
     bloc.append(titre,sous);zone.append(bloc,skills);if(depart.startsWith(c+"/"))bloc.open=true}
    for(const [x] of j.fichiers){const c=pre+x;zone.append(coche(x,choisis.has(c),oui=>choisir(c,oui)))}};
@@ -1635,7 +1641,7 @@ if($("bc")){
   const parcourir=()=>essayer(async()=>{liste.replaceChildren();ici.textContent="/"+dossier;if(!s.value)return;
    const j=await appel("/fichiers",{projet:s.value,chemin:dossier});
    if(dossier)liste.append(bouton("⬆ ..",()=>{dossier=parentBac(dossier);parcourir()}));
-   for(const x of j.dossiers)liste.append(bouton("📁 "+x,()=>{dossier=(dossier?dossier+"/":"")+x;parcourir()}))});
+   for(const x of j.dossiers)liste.append(bouton(""+x,()=>{dossier=(dossier?dossier+"/":"")+x;parcourir()}))});
   s.onchange=()=>{dossier="";parcourir()};
   const faire=async(deplacer,remplacer)=>{if(!s.value)return noter(T.bac_sans_projet,false);
    if(deplacer&&!remplacer&&!await demander(T.bac_confirmer_deplacement+"\\n"+nom))return;
@@ -1688,7 +1694,7 @@ try{const a=sessionStorage.getItem("adr");if(a){sessionStorage.removeItem("adr")
 (()=>{const b=document.getElementById("sys"),c=document.getElementById("c");if(!b)return;
 const lire=async action=>{if(c.value.trim().length!=c.maxLength)return null;
  try{const r=await fetch("/systeme?action="+action,{method:"POST",headers:{"X-Code":c.value.trim()}});b.hidden=r.status==409;return r.ok?await r.json():null}catch(e){return null}};
-const libelle=j=>{if(j)b.textContent=j.batterie===null?"📊":"🔋 "+j.batterie+" %"};
+const libelle=j=>{if(j)b.textContent=j.batterie===null?b.title:j.batterie+" %"};
 const relever=async()=>libelle(await lire("batterie"));
 c.addEventListener("input",relever);setInterval(relever,60000);setTimeout(relever,500);
 b.onclick=async()=>{const p=document.createElement("dialog"),h=document.createElement("h3"),t=document.createElement("p"),f=document.createElement("button");
@@ -3226,7 +3232,7 @@ class ServeurDepot:
             f'<label><input id="m" type="checkbox" style="display:inline;width:auto"> {x["case"]}</label>'
             f'<div id="d" hidden><label for="q">{x["cible"]}</label>'
             f'<select id="q"><option value="">{x["choisir_cible"]}</option>{options}</select>{self._bloc_preparation()}'
-            f'<button id="mb" type="button">📁 {html.escape(self.textes["arborescence"])}</button><div id="mv" hidden></div>'
+            f'<button id="mb" type="button">{html.escape(self.textes["arborescence"])}</button><div id="mv" hidden></div>'
             f'<aside id="ma" aria-label="{x["consigne"]}"><button id="mx" type="button">✕ {html.escape(self.textes["fermer"])}</button>'
             f'<p><b>{x["consigne"]}</b></p><div id="a"></div></aside><p id="r" role="status"></p></div>')
         page = page.replace("__MAJ__", bloc)
@@ -3259,7 +3265,7 @@ class ServeurDepot:
                 f'<label for="kh">{k["hote"]}</label><select id="kh">{comptes}</select>'
                 f'<label><input id="kp" type="checkbox" checked style="display:inline;width:auto"> {k["prive"]}</label>'
                 f'<button id="kb">{k["bouton"]}</button></form>') + '</details>'))
-        bouton_systeme = '<button id="sys" type="button" title="__SYS_TITRE__" aria-label="__SYS_TITRE__">📊</button>'
+        bouton_systeme = '<button id="sys" type="button" title="__SYS_TITRE__" aria-label="__SYS_TITRE__">__SYS_TITRE__</button>'
         page = page.replace(bouton_systeme, "" if public else bouton_systeme.replace("__SYS_TITRE__", html.escape(self.textes["sys_titre"])))
         page = page.replace("__INSTALLER__", "" if public or self.projets is None else (
             f'<label><input id="i" type="checkbox" style="display:inline;width:auto"> {x["case"]}</label>'
@@ -3379,15 +3385,19 @@ class ServeurDepot:
                        f'<div id="pjg">{admin}<button id="pjs" type="button">{p["supprimer"]}</button></div></div>')
         page = page.replace("__FP__", "" if not noms else (
             f'<details class="carte" open id="fp" data-onglet="{x["titre"]}"><summary>{x["titre"]}</summary>'
-            f'<button id="fo" type="button">📁 {y["arborescence"]}</button><button id="fu" type="button" hidden>{x["mettre_a_jour"]}</button><div id="vo" hidden></div>'
+            f'<button id="fo" type="button">{y["arborescence"]}</button>'
+            + ("" if not self.canal else f'<button id="bo" type="button">{html.escape(self.textes["bac_titre"])}</button>') +
+            f'<button id="fu" type="button" hidden>{x["mettre_a_jour"]}</button><div id="vo" hidden></div>'
             f'<aside id="sb" aria-label="{y["arborescence"]}"><button id="sx" type="button">✕ {y["fermer"]}</button>'
             f'<label for="fq">{x["projet"]}</label><select id="fq">{"" if len(noms) == 1 else f"<option value={chr(34) * 2}>{choix}</option>"}{options}</select>'
             f'{gestion}'
-            + ("" if not self.canal else
-               f'<details id="bc"><summary>{html.escape(self.textes["bac_titre"])}</summary>'
-               f'<div id="bl"></div><button id="ba" type="button" hidden>{html.escape(self.textes["bac_ajouter"])}</button><input id="bi" type="file" multiple hidden></details>') +
             f'<div id="fn" hidden><p><b id="fd"></b></p>'
             f'<button id="fb" type="button">{x["importer"]}</button><div id="fl"></div></div></aside>'
+            + ("" if not self.canal else
+               f'<dialog id="bd" aria-label="{html.escape(self.textes["bac_titre"])}"><button id="bx" type="button">✕ {y["fermer"]}</button>'
+               f'<select aria-label="{x["projet"]}"></select>'
+               f'<details id="bc" open><summary>{html.escape(self.textes["bac_titre"])}</summary>'
+               f'<div id="bl"></div><button id="ba" type="button" hidden>{html.escape(self.textes["bac_ajouter"])}</button><input id="bi" type="file" multiple hidden></details></dialog>') +
             f'<div id="fz" hidden><div class="tf"><p><b id="ft"></b></p><div class="coin">'
             f'<button id="fa" type="button" aria-expanded="false" aria-controls="fm" aria-label="{y["actions"]}" title="{y["actions"]}">⋮</button><div class="menu" id="fm"><div>'
             f'<button id="fex" type="button" hidden>{html.escape(self.textes["canal_executer"])}</button><button id="fbc" type="button" hidden>{html.escape(self.textes["bac_ranger"])}</button><button id="fia" type="button" hidden>{x["ia"]}</button><button id="fcp" type="button">{x["copier"]}</button>'
@@ -3397,7 +3407,7 @@ class ServeurDepot:
         ))
         for cle in ("log", "log_vider", "titre", "code", "choisir", "envoyer", "telecharger", "afficher", "menu", "voir_code", "masquer_code"):
             page = page.replace(f"__{cle.upper()}__", html.escape(self.textes[cle]))
-        js = json.dumps({**{k: v for k, v in self.textes.items() if k.startswith("param_")}, **{k: v for k, v in self.textes.items() if k.startswith("bac_")}, "profil_ok": self.textes["profil_ok"], "profil_refus": self.textes["profil_refus"], "param_fermer": self.textes["fermer"], **{k: self.textes[k] for k in ("otp_titre", "otp_valider", "otp_faux", "attente", "traitement", "reste", "recu", "refus", "occupe", "echec", "projets", "bac", "vide", "maj_analyse", "maj_illisible", "maj_choisir", "maj_choisir_cible", "maj_vide",
+        js = json.dumps({**{k: v for k, v in self.textes.items() if k.startswith("param_")}, **{k: v for k, v in self.textes.items() if k.startswith("bac_")}, "profil_ok": self.textes["profil_ok"], "profil_refus": self.textes["profil_refus"], "param_fermer": self.textes["fermer"], **{k: self.textes[k] for k in ("otp_titre", "otp_valider", "otp_faux", "attente", "traitement", "reste", "recu", "refus", "occupe", "echec", "projets", "bac", "vide", "voir_code", "maj_analyse", "maj_illisible", "maj_choisir", "maj_choisir_cible", "maj_vide",
                                                     "maj_cours", "maj_identiques", "maj_examen", "maj_nouveaux", "maj_modifies", "maj_rien", "maj_valider", "maj_annuler", "maj_ecrits", "maj_supprimes", "maj_commit",
                                                     "hors_ligne", "git_cours", "git_ok", "git_choisir", "serena_redemarre", "serena_maj", "serena_admin_seul", "depot_confirmer", "depot_public",
                                                     "installer_cours", "installer_ok", "installer_non_expose",
