@@ -1475,15 +1475,13 @@ if($("exe")){let minuteur=0,dernier="";
   catch(e){encours=true}
   if(encours)minuteur=setTimeout(suivre,2000)};
  const el=(nom,texte)=>{const x=document.createElement(nom);if(texte!==undefined)x.textContent=texte;return x};
- const deplies=new Set();
  const action=(c,texte,f)=>{const b=el("button",texte);b.type="button";b.onclick=f;c.append(b)};
  const skill=(c,e)=>{const i=new Image();i.src="/icone.png";i.alt="";i.style.cssText="width:2.6em;float:right";c.prepend(i);
   if(e.pause)c.append(el("p",""+T.canal_en_pause));
   for(const s of e.etapes)c.append(el("div",({cours:"…",fait:"✓",pause:"‖",echec:"✕"}[s.etat]||"•")+" "+s.nom+(s.port?" — :"+s.port+(s.ouvert?" ●":" ○"):"")));
   const r=e.ressources;if(r){c.append(el("p","CPU "+r.cpu+" % · "+(r.memoire/1048576).toFixed(0)+" Mo"+(r.ports.length?" · ports "+r.ports.join(", "):"")));
    c.append(el("small",r.processus.map(p=>p[1]+" ("+p[0]+")").join(", ")));if(e.etat!="cours")c.append(el("p",""+T.canal_actif))}
-  if(e.journal){const d=el("details"),p=el("pre",e.journal.slice(-3000));p.style.cssText="overflow:auto;max-height:12em";d.open=deplies.has(e.id);
-   d.ontoggle=()=>d.open?deplies.add(e.id):deplies.delete(e.id);d.append(el("summary",T.canal_journal),p);c.append(d)}
+  action(c,T.canal_journal,()=>{versLog(e);montrerLog(e.id)});      // la sortie s'affiche dans le Log, pas dans la carte
   if(r){action(c,e.pause?T.canal_reprendre:T.canal_pause,()=>suivre(e.pause?"reprendre":"pause",e.id));action(c,T.canal_arreter,()=>suivre("terminer",e.id));action(c,T.canal_tuer,()=>suivre("arreter",e.id))}
   action(c,T.canal_nettoyer,()=>{demander(T.canal_confirmer).then(oui=>{if(oui)suivre("supprimer",e.id)})});return c};
  const gardees=new Map(),choisies=new Set();
