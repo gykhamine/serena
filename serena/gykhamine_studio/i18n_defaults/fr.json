@@ -11721,5 +11721,10 @@
   "widgets/comptes_mail_ui.py:erreur_url": "Adresse du webmail invalide (https).",
   "widgets/comptes_mail_ui.py:erreur_existe": "Ce compte est déjà dans la liste.",
   "etat_session.py:maj": "Dernier travail : mise à jour de {0}",
-  "etat_session.py:installation": "Dernier travail : installation de {0}"
+  "etat_session.py:installation": "Dernier travail : installation de {0}",
+  "serveur_fichiers:page_sys_ia": "IA",
+  "serveur_fichiers:page_sys_ia_serveur": "Serveur local",
+  "serveur_fichiers:page_sys_ia_jeton": "Jeton (moteur externe)",
+  "serveur_fichiers:page_sys_actif": "Activé",
+  "serveur_fichiers:page_sys_inactif": "Désactivé"
 }

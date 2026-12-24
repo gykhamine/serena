@@ -40,6 +40,18 @@ class PageIA:
         self.app, self.appel = app, appel
         self.verrou = threading.Lock()     # une génération à la fois : un seul modèle
 
+    def etat(self) -> dict:
+        """Ce qui est activé : serveur local à l'écoute, moteur externe réglé (jeton)."""
+        from .model_rotation import inference_target
+        cfg = self.app.config or {}
+        hote = cfg.get("llama_host") or "127.0.0.1"
+        try:
+            with socket.create_connection(("127.0.0.1" if hote == "0.0.0.0" else hote, int(cfg.get("llama_port") or 8080)), 1):
+                serveur = True
+        except (OSError, ValueError):
+            serveur = False
+        return {"serveur": serveur, "jeton": bool(str(cfg.get("llama_url_externe") or "").strip() or inference_target(cfg)[1] in ("externe", "libre"))}
+
     def disponible(self) -> bool:
         """Moteur externe réglé (jeton), aiguillage à chaud, ou serveur local qui écoute."""
         from .model_rotation import inference_target

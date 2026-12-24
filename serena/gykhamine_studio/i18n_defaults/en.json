@@ -11721,5 +11721,10 @@
   "widgets/comptes_mail_ui.py:erreur_url": "Invalid webmail address (https).",
   "widgets/comptes_mail_ui.py:erreur_existe": "This account is already listed.",
   "etat_session.py:maj": "Last job: update of {0}",
-  "etat_session.py:installation": "Last job: installation of {0}"
+  "etat_session.py:installation": "Last job: installation of {0}",
+  "serveur_fichiers:page_sys_ia": "AI",
+  "serveur_fichiers:page_sys_ia_serveur": "Local server",
+  "serveur_fichiers:page_sys_ia_jeton": "Token (external engine)",
+  "serveur_fichiers:page_sys_actif": "Enabled",
+  "serveur_fichiers:page_sys_inactif": "Disabled"
 }
