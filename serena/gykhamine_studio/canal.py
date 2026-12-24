@@ -736,6 +736,18 @@ class Canal:
             except ProcessLookupError:
                 pass
 
+    def supprimer_plusieurs(self, idents: str):
+        """`idents` : identifiants séparés par des virgules, ou "*" pour toutes les exécutions."""
+        if idents == "*":
+            idents = [d.name for d in self.dossier.iterdir() if d.is_dir()] if self.dossier.is_dir() else []
+        else:
+            idents = idents.split(",")
+        for ident in idents:
+            try:
+                self.supprimer(ident)
+            except ValueError:      # déjà supprimée (autre appareil) : les autres le sont quand même
+                pass
+
     def supprimer(self, ident: str):
         dossier = self._exec(ident)
         self.arreter(ident)
