@@ -70,7 +70,7 @@ SERVICE_NOTIF = (b'self.addEventListener("install",()=>self.skipWaiting());'
                  b'self.addEventListener("notificationclick",e=>{e.notification.close();'
                  b'e.waitUntil(clients.matchAll({type:"window",includeUncontrolled:true}).then(l=>l[0]?l[0].focus():clients.openWindow("/")))});')
 
-TEXTES = {"sys_titre": "État du serveur", "sys_batterie": "Batterie", "sys_sans_batterie": "Aucune batterie détectée", "sys_charge": "(en charge)", "sys_decharge": "(sur batterie)", "sys_pleine": "(pleine)", "sys_uptime": "En fonctionnement depuis le dernier démarrage", "sys_depuis": "Démarré le", "sys_volumes": "Stockage", "sys_systeme": "Système", "sys_support": "Support de démarrage", "sys_disque": "Disque", "sys_wifi": "Wi-Fi", "sys_cable": "Câble réseau", "sys_libres": "libres", "sys_non_monte": "branché, non monté", "sys_reseau": "Réseau (débit entrant ↓, sortant ↑)", "sys_coupee": "déconnectée", "ia_titre": "IA Serena", "ia_projet": "Projet", "ia_ouvrir": "Ouvrir le projet", "ia_dossier": "Dossier", "ia_fichier": "Fichier", "ia_nouveau": "Nouveau fichier", "ia_nom": "Nom du nouveau fichier", "ia_consigne": "Ce qu’il faut générer ou modifier", "ia_generer": "Générer", "ia_enregistrer": "Enregistrer", "ia_cours": "L’IA travaille…", "ia_ecrit": "Fichier enregistré", "ia_consigne_vide": "Écrivez une consigne", "ia_trop_gros": "Fichier trop gros pour l’IA", "ia_absente": "IA indisponible : démarrez le serveur local ou réglez un moteur externe avec son jeton", "ia_coupe": "Réponse coupée par l’IA : rien n’est proposé", "ia_existe": "Ce fichier existe : choisissez-le dans la liste pour le modifier", 
+TEXTES = {"fp_ia": "Modifier par IA", "fp_ia_consigne": "Ce qu’il faut modifier", "langue_titre": "Langue de Serena", "langue_auto": "Suivre la langue du système", "sys_titre": "État du serveur", "sys_batterie": "Batterie", "sys_sans_batterie": "Aucune batterie détectée", "sys_charge": "(en charge)", "sys_decharge": "(sur batterie)", "sys_pleine": "(pleine)", "sys_uptime": "En fonctionnement depuis le dernier démarrage", "sys_depuis": "Démarré le", "sys_volumes": "Stockage", "sys_systeme": "Système", "sys_support": "Support de démarrage", "sys_disque": "Disque", "sys_wifi": "Wi-Fi", "sys_cable": "Câble réseau", "sys_libres": "libres", "sys_non_monte": "branché, non monté", "sys_reseau": "Réseau (débit entrant ↓, sortant ↑)", "sys_coupee": "déconnectée", "ia_titre": "IA Serena", "ia_projet": "Projet", "ia_ouvrir": "Ouvrir le projet", "ia_dossier": "Dossier", "ia_fichier": "Fichier", "ia_nouveau": "Nouveau fichier", "ia_nom": "Nom du nouveau fichier", "ia_consigne": "Ce qu’il faut générer", "ia_generer": "Générer", "ia_enregistrer": "Enregistrer", "ia_cours": "L’IA travaille…", "ia_ecrit": "Fichier enregistré", "ia_consigne_vide": "Écrivez une consigne", "ia_trop_gros": "Fichier trop gros pour l’IA", "ia_absente": "IA indisponible : démarrez le serveur local ou réglez un moteur externe avec son jeton", "ia_coupe": "Réponse coupée par l’IA : rien n’est proposé", "ia_existe": "Ce fichier existe déjà : modifiez-le depuis les fichiers du projet", 
           "connexion_bouton": "Se connecter", "clone_titre": "Cloner un projet", "clone_bouton": "Cloner", "clone_ok": "Projet cloné et exposé : {0}", "clone_existe": "Ce projet existe déjà", "clone_invalide": "Adresse ou nom invalide (https ou ssh)", "clone_echec": "Clonage impossible", 
           "hub_source": "Source", "hub_ajouter": "Ajouter une source", "hub_serveur": "Serveur", "hub_compte": "Compte, ou adresses Git", "hub_ouvrir": "Ouvrir", "hub_retirer": "Retirer la source", "hub_actualiser": "Afficher / actualiser", "hub_explorer": "README et captures", "hub_installer": "Installer", "hub_verifier": "Vérifier la mise à jour", "hub_maj": "Mettre à jour", "hub_cours": "Serena Hub…", "hub_echec": "Échec", "hub_sans_readme": "Pas de README", "hub_serena": "Mise à jour de Serena : voir l’onglet Serena", "hub_installe": "Installé", "hub_absent": "Pas installé", "hub_a_jour": "À jour", "hub_dispo": "Mise à jour : {0} nouveaux, {1} modifiés", "hub_maj_ok": "Mise à jour appliquée", "hub_rien": "Rien d’installable dans ce dépôt", "hub_existe": "Ce dossier est déjà occupé : {0}", "hub_recharger": "Liste périmée : actualisez puis recommencez", "hub_tiers": "Code d’un tiers ({0}). Installer quand même ?", "hub_meme": "Le dossier {0} ressemble à ce dépôt ({1} %). Est-ce le même ? (OK : oui ; Annuler : non, installer)", 
           "fp_ext_finale": "Extension finale de {0} (py, js, html… ; vide : garder .txt ; - : enlever .txt)", "bac_config": "Configurer", "bac_fini": "Terminer", "bac_logo": "Logo", "bac_texte": "Texte .txt", "bac_sans_logo": "Retirer le logo", "bac_sans_texte": "Retirer le texte", "bac_info": "Info sur l'action", "bac_nom_complet": "Nom complet", "bac_prec": "Précédent", "bac_suiv": "Suivant", "notif_push": "Notifications activées : la fin d'un script arrive même si vous quittez la page", "notif_sans_push": "Notifications seulement tant que la page reste ouverte", "inv_titre": "Inventaire", "inv_cat_commandes": "Commande", "inv_cat_modules": "Module Python", "inv_cat_paquets": "Paquet RPM", "inv_natif": "natif", "inv_installe": "installé", "inv_generer": "Générer les listes", "inv_chercher": "Nom à rechercher", "inv_modules": "Modules Python", "inv_paquets": "Paquets RPM", "inv_commandes": "Commandes", "inv_present": "Présent", "inv_absent": "Absent", "inv_non_genere": "Liste non générée", "hors_ligne": "Pas d'accès à Internet : à refaire quand la connexion revient", "param_titre": "Paramètres de {0}", "param_commande": "Commande", "param_defaut": "(par défaut)", "param_si_vide": "Si vide : {0}", "param_plusieurs": "Plusieurs valeurs séparées par des espaces", "param_libres": "Arguments supplémentaires (facultatif)", "param_requis": "Champ obligatoire : {0}", "param_invalide": "Valeur invalide : {0}", "param_lancer": "Lancer", "otp_titre": "Code reçu par SMS ou e-mail", "otp_valider": "Valider le code", "otp_faux": "Code faux ou expiré", "otp_envoi": "Le code n'a pas pu être envoyé", "log": "Log", "log_vider": "Vider le log", "notif_activer": "Activer les notifications", "notif_desactiver": "Désactiver les notifications", "notif_ok": "Notifications activées : le log arrive sur les notifications du système", "notif_coupe": "Notifications désactivées", "notif_refus": "Notifications refusées : autorisez-les dans les réglages du navigateur pour ce site", "notif_https": "Les notifications exigent une connexion HTTPS", "notif_certificat": "Notifications impossibles : ce téléphone ne fait pas confiance au certificat du serveur. Installez le certificat de Serena (lien sous le bouton), puis fermez et rouvrez le navigateur.", "notif_ac": "Télécharger le certificat de Serena", "notif_absent": "Ce navigateur ne permet pas les notifications", "menu": "Menu", "actions": "Actions", "fermer": "Fermer", "arborescence": "Arborescence", "attente": "Chargement…", "traitement": "Traitement sur l'ordinateur…", "reste": "reste environ", 
@@ -1305,14 +1305,14 @@ if($("fp")){let dossier="",ouvert=null,vise=null,lien=null;
     [[T.fp_renommer,()=>renommer(chemin)],[T.fp_supprimer,()=>supprimer(chemin,true)]]);
    boite.append(sous);if(ouverts.has(chemin)){b.textContent=b.textContent.replace("▸","▾");await niveau(chemin,sous,prof+1)}}
   for(const [n,taille,url] of c.fichiers){const b=ligne("📄 "+n,m.has(n)?"M":"",()=>{fermer();vise=pre+n;lien=[url,n];editer(pre+n)},
-   [...($("exe")&&n.endsWith(".py")?[[T.canal_executer,()=>executer(pre+n)]]:[]),[T.fp_renommer,()=>renommer(pre+n)],[T.fp_remplacer,()=>{fermer();vise=pre+n;$("fr").value="";$("fr").click()}],
+   [...($("exe")&&n.endsWith(".py")?[[T.canal_executer,()=>executer(pre+n)]]:[]),...($("ia")?[[T.fp_ia,()=>modifierIA(pre+n)]]:[]),[T.fp_renommer,()=>renommer(pre+n)],[T.fp_remplacer,()=>{fermer();vise=pre+n;$("fr").value="";$("fr").click()}],
     [T.fp_telecharger,()=>{const a=document.createElement("a");a.href=url;a.download=n;a.click()}],[T.fp_supprimer,()=>supprimer(pre+n)]]);b.dataset.chemin=pre+n;
    if($("exe")&&comp.has(n))b.before(lancer(n,()=>executer(pre+n)))}
   if(!boite.children.length)boite.textContent=T.fp_vide};
  const montrer=(d="")=>essayer(async()=>{if(!q.value){$("fn").hidden=true;return}dossier=d;await niveau("",$("fl"),0);$("fn").hidden=false;$("fd").textContent="/"+d;garder()});
  window.majArbre=()=>montrer(dossier);
  const editer=chemin=>essayer(async()=>{const c=await appel("/lire",{chemin});$("fe").scrollTo(0,0);
-  ouvert={chemin,texte:c.texte};$("fex").hidden=!($("exe")&&chemin.endsWith(".py"));if($("fbc")){$("fbc").hidden=$("fex").hidden;$("fbc").dataset.c=chemin}numeroter($("fe"),c.html,$("ft"),chemin);$("fz").hidden=false;lateral(false);$("fz").scrollIntoView();garder()});
+  ouvert={chemin,texte:c.texte};$("fex").hidden=!($("exe")&&chemin.endsWith(".py"));$("fia").hidden=!$("ia");if($("fbc")){$("fbc").hidden=$("fex").hidden;$("fbc").dataset.c=chemin}numeroter($("fe"),c.html,$("ft"),chemin);$("fz").hidden=false;lateral(false);$("fz").scrollIntoView();garder()});
   $("fx").onclick=fermer;
  $("fdl").onclick=()=>{const a=document.createElement("a");a.href=lien[0];a.download=lien[1];a.click()};
  $("frp").onclick=()=>{$("fr").value="";$("fr").click()};
@@ -1333,6 +1333,22 @@ if($("fp")){let dossier="",ouvert=null,vise=null,lien=null;
  const executer=chemin=>essayer(()=>parametres(appel,{projet:q.value,chemin},chemin.split("/").pop(),
   async r=>{sortie(r.id,T.canal_cours+" : "+q.value+" / "+chemin);lateral(false);onglet(cartes.findIndex(c=>c.id=="lg"));await window.suivreCanal()}));
  $("fex").onclick=()=>executer(ouvert.chemin);
+ // modifier un fichier par l'IA, dans un pop-up : proposition relue et corrigeable, enregistrée seulement sur confirmation
+ const modifierIA=chemin=>{const projet=q.value,d=boite(T.fp_ia+" : "+chemin),champ=(n,p)=>Object.assign(document.createElement(n),p),
+   large="width:100%;box-sizing:border-box;font:inherit",consigne=champ("textarea",{rows:4}),resultat=champ("textarea",{rows:16,spellcheck:false,hidden:true}),etat=champ("p",{role:"status"});
+  d.style.width="min(46em,94vw)";consigne.style.cssText=large;resultat.style.cssText=large+";font-family:monospace;white-space:pre";etat.style.whiteSpace="pre-wrap";let empreinte="";
+  const envoyer=async(url,corps)=>{etat.textContent=T.ia_cours;
+   try{const r=await fetch(url,{method:"POST",headers:{"X-Code":$("c").value.trim()},body:corps}),t=await r.text();
+    if(!r.ok||r.status==202){etat.textContent=r.status==403?T.refus:t||T.echec;return null}etat.textContent="";return JSON.parse(t)}catch(e){etat.textContent=T.echec;return null}};
+  const generer=bouton(T.ia_generer,async()=>{generer.disabled=true;resultat.hidden=garde.hidden=true;
+   const j=await envoyer("/ia",JSON.stringify({projet,chemin,nouveau:false,instruction:consigne.value}));generer.disabled=false;
+   if(j){empreinte=j.empreinte;resultat.value=j.texte;resultat.hidden=garde.hidden=false}});
+  const garde=bouton(T.ia_enregistrer,async()=>{if(!await demander(T.ia_enregistrer+" : "+chemin+" ?"))return;garde.disabled=true;
+   const j=await envoyer("/ecrire?"+new URLSearchParams({projet,chemin,mode:"editer",empreinte}),resultat.value);garde.disabled=false;
+   if(!j)return;d.close();dire(T.ia_ecrit+" : "+chemin);if(q.value==projet){if(ouvert&&ouvert.chemin==chemin)await editer(chemin);await montrer(dossier)}});
+  garde.hidden=true;
+  d.append(champ("label",{textContent:T.fp_ia_consigne}),consigne,generer,etat,resultat,garde,bouton(T.fermer,()=>d.close()));d.showModal();consigne.focus()};
+ $("fia").onclick=()=>modifierIA(ouvert.chemin);
  $("frn").onclick=()=>renommer(vise);$("fsu").onclick=()=>supprimer(vise);
  $("fb").onclick=()=>{$("fi").value="";$("fi").click()};
  $("fi").onchange=()=>essayer(async()=>{const noms=[];
@@ -1357,6 +1373,9 @@ if($("fp")){let dossier="",ouvert=null,vise=null,lien=null;
   restaurer:async e=>{if(e&&[...q.options].some(o=>o.value==e.projet)){q.value=e.projet;publiable();dossier=e.dossier||"";ouverts.clear();(e.ouverts||[]).forEach(o=>ouverts.add(o))}
    choisi();await montrer(dossier);if(e&&e.fichier&&q.value==e.projet){vise=e.fichier;lien=e.lien;await editer(e.fichier)}}};
  $("c").addEventListener("change",()=>{if(!ouvert)montrer(dossier)})}
+if($("lg"))$("lg").onchange=async()=>{const s=$("lg");s.disabled=true;
+ try{const r=await fetch("/langue?code="+encodeURIComponent(s.value),{method:"POST",headers:{"X-Code":$("c").value.trim()}});
+  if(r.ok){location.reload();return}noter(r.status==403?T.refus:await r.text()||T.echec,false)}catch(e){noter(T.echec,false)}s.disabled=false};
 if($("pr")){const champs=["prenom","nom","profession","raison","biographie"],options=["publier","ia"];
  const envoyer=async(action,corps)=>{if($("c").value.trim().length!=$("c").maxLength)return null;
   try{const r=await fetch("/profil?action="+action,{method:"POST",headers:{"X-Code":$("c").value.trim()},body:corps});
@@ -1920,6 +1939,16 @@ class _Requete(BaseHTTPRequestHandler):
             return self._repondre(404)
         self._envoyer_fichier(chemin, chemin.name)
 
+    def _langue(self, taille: int, code: str):
+        """Change la langue de Serena depuis « Mon profil », sans toucher à celle du système. Jamais en accès public."""
+        depot = self.server.depot
+        self._vider(taille)
+        if self._restreint() or not depot.langue or code not in ("auto", *depot.langue[0]()[1]):
+            return self._repondre(409, depot.textes["profil_refus"].encode())
+        depot.langue[1](code)
+        depot.rafraichir_textes()
+        return self._repondre(200, b"{}", "application/json")
+
     def _profil(self, taille: int, action: str):
         """Lit ou modifie « Mon profil ». Jamais en accès public."""
         depot = self.server.depot
@@ -2183,7 +2212,7 @@ class _Requete(BaseHTTPRequestHandler):
                 except Exception as exc:
                     depot.sur_erreur(exc)
             return self._repondre(200, json.dumps(contenu).encode(), "application/json")
-        if url.path not in ("/push", "/inventaire", "/envoi", "/maj", "/comparer", "/git", "/serena", "/hub", "/ia", "/installer", "/creer", "/cloner", "/colorer", "/fichiers", "/lire", "/ecrire", "/memoire", "/otp", "/executer", "/canal", "/competences", "/profil", "/systeme", "/comptes", "/gestion", "/liberer"):
+        if url.path not in ("/push", "/inventaire", "/envoi", "/maj", "/comparer", "/git", "/serena", "/hub", "/ia", "/installer", "/creer", "/cloner", "/colorer", "/fichiers", "/lire", "/ecrire", "/memoire", "/otp", "/executer", "/canal", "/competences", "/langue", "/profil", "/systeme", "/comptes", "/gestion", "/liberer"):
             return self._repondre(404)
         try:
             taille = int(self.headers.get("Content-Length", ""))
@@ -2211,6 +2240,8 @@ class _Requete(BaseHTTPRequestHandler):
         if url.path == "/systeme":
             self._vider(taille)
             return self._systeme(parse_qs(url.query).get("action", [""])[0] == "batterie")
+        if url.path == "/langue":
+            return self._langue(taille, parse_qs(url.query).get("code", [""])[0])
         if url.path == "/profil":
             return self._profil(taille, parse_qs(url.query).get("action", [""])[0])
         if url.path == "/memoire":
@@ -2835,7 +2866,7 @@ class ServeurDepot:
                  serena_etat=lambda: "", code_admin: str = "",
                  code: str = "", serena=None, serena_git=lambda: False, serena_depot=lambda: False,
                  projets=None, hub=None, ia=None, sur_installe=lambda p: None, sur_modifie=lambda racine, fichier: None,
-                 createur=None, comptes=None, gestion=None, types: dict | None = None, utilisateur=lambda: None, profil=None,
+                 langue=None, createur=None, comptes=None, gestion=None, types: dict | None = None, utilisateur=lambda: None, profil=None,
                  sur_deplace=lambda racine, ecrits, supprimes: None, hotes=lambda: (), session_unique: bool = False, tous_projets: bool = False, cloner=None, memoire=None, exclus=lambda: (), facteur=None, canal=None):
         self.hub, self.ia = hub, ia
         self.comptes, self.gestion = comptes, gestion
@@ -2865,6 +2896,7 @@ class ServeurDepot:
         self.photo = ""
         self.createur, self.utilisateur = createur, utilisateur
         self.profil = profil
+        self.langue = langue      # None (sans Serena) ou (lire() -> (choix, codes), changer(code), textes())
         self.types = dict(types) if createur and types else {"dossier": ()}
         self.sur_modifie, self.ecriture = sur_modifie, threading.Lock()
         self.comparaisons = {}
@@ -3007,6 +3039,7 @@ class ServeurDepot:
 
     def page_connexion(self) -> str:
         """La porte : un champ vide, jamais prérempli ; seul le QR (code après « # ») le remplit."""
+        self.rafraichir_textes()
         t = self.textes
         page = _CONNEXION
         for k in ("code", "connexion_bouton", "otp_titre", "otp_valider", "voir_code", "masquer_code"):
@@ -3016,7 +3049,12 @@ class ServeurDepot:
             page = page.replace(' inputmode="numeric" maxlength', ' autocapitalize="none" spellcheck="false" maxlength')
         return page.replace("__LONGUEUR__", "64").replace("__JS__", js)
 
+    def rafraichir_textes(self):
+        if self.langue:
+            self.textes = {**TEXTES, **self.langue[2]()}
+
     def page(self, public: bool | None = None) -> str:
+        self.rafraichir_textes()   # la langue a pu changer (page ou ordinateur)
         public = self.public if public is None else public
         page = _PAGE.replace("__CSS_CODE__", _css_code() + _css_types())
         cibles = [] if public or not self.appliquer else list(self.cibles())
@@ -3129,8 +3167,15 @@ class ServeurDepot:
                          + (f'<textarea id="pr_{c}" rows="4" style="width:100%;box-sizing:border-box;font:inherit"></textarea>' if c in ("raison", "biographie") else f'<input id="pr_{c}">')
                          for c in ("prenom", "nom", "profession", "raison", "biographie"))
         y = {c: html.escape(self.textes["profil_" + c]) for c in ("titre", "publier", "ia", "photo", "retirer", "enregistrer")}
+        choix_langue = ""
+        if self.langue:
+            actuelle, codes = self.langue[0]()
+            noms = {"auto": self.textes["langue_auto"], "fr": "Français", "en": "English", "es": "Español", "de": "Deutsch"}
+            choix_langue = (f'<label for="lg">{html.escape(self.textes["langue_titre"])}</label><select id="lg">'
+                            + "".join(f'<option value="{c}"{" selected" if c == actuelle else ""}>{html.escape(noms.get(c, c))}</option>'
+                                      for c in ("auto", *codes)) + '</select>')
         profil = "" if public or not self.profil else (
-            f'<details class="carte" open id="pr" data-onglet="{y["titre"]}"><summary>{y["titre"]}</summary>'
+            f'<details class="carte" open id="pr" data-onglet="{y["titre"]}"><summary>{y["titre"]}</summary>{choix_langue}'
             f'<img id="pri" alt="" hidden style="width:8em;height:8em;object-fit:cover"><input id="prf" type="file" accept="image/*" hidden>'
             f'<button id="prp" type="button">{y["photo"]}</button><button id="prr" type="button">{y["retirer"]}</button>{champs}'
             + "".join(f'<label><input type="checkbox" id="pr_{o}" style="width:auto"> {y[o]}</label>' for o in ("publier", "ia"))
@@ -3177,7 +3222,7 @@ class ServeurDepot:
             f'<button id="fb" type="button">{x["importer"]}</button><div id="fl"></div></div></aside>'
             f'<div id="fz" hidden><div class="tf"><p><b id="ft"></b></p><div class="coin">'
             f'<button id="fa" type="button" aria-expanded="false" aria-controls="fm" aria-label="{y["actions"]}" title="{y["actions"]}">⋮</button><div class="menu" id="fm"><div>'
-            f'<button id="fex" type="button" hidden>{html.escape(self.textes["canal_executer"])}</button><button id="fbc" type="button" hidden>{html.escape(self.textes["bac_ranger"])}</button><button id="fcp" type="button">{x["copier"]}</button>'
+            f'<button id="fex" type="button" hidden>{html.escape(self.textes["canal_executer"])}</button><button id="fbc" type="button" hidden>{html.escape(self.textes["bac_ranger"])}</button><button id="fia" type="button" hidden>{x["ia"]}</button><button id="fcp" type="button">{x["copier"]}</button>'
             f'<button id="fdl" type="button">{x["telecharger"]}</button><button id="frp" type="button">{x["remplacer"]}</button><button id="frn" type="button">{x["renommer"]}</button><button id="fsu" type="button">{x["supprimer"]}</button><button id="fx" type="button">{y["fermer"]}</button></div></div></div></div>'
             '<div class="actions"><button type="button" class="zm" data-d="-2">A−</button><button type="button" class="zm" data-d="2">A+</button></div><pre id="fe" tabindex="0"></pre></div>'
             '<input id="fi" type="file" multiple hidden><input id="fr" type="file" hidden></details>'
@@ -3189,7 +3234,7 @@ class ServeurDepot:
                                                     "hors_ligne", "git_cours", "git_ok", "git_choisir", "serena_redemarre", "serena_maj", "serena_admin_seul", "depot_confirmer", "depot_public",
                                                     "installer_cours", "installer_ok", "installer_non_expose",
                                                     "creer_cours", "creer_ok", "creer_non_expose", "compte", "fermer", "liberer", "autres_adresses",
-                                                    *(k for k in self.textes if k.startswith(("fp_", "canal_", "bac_", "notif_", "inv_"))))}}).replace("<", "\\u003c")
+                                                    *(k for k in self.textes if k.startswith(("fp_", "ia_", "canal_", "bac_", "notif_", "inv_"))))}}).replace("<", "\\u003c")
         page = page.replace("__LOGO__", '<img src="/logo.png" alt="Serena">' if LOGO.is_file() else "")
         if not self.code.isdigit():
             page = page.replace(' inputmode="numeric" maxlength="__LONGUEUR__"', ' autocapitalize="none" spellcheck="false" maxlength="__LONGUEUR__"')

@@ -1,4 +1,4 @@
-"""page_ia — onglet « IA Serena » : générer ou modifier un fichier d'un projet avec l'IA de Serena (serveur local ou jeton).
+"""page_ia — onglet « IA Serena » : générer un nouveau fichier d'un projet (la modification est dans les fichiers du projet) avec l'IA de Serena (serveur local ou jeton).
 
 L'IA ne fait que proposer le texte ; la page l'enregistre par /ecrire (le chemin d'un import classique : jamais d'écrasement
 pour un nouveau fichier, contrôle de conflit et de syntaxe Python pour un fichier existant). Tests : tests/test_page_ia.py"""
@@ -91,8 +91,7 @@ class PageIA:
 _ONGLET = r"""<details class="carte" open id="ia" data-onglet="__titre__"><summary>__titre__</summary>
 <label for="iap">__projet__</label><select id="iap">__projets__</select><button id="iao" type="button">__ouvrir__</button>
 <label for="iad">__dossier__</label><select id="iad"></select>
-<label for="iaf">__fichier__</label><select id="iaf"></select>
-<div id="ian"><label for="ianom">__nom__</label><input id="ianom" autocomplete="off" autocapitalize="none"></div>
+<div><label for="ianom">__nom__</label><input id="ianom" autocomplete="off" autocapitalize="none"></div>
 <label for="iaq">__consigne__</label><textarea id="iaq" rows="4" style="width:100%;box-sizing:border-box;font:inherit"></textarea>
 <button id="iag" type="button">__generer__</button>
 <div id="iar" hidden><textarea id="iat" rows="18" spellcheck="false" style="width:100%;box-sizing:border-box;font-family:monospace;white-space:pre"></textarea><button id="ias" type="button">__enregistrer__</button></div></details>
@@ -104,16 +103,15 @@ const oublier=()=>{cible=null;h("iar").hidden=true};
 async function ouvrir(dossier=""){oublier();const j=await post("/fichiers?projet="+encodeURIComponent(h("iap").value)+"&chemin="+encodeURIComponent(dossier));if(!j)return;
 const base=dossier?dossier+"/":"",haut=dossier.split("/").slice(0,-1).join("/");
 h("iad").replaceChildren(new Option("/"+dossier,dossier),...(dossier?[new Option("..",haut)]:[]),...j.dossiers.map(n=>new Option(base+n+"/",base+n)));
-h("iaf").replaceChildren(new Option(L.nouveau,""),...j.fichiers.map(f=>new Option(f[0],base+f[0])));h("ian").hidden=false}
+}
 h("iao").onclick=()=>ouvrir();h("iap").onchange=()=>ouvrir();h("iad").onchange=()=>ouvrir(h("iad").value);
-h("iaf").onchange=()=>{oublier();h("ian").hidden=!!h("iaf").value};
-h("iag").onclick=async()=>{if(!h("iad").options.length)return ouvrir();const existant=h("iaf").value,nom=h("ianom").value.trim(),d=h("iad").options[0].value;
-if(!existant&&(!nom||nom.includes("/")))return h("ianom").focus();
-const demande={projet:h("iap").value,chemin:existant||(d?d+"/":"")+nom,nouveau:!existant,instruction:h("iaq").value};
+h("iag").onclick=async()=>{if(!h("iad").options.length)return ouvrir();const nom=h("ianom").value.trim(),d=h("iad").options[0].value;
+if(!nom||nom.includes("/"))return h("ianom").focus();
+const demande={projet:h("iap").value,chemin:(d?d+"/":"")+nom,nouveau:true,instruction:h("iaq").value};
 oublier();h("iag").disabled=true;const j=await post("/ia",JSON.stringify(demande));h("iag").disabled=false;
-if(j){cible={...demande,empreinte:j.empreinte};h("iat").value=j.texte;h("iar").hidden=false}};
+if(j){cible=demande;h("iat").value=j.texte;h("iar").hidden=false}};
 h("ias").onclick=async()=>{if(!cible||!await demander(L.enregistrer+" : "+cible.chemin+" ?"))return;h("ias").disabled=true;
-const q=new URLSearchParams({projet:cible.projet,chemin:cible.chemin,mode:cible.nouveau?"importer":"editer",empreinte:cible.empreinte||""});
+const q=new URLSearchParams({projet:cible.projet,chemin:cible.chemin,mode:"importer"});
 const j=await post("/ecrire?"+q,h("iat").value);h("ias").disabled=false;
 if(j){noter(L.ecrit+" : "+j.nom);await ouvrir(h("iad").options[0].value)}}})()</script>"""
 
@@ -121,7 +119,7 @@ if(j){noter(L.ecrit+" : "+j.nom);await ouvrir(h("iad").options[0].value)}}})()</
 def onglet(textes: dict, projets: list[str]) -> str:
     t = {k[3:]: v for k, v in textes.items() if k.startswith("ia_")}
     page = _ONGLET
-    for k in ("titre", "projet", "ouvrir", "dossier", "fichier", "nom", "consigne", "generer", "enregistrer"):
+    for k in ("titre", "projet", "ouvrir", "dossier", "nom", "consigne", "generer", "enregistrer"):
         page = page.replace(f"__{k}__", html.escape(t[k]))
     options = "".join(f'<option value="{html.escape(n)}">{html.escape(n)}</option>' for n in projets)
     return page.replace("__JSON__", json.dumps({**t, "echec": textes["echec"]}).replace("<", "\\u003c")).replace("__projets__", options)

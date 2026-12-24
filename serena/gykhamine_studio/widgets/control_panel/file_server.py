@@ -13,6 +13,7 @@ from ...erreurs import signaler_erreur
 from ...project_update_server import apply_update, examiner_update, signaler_ecriture
 from ... import authors, creation_projets, deploy_hub, git_support, maj_choix, serena_update, serveurs_projet, venv_projet, double_facteur
 from ..serena_update_dialog import redemarrer_serena
+from ... import i18n
 from ...i18n import t, tf
 from urllib.parse import quote
 from ...canal import Canal
@@ -534,6 +535,19 @@ class FileServerMixin:
             GLib.idle_add(lambda: self.app_principale._maj_avatar() and False)
         return p
 
+    def _depot_langue(self):
+        """(choix enregistré, langues installées) ; « auto » = suivre le système."""
+        codes = i18n.available_languages()
+        choix = self.app_principale.config.get("language", i18n.AUTO_LANGUAGE)
+        return (choix if choix in codes else i18n.AUTO_LANGUAGE), codes
+
+    def _depot_changer_langue(self, code):
+        """Langue choisie depuis la page : enregistrée, puis chargée. La fenêtre n'est pas reconstruite (terminaux et serveurs continuent)."""
+        cfg = self.app_principale.config
+        cfg["language"] = code
+        save_config(cfg)
+        i18n.load_language(code)
+
     def _depot_serena_etat(self):
         """Veilleuse de la page : texte de la mise à jour en attente (serena_veille), "" si à jour."""
         veille = getattr(self.app_principale, "_veille_serena", None)
@@ -620,6 +634,7 @@ class FileServerMixin:
                 types=creation_projets.types_disponibles(),
                 utilisateur=_utilisateur,
                 profil=self._depot_profil,
+                langue=(self._depot_langue, self._depot_changer_langue, lambda: {k: _k("page_" + k) for k in TEXTES}),
                 sur_installe=lambda p: GLib.idle_add(self._depot_installe, str(p)),
                 partages={z: preparer_partage(d) for z, d in _dossiers_partage().items()})
         except (OSError, ValueError, subprocess.SubprocessError) as exc:

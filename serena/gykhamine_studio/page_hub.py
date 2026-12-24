@@ -266,10 +266,12 @@ async function cartes(n=0,actualiser=false){const j=await appel("cartes",{page:n
 h("hbn").textContent=(page+1)+" / "+j.pages+" · "+j.total;h("hbp").hidden=!page;h("hbx").hidden=page+1>=j.pages}
 function carte(f){const c=el("div",{className:"carte t-"+f.type});if(f.logo)c.append(el("img",{src:f.logo,alt:"",style:"width:6em;height:6em;object-fit:contain"}));
 c.append(el("h3",{textContent:f.nom}),el("p",{textContent:[f.type,f.version,f.date,f.developpeur,f.compte].filter(Boolean).join(" · ")}),el("p",{textContent:f.description}));
-const lire=el("button",{type:"button",textContent:L.explorer}),zone=el("div",{hidden:true}),etat=el("p",{style:"white-space:pre-wrap;overflow-wrap:anywhere"});
-lire.onclick=async()=>{if(zone.childNodes.length){zone.hidden=!zone.hidden;return}const j=await appel("lire",{depot:f.depot});if(!j)return;
+const lire=el("button",{type:"button",textContent:L.explorer}),zone=el("dialog",{style:"width:min(40em,94vw);max-height:85vh;box-sizing:border-box;overflow:auto;padding:0 1em 1em;border:1px solid #8886;border-radius:.8em;background:Canvas;color:CanvasText"}),etat=el("p",{style:"white-space:pre-wrap;overflow-wrap:anywhere"});
+lire.onclick=async()=>{if(zone.childNodes.length){zone.showModal();return}lire.disabled=true;const j=await appel("lire",{depot:f.depot});lire.disabled=false;if(!j||zone.childNodes.length)return;
 const g=el("div",{style:"display:flex;gap:.5em;overflow-x:auto"});g.append(...j.captures.map(src=>el("img",{src,alt:"",style:"height:14em"})));
-zone.append(g,el("pre",{textContent:j.texte,style:"white-space:pre-wrap;overflow-wrap:anywhere"}));zone.hidden=false};
+const tete=el("div",{style:"position:sticky;top:0;display:flex;justify-content:space-between;align-items:center;gap:.5em;background:Canvas;padding:.6em 0"});
+tete.append(el("b",{textContent:f.nom}),el("button",{type:"button",textContent:T.fermer,style:"width:auto;flex:none;margin:0",onclick:()=>zone.close()}));
+zone.append(tete,el("p",{textContent:f.description}),g,el("pre",{textContent:j.texte,style:"white-space:pre-wrap;overflow-wrap:anywhere"}));zone.showModal()};
 c.append(lire);
 if(f.type=="serena")c.append(el("p",{textContent:L.serena}));else{const b=el("button",{type:"button"});let mode=f.installe?"verifier":"installer";const nommer=()=>b.textContent=L[mode];nommer();
 b.onclick=async()=>{if(mode=="maj"&&!await demander(L.maj+" ?"))return;b.disabled=true;const d={depot:f.depot};let j=await appel(mode,d);
