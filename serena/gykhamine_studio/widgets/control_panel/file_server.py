@@ -22,7 +22,7 @@ from ...page_hub import PageHub
 from ...page_ia import PageIA
 from ...plugin_api_server import acces_interne
 from ... import certificat_ssl
-from ...serveur_fichiers import suppression_permise, code_valide, ServeurDepot, _origine_zip, TEXTES, PORT, LOGO, chemins_certificat, contexte_tls, dossier_personnel, telechargements, ZONES, lister, preparer_partage, ajouter_au_bac, exporter_projet, lire_etat, ecrire_etat, nouveau_code, synchroniser_git, HORS_LIGNE
+from ...serveur_fichiers import suppression_permise, code_valide, ServeurDepot, _origine_zip, TEXTES, PORT, LOGO, chemins_certificat, contexte_tls, dossier_personnel, telechargements, ZONES, lister, preparer_partage, ajouter_au_bac, exporter_projet, lire_etat, ecrire_etat, nouveau_code, synchroniser_git, HORS_LIGNE, _png_qr
 from ...config import set_margins, enable_window_controls, get_graphical_session_user, work_subdir
 from ...database import save_config, get_recent_projects, get_recent_projects_full, delete_recent_project
 from ...ui_icons import tab_label_box
@@ -129,6 +129,7 @@ class FileServerMixin:
 
     _depot_ui = None
     _depot_export = False      # un export de projet est en cours
+    _depot_qr_cache: dict = {}  # contenu → image PNG
     _depot_onion = ""          # URL .onion du serveur, tant qu'il est exposé sur Tor
     _depot_tor_voulu = False   # exposer dès que le serveur est prêt
     _depot_tor_essais = 0      # tentatives après un échec
@@ -185,15 +186,12 @@ class FileServerMixin:
         valider = Gtk.Button(label=_k("code_admin_enregistrer"))
         valider.connect("clicked", lambda *_: self._depot_changer_code_admin(champ)); boite.append(valider)
         self._depot_section_2fa(boite)
-        ui["voir"] = Gtk.ToggleButton()      # code et QR masqués tant qu'on ne les demande pas (capture d'écran)
+        self._depot_section_qr(boite, ui, "adresse", "onion")      # adresses : aucun secret, toujours visibles
+        ui["voir"] = Gtk.ToggleButton()      # codes et leurs QR masqués tant qu'on ne les demande pas (capture d'écran)
         ui["voir"].connect("toggled", lambda *_: self._depot_afficher())
         ui["voir"].connect("unmap", lambda b: b.set_active(False))      # fenêtre réduite ou fermée : de nouveau masqués
         boite.append(ui["voir"])
-        ui["qr"] = Gtk.Picture(); ui["qr"].set_size_request(240, 240); ui["qr"].set_halign(Gtk.Align.CENTER)
-        boite.append(ui["qr"])
-        ui["titre_qr_admin"] = Gtk.Label(label=_k("qr_admin")); boite.append(ui["titre_qr_admin"])
-        ui["qr_admin"] = Gtk.Picture(); ui["qr_admin"].set_size_request(180, 180); ui["qr_admin"].set_halign(Gtk.Align.CENTER)
-        boite.append(ui["qr_admin"])
+        self._depot_section_qr(boite, ui, "code", "admin")
         ui["info"] = Gtk.Label(wrap=True, selectable=True, justify=Gtk.Justification.CENTER)
         boite.append(ui["info"])
         self._depot_section_partage(dialog, boite, ui)
@@ -205,6 +203,25 @@ class FileServerMixin:
         self._depot_afficher()
         self._depot_lister()
         dialog.present()
+
+    def _depot_section_qr(self, boite, ui, *noms):
+        """Un titre et une image par QR code, remplis par _depot_afficher."""
+        for nom in noms:
+            ui["titre_qr_" + nom] = Gtk.Label(wrap=True, justify=Gtk.Justification.CENTER)
+            ui["qr_" + nom] = Gtk.Picture(); ui["qr_" + nom].set_size_request(220, 220); ui["qr_" + nom].set_halign(Gtk.Align.CENTER)
+            boite.append(ui["titre_qr_" + nom]); boite.append(ui["qr_" + nom])
+
+    def _depot_image_qr(self, donnees: str):
+        """PNG du QR, gardé en cache : la fenêtre est rafraîchie souvent."""
+        image = self._depot_qr_cache.get(donnees)
+        if not image or not os.path.isfile(image):
+            try:
+                image = _png_qr(donnees)
+            except Exception:
+                signaler_erreur(); image = None
+            if image:
+                self._depot_qr_cache[donnees] = image
+        return image
 
     def _depot_section_2fa(self, boite):
         cfg = _config_2fa()
@@ -423,19 +440,22 @@ class FileServerMixin:
         if not depot:
             ui["voir"].set_active(False)
         voir = ui["voir"].get_active()
-        image_admin = None
-        if depot and voir:
-            try:
-                image_admin = _png_qr(depot.code_admin)
-            except Exception:
-                signaler_erreur()
-        ui["qr_admin"].set_filename(image_admin)
-        ui["qr_admin"].set_visible(bool(image_admin))
-        ui["titre_qr_admin"].set_visible(bool(image_admin))
         ui["voir"].set_label(_k("masquer_code" if voir else "voir_code"))
+        # (titre, contenu) de chaque QR ; contenu vide : ni fabriqué ni affiché
+        qr = {"adresse": (_k("qr_adresse"), depot.url if depot else ""),
+              "onion": (_k("qr_onion"), self._depot_onion if depot else ""),
+              "code": (_k("qr_code_connexion"), f"{depot.url}#{quote(depot.code, safe='')}" if depot and voir else ""),
+              "admin": (_k("qr_admin"), depot.code_admin if depot and voir else "")}
+        manque = False
+        for nom, (titre, donnees) in qr.items():
+            image = self._depot_image_qr(donnees) if donnees else None
+            manque = manque or bool(donnees and not image)
+            ui["qr_" + nom].set_filename(image)
+            ui["qr_" + nom].set_visible(bool(image))
+            ui["titre_qr_" + nom].set_label(titre)
+            ui["titre_qr_" + nom].set_visible(bool(image))
         if not depot:
             ui["info"].set_label(_k("demarrage" if self._depot_demarrage else "arrete"))
-            ui["qr"].set_visible(False)
             return
         texte = tf("serveur_fichiers:actif", depot.url, depot.code if voir else _MASQUE, depot.dossier)
         if voir:
@@ -444,16 +464,8 @@ class FileServerMixin:
             texte += "\n" + tf("serveur_fichiers:tor_adresse", self._depot_onion)
         if depot.https:
             texte += "\n" + _k("avis_certificat")
-        image = None
-        if voir:      # le QR contient le code : ni fabriqué ni affiché tant qu'il est masqué
-            try:
-                image = _png_qr(f"{self._depot_onion or depot.url}#{quote(depot.code, safe='')}")
-            except Exception:
-                signaler_erreur()
-            if not image:
-                texte += "\n" + _k("qr_absent")
-        ui["qr"].set_filename(image)
-        ui["qr"].set_visible(bool(image))
+        if manque:
+            texte += "\n" + _k("qr_absent")
         ui["info"].set_label(texte)
 
     def _depot_dossier(self):

@@ -140,7 +140,7 @@ TEXTES = {**TEXTES_API, "page_retour": "Retour à Serena", "fp_ia": "Modifier pa
           "fp_encodage": "Un caractère n'existe pas dans l'encodage de ce fichier, rien n'est écrit",
           "fp_conflit": "Le fichier a changé sur l'ordinateur : rouvrez-le",
           "fp_python": "Code Python invalide, rien n'est écrit",
-          "autres_adresses": "Autres adresses de connexion :", "port_occupe": "Le port {0} est déjà utilisé par un autre programme : le serveur de fichiers n'est pas démarré.", "tor_titre": "Tor", "tor_qr": "Afficher le QR code", "tor_copier": "Copier l'adresse", "tor_sans_qr": "QR code indisponible sur cet ordinateur (module qrcode ou commande qrencode absents).", "liberer": "Libérer la session", "canal_oui": "Oui", "canal_non": "Non", "canal_valider": "Valider", "canal_repondre": "Répondre", "canal_question": "Le script attend une réponse", "canal_arbre": "Fichiers du projet", "canal_appareil": "Envoyer depuis mon appareil", "canal_chemin": "Chemin sur le serveur", "canal_choisir": "Choisir un fichier", "cp_titre": "Comptes", "cp_admin": "Code administrateur", "cp_hote": "Serveur Git", "cp_utilisateur": "Nom d’utilisateur", "cp_jeton": "Token (GitHub, GitLab…)", "cp_nom": "Nom des commits", "cp_email": "E-mail", "cp_code": "Nouveau code de connexion", "cp_code_admin": "Nouveau code administrateur", "cp_api": "Nouveau token de l’API Serena", "cp_enregistrer": "Enregistrer", "cp_retirer": "Retirer", "cp_ok": "Enregistré", "cp_invalide": "Valeur refusée", "cp_http": "Connexion non chiffrée : les secrets circulent en clair sur le réseau.", "pj_titre": "Projets", "pj_ouvrir": "Ouvrir", "pj_actif": "Projet ouvert", "pj_supprimer": "Supprimer du disque", "pj_confirmer": "Suppression définitive. Tapez le nom du projet pour confirmer :", "pj_admin": "Code administrateur (pour supprimer)", "pj_nom": "Le nom ne correspond pas", "pj_ouvert": "Ouvrez d’abord un autre projet", "pj_protege": "Dossier protégé : suppression refusée", "pj_echecouvrir": "Le projet ne s’est pas ouvert", "bac_titre": "Compétences", "bac_ajouter": "Ajouter des scripts", "bac_aide": "Scripts rangés une fois, exécutés sur le projet sélectionné.", "bac_vide": "Le bac est vide.", "bac_confirmer": "Retirer cette compétence du bac ?", "bac_sans_projet": "Choisissez d'abord un projet", "bac_ranger": "Ranger dans les compétences", "bac_copier": "Copier dans le conteneur", "bac_existe": "Une compétence de ce nom existe déjà ici. La remplacer ?", "bac_sous": "Nouveau sous-dossier (facultatif)", "bac_deps": "Ajouter les modules importés", "bac_garder": "Garder l’arborescence du projet", "bac_tous_skills": "Les scripts de ce dossier sont des skills", "bac_range": "Rangé dans les compétences", "canal_titre": "Canal", "canal_ouvrir": "Ouvrir dans un onglet", "canal_executer": "Exécuter", "canal_tuer": "Tuer", "canal_pause": "Pause", "canal_reprendre": "Reprendre", "canal_nettoyer": "Nettoyer", "canal_en_pause": "En pause", "canal_actif": "processus encore actifs", "profil_titre": "Mon profil", "profil_prenom": "Prénom", "profil_nom": "Nom", "profil_profession": "Profession", "profil_raison": "Raison d'utiliser Serena", "profil_biographie": "Biographie", "profil_publier": "Ajouter aux nouveaux projets", "profil_ia": "Faire connaître mon profil à Serena (IA)", "profil_photo": "Changer la photo", "profil_retirer": "Retirer la photo", "profil_enregistrer": "Enregistrer", "profil_ok": "Profil enregistré", "profil_refus": "Image ou saisie refusée", "bac_dossier": "Nouveau dossier", "bac_deplacer": "Déplacer", "bac_ici": "Ajouter ici", "bac_racine": "Racine", "bac_dans": "Dossier de destination", "bac_nom": "Nom", "bac_valider": "Valider", "bac_annuler": "Annuler", "bac_boite": "Boîte", "bac_sans_boite": "Sans boîte", "bac_nouvelle_boite": "Nouvelle boîte", "canal_arreter": "Arrêter", "canal_supprimer": "Supprimer", "canal_confirmer": "Supprimer cette exécution et ses fichiers ?", "canal_vide": "Aucune exécution. Ouvrez un script Python dans « Fichiers du projet » puis « Exécuter ».", "canal_cours": "En cours", "canal_reussi": "Terminé", "canal_echec": "Échec", "canal_arrete": "Arrêté", "canal_journal": "Sortie du script"}
+          "autres_adresses": "Autres adresses de connexion :", "port_occupe": "Le port {0} est déjà utilisé par un autre programme : le serveur de fichiers n'est pas démarré.", "tor_titre": "Tor", "tor_copier": "Copier l'adresse", "liberer": "Libérer la session", "canal_oui": "Oui", "canal_non": "Non", "canal_valider": "Valider", "canal_repondre": "Répondre", "canal_question": "Le script attend une réponse", "canal_arbre": "Fichiers du projet", "canal_appareil": "Envoyer depuis mon appareil", "canal_chemin": "Chemin sur le serveur", "canal_choisir": "Choisir un fichier", "cp_titre": "Comptes", "cp_admin": "Code administrateur", "cp_hote": "Serveur Git", "cp_utilisateur": "Nom d’utilisateur", "cp_jeton": "Token (GitHub, GitLab…)", "cp_nom": "Nom des commits", "cp_email": "E-mail", "cp_code": "Nouveau code de connexion", "cp_code_admin": "Nouveau code administrateur", "cp_api": "Nouveau token de l’API Serena", "cp_enregistrer": "Enregistrer", "cp_retirer": "Retirer", "cp_ok": "Enregistré", "cp_invalide": "Valeur refusée", "cp_http": "Connexion non chiffrée : les secrets circulent en clair sur le réseau.", "pj_titre": "Projets", "pj_ouvrir": "Ouvrir", "pj_actif": "Projet ouvert", "pj_supprimer": "Supprimer du disque", "pj_confirmer": "Suppression définitive. Tapez le nom du projet pour confirmer :", "pj_admin": "Code administrateur (pour supprimer)", "pj_nom": "Le nom ne correspond pas", "pj_ouvert": "Ouvrez d’abord un autre projet", "pj_protege": "Dossier protégé : suppression refusée", "pj_echecouvrir": "Le projet ne s’est pas ouvert", "bac_titre": "Compétences", "bac_ajouter": "Ajouter des scripts", "bac_aide": "Scripts rangés une fois, exécutés sur le projet sélectionné.", "bac_vide": "Le bac est vide.", "bac_confirmer": "Retirer cette compétence du bac ?", "bac_sans_projet": "Choisissez d'abord un projet", "bac_ranger": "Ranger dans les compétences", "bac_copier": "Copier dans le conteneur", "bac_existe": "Une compétence de ce nom existe déjà ici. La remplacer ?", "bac_sous": "Nouveau sous-dossier (facultatif)", "bac_deps": "Ajouter les modules importés", "bac_garder": "Garder l’arborescence du projet", "bac_tous_skills": "Les scripts de ce dossier sont des skills", "bac_range": "Rangé dans les compétences", "canal_titre": "Canal", "canal_ouvrir": "Ouvrir dans un onglet", "canal_executer": "Exécuter", "canal_tuer": "Tuer", "canal_pause": "Pause", "canal_reprendre": "Reprendre", "canal_nettoyer": "Nettoyer", "canal_en_pause": "En pause", "canal_actif": "processus encore actifs", "profil_titre": "Mon profil", "profil_prenom": "Prénom", "profil_nom": "Nom", "profil_profession": "Profession", "profil_raison": "Raison d'utiliser Serena", "profil_biographie": "Biographie", "profil_publier": "Ajouter aux nouveaux projets", "profil_ia": "Faire connaître mon profil à Serena (IA)", "profil_photo": "Changer la photo", "profil_retirer": "Retirer la photo", "profil_enregistrer": "Enregistrer", "profil_ok": "Profil enregistré", "profil_refus": "Image ou saisie refusée", "bac_dossier": "Nouveau dossier", "bac_deplacer": "Déplacer", "bac_ici": "Ajouter ici", "bac_racine": "Racine", "bac_dans": "Dossier de destination", "bac_nom": "Nom", "bac_valider": "Valider", "bac_annuler": "Annuler", "bac_boite": "Boîte", "bac_sans_boite": "Sans boîte", "bac_nouvelle_boite": "Nouvelle boîte", "canal_arreter": "Arrêter", "canal_supprimer": "Supprimer", "canal_confirmer": "Supprimer cette exécution et ses fichiers ?", "canal_vide": "Aucune exécution. Ouvrez un script Python dans « Fichiers du projet » puis « Exécuter ».", "canal_cours": "En cours", "canal_reussi": "Terminé", "canal_echec": "Échec", "canal_arrete": "Arrêté", "canal_journal": "Sortie du script"}
 ZONES = ("projets", "bac")     # ce qui se télécharge : un dossier par zone
 # À la racine du projet : un chemin par ligne, relatif au projet, à ne pas exporter (le fichier lui-même ne l'est jamais).
 FICHIER_EXCLUSIONS = "serena_excludes.txt"
@@ -2884,10 +2884,11 @@ def _png_qr(donnees: str):
         chemin = f.name
     try:
         import qrcode
-        qrcode.make(donnees).save(chemin, format="PNG")
+        qrcode.make(donnees).save(chemin)
         return chemin
-    except ImportError:
+    except Exception:      # module absent ou incomplet (sans Pillow) : commande qrencode
         if not shutil.which("qrencode"):
+            Path(chemin).unlink(missing_ok=True)
             return None
     r = subprocess.run(["qrencode", "-o", chemin, "-s", "8", donnees], capture_output=True, timeout=15)
     return chemin if r.returncode == 0 else None
@@ -2953,7 +2954,6 @@ class ServeurDepot:
             self.dossier_inventaire = canal.dossier.with_name("inventaire")
             canal.fin = self._fin_script
         self.facteur = facteur
-        self._qr_tor = (None, "")
         self.onion = ""      # adresse .onion du serveur, donnée par le panneau quand Tor est prêt
         self.exclus = exclus      # dossiers des projets retirés par l'utilisateur : jamais réexportés d'office
         self.fichier_memoire, self._memoire, self._verrou_memoire = memoire, {}, threading.Lock()
@@ -3117,27 +3117,14 @@ class ServeurDepot:
         return page.replace("__LONGUEUR__", "64").replace("__JS__", js)
 
     def _carte_tor(self) -> str:
-        """Onglet Tor : adresse .onion et son QR code (il contient le code : replié tant qu'on ne l'ouvre pas)."""
+        """Onglet Tor : l'adresse .onion et le bouton pour la copier."""
         if not self.onion:
             return ""
-        x = {k: html.escape(self.textes["tor_" + k]) for k in ("titre", "qr", "copier")}
-        cle = (self.onion, self.code)
-        if self._qr_tor[0] != cle:
-            image = ""
-            try:
-                chemin = _png_qr(f"{self.onion}#{quote(self.code, safe='')}")
-                if chemin:
-                    image = base64.b64encode(Path(chemin).read_bytes()).decode()
-                    Path(chemin).unlink(missing_ok=True)
-            except (OSError, ValueError, subprocess.SubprocessError) as exc:
-                self.sur_erreur(exc)
-            self._qr_tor = (cle, image)
-        qr = (f'<details><summary>{x["qr"]}</summary><img alt="{x["qr"]}" style="max-width:100%;width:18em;image-rendering:pixelated" '
-              f'src="data:image/png;base64,{self._qr_tor[1]}"></details>') if self._qr_tor[1] else f'<p>{html.escape(self.textes["tor_sans_qr"])}</p>'
+        x = {k: html.escape(self.textes["tor_" + k]) for k in ("titre", "copier")}
         url = html.escape(self.onion)
         return (f'<details class="carte" open data-onglet="{x["titre"]}"><summary>{x["titre"]}</summary>'
                 f'<p style="overflow-wrap:anywhere;user-select:all">{url}</p>'
-                f'<button type="button" data-url="{url}" onclick="navigator.clipboard?navigator.clipboard.writeText(this.dataset.url):getSelection().selectAllChildren(this.previousElementSibling)">{x["copier"]}</button>{qr}</details>')
+                f'<button type="button" data-url="{url}" onclick="navigator.clipboard?navigator.clipboard.writeText(this.dataset.url):getSelection().selectAllChildren(this.previousElementSibling)">{x["copier"]}</button></details>')
 
     def rafraichir_textes(self):
         if self.langue:
