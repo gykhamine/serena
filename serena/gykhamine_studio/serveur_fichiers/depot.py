@@ -1,0 +1,502 @@
+"""Classe publique ServeurDepot."""
+from __future__ import annotations
+
+import hashlib
+import hmac
+import errno
+import html
+import json
+import os
+import secrets
+import threading
+from pathlib import Path
+from urllib.parse import quote
+try:
+    from .. import serveurs_projet
+except ImportError:
+    import serveurs_projet
+try:
+    from ..doc_api import BUTS as BUTS_API
+except ImportError:
+    from doc_api import BUTS as BUTS_API
+try:
+    from ..doc_api import sections as sections_api
+except ImportError:
+    from doc_api import sections as sections_api
+try:
+    from ..types_projets import type_carte
+except ImportError:
+    from types_projets import type_carte
+from .reglages import (ESSAIS_MAX, ESSAIS_TOTAL, LOGO, PORT, TEXTES, ZONES)
+from .connexion import (_CONNEXION)
+from .rendu import (_CSS_CHAMPS, _css_code, _css_types, _libelle_projet)
+from .page_modele import (_PAGE)
+from .requete import (_Requete)
+from .serveur import (_Serveur)
+from .session import (_cle_durable)
+from .projets import (_origine_zip, exporter_projet)
+from .reseau import (adresse_locale)
+from .fichiers import (code_valide, ecrire_etat, lire_etat, lister, nouveau_code)
+
+
+class ServeurDepot:
+    def __init__(self, dossier, port: int = PORT, textes: dict | None = None,
+                 sur_recu=lambda p: None, sur_erreur=lambda e: None,
+                 public: bool = False, partages: dict | None = None,
+                 projet=lambda: None, appliquer=None, examiner=None, git=None,
+                 serena_etat=lambda: "", code_admin: str = "",
+                 code: str = "", serena=None, serena_git=lambda: False, serena_depot=lambda: False,
+                 projets=None, hub=None, ia=None, sur_installe=lambda p: None, sur_modifie=lambda racine, fichier: None,
+                 langue=None, createur=None, comptes=None, gestion=None, types: dict | None = None, utilisateur=lambda: None, profil=None,
+                 sur_deplace=lambda racine, ecrits, supprimes: None, hotes=lambda: (), session_unique: bool = False, tous_projets: bool = False, cloner=None, memoire=None, exclus=lambda: (), facteur=None, canal=None):
+        self.hub, self.ia = hub, ia
+        self.comptes, self.gestion = comptes, gestion
+        self.canal = canal
+        self.push = None
+        if canal:
+            try:
+                try:
+                    from ..push import Push
+                except ImportError:
+                    from push import Push
+                self.push = Push(canal.dossier.with_name("push.json"), sur_erreur)
+            except ImportError as exc:
+                sur_erreur(exc)
+        if canal:
+            canal.projets = self.cibles
+            self.dossier_inventaire = canal.dossier.with_name("inventaire")
+            canal.fin = self._fin_script
+        self.facteur = facteur
+        self.onion = ""      # adresse .onion du serveur, donnée par le panneau quand Tor est prêt
+        self.exclus = exclus      # dossiers des projets retirés par l'utilisateur : jamais réexportés d'office
+        self.fichier_memoire, self._memoire, self._verrou_memoire = memoire, {}, threading.Lock()
+        self.hotes = hotes
+        self.session_limitee, self.sessions, self.verrou_session = session_unique, set(), threading.Lock()
+        self.rendues = set()      # places rendues volontairement
+        self.sur_deplace = sur_deplace
+        self.photo = ""
+        self.createur, self.utilisateur = createur, utilisateur
+        self.profil = profil
+        self.langue = langue      # None (sans Serena) ou (lire() -> (choix, codes), changer(code), textes())
+        self.types = dict(types) if createur and types else {"dossier": ()}
+        self.sur_modifie, self.ecriture = sur_modifie, threading.Lock()
+        self.comparaisons = {}
+        self.projets, self.sur_installe = projets, sur_installe
+        self.tous_projets, self._exposition, self._sans_export = tous_projets, None, set()
+        self._verrou_exposition = threading.Lock()
+        self.projet, self.appliquer, self.git = projet, appliquer, git
+        self.examiner, self.cloner = examiner, cloner
+        self.serena_depot = serena_depot
+        self.serena_etat, self.code_admin, self.essais_admin = serena_etat, code_admin, 0
+        self.serena, self.serena_git, self.serena_verrou = serena, serena_git, threading.Lock()
+        self.maj_verrou = threading.Lock()
+        self.dossier = Path(dossier).resolve()
+        if not self.dossier.is_dir():
+            raise NotADirectoryError(str(self.dossier))
+        self.textes = {**TEXTES, **(textes or {})}
+        self.sur_recu, self.sur_erreur = sur_recu, sur_erreur
+        self.public, self.https = public, False
+        self.partages = {z: Path(d) for z, d in (partages or {}).items() if z in ZONES}
+        self._secret = secrets.token_bytes(32)     # signe les liens de téléchargement, jusqu'à l'arrêt du serveur
+        self._cle_connexion = _cle_durable(memoire) if memoire else self._secret
+        self.code = code if code_valide(code) else nouveau_code()
+        self.essais: dict[str, int] = {}
+        try:
+            self._http = _Serveur(("0.0.0.0", port), _Requete)
+        except OSError as exc:
+            if exc.errno != errno.EADDRINUSE:
+                raise
+            raise OSError(self.textes["port_occupe"].format(port)) from exc
+        self._http.depot = self
+        self.port = self._http.server_address[1]
+
+    @property
+    def url(self) -> str:
+        return f"{'https' if self.https else 'http'}://{adresse_locale()}:{self.port}/"
+
+    def chiffrer(self, contexte: ssl.SSLContext):
+        """Passe en HTTPS (à appeler avant demarrer)."""
+        self._http.tls, self.https = contexte, True
+
+    def bloque(self, ip: str, public: bool | None = None) -> bool:
+        return self.essais.get(ip, 0) >= ESSAIS_MAX or ((self.public if public is None else public) and sum(self.essais.values()) >= ESSAIS_TOTAL)
+
+    def lire_memoire(self, cle: str) -> dict:
+        """Depuis le fichier s'il y en a un (survit au redémarrage), sinon depuis la mémoire du serveur."""
+        with self._verrou_memoire:
+            return (lire_etat(self.fichier_memoire) if self.fichier_memoire else self._memoire).get(cle, {})
+
+    def garder_memoire(self, cle: str, etat: dict):
+        with self._verrou_memoire:
+            if self.fichier_memoire:
+                ecrire_etat(self.fichier_memoire, **{cle: etat})
+            else:
+                self._memoire[cle] = etat
+
+    def jeton(self, zone: str, nom: str) -> str:
+        return hmac.new(self._cle_connexion if zone == "connexion" else self._secret, f"{zone}/{nom}".encode("utf-8", errors="surrogateescape"), hashlib.sha256).hexdigest()
+
+    def _type(self, nom: str, dossier: Path | None = None) -> str:
+        """Type Serena Hub d'un projet exposé (dossier donné) ou d'un zip de la zone « projets »."""
+        if dossier is None:
+            zone = self.partages.get("projets")
+            origine = _origine_zip(zone / nom) if zone and nom.endswith(".zip") else ""
+            dossier = Path(origine) if os.path.isabs(origine) and os.path.isdir(origine) else None
+        return type_carte(dossier) if dossier else ""
+
+    def _fin_script(self, etat: dict, journal: str):
+        if self.push and not self.public:
+            texte = f'{self.textes["canal_" + etat["etat"]]} : {etat["projet"]} / {etat["script"]}\n{journal.strip()[-300:]}'
+            self.push.envoyer({"texte": texte, "tag": etat["id"]}, self.code)
+
+    def contenu(self) -> dict:
+        """Ce qui est téléchargeable maintenant (relu à chaque demande : le bac se remplit à tout moment)."""
+        return {z: [{"nom": n, "taille": taille, "url": f"/f/{z}/{quote(n, safe='')}?j={self.jeton(z, n)}",
+                     **({"type": self._type(n)} if z == "projets" else {})}
+                    for n, taille in (lister(self.partages[z]) if z in self.partages else [])]
+                for z in ZONES}
+
+    def cibles(self) -> dict[str, Path]:
+        """Projets exposés que la page peut mettre à jour : {nom du ZIP sans « .zip » : dossier d'origine}.
+        Relu à chaque demande : un export retiré n'est plus une cible."""
+        dossier = self.partages.get("projets")
+        trouves = {}
+        for nom, _taille in lister(dossier) if dossier else []:
+            origine = _origine_zip(dossier / nom) if nom.endswith(".zip") else ""
+            if os.path.isabs(origine) and os.path.isdir(origine):
+                trouves[nom[:-4]] = Path(origine)
+        return trouves
+
+    def emplacements(self) -> dict[str, Path]:
+        """Dossiers existants où un projet Django peut être créé : projet ouvert et projets exposés, sans manage.py."""
+        trouves = self.cibles()
+        ouvert = self.projet()
+        if ouvert and ouvert.is_dir() and ouvert.resolve() not in [d.resolve() for d in trouves.values()]:
+            trouves.setdefault(ouvert.name, ouvert)
+        return {n: d for n, d in trouves.items() if not (d / "manage.py").exists()}
+
+    def _bloc_emplacement(self) -> str:
+        """Choix « nouveau projet » ou dossier existant ; le projet ouvert est présélectionné s'il est un dépôt Git."""
+        ouvert = self.projet()
+        options = f'<option value="">{html.escape(self.textes["creer_nouveau"])}</option>'
+        for n, d in self.emplacements().items():
+            ici = bool(ouvert) and d.resolve() == ouvert.resolve()
+            libelle = self.textes["creer_ouvert" if ici else "creer_dans"]
+            options += (f'<option value="{html.escape(n)}" {"selected " if ici and (d / ".git").exists() else ""}data-t="{self._type(n, d)}">'
+                        f'{html.escape(libelle)} « {html.escape(n)} »</option>')
+        return (f'<div id="nl" hidden><label for="nq">{html.escape(self.textes["creer_emplacement"])}</label>'
+                f'<select id="nq">{options}</select></div>')
+
+    def _bloc_preparation(self) -> str:
+        """Sous la cible de la mise à jour : préparation du déploiement et, sans Git, initialisation avec dépôt distant."""
+        if not self.git:
+            return ""
+        x = {k[6:]: html.escape(v) for k, v in self.textes.items() if k.startswith("depot_")}
+        options = "".join(f'<option value="{html.escape(h)}">{html.escape(h)}</option>' for h in dict.fromkeys(self.hotes()))
+        formulaire = f'<p>{x["sans_login"]}</p>' if not options else (
+            f'<label for="zn">{x["nom"]}</label><input id="zn" form="" autocomplete="off" autocapitalize="none">'
+            f'<label for="zh">{x["hote"]}</label><select id="zh">{options}</select>'
+            f'<label for="ze">{x["description"]}</label><input id="ze" form="" autocomplete="off">'
+            f'<label><input id="zp" type="checkbox" checked style="display:inline;width:auto"> {x["prive"]}</label>'
+            f'<button id="zb" type="button">{x["bouton"]}</button>')
+        return (f'<div id="zz" hidden><button id="zy" type="button">{html.escape(self.textes["git_deploy"])}</button>'
+                f'<div id="zg" hidden><button id="zo" type="button">{html.escape(self.textes["git_init"])}</button><div id="zf" hidden>{formulaire}</div></div>'
+                f'<button id="zr" type="button" hidden>{html.escape(self.textes["git_restart"])}</button>'
+                '<div id="zj" hidden>' + "".join(f'<button type="button" data-dj="{c}">{c}</button>' for c in serveurs_projet.COMMANDES_DJANGO) + '</div>'
+                '</div>')
+
+    def _bloc_depot(self) -> str:
+        """Formulaire « Créer le dépôt distant ». Aucun jeton n'est saisi ni montré ici : seuls les hébergeurs déjà connectés."""
+        x = {k[6:]: html.escape(v) for k, v in self.textes.items() if k.startswith("depot_")}
+        hotes = list(dict.fromkeys(self.hotes()))
+        if not hotes:
+            return f'<details class="carte" name="git"><summary>{x["titre"]}</summary><p>{x["sans_login"]}</p></details>'
+        options = "".join(f'<option value="{html.escape(h)}">{html.escape(h)}</option>' for h in hotes)
+        return (f'<details class="carte" name="git" id="rd"><summary>{x["titre"]}</summary><label for="rn">{x["nom"]}</label><input id="rn" autocomplete="off" autocapitalize="none">'
+                f'<label for="rh">{x["hote"]}</label><select id="rh">{options}</select>'
+                f'<label for="re">{x["description"]}</label><input id="re" autocomplete="off">'
+                f'<label><input id="rp" type="checkbox" checked style="display:inline;width:auto"> {x["prive"]}</label>'
+                f'<button id="rb" type="button">{x["bouton"]}</button></details>')
+
+    def page_connexion(self) -> str:
+        """La porte : un champ vide, jamais prérempli ; seul le QR (code après « # ») le remplit."""
+        self.rafraichir_textes()
+        t = self.textes
+        page = _CONNEXION.replace("__CSS_CHAMPS__", _CSS_CHAMPS)
+        for k in ("code", "connexion_bouton", "otp_titre", "otp_valider", "voir_code", "masquer_code"):
+            page = page.replace(f"__{k}__", html.escape(t[k]))
+        js = json.dumps({k: t[k] for k in ("refus", "echec", "otp_faux")}).replace("<", "\\u003c")
+        if not self.code.isdigit():
+            page = page.replace(' inputmode="numeric" maxlength', ' autocapitalize="none" spellcheck="false" maxlength')
+        return page.replace("__LONGUEUR__", "64").replace("__JS__", js)
+
+    def _carte_tor(self) -> str:
+        """Onglet Tor : l'adresse .onion et le bouton pour la copier."""
+        if not self.onion:
+            return ""
+        x = {k: html.escape(self.textes["tor_" + k]) for k in ("titre", "copier")}
+        url = html.escape(self.onion)
+        return (f'<details class="carte" open data-onglet="{x["titre"]}"><summary>{x["titre"]}</summary>'
+                f'<p style="overflow-wrap:anywhere;user-select:all">{url}</p>'
+                f'<button type="button" data-url="{url}" onclick="navigator.clipboard?navigator.clipboard.writeText(this.dataset.url):getSelection().selectAllChildren(this.previousElementSibling)">{x["copier"]}</button></details>')
+
+    def rafraichir_textes(self):
+        if self.langue:
+            self.textes = {**TEXTES, **self.langue[2]()}
+
+    def page(self, public: bool | None = None) -> str:
+        self.rafraichir_textes()   # la langue a pu changer (page ou ordinateur)
+        public = self.public if public is None else public
+        page = _PAGE.replace("__CSS_CODE__", _css_code() + _css_types()).replace("__CSS_CHAMPS__", _CSS_CHAMPS)
+        cibles = [] if public or not self.appliquer else list(self.cibles())
+        x = {k: html.escape(self.textes["maj_" + k]) for k in ("case", "cible", "choisir_cible", "consigne")}
+        dernier = self.lire_memoire("maj").get("projet") if cibles else None
+        options = "".join(f'<option{" selected" if n == dernier else ""} value="{html.escape(n)}" data-t="{self._type(n, d)}"{"" if any((p / ".git").exists() for p in (d, *d.parents)) else " data-sansgit=1"}{" data-serveur=1" if serveurs_projet.detecter(d) else ""}{" data-django=1" if serveurs_projet.manage_py(d) else ""}>{html.escape(n)}</option>'
+                          for n, d in (self.cibles().items() if cibles else ()))
+        bloc = "" if not cibles else (
+            f'<label><input id="m" type="checkbox" style="display:inline;width:auto"> {x["case"]}</label>'
+            f'<div id="d" hidden><label for="q">{x["cible"]}</label>'
+            f'<select id="q"><option value="">{x["choisir_cible"]}</option>{options}</select>{self._bloc_preparation()}'
+            f'<button id="mb" type="button">{html.escape(self.textes["arborescence"])}</button><div id="mv" hidden></div>'
+            f'<aside id="ma" aria-label="{x["consigne"]}"><button id="mx" type="button">✕ {html.escape(self.textes["fermer"])}</button>'
+            f'<p><b>{x["consigne"]}</b></p><div id="a"></div></aside><p id="r" role="status"></p></div>')
+        page = page.replace("__MAJ__", bloc)
+        page = page.replace("__TOR__", "" if public else self._carte_tor())
+        x = {k: html.escape(self.textes["installer_" + k]) for k in ("case", "nom")}
+        y = {k: html.escape(self.textes["creer_" + k]) for k in ("titre", "nom", "bouton", "type", "uuid", "description")}
+        hub = {"dossier": "projet", "agentgy": "django", "gnome": "extension"}      # type de création -> type Serena Hub
+        types = "".join(f'<option value="{k}" data-t="{hub.get(k, k)}" data-champs="{" ".join(champs)}">{html.escape(self.textes["creer_type_" + k])}</option>'
+                        for k, champs in self.types.items())
+        page = page.replace("__CREER__", "" if public or self.projets is None else (
+            f'<details class="carte" open data-onglet="{y["titre"]}"><summary>{y["titre"]}</summary><form id="nf">'
+            f'<label for="nt">{y["type"]}</label><select id="nt">{types}</select>'
+            f'<label for="nn">{y["nom"]}</label><input id="nn" required autocomplete="off">{self._bloc_emplacement()}'
+            f'<div id="nu" hidden><label for="ni">{y["uuid"]}</label><input id="ni" autocomplete="off" autocapitalize="none"></div>'
+            f'<div id="nd" hidden><label for="ne">{y["description"]}</label><input id="ne" autocomplete="off"></div>'
+            f'<button id="nb">{y["bouton"]}</button></form></details>'))
+        k = {c[5:]: html.escape(v) for c, v in self.textes.items() if c.startswith("fork_")}
+        c = {n: html.escape(self.textes["clone_" + n]) for n in ("titre", "bouton")}
+        clonage = "" if public or self.projets is None or not self.cloner else (
+            f'<details class="carte" name="git"><summary>{c["titre"]}</summary><form id="gcf">'
+            f'<label for="gcu">{k["url"]}</label><input id="gcu" required autocomplete="off" autocapitalize="none">'
+            f'<label for="gcn">{k["nom"]}</label><input id="gcn" autocomplete="off" autocapitalize="none">'
+            f'<button id="gcb">{c["bouton"]}</button></form></details>')
+        comptes = "".join(f'<option value="{html.escape(h)}">{html.escape(h)}</option>' for h in dict.fromkeys(self.hotes()))
+        clonage += ("" if public or self.projets is None or not self.cloner else (
+            f'<details class="carte" name="git"><summary>{k["titre"]}</summary>' + (
+                f'<p>{html.escape(self.textes.get("depot_sans_login", ""))}</p>' if not comptes else
+                f'<form id="kf"><label for="ku">{k["url"]}</label><input id="ku" required autocomplete="off" autocapitalize="none">'
+                f'<label for="kn">{k["nom"]}</label><input id="kn" autocomplete="off" autocapitalize="none">'
+                f'<label for="kh">{k["hote"]}</label><select id="kh">{comptes}</select>'
+                f'<label><input id="kp" type="checkbox" checked style="display:inline;width:auto"> {k["prive"]}</label>'
+                f'<button id="kb">{k["bouton"]}</button></form>') + '</details>'))
+        bouton_systeme = '<button id="sys" type="button" title="__SYS_TITRE__" aria-label="__SYS_TITRE__">__SYS_TITRE__</button>'
+        page = page.replace(bouton_systeme, "" if public else bouton_systeme.replace("__SYS_TITRE__", html.escape(self.textes["sys_titre"])))
+        page = page.replace("__INSTALLER__", "" if public or self.projets is None else (
+            f'<label><input id="i" type="checkbox" style="display:inline;width:auto"> {x["case"]}</label>'
+            f'<div id="id" hidden><label for="in">{x["nom"]}</label><input id="in" form="">'
+            f'<progress id="ip" max="1" hidden></progress></div>'))
+        exposes = {} if public or not self.git else self.cibles()
+        ouvert = self.projet() if exposes else None
+        x = {k: html.escape(self.textes["git_" + k]) for k in ("message", "commit", "push", "fetch_merge", "cible", "choisir", "branche", "nouvelle", "creer_branche")}
+        liste = "".join(f'<option value="{html.escape(n)}" data-t="{self._type(n, d)}"{" selected" if ouvert and d == ouvert.resolve() else ""}>{html.escape(n)}</option>'
+                        for n, d in exposes.items())
+        projet_git = "" if not exposes else (
+            f'<label for="gq">{x["cible"]}</label><select id="gq"><option value="">{x["choisir"]}</option>{liste}</select>'
+            f'<button id="gd" type="button">{html.escape(self.textes["git_dossier_deploy"])}</button>'
+            f'<label for="gb">{x["branche"]}</label><select id="gb"></select>'
+            f'<label for="gn">{x["nouvelle"]}</label><input id="gn" autocomplete="off" autocapitalize="none">'
+            f'<button id="gc" type="button">{x["creer_branche"]}</button>'
+            f'<label for="gm">{x["message"]}</label><input id="gm">'
+            f'<button id="commit" type="button">{x["commit"]}</button><button id="push" type="button">{x["push"]}</button><button id="fm_git" type="button">{x["fetch_merge"]}</button>'
+            + self._bloc_depot() + self._bloc_maj_depot())
+        # un seul onglet Git : projet, puis une carte repliée par action (une seule ouverte à la fois)
+        page = page.replace("__GIT__", "" if not (projet_git or clonage) else (
+            f'<details class="carte" open id="g" data-onglet="Git"><summary>Git</summary>{projet_git}{clonage}</details>'))
+        onglet = comptes_bloc = ""
+        if self.serena and not public:
+            git = self.serena_git()
+            actif = "" if git else " disabled"
+            x = {k: html.escape(self.textes["serena_" + k]) for k in ("verifier", "maj", "sans_git", "basculer")}
+            bascule = "" if git or not self.serena_depot() else f'<button id="sg" type="button">{x["basculer"]}</button>'
+            a = {k: html.escape(self.textes["serena_" + k]) for k in ("dispo", "admin")}
+            veilleuse = f'<button id="sl" type="button" hidden><i></i><b>{a["dispo"]}</b></button><p id="sd" role="status" hidden></p>'
+            admin = f'<label for="sad">{a["admin"]}</label><input id="sad" type="password" autocomplete="off">' if self.code_admin else ""
+            onglet = (f'<details class="carte" open id="s" data-onglet="Serena"><summary>Serena</summary>{veilleuse}{admin}{bascule}'
+                      f'<button id="sv" type="button"{actif}>{x["verifier"]}</button><button id="sm" type="button"{actif}>{x["maj"]}</button>'
+                      f'{"" if git else "<p>" + x["sans_git"] + "</p>"}</details>')
+        if self.comptes and not public:
+            x = {k[3:]: html.escape(v) for k, v in self.textes.items() if k.startswith("cp_")}
+            def champ(nom, type_="text", valeur=""):
+                return (f'<label for="cp_{nom}">{x[nom]}</label><input id="cp_{nom}" type="{type_}" value="{valeur}" '
+                        f'autocomplete="{"new-password" if type_ == "password" else "off"}" autocapitalize="none" spellcheck="false">')
+            def valider(action):
+                return f'<button type="button" data-cp="{action}">{x["enregistrer"]}</button>'
+            comptes_bloc = (f'<details class="carte" id="cp" data-onglet="{x["titre"]}" data-ok="{x["ok"]}" data-retirer="{x["retirer"]}"><summary>{x["titre"]}</summary>'
+                       + ("" if self.https else f'<p>{x["http"]}</p>')
+                       + (champ("admin", "password") if self.code_admin else "")
+                       + champ("hote", valeur="github.com") + champ("utilisateur") + champ("jeton", "password") + valider("git") + '<div id="cpl"></div>'
+                       + champ("nom") + champ("email", "email") + valider("identite")
+                       + champ("api", "password") + valider("api")
+                       + champ("code", "password") + valider("code")
+                       + champ("code_admin", "password") + valider("admin") + '</details>')
+        if public or not self.profil:
+            onglet += comptes_bloc
+        page = page.replace("__SERENA__", onglet)
+        if self.hub and not public:
+            try:
+                from ..page_hub import onglet as onglet_hub
+            except ImportError:
+                from page_hub import onglet as onglet_hub
+        page = page.replace("__HUB__", onglet_hub(self.textes) if self.hub and not public else "")
+        bloc_ia = ""
+        if self.ia and not public and (projets_ia := list(self.cibles())):
+            try:
+                from ..page_ia import onglet as onglet_ia
+            except ImportError:
+                from page_ia import onglet as onglet_ia
+            bloc_ia = onglet_ia(self.textes, projets_ia)
+        page = page.replace("__IA__", bloc_ia)
+        k = {"titre": html.escape(self.textes["canal_titre"])}
+        champs = "".join(f'<label for="pr_{c}">{html.escape(self.textes["profil_" + c])}</label>'
+                         + (f'<textarea id="pr_{c}" rows="4" style="width:100%;box-sizing:border-box;font:inherit"></textarea>' if c in ("raison", "biographie") else f'<input id="pr_{c}">')
+                         for c in ("prenom", "nom", "profession", "raison", "biographie"))
+        y = {c: html.escape(self.textes["profil_" + c]) for c in ("titre", "publier", "ia", "photo", "retirer", "enregistrer")}
+        choix_langue = ""
+        if self.langue:
+            actuelle, codes = self.langue[0]()
+            noms = {"auto": self.textes["langue_auto"], "fr": "Français", "en": "English", "es": "Español", "de": "Deutsch"}
+            choix_langue = (f'<label for="lg">{html.escape(self.textes["langue_titre"])}</label><select id="lg">'
+                            + "".join(f'<option value="{c}"{" selected" if c == actuelle else ""}>{html.escape(noms.get(c, c))}</option>'
+                                      for c in ("auto", *codes)) + '</select>')
+        profil = "" if public or not self.profil else (
+            f'<details class="carte" open id="pr" data-onglet="{y["titre"]}"><summary>{y["titre"]}</summary>{choix_langue}'
+            f'<img id="pri" alt="" hidden style="width:8em;height:8em;object-fit:cover"><input id="prf" type="file" accept="image/*" hidden>'
+            f'<button id="prp" type="button">{y["photo"]}</button><button id="prr" type="button">{y["retirer"]}</button>{champs}'
+            + "".join(f'<label><input type="checkbox" id="pr_{o}" style="width:auto"> {y[o]}</label>' for o in ("publier", "ia"))
+            + f'<button id="pre" type="button" disabled>{y["enregistrer"]}</button>'
+            + comptes_bloc.replace(' data-onglet=', ' data-titre=', 1) + '</details>')
+        page = page.replace("__CANAL__", profil + ("" if public or not self.canal else (
+            f'<details class="carte" open id="exe" data-onglet="{k["titre"]}"><summary>{k["titre"]}</summary>'
+            f'<div id="exel"></div></details>'
+            f'<details class="carte" open id="inv" data-onglet="{html.escape(self.textes["inv_titre"])}"><summary>{html.escape(self.textes["inv_titre"])}</summary>'
+            f'<button id="invg" type="button">{html.escape(self.textes["inv_generer"])}</button><div id="invf"></div>'
+            '<div id="invc" class="actions" role="group">'
+            + "".join(f'<button type="button" data-c="{c}" aria-pressed="{str(c == "commandes").lower()}">{html.escape(self.textes["inv_cat_" + c])}</button>'
+                      for c in ("commandes", "modules", "paquets")) + '</div>'
+            f'<input id="invq" type="search" placeholder="{html.escape(self.textes["inv_chercher"])}" aria-label="{html.escape(self.textes["inv_chercher"])}">'
+            f'<div id="invr" aria-live="polite"></div></details>')))
+        d = {c: html.escape(self.textes["api_" + c]) for c in ("titre", "tout", "copier", "pour")}
+        buts = "".join(f'<button type="button" class="dc" style="width:auto" data-s="#intro,{",".join(f"#th{n},#doc{n}" for n in numeros)}">{html.escape(self.textes["api_but_" + but])}</button>'
+                       for but, numeros in BUTS_API.items())
+        page = page.replace("__DOCAPI__", "" if public or not self.canal else (
+            f'<details class="carte" open id="doc" data-onglet="{d["titre"]}"><summary>{d["titre"]}</summary><p>{d["pour"]}</p><div style="display:flex;flex-wrap:wrap;gap:.3em">{buts}</div>'
+            f'<button type="button" class="dc" data-s="">{d["tout"]}</button><pre id="intro" hidden>{html.escape(self.textes["api_intro"])}</pre>'
+            + "".join(f'<h3 id="th{n}">{html.escape(titre)}</h3><button type="button" class="dc" data-s="#doc{n}">{d["copier"]}</button>'
+                      f'<pre id="doc{n}" style="white-space:pre-wrap;overflow-wrap:anywhere">{html.escape(texte)}</pre>'
+                      for n, (titre, texte) in enumerate(sections_api(self.textes), 1)) +
+            '</details>'))
+        noms = [] if public else list(self.cibles())
+        x = {k[3:]: html.escape(v) for k, v in self.textes.items() if k.startswith("fp_")}
+        dossiers = self.cibles() if noms else {}
+        options = "".join(f'<option value="{html.escape(n)}" data-t="{self._type(n, dossiers.get(n))}"{" data-git=1" if self.git and n in dossiers and any((p / ".git").exists() for p in (dossiers[n], *dossiers[n].parents)) else ""}>{_libelle_projet(n, self._type(n, dossiers.get(n)))}</option>' for n in noms)
+        choix = x["choisir"]
+        y = {k: html.escape(self.textes[k]) for k in ("arborescence", "fermer", "actions")}
+        gestion = ""
+        if self.gestion and not public:
+            p = {k[3:]: html.escape(v) for k, v in self.textes.items() if k.startswith("pj_")}
+            admin = f'<label for="pja">{p["admin"]}</label><input id="pja" type="password" autocomplete="off">' if self.code_admin else ""
+            gestion = (f'<div id="pj" hidden data-confirmer="{p["confirmer"]}"><p id="pje" hidden>{p["actif"]}</p><button id="pjo" type="button">{p["ouvrir"]}</button>'
+                       f'<div id="pjg">{admin}<button id="pjs" type="button">{p["supprimer"]}</button></div></div>')
+        page = page.replace("__FP__", "" if not noms else (
+            f'<details class="carte" open id="fp" data-onglet="{x["titre"]}"><summary>{x["titre"]}</summary>'
+            f'<button id="fo" type="button">{y["arborescence"]}</button>'
+            + ("" if not self.canal else f'<button id="bo" type="button">{html.escape(self.textes["bac_titre"])}</button>') +
+            f'<button id="fu" type="button" hidden>{x["mettre_a_jour"]}</button><div id="vo" hidden></div>'
+            f'<aside id="sb" aria-label="{y["arborescence"]}"><button id="sx" type="button">✕ {y["fermer"]}</button>'
+            f'<label for="fq">{x["projet"]}</label><select id="fq">{"" if len(noms) == 1 else f"<option value={chr(34) * 2}>{choix}</option>"}{options}</select>'
+            f'{gestion}'
+            f'<div id="fn" hidden><p><b id="fd"></b></p>'
+            f'<button id="fb" type="button">{x["importer"]}</button><div id="fl"></div></div></aside>'
+            + ("" if not self.canal else
+               f'<dialog id="bd" aria-label="{html.escape(self.textes["bac_titre"])}"><button id="bx" type="button">✕ {y["fermer"]}</button>'
+               f'<select aria-label="{x["projet"]}"></select>'
+               f'<details id="bc" open><summary>{html.escape(self.textes["bac_titre"])}</summary>'
+               f'<div id="bl"></div><button id="ba" type="button" hidden>{html.escape(self.textes["bac_ajouter"])}</button><input id="bi" type="file" multiple hidden></details></dialog>') +
+            f'<div id="fz" hidden><div class="tf"><p><b id="ft"></b></p><div class="coin">'
+            f'<button id="fa" type="button" aria-expanded="false" aria-controls="fm" aria-label="{y["actions"]}" title="{y["actions"]}">⋮</button><div class="menu" id="fm"><div>'
+            f'<button id="fex" type="button" hidden>{html.escape(self.textes["canal_executer"])}</button><button id="fbc" type="button" hidden>{html.escape(self.textes["bac_ranger"])}</button><button id="fia" type="button" hidden>{x["ia"]}</button><button id="fcp" type="button">{x["copier"]}</button>'
+            f'<button id="fdl" type="button">{x["telecharger"]}</button><button id="frp" type="button">{x["remplacer"]}</button><button id="frn" type="button">{x["renommer"]}</button><button id="fsu" type="button">{x["supprimer"]}</button><button id="fx" type="button">{y["fermer"]}</button></div></div></div></div>'
+            '<div class="actions"><button type="button" class="zm" data-d="-2">A−</button><button type="button" class="zm" data-d="2">A+</button></div><pre id="fe" tabindex="0"></pre></div>'
+            '<input id="fi" type="file" multiple hidden><input id="fr" type="file" hidden></details>'
+        ))
+        for cle in ("log", "log_vider", "titre", "code", "choisir", "envoyer", "telecharger", "afficher", "menu", "voir_code", "masquer_code"):
+            page = page.replace(f"__{cle.upper()}__", html.escape(self.textes[cle]))
+        js = json.dumps({**{k: v for k, v in self.textes.items() if k.startswith("param_")}, **{k: v for k, v in self.textes.items() if k.startswith("bac_")}, "profil_ok": self.textes["profil_ok"], "profil_refus": self.textes["profil_refus"], "param_fermer": self.textes["fermer"], **{k: self.textes[k] for k in ("otp_titre", "otp_valider", "otp_faux", "attente", "traitement", "reste", "recu", "refus", "occupe", "echec", "projets", "bac", "vide", "voir_code", "maj_analyse", "maj_illisible", "maj_choisir", "maj_choisir_cible", "maj_vide",
+                                                    "maj_cours", "maj_identiques", "maj_examen", "maj_nouveaux", "maj_modifies", "maj_rien", "maj_valider", "maj_annuler", "maj_ecrits", "maj_supprimes", "maj_commit",
+                                                    "hors_ligne", "git_cours", "git_ok", "git_choisir", "serena_redemarre", "serena_maj", "serena_admin_seul", "depot_confirmer", "depot_public",
+                                                    "installer_cours", "installer_ok", "installer_non_expose",
+                                                    "creer_cours", "creer_ok", "creer_non_expose", "compte", "fermer", "liberer", "autres_adresses",
+                                                    *(k for k in self.textes if k.startswith(("fp_", "ia_", "canal_", "bac_", "notif_", "inv_", "majg_"))))}}).replace("<", "\\u003c")
+        page = page.replace("__LOGO__", '<img src="/logo.png" alt="Serena">' if LOGO.is_file() else "")
+        if not self.code.isdigit():
+            page = page.replace(' inputmode="numeric" maxlength="__LONGUEUR__"', ' autocapitalize="none" spellcheck="false" maxlength="__LONGUEUR__"')
+        page = page.replace("__LONGUEUR__", str(len(self.code)))
+        return page.replace("__JS__", js)
+
+    def _bloc_maj_depot(self) -> str:
+        """Carte « Mettre à jour depuis un dépôt Git » de l'onglet Git ; le projet est celui choisi en tête d'onglet."""
+        try:
+            try:
+                from ..maj_depot import reglages
+            except ImportError:
+                from maj_depot import reglages
+            url, branche = reglages()
+        except Exception as exc:
+            self.sur_erreur(exc)
+            url = branche = ""
+        x = {k: html.escape(self.textes["majg_" + k]) for k in ("titre", "url", "branche", "analyser", "appliquer")}
+        return (f'<details class="carte" name="git"><summary>{x["titre"]}</summary>'
+                f'<label for="mgu">{x["url"]}</label><input id="mgu" value="{html.escape(url)}" autocomplete="off" autocapitalize="none">'
+                f'<label for="mgb">{x["branche"]}</label><input id="mgb" value="{html.escape(branche)}" autocomplete="off" autocapitalize="none">'
+                f'<button id="mga" type="button">{x["analyser"]}</button><div id="mgr"></div>'
+                f'<button id="mgm" type="button" hidden>{x["appliquer"]}</button></details>')
+
+    def exposer_projets(self, attente: float = 0):
+        """Tout dossier de `projets` sans ZIP est exporté, en tâche de fond (au plus `attente` secondes d'attente).
+        Le ZIP n'est fait qu'une fois ici : chaque téléchargement le refabrique."""
+        if not self.tous_projets or self.projets is None or "projets" not in self.partages:
+            return
+        with self._verrou_exposition:
+            if self._exposition is None or not self._exposition.is_alive():
+                self._exposition = threading.Thread(target=self._exporter_manquants, daemon=True)
+                self._exposition.start()
+            fil = self._exposition
+        fil.join(attente)
+
+    def _exporter_manquants(self):
+        try:
+            dossier = self.partages["projets"]
+            exportes = {_origine_zip(dossier / n) for n, _t in lister(dossier) if n.endswith(".zip")}
+            for projet in sorted(Path(self.projets).iterdir()):
+                racine = str(projet.resolve())
+                if projet.name.startswith(".") or not projet.is_dir() or racine in exportes | self._sans_export or racine in set(self.exclus()):
+                    continue
+                try:
+                    exporter_projet(racine, dossier)
+                except Exception as exc:      # un projet illisible n'empêche pas les autres
+                    self._sans_export.add(racine)
+                    self.sur_erreur(exc)
+        except OSError as exc:
+            self.sur_erreur(exc)
+
+    def demarrer(self):
+        threading.Thread(target=self._http.serve_forever, daemon=True).start()
+        self.exposer_projets()
+
+    def fermer(self):
+        self._http.server_close()      # jamais démarré : libère seulement le port
+
+    def arreter(self):
+        self._http.shutdown()
+        self._http.server_close()
