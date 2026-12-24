@@ -975,7 +975,8 @@ function ligne(x){const p=document.createElement("p"),h=document.createElement("
  b.type="button";b.textContent=T.fp_copier;b.onclick=async()=>{b.textContent=await copier(x.texte)?T.fp_copie:T.echec;setTimeout(()=>b.textContent=T.fp_copier,1500)};
 
  const d=document.createElement("button");d.type="button";d.textContent=T.fp_supprimer;d.onclick=()=>{journal=journal.filter(j=>j!==x);p.remove();try{sessionStorage.setItem("log",JSON.stringify(journal))}catch(e){}garder()};
- h.append(s,b,d);p.append(h,x.texte,retours(x.fichiers));lignes.set(x,p);$("lj").prepend(p)}
+ const m=document.createElement("span");m.textContent=x.texte;
+ h.append(s,b,d);p.append(h,m,retours(x.fichiers));lignes.set(x,p);$("lj").prepend(p)}
 journal.forEach(ligne);
 let garder=()=>{},fpEtat=null;
 // log envoyé sur les notifications du système : permission demandée au navigateur, sur clic seulement
@@ -1589,9 +1590,11 @@ const lien=texte=>{const a=document.createElement("a");a.textContent=texte;a.tar
  // « 127.0.0.1 » écrit par l'ordinateur : depuis un autre appareil, c'est l'adresse de l'ordinateur qu'il faut ouvrir
  try{const u=new URL(cible);if(LOCAL.includes(u.hostname)&&!LOCAL.includes(location.hostname)){u.hostname=location.hostname;cible=u.href;a.title=cible}}catch(e){}
  a.href=cible;a.onclick=e=>e.stopPropagation();return a};
+const copiable=a=>{const b=document.createElement("button");b.type="button";b.textContent=T.fp_copier;b.style.margin="0 .3em";
+ b.onclick=async e=>{e.stopPropagation();b.textContent=await copier(a.href)?T.fp_copie:T.echec;setTimeout(()=>b.textContent=T.fp_copier,1500)};return b};
 const lier=noeud=>{const t=noeud.nodeValue,parent=noeud.parentElement;if(!parent||!/https?:\\/\\/|www\\./i.test(t)||parent.closest(HORS))return;
  const morceaux=document.createDocumentFragment();let fin=0;
- for(const m of t.matchAll(URL_)){const u=couper(m[0]);if(/^(https?:\\/\\/|www\\.)$/i.test(u))continue;morceaux.append(t.slice(fin,m.index),lien(u));fin=m.index+u.length}
+ for(const m of t.matchAll(URL_)){const u=couper(m[0]);if(/^(https?:\\/\\/|www\\.)$/i.test(u))continue;const a=lien(u);morceaux.append(t.slice(fin,m.index),a);if(parent.closest("#lj"))morceaux.append(copiable(a));fin=m.index+u.length}
  if(!fin)return;morceaux.append(t.slice(fin));noeud.replaceWith(morceaux)};
 const parcourir=n=>{if(n.nodeType==3)return lier(n);if(n.nodeType!=1||n.matches(HORS))return;const w=document.createTreeWalker(n,NodeFilter.SHOW_TEXT),textes=[];while(w.nextNode())textes.push(w.currentNode);textes.forEach(lier)};
 new MutationObserver(ms=>{for(const m of ms)m.type=="characterData"?lier(m.target):m.addedNodes.forEach(parcourir)}).observe(document.body,{childList:true,subtree:true,characterData:true});
