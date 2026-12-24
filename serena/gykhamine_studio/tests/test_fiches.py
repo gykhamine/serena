@@ -17,19 +17,19 @@ class Fiches(unittest.TestCase):
         (projet / "go.py").write_text("")
         k = canal.Canal(base / "canal")
         k.projets = lambda: {"p": projet}
-        k.ranger("a.py", b"")
+        k.ranger("d/a.py", b"")
         png = b"\x89PNG..."
-        for nom in ("a.py", "@p/go.py"):
+        for nom in ("d/a.py", "@p/go.py"):
             k.definir_fiche(nom, "logo", png)
             k.definir_fiche(nom, "info", "Sauvegarde".encode())
             self.assertEqual((k.fiche(nom)["logo"].read_bytes(), k.fiche(nom)["info"]), (png, "Sauvegarde"))
         self.assertTrue((projet / "skill" / "go.png").is_file())
         with self.assertRaises(ValueError):
-            k.definir_fiche("a.py", "logo", b"<svg>")
-        k.deplacer("a.py", "b.py")
-        self.assertEqual(k.fiche("b.py")["info"], "Sauvegarde")
-        k.retirer("b.py")
-        self.assertEqual(list(k.bac.iterdir()), [])
+            k.definir_fiche("d/a.py", "logo", b"<svg>")
+        k.deplacer("d/a.py", "d/b.py")
+        self.assertEqual(k.fiche("d/b.py")["info"], "Sauvegarde")
+        k.retirer("d/b.py")
+        self.assertEqual(list((k.bac / "d").iterdir()), [])
         k.definir_fiche("@p/go.py", "logo", b"")
         self.assertIsNone(k.fiche("@p/go.py")["logo"])
 

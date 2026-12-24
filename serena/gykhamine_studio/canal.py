@@ -287,6 +287,12 @@ class Canal:
         self.bac.mkdir(parents=True, exist_ok=True)
         (self.bac / ".boite").write_text(nom, encoding="utf-8")
 
+    def comptes(self) -> dict:
+        """Nombre de compétences de chaque boîte, sans la charger."""
+        tous = self.competences()
+        return {b: len(scripts_projet(self.projets()[b[1:]])) if b.startswith("@")
+                else sum(r.startswith(b + "/") for r in tous) for b in self.boites()}
+
     def chargees(self) -> list[str]:
         """Compétences de la boîte chargée : les autres boîtes ne sont pas parcourues."""
         boite = self.boite()
@@ -315,7 +321,7 @@ class Canal:
     def ranger(self, nom: str, donnees: bytes):
         """Ajoute ou remplace une compétence."""
         chemin = self._dans_bac(nom)
-        if chemin.suffix != ".py":
+        if chemin.suffix != ".py" or "/" not in nom:      # jamais de fichier à la racine
             raise ValueError(nom)
         chemin.parent.mkdir(parents=True, exist_ok=True)
         chemin.write_bytes(donnees)
@@ -393,6 +399,8 @@ class Canal:
             raise ValueError("trop gros")
         prefixe = dossier + "/" if dossier else ""
         cibles = {c: self._dans_bac(prefixe + c) for c in lot}
+        if any(p.parent == self.bac for p in cibles.values()):      # jamais de fichier à la racine
+            raise ValueError("racine")
         differents = sorted(prefixe + c for c, p in cibles.items()
                             if os.path.lexists(p) and not (p.is_file() and p.read_bytes() == lot[c][0].read_bytes()))
         if any(p.is_dir() or any(x.is_file() for x in p.parents if x.is_relative_to(self.bac)) for p in cibles.values()):
@@ -544,7 +552,7 @@ class Canal:
         """Déplace ou renomme une compétence ou un dossier. Rien n'est jamais écrasé."""
         source, cible = self._dans_bac(nom), self._dans_bac(vers)
         if (not source.exists() or cible.exists() or cible.is_relative_to(source) or not cible.parent.is_dir()
-                or (source.is_file() and cible.suffix != ".py")):
+                or (source.is_file() and (cible.suffix != ".py" or "/" not in vers))):
             raise ValueError(vers)
         script = source.is_file()
         os.rename(source, cible)

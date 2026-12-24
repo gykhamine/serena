@@ -54,13 +54,15 @@ class Prendre(unittest.TestCase):
         self.assertEqual(r["skills"], ["x/data/b.py", "x/voisin.py"])
 
     def test_remplacement_et_refus(self):
-        self.assertEqual(self.k.prendre(self.p, ["web/voisin.py"], "", "v")["skills"], ["v.py"])
-        self.k.prendre(self.p, ["web/voisin.py"], "", "v")      # identique : rien à confirmer
+        with self.assertRaises(ValueError):
+            self.k.prendre(self.p, ["web/voisin.py"], "", "v", garder=False)      # jamais à la racine
+        self.assertEqual(self.k.prendre(self.p, ["web/voisin.py"], "d", "v")["skills"], ["d/v.py"])
+        self.k.prendre(self.p, ["web/voisin.py"], "d", "v")      # identique : rien à confirmer
         (self.p / "web" / "voisin.py").write_text("Y = 3\n")
         with self.assertRaises(FileExistsError):
-            self.k.prendre(self.p, ["web/voisin.py"], "", "v")
-        self.assertEqual((self.k.bac / "v.py").read_text(), "Y = 2\n")
-        self.k.prendre(self.p, ["web/voisin.py"], "", "v", remplacer=True)
+            self.k.prendre(self.p, ["web/voisin.py"], "d", "v")
+        self.assertEqual((self.k.bac / "d/v.py").read_text(), "Y = 2\n")
+        self.k.prendre(self.p, ["web/voisin.py"], "d", "v", remplacer=True)
         for chemins, dossier in ((["../x"], ""), (["web"], ".."), (["web"], "@outils"), ([], ""), (["absent.py"], "")):
             with self.assertRaises(ValueError):
                 self.k.prendre(self.p, chemins, dossier)

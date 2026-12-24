@@ -11360,6 +11360,8 @@
   "serveur_fichiers:page_bac_nom": "Name",
   "serveur_fichiers:page_bac_valider": "Confirm",
   "serveur_fichiers:page_bac_annuler": "Cancel",
+  "serveur_fichiers:page_bac_cartes": "Cards",
+  "serveur_fichiers:page_bac_a_ranger": "To file",
   "serveur_fichiers:page_bac_boite": "Box",
   "serveur_fichiers:page_bac_sans_boite": "No box",
   "serveur_fichiers:page_bac_nouvelle_boite": "New box",

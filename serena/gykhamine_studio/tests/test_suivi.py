@@ -14,8 +14,8 @@ class Suivi(unittest.TestCase):
     def test_serveur_detache_suivi_puis_tue(self):
         base = Path(tempfile.mkdtemp())
         k = canal.Canal(base / "canal")
-        k.ranger("s.py", SCRIPT.encode())
-        ident = k.lancer("p", base, k.competence("s.py"))
+        k.ranger("d/s.py", SCRIPT.encode())
+        ident = k.lancer("p", base, k.competence("d/s.py"))
 
         def attendre(condition):
             for _ in range(100):
