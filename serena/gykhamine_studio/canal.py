@@ -43,6 +43,23 @@ FONCTION = '''def envoyer_au_canal(source, nom=None):
     return cible
 
 
+def envoyer_page(source, titre="page"):
+    """Renvoie une page HTML : le serveur de fichiers l'ouvre à la place de la sienne, avec un bouton de retour vers Serena.
+    source : chemin d'un fichier .html, ou le HTML lui-même. La page doit tenir en un seul fichier (CSS, JS, images intégrés)."""
+    import os
+    if not str(source).lstrip().startswith("<"):
+        with open(source, encoding="utf-8") as f:
+            source = f.read()
+    canal = os.environ.get("SERENA_CANAL") or os.path.abspath("canal_serena")
+    os.makedirs(canal, exist_ok=True)
+    nom = "".join(c if c.isalnum() or c in " -_" else "_" for c in titre).strip() or "page"
+    cible = os.path.join(canal, nom + ".page.html")
+    with open(cible + ".part", "w", encoding="utf-8") as f:
+        f.write(str(source))
+    os.replace(cible + ".part", cible)
+    return cible
+
+
 def etape(nom, etat="cours", port=None):
     """Signale une étape sur la carte de la compétence. etat : cours, fait, pause ou echec ; port : port du serveur lancé."""
     import json, os

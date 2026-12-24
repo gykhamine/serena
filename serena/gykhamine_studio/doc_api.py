@@ -151,4 +151,78 @@ serena.panneau.liste()                  # names available (also serena.fichiers,
 serena.app.project_root.lire()          # read a value
 serena.serena_hub.readme("repo")        # any Serena module
 Callbacks cannot be passed as arguments. Dialogs open on the Serena computer. A long call freezes the Serena window."""),
+
+("9. Serena modules (import serena)", """serena.app       the application: app.config, app.project_root, app.win, app.extensions
+serena.panneau   Control Panel (servers, databases, venv, git...). serena.panneau.liste() lists what it offers
+serena.fichiers  file panel
+serena.<module>  any module of the Serena package, e.g. serena.serena_hub, serena.projet_gtk, serena.git_support
+Useful modules: canal (script runner behind the Skills tab), serveur_fichiers (this web page), serena_hub and
+hub_installes (catalogue and installs), creation_projets and types_projets (new projects), extensions,
+widgets.plugin_loader (plugins), projet_gtk (project GTK interface), i18n (languages), authors (user profile).
+Before calling a module you do not know, read it: print(help(serena.<module>)) or list serena.<module> with dir().
+Serena's own UI texts are never hard coded: they are keys in i18n_defaults/fr.json and en.json."""),
+
+("10. Project types", """Serena recognises a project by its files:
+plugin.json -> plugin        extension.json or extension.py -> Serena extension      mobile.json -> mobile app
+manage.py -> Django          .gscode_gtk.json -> GTK interface                       otherwise -> plain project
+Publishing on Serena Hub (optional): deploy/hub.json {"nom","version","date","type","developpeur","compte","logo","captures"},
+deploy/description.txt, deploy/logo.png. Types: serena, plugin, extension, mobile, gtk, django, blackops, api, projet."""),
+
+("11. GTK projects", """A project can show its own GTK 4 interface inside the Serena window.
+Setting, per project, in <project>/.gscode_gtk.json:
+{"entree": "interface/main.py", "auto": true, "plein_ecran": true}
+entree = entry file relative to the project; auto = start when the project opens; plein_ecran = full screen.
+The entry file defines a Gtk.Window subclass (same contract as a plugin):
+    class Main(Gtk.Window):
+        def __init__(self, parent=None, log_callback=None, on_open_in_editor=None): ...
+Integrated mode imports the file and uses Serena's GTK main loop: never start a second loop, never call sys.exit().
+It can also be run separately as a normal program (the project's .venv or venv Python, project root as cwd)."""),
+
+("12. Plugins", """A plugin adds a button and a window to the Control Panel.
+Folder form (recommended): <plugins>/<id>/ with plugin.json {"name","id","main":"plugin.py","version","api_version":1,
+"description","languages":["fr","en"]}. The old single file form <plugins>/name.py also works.
+The entry file sets PLUGIN_NAME (button label) and PLUGIN_DIALOG (the Gtk.Window class):
+    class MyWindow(Gtk.Window):
+        def __init__(self, parent=None, log_callback=None, on_open_in_editor=None): ...
+Keep the logic in a package with a unique name (the plugin folder is added to sys.path), texts in i18n/fr.json and en.json,
+tests runnable without GTK."""),
+
+("13. Serena extensions", """An extension changes the Serena interface itself: <plugins>/extensions/<id>/extension.py
+with extension.json {"name","id","version","api":1,"enabled":true,"description","languages","settings"}.
+def activate(api): ...      required
+def deactivate(): ...       optional; everything registered through api is removed anyway
+api.on("file.saved", cb)                       events: file.*, editor.tab_*, project.*, window.opened / window.closed
+api.add_command(id, title, cb, accel)          api.run_command(id)
+api.add_widget(zone, widget), api.add_button(zone, label, cb)
+    zones: "editor.toolbar", "editor.tabs", "control_panel", "file_panel"
+api.wrap(obj, "method", f)                     replaces a behaviour: f(original, *args, **kwargs); api.before / api.after observe
+api.add_css(css), api.timeout(ms, cb), api.run_async(work, on_done), api.toast(text), api.log(text)
+api.storage (persistent JSON), api.path (extension folder), api.config
+api.window, api.editor, api.files, api.control_panel, api.app     real interface objects
+api.on_window(pattern, cb, on_close), api.windows(), api.window_of(name)   windows of plugins and project GTK interfaces
+Import GTK only inside the functions that need it. The newest extension wins a conflict."""),
+
+("14. Mobile apps", """A mobile app is a project whose Python scripts appear as buttons (skills) on this web page.
+mobile.json {"name","description","version"}      skill/skill.json {"scripts": ["actions/*.py"]}
+actions/<name>.py = one button, run from the project root. Optional card: skill/actions/<name>.txt and <name>.png.
+input() and getpass.getpass() open a form on the phone; "(y/n)" gives Yes / No buttons; a question containing
+"file" or "path" opens the file picker. commun.py holds the functions of section 15 and 2."""),
+
+("15. Returning a page", """A script can answer with a web page. When it finishes, the page opens in the same browser tab
+(no new tab), under a "Back to Serena" bar provided by Serena: do not add your own.
+    from commun import envoyer_page          # mobile apps created from the template
+    envoyer_page("pages/home.html", "Home")  # a .html file, or the HTML string itself
+The page must be one self-contained file (inline CSS, JS and images): relative links do not work.
+It is isolated: it cannot read the Serena page, its access code or its API. Maximum 5 MB.
+The function, to copy into a script or into the commun.py of an older app:
+def envoyer_page(source, title="page"):
+    import os
+    if not str(source).lstrip().startswith("<"):
+        source = open(source, encoding="utf-8").read()
+    canal = os.environ.get("SERENA_CANAL") or os.path.abspath("canal_serena")
+    os.makedirs(canal, exist_ok=True)
+    target = os.path.join(canal, title + ".page.html")   # title: no slash, not starting with a dot
+    with open(target + ".part", "w", encoding="utf-8") as f:
+        f.write(source)
+    os.replace(target + ".part", target)"""),
 )

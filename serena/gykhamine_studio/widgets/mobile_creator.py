@@ -1,4 +1,5 @@
 """Créer une « application mobile » : des scripts Python exposés en boutons (dossier skill) sur la page du serveur de fichiers."""
+import html
 import json
 import shutil
 from pathlib import Path
@@ -24,7 +25,7 @@ def creer(projets, nom: str, description: str = "") -> Path:
             cible.parent.mkdir(parents=True, exist_ok=True)
             texte = src.read_text(encoding="utf-8")
             for cle, valeur in ctx.items():
-                texte = texte.replace(f"@{cle}@", json.dumps(valeur, ensure_ascii=False)[1:-1] if cible.suffix == ".json" else valeur)
+                texte = texte.replace(f"@{cle}@", json.dumps(valeur, ensure_ascii=False)[1:-1] if cible.suffix == ".json" else html.escape(valeur) if cible.suffix == ".html" else valeur)
             cible.write_text(texte, encoding="utf-8")
         (dest / "commun.py").write_text('"""Fonctions fournies par Serena à ses scripts."""\n' + FONCTION, encoding="utf-8")
     except BaseException:

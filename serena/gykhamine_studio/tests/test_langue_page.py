@@ -42,6 +42,10 @@ class Langue(unittest.TestCase):
         self.assertIn("Serena language", self.depot.page(False))
         self.assertIn("Serena language", self.depot.page(False))
 
+    def test_pas_de_boucle(self):
+        # la page restaurée ne doit jamais rejouer le choix de langue (sinon elle se recharge sans fin)
+        self.assertIn('!["c","gb","lg"].includes(x.id)', self.depot.page(False))
+
     def test_refus(self):
         self.assertEqual(self.appel("xx"), 409)
         self.assertEqual(self.appel("en", code="00000000x"), 403)
