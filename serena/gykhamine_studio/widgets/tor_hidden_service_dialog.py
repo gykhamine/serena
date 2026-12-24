@@ -186,6 +186,13 @@ def expose_service_on_tor(raw_name: str, local_port, onion_port=80, log_cb=None,
     slug = _slugify(raw_name)
     hs_dir = hs_dir_for(slug)
 
+    # Dossier de travail configuré mais absent (disque pas monté) : la sauvegarde des clés est introuvable,
+    # exposer maintenant ferait générer une NOUVELLE adresse .onion. On s'arrête.
+    from ..config import _ENV_WORK_DIR
+    if _ENV_WORK_DIR and not Path(_ENV_WORK_DIR).is_dir():
+        log_cb(f"❌ Dossier de travail introuvable : {_ENV_WORK_DIR}. Service .onion non exposé, pour ne pas changer d'adresse.")
+        return False, slug, hs_dir
+
     torrc_text = _read_torrc_sync(log_cb)
     if not torrc_text:
         log_cb(t("widgets/tor_hidden_service_dialog.py:122:16"))
