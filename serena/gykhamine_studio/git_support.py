@@ -524,6 +524,32 @@ def creer_fork(host, chemin, api=None, timeout=30, nom=""):
         return None, "other"
 
 
+def cloner_depuis_url(git, url, projets, nom="", env_=None):
+    """Clone complet dans <projets>/<nom>, sans rien écraser. Rend (clé, dossier, détail) ; clé : "ok", "invalide", "existe" ou "echec"."""
+    import shutil, subprocess, tempfile
+    url = (url or "").strip()
+    source = depot_distant(url)
+    if not source or "::" in url or url.startswith("-") or any(c.isspace() for c in url) or (
+            "://" in url and url.split("://", 1)[0].lower() not in ("https", "http", "ssh")):
+        return "invalide", "", ""
+    nom = (nom or "").strip() or source[1].rsplit("/", 1)[-1]
+    if not re.fullmatch(r"[A-Za-z0-9_-][A-Za-z0-9._-]{0,99}", nom) or nom.endswith(".git"):
+        return "invalide", "", ""
+    cible = os.path.join(str(projets), nom)
+    if os.path.lexists(cible):
+        return "existe", "", ""
+    tmp = tempfile.mkdtemp(prefix=".clone-", dir=str(projets))
+    try:
+        r = subprocess.run([git, "clone", "--", url, os.path.join(tmp, "d")], capture_output=True, text=True, errors="replace",
+                           env=env_ or clone_env(git, ask=False), stdin=subprocess.DEVNULL, timeout=600)
+        if r.returncode or os.path.lexists(cible):
+            return "echec", "", r.stderr.strip()[-600:]
+        os.rename(os.path.join(tmp, "d"), cible)
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+    return "ok", cible, ""
+
+
 def forker_depuis_url(git, url, projets, hote, nom="", prive=True, log=lambda _l: None, api=None, attente=3, essais=5):
     """Dépôt d'un autre → mon compte, pour commencer à travailler : clone dans <projets>/<nom>, crée le mien sur `hote`
     (vrai fork si même hébergeur, sinon dépôt neuf), origin = le mien, upstream = la source, puis envoi.

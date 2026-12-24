@@ -15,6 +15,8 @@ from ... import authors, creation_projets, deploy_hub, git_support, maj_choix, s
 from ..serena_update_dialog import redemarrer_serena
 from ...i18n import t, tf
 from ...canal import Canal
+from ... import annonce
+from ...page_hub import PageHub
 from ...plugin_api_server import acces_interne
 from ...serveur_fichiers import ServeurDepot, _origine_zip, TEXTES, PORT, LOGO, chemins_certificat, contexte_tls, dossier_personnel, telechargements, ZONES, lister, preparer_partage, ajouter_au_bac, exporter_projet, lire_etat, ecrire_etat, nouveau_code, synchroniser_git, HORS_LIGNE
 from ...config import set_margins, enable_window_controls, get_graphical_session_user, work_subdir
@@ -577,6 +579,7 @@ class FileServerMixin:
                 hotes=lambda: [h for h, _u in git_support.list_logins()],
                 code=str(etat.get("code") or ""),
                 serena=self._depot_serena,
+                hub=PageHub(self.app_principale, work_subdir("conf") / "hub_sources.json", apres_maj=lambda d: GLib.idle_add(self._depot_hub_maj, d)),
                 serena_etat=self._depot_serena_etat,
                 code_admin=str(etat.get("code_admin") or nouveau_code()),
                 serena_git=lambda: _source_serena(self.app_principale.config) is not None,
@@ -657,9 +660,18 @@ class FileServerMixin:
         self._depot_log(_k("parefeu_absent"))
         return None
 
+    def _depot_annoncer(self, depot):
+        """Double facteur activé : l'adresse part par SMS ou e-mail au lancement et à chaque changement (annonce.py)."""
+        time.sleep(2)      # _depot_pret finit d'installer le serveur
+        annonce.suivre(_config_2fa, lambda: (depot.url, self._depot_onion), lambda: self._depot is depot,
+                       envoye=lambda: self._depot_log(_k("adresse_envoyee")),
+                       erreur=lambda e: self._depot_log(tf("serveur_fichiers:erreur", e)),
+                       attendre_tor=lambda: self._depot_tor_voulu)
+
     def _depot_pret(self, depot, ouvert):
         self._depot_demarrage = False
         depot.demarrer()
+        threading.Thread(target=self._depot_annoncer, args=(depot,), daemon=True).start()
         etat = lire_etat(_fichier_etat())
         ouvert = ouvert or (etat.get("parefeu") if etat.get("port") == depot.port else None)   # port déjà ouvert par nous avant le redémarrage
         ecrire_etat(_fichier_etat(), actif=True, code=depot.code, code_admin=depot.code_admin, port=depot.port, parefeu=ouvert)
@@ -815,6 +827,11 @@ class FileServerMixin:
 
     def _depot_cloner(self, projets, d):
         """Formulaire « Forker un dépôt » de la page (fil du serveur) : (clé, dossier, message)."""
+        if d.get("copie"):      # « Cloner un projet » : le même clone que sur l'ordinateur, sans fork ni envoi
+            cle, cible, detail = git_support.cloner_depuis_url(shutil.which("git") or "git", str(d.get("url", "")), projets, str(d.get("nom", "")))
+            sortie = "\n".join(x for x in (tf("serveur_fichiers:page_clone_" + cle, cible), detail) if x)
+            GLib.idle_add(self.terminal._log, sortie)
+            return cle, cible, sortie
         lignes = []
         cle, cible, web = git_support.forker_depuis_url(
             shutil.which("git") or "git", str(d.get("url", "")), projets, str(d.get("hote", "")), str(d.get("nom", "")),
@@ -901,6 +918,13 @@ class FileServerMixin:
         cible = creation_projets.creer(genre, projets, nom, uuid, description, journal=self._assist_log, message=self._depot_log, dans=dans)
         authors.ajouter_au_projet(cible)
         return cible
+
+    def _depot_hub_maj(self, dossier):
+        """Le projet ouvert reflète les fichiers mis à jour par l'onglet Serena Hub."""
+        racine = self.get_project_root()
+        if racine and Path(racine).resolve() == Path(dossier).resolve():
+            self.app_principale.file_panel.load_project(racine, self.app_principale.config)
+        return False
 
     def _depot_installe(self, chemin):
         message = tf("serveur_fichiers:installe", chemin)

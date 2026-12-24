@@ -53,7 +53,35 @@ if (api("/project") or {}).get("path") != root:
     else:
         sys.exit("Project did not open")
 
-Opening a project changes what the user sees on the Serena screen."""),
+Opening a project changes what the user sees on the Serena screen.
+
+Exception: if the script must act on the working folder the user has open RIGHT NOW, do NOT open anything.
+Use this object instead of SERENA_PROJET (paths are relative to the open project):
+
+from pathlib import Path
+
+class OpenProject:
+    def __init__(self):
+        path = (api("/project") or {}).get("path")
+        if not path:
+            sys.exit("No project is open in Serena")
+        self.root = Path(path).resolve()
+        self.name = self.root.name
+
+    def path(self, relative="."):
+        target = (self.root / relative).resolve()
+        if not target.is_relative_to(self.root):
+            raise ValueError("Outside the project: %s" % relative)
+        return target
+
+    def read(self, relative):
+        return api("/files/read", {"path": str(self.path(relative))})["content"]
+
+    def write(self, relative, text):
+        target = self.path(relative)
+        if not target.exists():
+            api("/files/create", {"path": str(target)})
+        api("/files/write", {"path": str(target), "content": text})"""),
 
 ("4. Control Panel actions", """api("/control/actions") -> {"actions": [no-argument names], "avec_arguments": {name: signature}}
 api("/control/action", {"name": "_run_pg_rundb"})
@@ -102,6 +130,12 @@ POST /terminal/log {msg}
 POST /ui/toast {msg}
 POST /ai/prompt {prompt}       -> {response}"""),
 
+("Skill box inside a project", """A project that has a "skill" folder at its root is a skill box, listed as @project.
+Its scripts behave like any skill: they run on whichever project is selected, with progress and process controls.
+Optional skill/skill.json restricts which files are skills (patterns relative to the project root):
+{"scripts": ["tools/*.py"]}
+Without it, every .py file of the project is a skill. The box is read-only from the Skills tab: edit the files in the project."""),
+
 ("7. Expected script structure", """1. Base functions (section 2).
 2. Open and check the project (section 3).
 3. One step at a time: act, verify, print the result.
@@ -109,4 +143,12 @@ POST /ai/prompt {prompt}       -> {response}"""),
 5. Return logs or backups with send_to_canal(path).
 6. Make the script safe to run twice (check before starting a service).
 Return one complete .py file and say which steps cannot be verified."""),
+
+("8. Direct bridge: import serena", """Instead of rewriting Serena features, call them. They run inside Serena on the GTK main loop.
+import serena
+serena.panneau._run_pg_rundb()          # Control Panel method, like clicking the button
+serena.panneau.liste()                  # names available (also serena.fichiers, serena.app)
+serena.app.project_root.lire()          # read a value
+serena.serena_hub.readme("repo")        # any Serena module
+Callbacks cannot be passed as arguments. Dialogs open on the Serena computer. A long call freezes the Serena window."""),
 )

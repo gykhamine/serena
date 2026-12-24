@@ -6,6 +6,7 @@ SERENA_API_URL et SERENA_API_TOKEN donnent l'API interne (plugin_api_server.acce
 Tests : tests/test_canal.py"""
 from __future__ import annotations
 
+import fnmatch
 import json
 import os
 import shlex
@@ -62,15 +63,84 @@ def api(route, corps=None):
     except urllib.error.HTTPError as exc:
         raise RuntimeError(json.load(exc).get("error", str(exc))) from None
     return resultat.get("data")
+
+
+class ProjetOuvert:
+    """Le dossier de travail ouvert dans Serena (pas forcément SERENA_PROJET). Chemins relatifs à sa racine."""
+    def __init__(self, racine):
+        from pathlib import Path
+        self.racine = Path(racine).resolve()
+        self.nom = self.racine.name
+
+    def chemin(self, relatif="."):
+        cible = (self.racine / relatif).resolve()
+        if not cible.is_relative_to(self.racine):
+            raise ValueError(f"Hors du projet : {relatif}")
+        return cible
+
+    def lire(self, relatif):
+        return api("/files/read", {"path": str(self.chemin(relatif))})["content"]
+
+    def ecrire(self, relatif, texte):
+        cible = self.chemin(relatif)
+        if not cible.exists():
+            api("/files/create", {"path": str(cible)})     # crée aussi les dossiers parents
+        api("/files/write", {"path": str(cible), "content": texte})
+
+
+def projet_ouvert():
+    """L'objet projet du dossier de travail ouvert en ce moment."""
+    chemin = (api("/project") or {}).get("path")
+    if not chemin:
+        raise RuntimeError("Aucun projet ouvert dans Serena")
+    return ProjetOuvert(chemin)
 '''
 
 _PROCESSUS: dict[str, subprocess.Popen] = {}     # au niveau du module : survit à l'arrêt / redémarrage du serveur
 _VERROU = threading.Lock()
 
 
+# Un projet qui contient le dossier « skill » est une boîte de compétences, nommée « @projet ».
+# skill/skill.json (facultatif) : {"scripts": ["outils/*.py"]} ; sans lui, tous les .py du projet.
+DOSSIER_SKILL = "skill"
+LOGOS = (".png", ".jpg", ".webp")
+_IGNORES = {"__pycache__", "node_modules", "venv", "env"}
+
+
+def scripts_projet(racine) -> list[str]:
+    """Chemins relatifs des compétences d'un projet ; [] s'il n'a pas de dossier « skill »."""
+    racine = Path(racine)
+    if not (racine / DOSSIER_SKILL).is_dir():
+        return []
+    motifs = None
+    try:
+        motifs = json.loads((racine / DOSSIER_SKILL / "skill.json").read_text(encoding="utf-8"))["scripts"]
+    except FileNotFoundError:
+        pass
+    except KeyError:
+        pass
+    except (OSError, ValueError, TypeError):
+        return []          # métadonnées illisibles : rien n'est exposé plutôt que tout
+    if motifs is not None and not (isinstance(motifs, list) and all(isinstance(m, str) for m in motifs)):
+        return []
+    trouves, reelle = [], racine.resolve()
+    for courant, dossiers, fichiers in os.walk(racine):
+        dossiers[:] = [d for d in dossiers if not d.startswith(".") and d not in _IGNORES
+                       and not os.path.exists(os.path.join(courant, d, "pyvenv.cfg"))]
+        for nom in fichiers:
+            chemin = Path(courant) / nom
+            relatif = chemin.relative_to(racine).as_posix()
+            if (nom.endswith(".py") and not nom.startswith(".") and chemin.resolve().is_relative_to(reelle)
+                    and (motifs is None or any(fnmatch.fnmatchcase(relatif, m) for m in motifs))):
+                trouves.append(relatif)
+    return sorted(trouves)
+
+
 class Canal:
     def __init__(self, dossier, python=lambda racine: sys.executable, sur_erreur=lambda e: None, env=lambda: {}):
         self.dossier, self.python, self.sur_erreur, self.env = Path(dossier), python, sur_erreur, env
+        self.fin = lambda etat, journal: None      # appelé quand un script se termine
+        self.projets = lambda: {}      # {nom: racine} des projets exposés (fourni par le serveur de fichiers)
 
     # Bac de compétences : des scripts rangés une fois, exécutables sur n'importe quel projet (rien n'y est copié).
     @property
@@ -80,7 +150,7 @@ class Canal:
     # Les noms sont des chemins relatifs au bac (« web/django/lancer.py ») : dossiers et sous-dossiers libres.
     def _dans_bac(self, nom: str) -> Path:
         parties = nom.split("/")
-        if any(not x or x.startswith(".") or "\\" in x or "\0" in x for x in parties):
+        if nom.startswith("@") or any(not x or x.startswith(".") or "\\" in x or "\0" in x for x in parties):
             raise ValueError(nom)
         chemin = self.bac.joinpath(*parties)
         if not chemin.resolve().is_relative_to(self.bac.resolve()):      # lien symbolique qui sort du bac
@@ -101,7 +171,8 @@ class Canal:
 
     # Boîtes : chaque dossier à la racine du bac. Une seule est chargée à la fois ; "" = les scripts posés à la racine.
     def boites(self) -> list[str]:
-        return sorted(f.name for f in self.bac.iterdir() if f.is_dir() and not f.is_symlink() and not f.name.startswith(".")) if self.bac.is_dir() else []
+        rangees = sorted(f.name for f in self.bac.iterdir() if f.is_dir() and not f.is_symlink() and not f.name.startswith((".", "@"))) if self.bac.is_dir() else []
+        return rangees + sorted("@" + n for n, r in self.projets().items() if (Path(r) / DOSSIER_SKILL).is_dir())
 
     def boite(self) -> str:
         try:
@@ -119,6 +190,8 @@ class Canal:
     def chargees(self) -> list[str]:
         """Compétences de la boîte chargée : les autres boîtes ne sont pas parcourues."""
         boite = self.boite()
+        if boite.startswith("@"):
+            return [f"{boite}/{r}" for r in scripts_projet(self.projets()[boite[1:]])]
         dossier = self.bac / boite
         if not dossier.is_dir():
             return []
@@ -127,6 +200,12 @@ class Canal:
                       if f.is_file() and not any(x.startswith(".") for x in f.relative_to(self.bac).parts))
 
     def competence(self, nom: str) -> Path:
+        if nom.startswith("@"):
+            projet, _, relatif = nom[1:].partition("/")
+            racine = self.projets().get(projet)
+            if racine is None or relatif not in scripts_projet(racine):
+                raise ValueError(nom)
+            return (Path(racine) / relatif).resolve()
         chemin = self._dans_bac(nom)
         if chemin.suffix != ".py" or not chemin.is_file():
             raise ValueError(nom)
@@ -140,6 +219,45 @@ class Canal:
         chemin.parent.mkdir(parents=True, exist_ok=True)
         chemin.write_bytes(donnees)
 
+    # Fiche d'une compétence : logo et texte « info », à côté du script (bac) ou dans skill/ (projet).
+    def _annexe(self, nom: str, ext: str) -> Path:
+        script = self.competence(nom)
+        if nom.startswith("@"):
+            projet, _, relatif = nom[1:].partition("/")
+            racine = Path(self.projets()[projet]).resolve()
+            script = racine / DOSSIER_SKILL / relatif
+        else:
+            racine = self.bac.resolve()
+        chemin = script.parent / (script.stem + ext)
+        if not chemin.resolve().is_relative_to(racine):     # lien symbolique qui sort
+            raise ValueError(nom)
+        return chemin
+
+    def fiche(self, nom: str) -> dict:
+        logo = next((c for e in LOGOS if (c := self._annexe(nom, e)).is_file()), None)
+        try:
+            info = self._annexe(nom, ".txt").read_text(encoding="utf-8", errors="replace")[:20_000]
+        except OSError:
+            info = ""
+        return {"logo": logo, "info": info}
+
+    def definir_fiche(self, nom: str, genre: str, donnees: bytes):
+        """genre : « logo » ou « info » ; sans données, l'élément est retiré."""
+        ext = ".txt"
+        if genre == "logo" and donnees:
+            ext = (".png" if donnees.startswith(b"\x89PNG") else ".jpg" if donnees.startswith(b"\xff\xd8\xff")
+                   else ".webp" if donnees[:4] == b"RIFF" and donnees[8:12] == b"WEBP" else "")
+            if not ext:
+                raise ValueError("image")
+        elif genre not in ("logo", "info"):
+            raise ValueError(genre)
+        for ancien in (LOGOS if genre == "logo" else (".txt",)):
+            self._annexe(nom, ancien).unlink(missing_ok=True)
+        if donnees:
+            cible = self._annexe(nom, ext)
+            cible.parent.mkdir(parents=True, exist_ok=True)
+            cible.write_bytes(donnees)
+
     def creer_dossier(self, nom: str):
         self._dans_bac(nom).mkdir(parents=True, exist_ok=True)
 
@@ -149,7 +267,13 @@ class Canal:
         if (not source.exists() or cible.exists() or cible.is_relative_to(source) or not cible.parent.is_dir()
                 or (source.is_file() and cible.suffix != ".py")):
             raise ValueError(vers)
+        script = source.is_file()
         os.rename(source, cible)
+        if script:                  # la fiche suit son script
+            for ext in (*LOGOS, ".txt"):
+                annexe = source.parent / (source.stem + ext)
+                if annexe.is_file():
+                    os.replace(annexe, cible.parent / (cible.stem + ext))
 
     def retirer(self, nom: str):
         """Retire une compétence, ou un dossier vide."""
@@ -158,6 +282,8 @@ class Canal:
             chemin.rmdir()
         elif chemin.is_file():
             chemin.unlink()
+            for ext in (*LOGOS, ".txt"):
+                (chemin.parent / (chemin.stem + ext)).unlink(missing_ok=True)
         else:
             raise ValueError(nom)
 
@@ -178,16 +304,19 @@ class Canal:
             ident = str(time.time_ns())
             dossier = self.dossier / ident
             (dossier / "fichiers").mkdir(parents=True)
+        # La boîte d'où vient le script, s'il est une compétence d'un projet : (nom, racine, chemin relatif).
+        origine = next(((n, Path(r).resolve(), script.relative_to(Path(r).resolve()).as_posix()) for n, r in self.projets().items()
+                        if script.is_relative_to(Path(r).resolve()) and script.relative_to(Path(r).resolve()).as_posix() in scripts_projet(r)), None)
         env = dict(os.environ, SERENA_CANAL=str((dossier / "fichiers").resolve()), SERENA_PROJET=str(racine),
                    SERENA_ETAPES=str((dossier / "etapes.jsonl").resolve()),
-                   PYTHONUNBUFFERED="1", PYTHONPATH=os.pathsep.join(filter(None, [str(racine), os.environ.get("PYTHONPATH")])))
+                   PYTHONUNBUFFERED="1", PYTHONPATH=os.pathsep.join(filter(None, [str(Path(__file__).resolve().parent / "pont"), str(racine), origine and str(origine[1]), os.environ.get("PYTHONPATH")])))
         try:
             env.update(self.env())      # accès à l'API interne ; en cas d'échec le script tourne quand même
         except Exception as exc:
             self.sur_erreur(exc)
         etat = {"id": ident, "projet": projet, "script": (script.relative_to(Path(racine).resolve()).as_posix() if script.is_relative_to(Path(racine).resolve())
-                          else "🧰 " + (script.relative_to(self.bac.resolve()).as_posix() if script.is_relative_to(self.bac.resolve()) else script.name)),
-                "etat": "cours", "code": None, "skill": script.is_relative_to(self.bac.resolve()) or script.name in {os.path.basename(n) for n in self.competences()}, "debut": time.strftime("%Y-%m-%d %H:%M:%S")}
+                          else f"🧰 @{origine[0]}/{origine[2]}" if origine else "🧰 " + (script.relative_to(self.bac.resolve()).as_posix() if script.is_relative_to(self.bac.resolve()) else script.name)),
+                "etat": "cours", "code": None, "skill": bool(origine) or script.is_relative_to(self.bac.resolve()) or script.name in {os.path.basename(n) for n in self.competences()}, "debut": time.strftime("%Y-%m-%d %H:%M:%S")}
         self._ecrire(dossier, etat)
         try:
             with open(dossier / "journal.txt", "wb") as journal:
@@ -202,7 +331,9 @@ class Canal:
             code = p.wait()
             try:
                 if dossier.is_dir():
-                    self._ecrire(dossier, {**etat, "etat": "arrete" if code < 0 else "reussi" if code == 0 else "echec", "code": code})
+                    final = {**etat, "etat": "arrete" if code < 0 else "reussi" if code == 0 else "echec", "code": code}
+                    self._ecrire(dossier, final)
+                    self.fin(final, (dossier / "journal.txt").read_bytes()[-600:].decode(errors="replace"))
             except OSError as exc:
                 self.sur_erreur(exc)
             finally:

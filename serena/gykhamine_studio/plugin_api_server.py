@@ -526,6 +526,17 @@ class _Handler(BaseHTTPRequestHandler):
         _install_window_tracking()
         _ensure_plugin_tagging(a)
 
+        # ── Pont « import serena » : API interne seulement ─────────────
+        if method == "POST" and route == "/pont":
+            if not self.interne:
+                return _err("Réservé aux scripts lancés par Serena", 403)
+            from gi.repository import GLib
+            from .pont_serveur import sur_boucle
+            try:
+                return 200, _json({"ok": True, "data": sur_boucle(a, body, GLib.idle_add)})
+            except (RuntimeError, TimeoutError) as exc:
+                return _err(str(exc), 500)
+
         # ── Infrastructure ─────────────────────────────────────────────
         if method == "GET"  and route == "/ping":
             return _ok({"version": "1.0", "app": "gykhamine-studio", "port": DEFAULT_PORT})

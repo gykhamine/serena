@@ -36,13 +36,15 @@ class Tor(unittest.TestCase):
                     return e.code, "", ""
 
             self.assertNotIn('id="fp"', appel("", "exemple.org")[1])
-            self.assertIn('id="fp"', appel("", "abc.onion")[1])
+            self.assertNotIn('id="fp"', appel("", "abc.onion")[1])     # pas encore connecté
             self.assertEqual(appel("fichiers?projet=site", "abc.onion")[0], 403)       # le code reste exigé
             statut, _t, cookie = appel("liste", "abc.onion", **{"X-Code": depot.code})
             self.assertEqual(statut, 200)
             suite = {"X-Code": depot.code, "Cookie": cookie.split(";")[0]}
             self.assertEqual(appel("fichiers?projet=site", "abc.onion", **suite)[0], 200)
             self.assertEqual(appel("fichiers?projet=site", "exemple.org", **suite)[0], 409)
+            auth = appel("connexion", "abc.onion", **suite)[2].split(";")[0]
+            self.assertIn('id="fp"', appel("", "abc.onion", Cookie=suite["Cookie"] + "; " + auth)[1])
 
 
 if __name__ == "__main__":
