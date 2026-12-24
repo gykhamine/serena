@@ -548,7 +548,7 @@ if($("fp")){let dossier="",ouvert=null,vise=null,lien=null;
  const bouton=(texte,action)=>{const b=document.createElement("button");b.type="button";b.textContent=texte;b.onclick=action;return b};
  const fermer=()=>{ouvert=null;$("fz").hidden=true};
  const ouverts=new Set();
- const niveau=async(d,boite,prof)=>{const c=await appel("/fichiers",{chemin:d}),m=new Set(c.modifies||[]),comp=new Set(c.competences||[]),pre=d?d+"/":"";boite.replaceChildren();
+ const niveau=async(d,boite,prof)=>{const c=await appel("/fichiers",{chemin:d}),m=new Set(c.modifies||[]),pre=d?d+"/":"";boite.replaceChildren();
   const ligne=(texte,marque,action,choix)=>{const b=bouton(texte+(marque?"  "+marque:""),action);b.className="ln"+(marque?" mod":"");b.style.paddingLeft=(.4+prof)+"em";
    const r=document.createElement("div"),m=document.createElement("div"),p=bouton("⋮",()=>{m.hidden=!m.hidden;p.setAttribute("aria-expanded",!m.hidden)});
    r.className="rg";p.className="pp";p.setAttribute("aria-label",T.actions+" : "+texte);p.setAttribute("aria-expanded",false);m.className="sm";m.hidden=true;
@@ -562,17 +562,7 @@ if($("fp")){let dossier="",ouvert=null,vise=null,lien=null;
   const ouvrir=(n,url)=>{fermer();vise=pre+n;lien=[url,n];editer(pre+n)};
   const actions=(n,url)=>[...($("exe")&&n.endsWith(".py")?[[T.canal_executer,()=>executer(pre+n)]]:[]),...($("ia")?[[T.fp_ia,()=>modifierIA(pre+n)]]:[]),...(window.rangerCompetence?[[T.bac_ranger,()=>window.rangerCompetence(q.value,pre+n)]]:[]),[T.fp_renommer,()=>renommer(pre+n)],[T.fp_remplacer,()=>{fermer();vise=pre+n;$("fr").value="";$("fr").click()}],
     [T.fp_telecharger,()=>{const a=document.createElement("a");a.href=url;a.download=n;a.click()}],[T.fp_supprimer,()=>supprimer(pre+n)]];
-  const skills=$("exe")?c.fichiers.filter(([n])=>comp.has(n)):[];
-  if(skills.length){const g=document.createElement("div"),menus=document.createElement("div");g.className="apps";g.style.setProperty("--c",colonnes(skills.map(([n])=>n.replace(/\\.py$/,""))));
-   for(const [n,,url] of skills){const tuile=document.createElement("div"),go=bouton("",()=>executer(pre+n)),i=new Image(),t=document.createElement("span"),menu=document.createElement("div"),titre=document.createElement("small"),
-     p=bouton("⋮",()=>{const voir=menu.hidden;for(const x of menus.children)x.hidden=true;for(const x of g.querySelectorAll(".plus"))x.setAttribute("aria-expanded",false);menu.hidden=!voir;p.setAttribute("aria-expanded",voir);if(voir)menu.scrollIntoView({block:"nearest"})});
-    tuile.className="app";go.className="logo";go.title=T.canal_executer;go.setAttribute("aria-label",T.canal_executer+" : "+n);i.src="/icone.png";i.alt="";go.append(i);
-    t.className="nom";t.textContent=n.replace(/\\.py$/,"")+(m.has(n)?"  M":"");t.title=n;t.tabIndex=0;t.setAttribute("role","button");t.style.cursor="pointer";t.dataset.chemin=pre+n;t.onclick=()=>ouvrir(n,url);t.onkeydown=e=>{if(e.key=="Enter")ouvrir(n,url)};
-    p.className="plus";p.setAttribute("aria-label",T.actions+" : "+n);p.setAttribute("aria-expanded",false);
-    menu.className="sm";menu.hidden=true;titre.textContent=n;menu.append(titre);for(const [x,f] of actions(n,url))menu.append(bouton(x,f));
-    tuile.append(go,t,p);g.append(tuile);menus.append(menu)}
-   boite.append(g,menus)}
-  for(const [n,,url] of c.fichiers){if(skills.some(x=>x[0]==n))continue;
+  for(const [n,,url] of c.fichiers){
    ligne(""+n,m.has(n)?"M":"",()=>ouvrir(n,url),actions(n,url)).dataset.chemin=pre+n}
   if(!boite.children.length)boite.textContent=T.fp_vide};
  const montrer=(d="")=>essayer(async()=>{if(!q.value){$("fn").hidden=true;return}dossier=d;await niveau("",$("fl"),0);$("fn").hidden=false;$("fd").textContent="/"+d;garder()});

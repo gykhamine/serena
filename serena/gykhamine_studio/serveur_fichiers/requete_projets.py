@@ -14,10 +14,6 @@ try:
     from .. import serveurs_projet
 except ImportError:
     import serveurs_projet
-try:
-    from ..canal import scripts_projet
-except ImportError:
-    from canal import scripts_projet
 from .reglages import (BLOC, MARGE_DISQUE, MEMOIRE_MAJ, MEMOIRE_MAX)
 from .depot_git import (HORS_LIGNE, hors_ligne)
 from .rendu import (_colorer, decoder)
@@ -76,9 +72,6 @@ class _Projets:
                     (n, t, f"/p?projet={quote(projet, safe='')}&chemin={quote(base + n, safe='', errors='surrogateescape')}"
                            f"&j={depot.jeton('p:' + projet, base + n)}") for n, t in contenu["fichiers"]]
                 contenu["modifies"] = modifies_git(racine, base)
-                rangees = {os.path.basename(n) for n in depot.canal.chargees()} if depot.canal else set()
-                propres = set(scripts_projet(racine)) if depot.canal else set()
-                contenu["competences"] = [n for n, *_ in contenu["fichiers"] if n in rangees or base + n in propres]
                 return self._repondre(200, json.dumps(contenu).encode(), "application/json")
             cible = dans_projet(racine, chemin)
             if route == "/lire":
