@@ -66,6 +66,18 @@ class CanalRetour(unittest.TestCase):
         self.appel("canal", action="supprimer", id=e["id"])
         self.assertEqual(json.loads(self.appel("canal")[1])["executions"], [])
 
+    def test_page_a_l_adresse_de_serena(self):
+        (Path(self.depot.cibles()["site"]) / "page.py").write_text(canal.FONCTION + "\nenvoyer_page('<h1>bonjour</h1>', 'Accueil')\n")
+        self.appel("executer", projet="site", chemin="page.py")
+        url = self.attendre("reussi")["fichiers"][0][2]
+        base = f"http://127.0.0.1:{self.depot.port}"
+        navigateur = urllib.request.build_opener(urllib.request.HTTPCookieProcessor())
+        navigateur.open(urllib.request.Request(base + "/connexion", b"", {"X-Code": self.depot.code}), timeout=10).close()
+        for adresse in (base + url + "&page=1", base + "/"):      # ouverture, puis rechargement
+            with navigateur.open(adresse, timeout=10) as r:
+                self.assertEqual(r.url, base + "/")
+                self.assertIn(b"bonjour", r.read())
+
     def test_formulaire(self):
         racine = self.depot.cibles()["site"]
         (racine / "p.py").write_text("import argparse\np=argparse.ArgumentParser()\np.add_argument('nom')\n"

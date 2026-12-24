@@ -243,7 +243,7 @@ input() et getpass.getpass() ouvrent un formulaire sur le téléphone ; « (y/n)
 commun.py contient les fonctions de la section 2.
 Pour piloter Serena depuis un bouton : import serena (sections 8 et 9).""",
     'api_t16': r"""15. Renvoyer une page""",
-    'api_p16': r"""Un script peut répondre par une page web avec envoyer_page (section 2) : un fichier .html, ou le HTML lui-même. À la fin du script, elle s'ouvre dans le même onglet du navigateur, sous une barre « Retour à Serena » fournie par Serena : n'en ajoute pas.
+    'api_p16': r"""Un script peut répondre par une page web avec envoyer_page (section 2) : un fichier .html, ou le HTML lui-même. À la fin du script, elle s'affiche à l'adresse même de Serena (redirection interne : même URL, même port, aucune nouvelle adresse), sous une barre « Retour à Serena » fournie par Serena : n'en ajoute pas. Recharger garde la page ; « Retour à Serena » la quitte. Ne lance pas de serveur sur un autre port et n'affiche pas d'URL pour la montrer.
 
 [page]
 

@@ -44,7 +44,8 @@ FONCTION = '''def envoyer_au_canal(source, nom=None):
 
 
 def envoyer_page(source, titre="page"):
-    """Renvoie une page HTML : le serveur de fichiers l'ouvre à la place de la sienne, avec un bouton de retour vers Serena.
+    """Renvoie une page HTML : le serveur de fichiers l'affiche à sa propre adresse (même URL, même port),
+    avec un bouton de retour vers Serena.
     source : chemin d'un fichier .html, ou le HTML lui-même. La page doit tenir en un seul fichier (CSS, JS, images intégrés)."""
     import os
     if not str(source).lstrip().startswith("<"):

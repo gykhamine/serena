@@ -45,6 +45,7 @@ class UpdateReport:
     version_src: str = ""       # version du .gyboard / du dépôt
     version_dst: str = ""       # version actuellement installée
     entrees: list = field(default_factory=list)   # éléments de la cible absents de la source (maj_choix.Entree), à trier par l'utilisateur
+    decalage: tuple = ()        # dossiers entre la cible choisie et la racine réellement appariée
 
     @property
     def adds(self)   -> list[FileAction]: return [a for a in self.actions if a.action == "add"]
@@ -88,6 +89,7 @@ def _mise_a_jour(genre: str, valeur: str, branche: str, install_dir: Path, repor
         if genre == "git":
             report.version_src = _version_depot(plan.source)
         report.entrees = plan.entrees
+        report.decalage = plan.decalage
         report.actions = [*(FileAction(r, "add", t("updater.py:v:121:50")) for r in plan.nouveaux),
                           *(FileAction(r, "update", t("updater.py:v:123:53")) for r in plan.modifies),
                           *(FileAction(r, "delete", t("updater.py:v:130:53")) for r in plan.supprimes)]

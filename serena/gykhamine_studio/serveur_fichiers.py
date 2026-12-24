@@ -51,7 +51,7 @@ except ImportError:
     from canal import scripts_projet
     from parametres_script import analyser, construire
     from doc_api import BUTS as BUTS_API, TEXTES as TEXTES_API, sections as sections_api
-from urllib.parse import parse_qs, quote, unquote, urlsplit
+from urllib.parse import parse_qs, quote, unquote, urlsplit, urlencode
 
 PORT = 8900      # le seul port du serveur : jamais un autre, même s'il est occupé
 ESSAIS_TOTAL = 100         # accès public : au-delà, plus aucun envoi (jusqu'au redémarrage du serveur)
@@ -81,7 +81,7 @@ TEXTES = {**TEXTES_API, "sys_ia": "IA", "sys_ia_serveur": "Serveur local", "sys_
           "telecharger": "À télécharger", "afficher": "Afficher la liste", "voir_code": "Afficher", "masquer_code": "Masquer", "projets": "Projets", "bac": "Fichiers",
           "vide": "Rien à télécharger",
           "git_message": "Message du commit", "git_commit": "Commit et Push", "git_push": "Push", "git_fetch_merge": "Fetch and Merge", "git_cours": "En cours…", "git_init": "Initialiser Git", "git_deploy": "Préparer le déploiement", "git_dossier_deploy": "Créer le dossier deploy", "git_restart": "Redémarrer le serveur", "restart_ok": "Serveur redémarré", "restart_rien": "Aucun serveur allumé pour ce projet", "restart_echec": "Le serveur ne repart pas : voyez le terminal de Serena", "git_ok": "Réussi", "git_refuse": "Action refusée : accès public ou projet non exposé",
-          "git_cible": "Projet Git", "git_branche": "Branche", "git_nouvelle": "Nouvelle branche", "git_creer_branche": "Créer la branche",
+          "git_cible": "Projet Git", "majg_titre": "Mettre à jour depuis un dépôt Git", "majg_url": "Adresse du dépôt", "majg_branche": "Branche (vide : par défaut)", "majg_analyser": "Analyser les différences", "majg_appliquer": "Appliquer la mise à jour", "majg_cours": "Comparaison avec le dépôt…", "majg_nouveaux": "Nouveaux", "majg_modifies": "Modifiés", "majg_supprimes": "Supprimés", "majg_rien": "Le projet est déjà à jour", "majg_absents": "Présents dans le projet mais absents du dépôt (conservés par défaut)", "majg_supprimer": "Supprimer", "majg_omettre": "Omettre", "majg_omis": "Éléments omis", "majg_reintegrer": "Réintégrer les éléments omis", "majg_confirmer": "Mettre à jour le projet ?", "majg_fait": "Projet mis à jour", "majg_url_vide": "Indiquez l’adresse du dépôt", "majg_occupe": "Une mise à jour est déjà en cours", "git_branche": "Branche", "git_nouvelle": "Nouvelle branche", "git_creer_branche": "Créer la branche",
           "fork_titre": "Forker un dépôt", "fork_url": "URL Git du dépôt", "fork_nom": "Nom (vide : celui de l'original)",
           "fork_hote": "Envoyer vers mon compte", "fork_prive": "Privé (hors vrai fork)", "fork_bouton": "Cloner et envoyer",
           "git_modifie": "Modifications non validées : faites « Commit et Push » avant de changer de branche", "git_branche_invalide": "Nom de branche refusé",
@@ -143,6 +143,7 @@ TEXTES = {**TEXTES_API, "sys_ia": "IA", "sys_ia_serveur": "Serveur local", "sys_
           "autres_adresses": "Autres adresses de connexion :", "port_occupe": "Le port {0} est déjà utilisé par un autre programme : le serveur de fichiers n'est pas démarré.", "tor_titre": "Tor", "tor_copier": "Copier l'adresse", "liberer": "Libérer la session", "canal_oui": "Oui", "canal_non": "Non", "canal_valider": "Valider", "canal_repondre": "Répondre", "canal_question": "Le script attend une réponse", "canal_arbre": "Fichiers du projet", "canal_appareil": "Envoyer depuis mon appareil", "canal_chemin": "Chemin sur le serveur", "canal_choisir": "Choisir un fichier", "cp_titre": "Comptes", "cp_admin": "Code administrateur", "cp_hote": "Serveur Git", "cp_utilisateur": "Nom d’utilisateur", "cp_jeton": "Token (GitHub, GitLab…)", "cp_nom": "Nom des commits", "cp_email": "E-mail", "cp_code": "Nouveau code de connexion", "cp_code_admin": "Nouveau code administrateur", "cp_api": "Nouveau token de l’API Serena", "cp_enregistrer": "Enregistrer", "cp_retirer": "Retirer", "cp_ok": "Enregistré", "cp_invalide": "Valeur refusée", "cp_http": "Connexion non chiffrée : les secrets circulent en clair sur le réseau.", "pj_titre": "Projets", "pj_ouvrir": "Ouvrir", "pj_actif": "Projet ouvert", "pj_supprimer": "Supprimer du disque", "pj_confirmer": "Suppression définitive. Tapez le nom du projet pour confirmer :", "pj_admin": "Code administrateur (pour supprimer)", "pj_nom": "Le nom ne correspond pas", "pj_ouvert": "Ouvrez d’abord un autre projet", "pj_protege": "Dossier protégé : suppression refusée", "pj_echecouvrir": "Le projet ne s’est pas ouvert", "bac_titre": "Compétences", "bac_ajouter": "Ajouter des scripts", "bac_aide": "Scripts rangés une fois, exécutés sur le projet sélectionné.", "bac_vide": "Le bac est vide.", "bac_confirmer": "Retirer cette compétence du bac ?", "bac_sans_projet": "Choisissez d'abord un projet", "bac_ranger": "Ranger dans les compétences", "bac_copier": "Copier dans le conteneur", "bac_existe": "Une compétence de ce nom existe déjà ici. La remplacer ?", "bac_sous": "Nouveau sous-dossier (facultatif)", "bac_deps": "Ajouter les modules importés", "bac_garder": "Garder l’arborescence du projet", "bac_tous_skills": "Les scripts de ce dossier sont des skills", "bac_range": "Rangé dans les compétences", "canal_titre": "Canal", "canal_ouvrir": "Ouvrir dans un onglet", "canal_executer": "Exécuter", "canal_tuer": "Tuer", "canal_pause": "Pause", "canal_reprendre": "Reprendre", "canal_nettoyer": "Nettoyer", "canal_en_pause": "En pause", "canal_actif": "processus encore actifs", "profil_titre": "Mon profil", "profil_prenom": "Prénom", "profil_nom": "Nom", "profil_profession": "Profession", "profil_raison": "Raison d'utiliser Serena", "profil_biographie": "Biographie", "profil_publier": "Ajouter aux nouveaux projets", "profil_ia": "Faire connaître mon profil à Serena (IA)", "profil_photo": "Changer la photo", "profil_retirer": "Retirer la photo", "profil_enregistrer": "Enregistrer", "profil_ok": "Profil enregistré", "profil_refus": "Image ou saisie refusée", "bac_dossier": "Nouveau dossier", "bac_deplacer": "Déplacer", "bac_ici": "Ajouter ici", "bac_racine": "Racine", "bac_dans": "Dossier de destination", "bac_nom": "Nom", "bac_valider": "Valider", "bac_annuler": "Annuler", "bac_boite": "Boîte", "bac_sans_boite": "Sans boîte", "bac_nouvelle_boite": "Nouvelle boîte", "bac_cartes": "Cartes", "bac_importer": "Importer du projet", "bac_gestion": "Gestion des boîtes", "bac_a_ranger": "À ranger", "canal_arreter": "Arrêter", "canal_supprimer": "Supprimer", "canal_confirmer": "Supprimer cette exécution et ses fichiers ?", "canal_tout": "Tout sélectionner", "canal_suppr_selection": "Supprimer la sélection", "canal_confirmer_selection": "Supprimer {0} exécution(s) et leurs fichiers ? Les scripts encore en cours seront arrêtés.", "canal_confirmer_tout": "Supprimer TOUTES les exécutions et leurs fichiers ? Les scripts encore en cours seront arrêtés.", "canal_vide": "Aucune exécution. Ouvrez un script Python dans « Fichiers du projet » puis « Exécuter ».", "canal_cours": "En cours", "canal_reussi": "Terminé", "canal_echec": "Échec", "canal_arrete": "Arrêté", "canal_journal": "Sortie du script"}
 ZONES = ("projets", "bac")     # ce qui se télécharge : un dossier par zone
 # À la racine du projet : un chemin par ligne, relatif au projet, à ne pas exporter (le fichier lui-même ne l'est jamais).
+MEMOIRE_MAJ = 1_000_000      # demande de mise à jour d'un projet : liste des fichiers cochés « Supprimer »
 FICHIER_EXCLUSIONS = "serena_excludes.txt"
 
 
@@ -885,7 +886,7 @@ button:active,a.dl:active,#fm button:hover{background:rgba(var(--t),.45)!importa
 [data-ton=vert]{--t:34,160,90}[data-ton=rouge]{--t:220,55,60}[data-ton=ambre]{--t:214,137,16}[data-ton=violet]{--t:142,68,200}[data-ton=gris]{--t:128,128,140}
 .ln{border-width:1px!important;border-color:rgba(var(--t),.35)!important;background:rgba(var(--t),.08)!important;box-shadow:none;border-radius:.5em}
 #mo button[aria-selected=true]{border-left:.35em solid rgb(var(--t))!important;background:rgba(var(--t),.35)!important}
-.tuile{border:1px solid #8886;border-radius:.8em;padding:.8em .3em;background:none}.dossier{font-size:2.4em}.apps{display:grid;grid-template-columns:repeat(var(--c),minmax(0,1fr));gap:.6em}.app{display:flex;flex-direction:column;align-items:center;gap:.2em;min-width:0;text-align:center}.app button{width:auto;margin:.1em;padding:.2em .4em}.app .logo{background:none;border:0;padding:0}.app .logo img{display:block;width:clamp(50px,18vw,100px);height:clamp(50px,18vw,100px);object-fit:contain;border-radius:18%}.app .nom{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:4;overflow:hidden;overflow-wrap:anywhere;max-width:100%;font-size:.85em}#bl .carte>img{width:50px;height:50px;object-fit:contain;margin-right:.5em}.pop{width:min(30em,90vw);border-radius:.8em;white-space:pre-wrap;overflow-wrap:anywhere}
+.tuile{border:1px solid #8886;border-radius:.8em;padding:.8em .3em;background:none}.dossier{font-size:2.4em}.apps{display:grid;grid-template-columns:repeat(var(--c),minmax(0,1fr));gap:.6em}.app{display:flex;flex-direction:column;align-items:center;gap:.2em;min-width:0;text-align:center}.app button{width:auto;margin:.1em;padding:.2em .4em}.app button.envoi{font-size:.62em;line-height:1.2;padding:.2em .3em;border-radius:.4em}.app .logo{background:none;border:0;padding:0}.app .logo img{display:block;width:clamp(50px,18vw,100px);height:clamp(50px,18vw,100px);object-fit:contain;border-radius:18%}.app .nom{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:4;overflow:hidden;overflow-wrap:anywhere;max-width:100%;font-size:.85em}#bl .carte>img{width:50px;height:50px;object-fit:contain;margin-right:.5em}.pop{width:min(30em,90vw);border-radius:.8em;white-space:pre-wrap;overflow-wrap:anywhere}
 #bd{position:fixed;inset:5vh 0 auto;margin:auto;width:min(34em,94vw);max-height:88vh;box-sizing:border-box;overflow:auto;z-index:6;background:Canvas;color:CanvasText;border:1px solid #8886;border-radius:1em;padding:.8em;box-shadow:0 0 0 100vmax #000a}#bc>summary{list-style:none;pointer-events:none;font-weight:700;margin:.4em 0}
 /* actions d'un fichier : une seule teinte, de plus en plus sombre jusqu'au noir de « Fermer » */
 #fm>div{background:#000}#fm button{color:#fff!important;border:1px solid #fff3!important;box-shadow:none}#fm button:hover,#fm button:active{box-shadow:inset 0 0 0 2px #fff9}
@@ -1005,8 +1006,8 @@ async function parametres(appel,q,titre,parti){
   viser(b||extra,b?b.querySelector("button")||b.querySelector("input,select"):extra)};
  d.onclose=()=>d.remove();d.append(f);document.body.append(d);d.classList.add("saisie");integrer(d);cibler()}
 const lignes=new WeakMap();
-const TONS={vert:["#b","#ba","#fb","#fdl","#nb","#kb","#gc","#commit","a[download]","fp_telecharger","maj_valider","otp_valider"],violet:["#fex","canal_executer","param_lancer"],
- ambre:["#fu","#push","#fm_git","#sm","#sg","#frp","#frn","fp_renommer","fp_remplacer"],rouge:["#fsu","#lv","#exs","fp_supprimer","canal_supprimer","canal_arreter"],gris:["#cx","#sx","#fx","#mx","maj_annuler","param_fermer"]};
+const TONS={vert:["#b","#ba","#fb","#fdl","#nb","#kb","#gc","#commit","#mga","a[download]","fp_telecharger","maj_valider","otp_valider"],violet:["#fex","canal_executer","param_lancer"],
+ ambre:["#fu","#push","#fm_git","#mgm","#sm","#sg","#frp","#frn","fp_renommer","fp_remplacer"],rouge:["#fsu","#lv","#exs","fp_supprimer","canal_supprimer","canal_arreter"],gris:["#cx","#sx","#fx","#mx","maj_annuler","param_fermer"]};
 function teindre(){for(const b of document.querySelectorAll("button,a.dl")){const texte=b.textContent.trim();
  const ton=Object.keys(TONS).find(n=>TONS[n].some(c=>c[0]=="#"||c[0]=="a"&&c[1]=="["?b.matches(c):T[c]===texte));if(ton&&b.dataset.ton!=ton)b.dataset.ton=ton;else if(!ton&&b.dataset.ton)delete b.dataset.ton}}
 new MutationObserver(teindre).observe(document.body,{childList:true,subtree:true,characterData:true});teindre();
@@ -1262,6 +1263,40 @@ if($("kf"))$("kf").onsubmit=async ev=>{ev.preventDefault();const url=$("ku").val
  try{const r=await fetch("/cloner",{method:"POST",headers:{"X-Code":$("c").value.trim()},body:JSON.stringify({url,nom:$("kn").value.trim(),hote:$("kh").value,prive:$("kp").checked})});
   noter(url+" : "+(r.status==403?T.refus:await r.text()||T.echec),r.ok,12000)
  }catch(e){noter(url+" : "+T.echec,false,12000)}w.fin();$("kb").disabled=false};
+if($("mga")){const zone=$("mgr"),boutons=()=>[$("gq"),$("mga"),$("mgm"),$("mgu"),$("mgb")].filter(Boolean);
+ const creer=(n,t,p={})=>{const e=Object.assign(document.createElement(n),p);if(t)e.textContent=t;return e};
+ const oublier=()=>{zone.replaceChildren();$("mgm").hidden=true};
+ for(const id of ["gq","mgu","mgb"])$(id)?.addEventListener("change",oublier);
+ const coches=nom=>[...zone.querySelectorAll("input[data-"+nom+"]:checked")].map(x=>x.entree);
+ async function maj(action){const projet=$("gq")?.value,url=$("mgu").value.trim();
+  if(!projet)return noter(T.git_choisir,false,4000);if(!url){noter(T.majg_url_vide,false,4000);return $("mgu").focus()}
+  const demande={url,branche:$("mgb").value.trim(),reintegrer:!!$("mgi")?.checked};
+  if(action=="maj_depot"){demande.supprimer=coches("sup").flatMap(x=>x.fichiers);demande.omettre=coches("om").map(x=>x.cle);
+   if(!await demander(T.majg_confirmer+"\\n"+projet+(demande.supprimer.length?"\\n"+T.majg_supprimer+" : "+demande.supprimer.length:"")))return}
+  boutons().forEach(b=>b.disabled=true);const w=attente(T.majg_cours),titre=projet+" — ";
+  try{const r=await fetch("/git?action="+action+"&projet="+encodeURIComponent(projet),{method:"POST",headers:{"X-Code":$("c").value.trim()},body:JSON.stringify(demande)});
+   if(r.status==403)throw T.refus;const d=await r.json();
+   if(r.status==202)consigner(titre+d.texte);else if(!r.ok)throw d.texte;
+   else if(action=="maj_depot"){oublier();noter(titre+T.majg_fait+"\\n"+["nouveaux","modifies","supprimes"].map(k=>T["majg_"+k]+" : "+d[k].length).join(", "),true,8000);branches()}
+   else montrer(d)
+  }catch(e){oublier();noter(titre+(typeof e=="string"?e:T.echec),false,12000)}
+  w.fin();boutons().forEach(b=>b.disabled=false)}
+ function montrer(d){const reintegrer=!!$("mgi")?.checked;zone.replaceChildren();
+  for(const k of ["nouveaux","modifies","supprimes"]){if(!d[k].length)continue;const bloc=creer("details");
+   bloc.append(creer("summary",T["majg_"+k]+" : "+d[k].length),creer("pre",d[k].join("\\n")));zone.append(bloc)}
+  const change=d.nouveaux.length+d.modifies.length+d.supprimes.length;
+  if(!change)zone.append(creer("p",T.majg_rien));
+  if(d.entrees.length){zone.append(creer("p",T.majg_absents));
+   for(const x of d.entrees){const ligne=creer("p",x.cle+" ");
+    for(const [nom,texte] of [["sup",T.majg_supprimer],["om",T.majg_omettre]]){const l=creer("label"),c=creer("input",0,{type:"checkbox",entree:x});
+     c.style.cssText="display:inline;width:auto";c.dataset[nom]="1";l.append(c," "+texte+" ");ligne.append(l);
+     c.onchange=()=>{if(c.checked)for(const a of ligne.querySelectorAll("input"))if(a!=c)a.checked=false}}
+    zone.append(ligne)}}
+  if(d.omis.length||reintegrer){const l=creer("label"),c=creer("input",0,{type:"checkbox",id:"mgi",checked:reintegrer});c.style.cssText="display:inline;width:auto";
+   c.onchange=()=>maj("maj_examen");l.append(c," "+T.majg_reintegrer);
+   if(d.omis.length)zone.append(creer("p",T.majg_omis+" : "+d.omis.join(", ")));zone.append(l)}
+  $("mgm").hidden=!(change||d.entrees.length)}
+ $("mga").onclick=()=>maj("maj_examen");$("mgm").onclick=()=>maj("maj_depot")}
 if($("gb")){$("gq").addEventListener("change",branches);$("gb").onchange=()=>brancher("basculer",$("gb").value);$("gc").onclick=()=>brancher("nouvelle_branche",$("gn").value.trim())}
 if($("rb")){const proposer=()=>{$("rn").value=$("gq").value.replace(/[^A-Za-z0-9._-]+/g,"-").replace(/^[-.]+|[-.]+$/g,"")};
  $("gq").addEventListener("change",proposer);proposer();
@@ -1584,7 +1619,7 @@ if($("bc")){
   c.className="app";go.className="logo";go.title=T.canal_executer;go.setAttribute("aria-label",T.canal_executer+" : "+n);go.append(logoDe(nom,d));t.className="nom";t.textContent=n.slice(0,150);
   const plus=bouton("⋯",()=>montrerTexte(T.bac_nom_complet,n));plus.className="plus";plus.title=T.bac_nom_complet;plus.hidden=true;o.append(plus);
   if(info){const b=bouton(".TXT",()=>montrerTexte(n,info));b.title=T.bac_info;o.append(b)}
-  const envoi=bouton(T.bac_envoyer,()=>envoyerProjet(nom));envoi.title=T.bac_envoyer;envoi.setAttribute("aria-label",T.bac_envoyer+" : "+n);o.append(envoi);
+  const envoi=bouton(T.bac_envoyer,()=>envoyerProjet(nom));envoi.className="envoi";envoi.title=T.bac_envoyer;envoi.setAttribute("aria-label",T.bac_envoyer+" : "+n);o.append(envoi);
   c.append(go,t,o);return c};
  // grille selon le nom le plus long : 5×5, 3×3, 2×2, sinon liste
  let page=0,config=false,vue="";
@@ -2007,8 +2042,42 @@ class _Requete(BaseHTTPRequestHandler):
         except (OSError, ValueError):
             return self._repondre(404)
         if "page" in q and nom.endswith(".page.html"):
-            return self._page_script(cible, nom)
+            return self._ouvrir_page(cible, {"id": ident, "nom": nom, "j": q["j"]})
         self._envoyer_fichier(cible, nom, "voir" in q)
+
+    def _ouvrir_page(self, cible: Path, q: dict):
+        """Retient la page à montrer et revient à « / » : la page s'affiche à l'adresse de Serena, sans nouvelle URL."""
+        try:
+            if cible.stat().st_size > 5_000_000:
+                return self._repondre(413)
+        except OSError:
+            return self._repondre(404)
+        depot = self.server.depot
+        self.send_response(303)
+        self.send_header("Location", "/")
+        self.send_header("Set-Cookie", f"serena_page_{depot.port}={urlencode(q)}; Path=/; SameSite=Lax"
+                                       + ("; Secure" if depot.https else ""))
+        self.send_header("Content-Length", "0")
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("Connection", "close")
+        self.end_headers()
+
+    def _page_ouverte(self):
+        """(fichier, nom) de la page de script retenue par cet appareil, ou None (aucune, supprimée, jeton périmé)."""
+        depot = self.server.depot
+        prefixe = f"serena_page_{depot.port}="
+        for c in self.headers.get("Cookie", "").split(";"):
+            if not c.strip().startswith(prefixe) or self._restreint() or not depot.canal:
+                continue
+            q = {k: v[0] for k, v in parse_qs(c.strip()[len(prefixe):]).items()}
+            ident, nom = q.get("id", ""), q.get("nom", "")
+            if not nom.endswith(".page.html") or not secrets.compare_digest(q.get("j", "").encode(), depot.jeton("c:" + ident, nom).encode()):
+                continue
+            try:
+                return depot.canal.fichier(ident, nom), nom
+            except (OSError, ValueError):
+                continue
+        return None
 
     def _page_script(self, cible: Path, nom: str):
         """La page d'un script, sous une barre « Retour à Serena ». Son contenu est isolé (iframe sandbox) : il ne peut lire
@@ -2024,7 +2093,7 @@ class _Requete(BaseHTTPRequestHandler):
                  'html,body{margin:0;height:100%}body{display:flex;flex-direction:column;font-family:system-ui,sans-serif}'
                  'a{padding:.8em 1em;border-bottom:1px solid #8886;color:inherit;text-decoration:none;font-weight:bold}'
                  'iframe{flex:1;border:0;width:100%;background:#fff}</style></head><body>'
-                 f'<a href="/">&#8592; {html.escape(self.server.depot.textes["page_retour"])}</a>'
+                 f'<a href="/" onclick="document.cookie=\'serena_page_{self.server.depot.port}=; Path=/; Max-Age=0\'">&#8592; {html.escape(self.server.depot.textes["page_retour"])}</a>'
                  f'<iframe sandbox="allow-scripts allow-forms allow-popups allow-modals" srcdoc="{html.escape(contenu)}"></iframe></body></html>')
         self._repondre(200, corps.encode(errors="replace"), "text/html; charset=utf-8")
 
@@ -2325,6 +2394,8 @@ class _Requete(BaseHTTPRequestHandler):
         depot = self.server.depot
         if not self._connecte():      # rien du serveur avant la connexion : ni noms de projets, ni onglets
             return self._repondre(200, depot.page_connexion().encode(), "text/html; charset=utf-8")
+        if ouverte := self._page_ouverte():      # redirection interne : même adresse, contenu de la page du script
+            return self._page_script(*ouverte)
         page = depot.page(self._restreint()).replace('id="c" ', f'id="c" value="{html.escape(depot.code)}" ', 1)
         self._repondre(200, page.encode(), "text/html; charset=utf-8")
 
@@ -2808,6 +2879,8 @@ class _Requete(BaseHTTPRequestHandler):
         """Commit, push ou fetch + merge du projet exposé choisi sur la page ; renvoie la sortie de git. Jamais en accès public."""
         depot = self.server.depot
         projet = depot.cibles().get(nom)      # même règle que la mise à jour : seuls les projets exposés
+        if action in ("maj_examen", "maj_depot"):
+            return self._maj_depot(taille, projet, action == "maj_depot")
         if self._restreint() or not depot.git or projet is None or action not in ("commit", "push", "fetch_merge", "creer_depot", "branches", "basculer", "nouvelle_branche", "deploy", "restart", *serveurs_projet.COMMANDES_DJANGO) or taille > 10000:
             self._vider(taille)
             return self._repondre(409, depot.textes["git_refuse"].encode())
@@ -2817,6 +2890,42 @@ class _Requete(BaseHTTPRequestHandler):
         except Exception as exc:
             depot.sur_erreur(exc)
             self._repondre(500, str(exc).encode())
+
+    def _maj_depot(self, taille: int, projet, appliquer: bool):
+        """Analyse ou applique la mise à jour d'un projet exposé depuis un dépôt Git (maj_depot.py). Jamais en accès public."""
+        depot = self.server.depot
+
+        def repondre(statut, donnees):
+            self._repondre(statut, json.dumps(donnees).encode(errors="replace"), "application/json")
+
+        if self._restreint() or not depot.git or projet is None or taille > MEMOIRE_MAJ:
+            self._vider(taille)
+            return repondre(409, {"texte": depot.textes["git_refuse"]})
+        brut = self.rfile.read(taille)
+        if not depot.maj_verrou.acquire(blocking=False):
+            return repondre(409, {"texte": depot.textes["majg_occupe"]})
+        try:
+            try:
+                from .maj_depot import executer
+            except ImportError:      # importé hors du paquet (tests)
+                from maj_depot import executer
+            resultat = executer(projet, json.loads(brut or b"{}"), appliquer)
+            if appliquer:
+                try:
+                    depot.sur_deplace(projet, resultat["nouveaux"] + resultat["modifies"], resultat["supprimes"])
+                except Exception as exc:
+                    depot.sur_erreur(exc)
+            repondre(200, resultat)
+        except ValueError:
+            repondre(422, {"texte": depot.textes["majg_url_vide"]})
+        except Exception as exc:
+            if hors_ligne(exc):
+                repondre(202, {"texte": depot.textes["hors_ligne"]})
+            else:
+                depot.sur_erreur(exc)
+                repondre(500, {"texte": str(exc)})
+        finally:
+            depot.maj_verrou.release()
 
     def _admin(self) -> bool:
         """Installer une mise à jour demande le code administrateur ; trop d'erreurs le bloquent jusqu'à sa réinitialisation."""
@@ -3096,6 +3205,7 @@ class ServeurDepot:
         self.serena_depot = serena_depot
         self.serena_etat, self.code_admin, self.essais_admin = serena_etat, code_admin, 0
         self.serena, self.serena_git, self.serena_verrou = serena, serena_git, threading.Lock()
+        self.maj_verrou = threading.Lock()
         self.dossier = Path(dossier).resolve()
         if not self.dossier.is_dir():
             raise NotADirectoryError(str(self.dossier))
@@ -3315,7 +3425,7 @@ class ServeurDepot:
             f'<button id="gc" type="button">{x["creer_branche"]}</button>'
             f'<label for="gm">{x["message"]}</label><input id="gm">'
             f'<button id="commit" type="button">{x["commit"]}</button><button id="push" type="button">{x["push"]}</button><button id="fm_git" type="button">{x["fetch_merge"]}</button>'
-            + self._bloc_depot())
+            + self._bloc_depot() + self._bloc_maj_depot())
         # un seul onglet Git : projet, puis une carte repliée par action (une seule ouverte à la fois)
         page = page.replace("__GIT__", "" if not (projet_git or clonage) else (
             f'<details class="carte" open id="g" data-onglet="Git"><summary>Git</summary>{projet_git}{clonage}</details>'))
@@ -3443,12 +3553,30 @@ class ServeurDepot:
                                                     "hors_ligne", "git_cours", "git_ok", "git_choisir", "serena_redemarre", "serena_maj", "serena_admin_seul", "depot_confirmer", "depot_public",
                                                     "installer_cours", "installer_ok", "installer_non_expose",
                                                     "creer_cours", "creer_ok", "creer_non_expose", "compte", "fermer", "liberer", "autres_adresses",
-                                                    *(k for k in self.textes if k.startswith(("fp_", "ia_", "canal_", "bac_", "notif_", "inv_"))))}}).replace("<", "\\u003c")
+                                                    *(k for k in self.textes if k.startswith(("fp_", "ia_", "canal_", "bac_", "notif_", "inv_", "majg_"))))}}).replace("<", "\\u003c")
         page = page.replace("__LOGO__", '<img src="/logo.png" alt="Serena">' if LOGO.is_file() else "")
         if not self.code.isdigit():
             page = page.replace(' inputmode="numeric" maxlength="__LONGUEUR__"', ' autocapitalize="none" spellcheck="false" maxlength="__LONGUEUR__"')
         page = page.replace("__LONGUEUR__", str(len(self.code)))
         return page.replace("__JS__", js)
+
+    def _bloc_maj_depot(self) -> str:
+        """Carte « Mettre à jour depuis un dépôt Git » de l'onglet Git ; le projet est celui choisi en tête d'onglet."""
+        try:
+            try:
+                from .maj_depot import reglages
+            except ImportError:
+                from maj_depot import reglages
+            url, branche = reglages()
+        except Exception as exc:
+            self.sur_erreur(exc)
+            url = branche = ""
+        x = {k: html.escape(self.textes["majg_" + k]) for k in ("titre", "url", "branche", "analyser", "appliquer")}
+        return (f'<details class="carte" name="git"><summary>{x["titre"]}</summary>'
+                f'<label for="mgu">{x["url"]}</label><input id="mgu" value="{html.escape(url)}" autocomplete="off" autocapitalize="none">'
+                f'<label for="mgb">{x["branche"]}</label><input id="mgb" value="{html.escape(branche)}" autocomplete="off" autocapitalize="none">'
+                f'<button id="mga" type="button">{x["analyser"]}</button><div id="mgr"></div>'
+                f'<button id="mgm" type="button" hidden>{x["appliquer"]}</button></details>')
 
     def exposer_projets(self, attente: float = 0):
         """Tout dossier de `projets` sans ZIP est exporté, en tâche de fond (au plus `attente` secondes d'attente).
