@@ -175,6 +175,18 @@ def _fichiers_de(dossier: Path):
         yield from (Path(courant) / n for n in fichiers if not n.startswith("."))
 
 
+def _retirer_vides(dossier: Path):
+    """Après un déplacement : supprime les dossiers devenus vides (la liste des accompagnements ne compte pas)."""
+    if not dossier.is_dir():
+        return
+    for courant, _, _ in os.walk(dossier, topdown=False):
+        d = Path(courant)
+        if [x.name for x in d.iterdir()] == [DEPENDANCES]:
+            (d / DEPENDANCES).unlink()
+        if not any(d.iterdir()):
+            d.rmdir()
+
+
 def dependances(racine, script: Path) -> list[str]:
     """Modules du projet qu'un script importe, directement ou non (chemins relatifs). Seuls les « import » sont lus :
     un fichier ouvert par son nom ou un import construit à l'exécution reste à cocher à la main."""
@@ -309,7 +321,7 @@ class Canal:
         chemin.write_bytes(donnees)
 
     def prendre(self, racine, chemins: list[str], dossier: str = "", nom: str = "", deps: bool = True,
-                garder: bool = True, skills_dossiers=(), remplacer: bool = False, permis=lambda relatif: True) -> dict:
+                garder: bool = True, skills_dossiers=(), remplacer: bool = False, permis=lambda relatif: True, deplacer: bool = False) -> dict:
         """Copie des fichiers et dossiers d'un projet dans le conteneur, au dossier choisi (créé au besoin).
 
         Un .py coché devient un skill ; le contenu d'un dossier coché et les modules importés (`deps`) l'accompagnent,
@@ -409,7 +421,82 @@ class Canal:
                 liste, relatif = _marque(d), cibles[c].relative_to(d).as_posix()
                 if relatif in liste:
                     (d / DEPENDANCES).write_text(json.dumps(sorted(liste - {relatif})), encoding="utf-8")
+        if deplacer:
+            self._apres_deplacement(racine, choisis, lot)
         return {"skills": sorted(prefixe + c for c in skills), "accompagnement": sorted(prefixe + c for c in set(lot) - skills)}
+
+    def _apres_deplacement(self, racine: Path, choisis: list, lot: dict):
+        """Retire les originaux de ce qui a été coché (et la fiche des scripts retirés). Les modules importés
+        qui n'étaient pas cochés restent : le reste du projet peut s'en servir."""
+        sources = {s for s, _ in lot.values()}
+        partis = {s for s in sources if any(s == src or (src.is_dir() and s.is_relative_to(src)) for _, src in choisis)}
+        for s in list(partis):
+            if s.suffix == ".py":
+                for ext in (*LOGOS, ".txt"):
+                    partis |= sources & {s.with_suffix(ext), racine / DOSSIER_SKILL / s.relative_to(racine).with_suffix(ext)}
+        for s in partis:
+            s.unlink(missing_ok=True)
+        for _, source in choisis:
+            _retirer_vides(source)
+
+    def sortir(self, nom: str, racine, dossier: str = "", deplacer: bool = False, remplacer: bool = False,
+               permis=lambda relatif: True) -> list[str]:
+        """Copie ou déplace une compétence (avec sa fiche et les modules qu'elle importe) ou un dossier du conteneur
+        dans un dossier d'un projet. Une compétence de projet (« @… ») est seulement copiée. Rien n'est remplacé sans
+        accord (FileExistsError). Rend les chemins écrits, relatifs au projet."""
+        racine = Path(racine).resolve()
+        du_projet = nom.startswith("@")
+        if du_projet and deplacer:
+            raise ValueError(nom)
+        source = self.competence(nom) if du_projet else self._dans_bac(nom).resolve()
+        if not source.exists() or source == self.bac.resolve():
+            raise ValueError(nom)
+        lot, partis = {}, []      # {destination : fichier} ; originaux à retirer si déplacement
+        if source.is_dir():
+            for f in _fichiers_de(source):
+                if not f.is_symlink():
+                    lot[f"{source.name}/{f.relative_to(source).as_posix()}"] = f
+                    partis.append(f)
+        else:
+            lot[source.name] = source
+            partis.append(source)
+            if source.suffix == ".py":
+                for ext in (*LOGOS, ".txt"):
+                    annexe = self._annexe(nom, ext)
+                    if annexe.is_file():
+                        lot[source.stem + ext] = annexe
+                        partis.append(annexe)
+                base = Path(self.projets()[nom[1:].partition("/")[0]]).resolve() if du_projet else self.bac.resolve()
+                for module in dependances(base, source):
+                    relatif = Path(os.path.relpath(base / module, source.parent)).as_posix()
+                    if not relatif.startswith(".."):
+                        lot.setdefault(relatif, base / module)
+        if not lot or len(lot) > MAX_LOT or sum(f.stat().st_size for f in lot.values()) > MAX_LOT_OCTETS:
+            raise ValueError("vide ou trop gros")
+        prefixe = dossier.strip().strip("/")
+        cibles = {}
+        for relatif, fichier in lot.items():
+            c = f"{prefixe}/{relatif}" if prefixe else relatif
+            cible = racine / c
+            if not permis(c) or not cible.resolve().is_relative_to(racine):
+                raise ValueError(c)
+            cibles[c] = (cible, fichier)
+        if any(p.is_dir() or any(x.is_file() for x in p.parents if x.is_relative_to(racine)) for p, _ in cibles.values()):
+            raise ValueError("dossier et fichier de même nom")
+        differents = sorted(c for c, (p, f) in cibles.items() if os.path.lexists(p) and not (p.is_file() and p.read_bytes() == f.read_bytes()))
+        if differents and not remplacer:
+            raise FileExistsError("\n".join(differents[:20]))
+        for cible, fichier in cibles.values():
+            if cible.resolve() != fichier.resolve():
+                cible.parent.mkdir(parents=True, exist_ok=True)
+                cible.write_bytes(fichier.read_bytes())
+        if deplacer:
+            ecrits = {p.resolve() for p, _ in cibles.values()}
+            for fichier in partis:
+                if fichier.resolve() not in ecrits:
+                    fichier.unlink(missing_ok=True)
+            _retirer_vides(source)
+        return sorted(cibles)
 
     # Fiche d'une compétence : logo et texte « info », à côté du script (bac) ou dans skill/ (projet).
     def _annexe(self, nom: str, ext: str) -> Path:

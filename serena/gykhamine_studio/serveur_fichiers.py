@@ -75,7 +75,7 @@ SERVICE_NOTIF = (b'self.addEventListener("install",()=>self.skipWaiting());'
 TEXTES = {**TEXTES_API, "page_retour": "Retour à Serena", "fp_ia": "Modifier par IA", "fp_ia_consigne": "Ce qu’il faut modifier", "langue_titre": "Langue de Serena", "langue_auto": "Suivre la langue du système", "sys_titre": "État du serveur", "sys_batterie": "Batterie", "sys_sans_batterie": "Aucune batterie détectée", "sys_charge": "(en charge)", "sys_decharge": "(sur batterie)", "sys_pleine": "(pleine)", "sys_uptime": "En fonctionnement depuis le dernier démarrage", "sys_depuis": "Démarré le", "sys_volumes": "Stockage", "sys_systeme": "Système", "sys_support": "Support de démarrage", "sys_disque": "Disque", "sys_wifi": "Wi-Fi", "sys_cable": "Câble réseau", "sys_libres": "libres", "sys_non_monte": "branché, non monté", "sys_reseau": "Réseau (débit entrant ↓, sortant ↑)", "sys_coupee": "déconnectée", "ia_titre": "IA Serena", "ia_projet": "Projet", "ia_ouvrir": "Ouvrir le projet", "ia_dossier": "Dossier", "ia_fichier": "Fichier", "ia_nouveau": "Nouveau fichier", "ia_nom": "Nom du nouveau fichier", "ia_consigne": "Ce qu’il faut générer", "ia_generer": "Générer", "ia_enregistrer": "Enregistrer", "ia_cours": "L’IA travaille…", "ia_ecrit": "Fichier enregistré", "ia_consigne_vide": "Écrivez une consigne", "ia_trop_gros": "Fichier trop gros pour l’IA", "ia_absente": "IA indisponible : démarrez le serveur local ou réglez un moteur externe avec son jeton", "ia_coupe": "Réponse coupée par l’IA : rien n’est proposé", "ia_existe": "Ce fichier existe déjà : modifiez-le depuis les fichiers du projet", 
           "connexion_bouton": "Se connecter", "clone_titre": "Cloner un projet", "clone_bouton": "Cloner", "clone_ok": "Projet cloné et exposé : {0}", "clone_existe": "Ce projet existe déjà", "clone_invalide": "Adresse ou nom invalide (https ou ssh)", "clone_echec": "Clonage impossible", 
           "hub_source": "Source", "hub_ajouter": "Ajouter une source", "hub_serveur": "Serveur", "hub_compte": "Compte, ou adresses Git", "hub_ouvrir": "Ouvrir", "hub_retirer": "Retirer la source", "hub_actualiser": "Afficher / actualiser", "hub_explorer": "README et captures", "hub_installer": "Installer", "hub_verifier": "Vérifier la mise à jour", "hub_maj": "Mettre à jour", "hub_cours": "Serena Hub…", "hub_echec": "Échec", "hub_sans_readme": "Pas de README", "hub_serena": "Mise à jour de Serena : voir l’onglet Serena", "hub_installe": "Installé", "hub_absent": "Pas installé", "hub_a_jour": "À jour", "hub_dispo": "Mise à jour : {0} nouveaux, {1} modifiés", "hub_maj_ok": "Mise à jour appliquée", "hub_rien": "Rien d’installable dans ce dépôt", "hub_existe": "Ce dossier est déjà occupé : {0}", "hub_recharger": "Liste périmée : actualisez puis recommencez", "hub_tiers": "Code d’un tiers ({0}). Installer quand même ?", "hub_meme": "Le dossier {0} ressemble à ce dépôt ({1} %). Est-ce le même ? (OK : oui ; Annuler : non, installer)", 
-          "fp_ext_finale": "Extension finale de {0} (py, js, html… ; vide : garder .txt ; - : enlever .txt)", "bac_config": "Configurer", "bac_fini": "Terminer", "bac_logo": "Logo", "bac_texte": "Texte .txt", "bac_sans_logo": "Retirer le logo", "bac_sans_texte": "Retirer le texte", "bac_info": "Info sur l'action", "bac_nom_complet": "Nom complet", "bac_prec": "Précédent", "bac_suiv": "Suivant", "notif_push": "Notifications activées : la fin d'un script arrive même si vous quittez la page", "notif_sans_push": "Notifications seulement tant que la page reste ouverte", "inv_titre": "Inventaire", "inv_copier": "Copier", "inv_cat_commandes": "Commande", "inv_cat_modules": "Module Python", "inv_cat_paquets": "Paquet RPM", "inv_natif": "natif", "inv_installe": "installé", "inv_generer": "Générer les listes", "inv_chercher": "Nom à rechercher", "inv_modules": "Modules Python", "inv_paquets": "Paquets RPM", "inv_commandes": "Commandes", "inv_present": "Présent", "inv_absent": "Absent", "inv_non_genere": "Liste non générée", "hors_ligne": "Pas d'accès à Internet : à refaire quand la connexion revient", "param_titre": "Paramètres de {0}", "param_commande": "Commande", "param_defaut": "(par défaut)", "param_si_vide": "Si vide : {0}", "param_plusieurs": "Plusieurs valeurs séparées par des espaces", "param_libres": "Arguments supplémentaires (facultatif)", "param_requis": "Champ obligatoire : {0}", "param_invalide": "Valeur invalide : {0}", "param_lancer": "Lancer", "otp_titre": "Code reçu par SMS ou e-mail", "otp_valider": "Valider le code", "otp_faux": "Code faux ou expiré", "otp_envoi": "Le code n'a pas pu être envoyé", "log": "Log", "log_vider": "Vider le log", "notif_activer": "Activer les notifications", "notif_desactiver": "Désactiver les notifications", "notif_ok": "Notifications activées : le log arrive sur les notifications du système", "notif_coupe": "Notifications désactivées", "notif_refus": "Notifications refusées : autorisez-les dans les réglages du navigateur pour ce site", "notif_https": "Les notifications exigent une connexion HTTPS", "notif_certificat": "Notifications impossibles : ce téléphone ne fait pas confiance au certificat du serveur. Installez le certificat de Serena (lien sous le bouton), puis fermez et rouvrez le navigateur.", "notif_ac": "Télécharger le certificat de Serena", "notif_absent": "Ce navigateur ne permet pas les notifications", "menu": "Menu", "actions": "Actions", "fermer": "Fermer", "arborescence": "Arborescence", "attente": "Chargement…", "traitement": "Traitement sur l'ordinateur…", "reste": "reste environ", 
+          "fp_ext_finale": "Extension finale de {0} (py, js, html… ; vide : garder .txt ; - : enlever .txt)", "bac_envoyer": "Envoyer dans un projet", "bac_faire_copie": "Copier", "bac_confirmer_deplacement": "Déplacer ? L'original sera retiré de son dossier.", "bac_existe_projet": "Des fichiers différents portent déjà ce nom dans le projet. Les remplacer ?", "bac_copie_projet": "Copié dans le projet", "bac_deplace_projet": "Déplacé dans le projet", "bac_config": "Configurer", "bac_fini": "Terminer", "bac_logo": "Logo", "bac_texte": "Texte .txt", "bac_sans_logo": "Retirer le logo", "bac_sans_texte": "Retirer le texte", "bac_info": "Info sur l'action", "bac_nom_complet": "Nom complet", "bac_prec": "Précédent", "bac_suiv": "Suivant", "notif_push": "Notifications activées : la fin d'un script arrive même si vous quittez la page", "notif_sans_push": "Notifications seulement tant que la page reste ouverte", "inv_titre": "Inventaire", "inv_copier": "Copier", "inv_cat_commandes": "Commande", "inv_cat_modules": "Module Python", "inv_cat_paquets": "Paquet RPM", "inv_natif": "natif", "inv_installe": "installé", "inv_generer": "Générer les listes", "inv_chercher": "Nom à rechercher", "inv_modules": "Modules Python", "inv_paquets": "Paquets RPM", "inv_commandes": "Commandes", "inv_present": "Présent", "inv_absent": "Absent", "inv_non_genere": "Liste non générée", "hors_ligne": "Pas d'accès à Internet : à refaire quand la connexion revient", "param_titre": "Paramètres de {0}", "param_commande": "Commande", "param_defaut": "(par défaut)", "param_si_vide": "Si vide : {0}", "param_plusieurs": "Plusieurs valeurs séparées par des espaces", "param_libres": "Arguments supplémentaires (facultatif)", "param_requis": "Champ obligatoire : {0}", "param_invalide": "Valeur invalide : {0}", "param_lancer": "Lancer", "otp_titre": "Code reçu par SMS ou e-mail", "otp_valider": "Valider le code", "otp_faux": "Code faux ou expiré", "otp_envoi": "Le code n'a pas pu être envoyé", "log": "Log", "log_vider": "Vider le log", "notif_activer": "Activer les notifications", "notif_desactiver": "Désactiver les notifications", "notif_ok": "Notifications activées : le log arrive sur les notifications du système", "notif_coupe": "Notifications désactivées", "notif_refus": "Notifications refusées : autorisez-les dans les réglages du navigateur pour ce site", "notif_https": "Les notifications exigent une connexion HTTPS", "notif_certificat": "Notifications impossibles : ce téléphone ne fait pas confiance au certificat du serveur. Installez le certificat de Serena (lien sous le bouton), puis fermez et rouvrez le navigateur.", "notif_ac": "Télécharger le certificat de Serena", "notif_absent": "Ce navigateur ne permet pas les notifications", "menu": "Menu", "actions": "Actions", "fermer": "Fermer", "arborescence": "Arborescence", "attente": "Chargement…", "traitement": "Traitement sur l'ordinateur…", "reste": "reste environ", 
           "titre": "Serena", "code": "Code affiché sur l'ordinateur", "choisir": "Fichiers",
           "envoyer": "Envoyer", "recu": "Reçu", "refus": "Code refusé", "occupe": "10 appareils sont déjà connectés : libérez la session sur l'un d'eux", "echec": "Échec",
           "telecharger": "À télécharger", "afficher": "Afficher la liste", "voir_code": "Afficher", "masquer_code": "Masquer", "projets": "Projets", "bac": "Fichiers",
@@ -790,9 +790,22 @@ def _colorer(texte: str, nom: str) -> str:
                    for g, t in jetons)
 
 
+_MARQUES_TYPES = {"serena": ("🟡", "Serena"), "plugin": ("🟣", "Plugin"), "extension": ("🟠", "Extension"), "mobile": ("🌸", "Mobile"),
+                  "gtk": ("🔵", "GTK"), "django": ("🟢", "Django"), "api": ("🔴", "API"), "blackops": ("💠", "Black Ops"), "projet": ("⚪", "")}
+
+
+def _libelle_projet(nom: str, type_: str) -> str:
+    """Nom dans le sélecteur de projet : pastille et type, lisibles même quand le téléphone ignore les couleurs."""
+    pastille, libelle = _MARQUES_TYPES.get(type_, _MARQUES_TYPES["projet"])
+    return f"{pastille} {html.escape(nom)}" + (f" — {libelle}" if libelle else "")
+
+
 def _css_types() -> str:
     """Couleurs des types de projet, comme les cartes du Serena Hub (fond léger, liseré en haut)."""
-    return "".join(f".t-{t}{{background:{c}2e!important;border-top:3px solid {c}!important}}option.t-{t}{{background:color-mix(in srgb,{c} 25%,Canvas)!important}}"
+    projets = "".join(f'#sb[data-t="{t}"]{{background:color-mix(in srgb,{c} 14%,Canvas);border-top:8px solid {c}}}'
+                      f'#fp[data-t="{t}"]{{background:{c}22!important;border-top:4px solid {c}!important}}[data-t="{t}"]>#fq,#sb[data-t="{t}"] #fq{{border:2px solid {c}}}'
+                      for t, c in COULEURS.items())
+    return projets + "".join(f".t-{t}{{background:{c}2e!important;border-top:3px solid {c}!important}}option.t-{t}{{background:color-mix(in srgb,{c} 25%,Canvas)!important}}"
                    for t, c in COULEURS.items())
 
 
@@ -886,7 +899,7 @@ __LOGO__
 <label for="x">__CHOISIR__</label><input id="x" type="file" multiple required><div id="xn" role="status" style="white-space:pre-wrap;overflow-wrap:anywhere;font-weight:bold"></div>__MAJ____INSTALLER__<button id="b">__ENVOYER__</button></form>
 <ul id="l"></ul></details>__GIT__
 __TOR____FP____CANAL____DOCAPI____SERENA____HUB____IA__
-<details class="carte" open data-onglet="__TELECHARGER__"><summary>__TELECHARGER__</summary><button id="v" type="button">__AFFICHER__</button><div id="t"></div></details>__CREER____FORK__<details class="carte" open id="lg" data-onglet="__LOG__"><summary>__LOG__</summary><button id="lv" type="button">__LOG_VIDER__</button><button id="bnotif" type="button" hidden></button><div id="lj" role="log"></div></details><div id="cv" hidden><div class="actions"><button type="button" class="zm" data-d="-2">A−</button><button type="button" class="zm" data-d="2">A+</button><button type="button" id="cx">✕</button></div><p><b id="cn"></b></p><pre id="ce" tabindex="0"></pre></div><script>
+<details class="carte" open data-onglet="__TELECHARGER__"><summary>__TELECHARGER__</summary><button id="v" type="button">__AFFICHER__</button><div id="t"></div></details>__CREER__<details class="carte" open id="lg" data-onglet="__LOG__"><summary>__LOG__</summary><button id="lv" type="button">__LOG_VIDER__</button><button id="bnotif" type="button" hidden></button><div id="lj" role="log"></div></details><div id="cv" hidden><div class="actions"><button type="button" class="zm" data-d="-2">A−</button><button type="button" class="zm" data-d="2">A+</button><button type="button" id="cx">✕</button></div><p><b id="cn"></b></p><pre id="ce" tabindex="0"></pre></div><script>
 const T=__JS__,$=i=>document.getElementById(i);
 function teinter(s){const t=s.selectedOptions[0]?.dataset.t;s.className=t?"t-"+t:""}
 for(const s of document.querySelectorAll("select"))if(s.querySelector("option[data-t]")){
@@ -1207,7 +1220,7 @@ if($("zz")){const q=$("q"),voir=()=>{const o=q.selectedOptions[0];$("zz").hidden
  if($("zb"))$("zb").onclick=async()=>{const nom=$("zn").value.trim(),prive=$("zp").checked;if(!nom)return $("zn").focus();
   if(!await demander(T.depot_confirmer+"\\n"+$("zh").value+" / "+nom+(prive?"":" ("+T.depot_public+")")))return;
   if(await demander("creer_depot",JSON.stringify({nom,prive,hote:$("zh").value,description:$("ze").value.trim()}),$("zb"))){delete q.selectedOptions[0].dataset.sansgit;$("zg").hidden=true}}}
-if($("g")){$("gq").onchange=()=>{$("n").hidden=true};$("gd").onclick=()=>git("deploy");$("commit").onclick=()=>git("commit");$("push").onclick=()=>git("push");$("fm_git").onclick=()=>git("fetch_merge")}
+if($("gq")){$("gq").onchange=()=>{$("n").hidden=true};$("gd").onclick=()=>git("deploy");$("commit").onclick=()=>git("commit");$("push").onclick=()=>git("push");$("fm_git").onclick=()=>git("fetch_merge")}
 async function branches(){const q=$("gq"),b=$("gb"),projet=q.value;b.replaceChildren();if(!projet||!$("c").value)return;
  try{const r=await fetch("/git?action=branches&projet="+encodeURIComponent(projet),{method:"POST",headers:{"X-Code":$("c").value.trim()}});
   if(!r.ok||q.value!=projet)return;const d=await r.json();
@@ -1331,17 +1344,17 @@ if($("fp")){let dossier="",ouvert=null,vise=null,lien=null;
    const b=ligne("▸ 📁 "+n,[...m].some(x=>x.startsWith(n+"/"))?"●":"",()=>essayer(async()=>{
     if(ouverts.delete(chemin)){sous.replaceChildren()}else{ouverts.add(chemin);dossier=chemin;await niveau(chemin,sous,prof+1)}
     $("fd").textContent="/"+dossier;b.textContent=b.textContent.replace(/^./,ouverts.has(chemin)?"▾":"▸");garder()}),
-    [[T.fp_renommer,()=>renommer(chemin)],[T.fp_supprimer,()=>supprimer(chemin,true)]]);
+    [...(window.rangerCompetence?[[T.bac_ranger,()=>window.rangerCompetence(q.value,chemin)]]:[]),[T.fp_renommer,()=>renommer(chemin)],[T.fp_supprimer,()=>supprimer(chemin,true)]]);
    boite.append(sous);if(ouverts.has(chemin)){b.textContent=b.textContent.replace("▸","▾");await niveau(chemin,sous,prof+1)}}
   for(const [n,taille,url] of c.fichiers){const b=ligne("📄 "+n,m.has(n)?"M":"",()=>{fermer();vise=pre+n;lien=[url,n];editer(pre+n)},
-   [...($("exe")&&n.endsWith(".py")?[[T.canal_executer,()=>executer(pre+n)]]:[]),...($("ia")?[[T.fp_ia,()=>modifierIA(pre+n)]]:[]),[T.fp_renommer,()=>renommer(pre+n)],[T.fp_remplacer,()=>{fermer();vise=pre+n;$("fr").value="";$("fr").click()}],
+   [...($("exe")&&n.endsWith(".py")?[[T.canal_executer,()=>executer(pre+n)]]:[]),...($("ia")?[[T.fp_ia,()=>modifierIA(pre+n)]]:[]),...(window.rangerCompetence?[[T.bac_ranger,()=>window.rangerCompetence(q.value,pre+n)]]:[]),[T.fp_renommer,()=>renommer(pre+n)],[T.fp_remplacer,()=>{fermer();vise=pre+n;$("fr").value="";$("fr").click()}],
     [T.fp_telecharger,()=>{const a=document.createElement("a");a.href=url;a.download=n;a.click()}],[T.fp_supprimer,()=>supprimer(pre+n)]]);b.dataset.chemin=pre+n;
    if($("exe")&&comp.has(n))b.before(lancer(n,()=>executer(pre+n)))}
   if(!boite.children.length)boite.textContent=T.fp_vide};
  const montrer=(d="")=>essayer(async()=>{if(!q.value){$("fn").hidden=true;return}dossier=d;await niveau("",$("fl"),0);$("fn").hidden=false;$("fd").textContent="/"+d;garder()});
  window.majArbre=()=>montrer(dossier);
  const editer=chemin=>essayer(async()=>{const c=await appel("/lire",{chemin});$("fe").scrollTo(0,0);
-  ouvert={chemin,texte:c.texte};$("fex").hidden=!($("exe")&&chemin.endsWith(".py"));$("fia").hidden=!$("ia");if($("fbc")){$("fbc").hidden=$("fex").hidden;$("fbc").dataset.c=chemin}numeroter($("fe"),c.html,$("ft"),chemin);$("fz").hidden=false;lateral(false);$("fz").scrollIntoView();garder()});
+  ouvert={chemin,texte:c.texte};$("fex").hidden=!($("exe")&&chemin.endsWith(".py"));$("fia").hidden=!$("ia");if($("fbc")){$("fbc").hidden=false;$("fbc").dataset.c=chemin}numeroter($("fe"),c.html,$("ft"),chemin);$("fz").hidden=false;lateral(false);$("fz").scrollIntoView();garder()});
   $("fx").onclick=fermer;
  $("fdl").onclick=()=>{const a=document.createElement("a");a.href=lien[0];a.download=lien[1];a.click()};
  $("frp").onclick=()=>{$("fr").value="";$("fr").click()};
@@ -1383,7 +1396,7 @@ if($("fp")){let dossier="",ouvert=null,vise=null,lien=null;
  $("fi").onchange=()=>essayer(async()=>{const noms=[];
   try{for(const f of [...$("fi").files]){const ext=await extension(f.name);if(ext===null)continue;const c=await appel("/ecrire",{chemin:joindre(f.name),mode:"importer",ext},f);noms.push(c.nom)}}
   finally{await montrer(dossier)}dire(T.fp_importe+" : "+noms.join(", "))});
- const publiable=()=>{$("fu").hidden=!q.selectedOptions[0]?.dataset.git};publiable();
+ const publiable=()=>{$("fu").hidden=!q.selectedOptions[0]?.dataset.git;const t=q.selectedOptions[0]?.dataset.t||"";$("sb").dataset.t=t;$("fp").dataset.t=t};publiable();
  $("fu").onclick=async()=>{const projet=q.value,titre=projet+" — "+$("fu").textContent+" : ",w=attente(titre);$("fu").disabled=q.disabled=true;
   try{const r=await fetch("/git?action=commit&projet="+encodeURIComponent(projet),{method:"POST",headers:{"X-Code":$("c").value.trim()},body:T.fp_maj_message});
    const t=await r.text();if(r.status==202)consigner(titre+T.hors_ligne+"\\n"+t);else noter(titre+(r.status==403?T.refus:(r.ok?T.git_ok:T.echec)+"\\n"+t),r.ok,r.ok?5000:12000);if(r.ok)await montrer(dossier)
@@ -1525,11 +1538,13 @@ if($("bc")){
   c.append(logoDe(nom,d),t,bouton(T.bac_logo,()=>importer(nom,"logo","image/*",reduire)),bouton(T.bac_texte,()=>importer(nom,"info",".txt,text/plain",x=>x.text())));
   if(f.logo)c.append(bouton(T.bac_sans_logo,()=>vide("logo")));if(f.info)c.append(bouton(T.bac_sans_texte,()=>vide("info")));
   if(nom[0]=="@"){const [projet,...reste]=nom.slice(1).split("/");c.append(bouton(T.bac_copier,()=>prendre(projet,reste.join("/"))))}
+  c.append(versProjet(nom));
   if(nom[0]!="@")c.append(bouton(T.bac_deplacer,()=>deplacement(c,nom,d.dossiers)),retirer(nom));return c};
  const application=(nom,d)=>{const c=document.createElement("div"),go=bouton("",()=>lancer(nom)),t=document.createElement("span"),o=document.createElement("div"),n=court(nom),info=d.fiches[nom]?.info;
   c.className="app";go.className="logo";go.title=T.canal_executer;go.setAttribute("aria-label",T.canal_executer+" : "+n);go.append(logoDe(nom,d));t.className="nom";t.textContent=n.slice(0,150);
   const plus=bouton("⋯",()=>montrerTexte(T.bac_nom_complet,n));plus.className="plus";plus.title=T.bac_nom_complet;plus.hidden=true;o.append(plus);
   if(info){const b=bouton(".TXT",()=>montrerTexte(n,info));b.title=T.bac_info;o.append(b)}
+  const envoi=bouton("📤",()=>envoyerProjet(nom));envoi.title=T.bac_envoyer;envoi.setAttribute("aria-label",T.bac_envoyer+" : "+n);o.append(envoi);
   c.append(go,t,o);return c};
  // grille selon le nom le plus long : 5×5, 3×3, 2×2, sinon liste
  let page=0,config=false,vue="";
@@ -1541,7 +1556,7 @@ if($("bc")){
   return [g,nav]};
  const branche=(dans,d)=>[...d.dossiers.filter(x=>parentBac(x)==dans).map(x=>{const p=document.createElement("details"),s=document.createElement("summary");p.className="carte";s.textContent="📁 "+base(x);p.open=ouvertsBac.has(x);
    p.ontoggle=()=>p.open?ouvertsBac.add(x):ouvertsBac.delete(x);
-   p.append(s,bouton(T.bac_ici,()=>{ouvertsBac.add(x);choisirFichiers(x)}),bouton(T.bac_dossier,()=>nouveauDossier(x)),bouton(T.bac_deplacer,()=>deplacement(p,x,d.dossiers)),retirer(x),...branche(x,d));return p}),
+   p.append(s,bouton(T.bac_ici,()=>{ouvertsBac.add(x);choisirFichiers(x)}),bouton(T.bac_dossier,()=>nouveauDossier(x)),versProjet(x),bouton(T.bac_deplacer,()=>deplacement(p,x,d.dossiers)),retirer(x),...branche(x,d));return p}),
   ...d.competences.filter(x=>parentBac(x)==dans).map(x=>fiche(x,d))];
  const popup=d=>{const p=document.createElement("dialog"),t=document.createElement("p");t.textContent=T.bac_boite;p.style.cssText="width:min(20em,90vw);border-radius:.8em";
   const choix=(texte,nom)=>{const b=bouton(texte,()=>{p.close();agir({action:"boite",nom})});if(nom==boite)b.setAttribute("aria-current","true");return b};
@@ -1551,7 +1566,7 @@ if($("bc")){
   p.onclose=()=>p.remove();document.body.append(p);integrer(p)};
  const montrer=d=>{boite=d.boite;const tete=document.createElement("div"),duProjet=boite[0]=="@";tete.append(bouton("📦 "+(boite||T.bac_sans_boite)+" ▾",()=>popup(d)),bouton("⚙️ "+(config?T.bac_fini:T.bac_config),()=>{config=!config;montrer(d)}));
   $("ba").hidden=duProjet||!config;
-  if(config&&boite&&!duProjet)tete.append(bouton("📁 "+T.bac_dossier,()=>nouveauDossier(boite)),bouton(T.bac_deplacer,()=>deplacement(tete,boite,d.dossiers)),retirer(boite));
+  if(config&&boite&&!duProjet)tete.append(bouton("📁 "+T.bac_dossier,()=>nouveauDossier(boite)),versProjet(boite),bouton(T.bac_deplacer,()=>deplacement(tete,boite,d.dossiers)),retirer(boite));
   $("bl").replaceChildren(tete,...(!config?grille(d):boite&&!duProjet?branche(boite,d):d.competences.map(x=>fiche(x,d))));
   if(!d.competences.length&&!(boite&&d.dossiers.some(x=>x.startsWith(boite+"/"))))$("bl").append(T.bac_vide)};
  const maj=d=>{montrer(d);window.majArbre?.()};
@@ -1572,19 +1587,40 @@ if($("bc")){
   const choisir=(c,oui)=>{oui?choisis.add(c):choisis.delete(c);nommer()};
   const niveau=async(dossier,zone)=>{const j=await appel("/fichiers",{projet,chemin:dossier}),pre=dossier?dossier+"/":"";
    for(const x of j.dossiers){const c=pre+x,bloc=document.createElement("details"),titre=document.createElement("summary"),sous=document.createElement("div");estDossier.add(c);sous.style.marginLeft="1.2em";
-    const skills=coche(T.bac_tous_skills,false,oui=>oui?dossiersSkills.add(c):dossiersSkills.delete(c));skills.hidden=true;
-    titre.append(coche("📁 "+x,false,oui=>{skills.hidden=!oui;choisir(c,oui)}));titre.firstChild.style.cssText+=";display:inline-flex;width:auto;vertical-align:middle";
+    const skills=coche(T.bac_tous_skills,false,oui=>oui?dossiersSkills.add(c):dossiersSkills.delete(c));skills.hidden=!choisis.has(c);
+    titre.append(coche("📁 "+x,choisis.has(c),oui=>{skills.hidden=!oui;choisir(c,oui)}));titre.firstChild.style.cssText+=";display:inline-flex;width:auto;vertical-align:middle";
     let lu=false;const ouvrir=()=>{if(bloc.open&&!lu){lu=true;essayer(()=>niveau(c,sous))}};bloc.ontoggle=ouvrir;
     bloc.append(titre,sous);zone.append(bloc,skills);if(depart.startsWith(c+"/"))bloc.open=true}
    for(const [x] of j.fichiers){const c=pre+x;zone.append(coche(x,choisis.has(c),oui=>choisir(c,oui)))}};
-  await niveau("",arbre);
+  await niveau("",arbre);nommer();
   let deps=true,garder=true;
-  const copier=async remplacer=>{const dossier=[s.value,n.value.trim()].filter(Boolean).join("/");if(!choisis.size)return;
-   const demande={projet,chemins:[...choisis],dossier,nom:i.hidden||i.value.trim()==base([...choisis][0])?"":i.value.trim(),deps,garder,skills_dossiers:[...dossiersSkills],remplacer};
+  const copier=async(remplacer,deplacer)=>{if(deplacer&&!remplacer&&!await demander(T.bac_confirmer_deplacement+"\\n"+[...choisis].join("\\n")))return;const dossier=[s.value,n.value.trim()].filter(Boolean).join("/");if(!choisis.size)return;
+   const demande={projet,chemins:[...choisis],dossier,nom:i.hidden||i.value.trim()==base([...choisis][0])?"":i.value.trim(),deps,garder,skills_dossiers:[...dossiersSkills],remplacer,deplacer};
    let r;try{r=await appel("/competences",{action:"ranger"},JSON.stringify(demande))}
-   catch(e){if(typeof e=="string"&&e.startsWith(T.bac_existe)){if(await demander(e))await copier(true);return}throw e}
+   catch(e){if(typeof e=="string"&&e.startsWith(T.bac_existe)){if(await demander(e))await copier(true,deplacer);return}throw e}
    p.close();noter(T.bac_range+" :\\n"+[...r.copie.skills.map(x=>"★ "+x),...r.copie.accompagnement.map(x=>"· "+x)].join("\\n"));charger();window.majArbre?.()};
-  p.append(h,arbre,coche(T.bac_deps,true,v=>deps=v),coche(T.bac_garder,true,v=>garder=v),s,n,i,bouton(T.bac_valider,()=>essayer(()=>copier(false))),bouton(T.bac_annuler,()=>p.close()));p.onclose=()=>p.remove();document.body.append(p);integrer(p)});
+  p.append(h,arbre,coche(T.bac_deps,true,v=>deps=v),coche(T.bac_garder,true,v=>garder=v),s,n,i,bouton(T.bac_faire_copie,()=>essayer(()=>copier(false,false))),bouton(T.bac_deplacer,()=>essayer(()=>copier(false,true))),bouton(T.bac_annuler,()=>p.close()));p.onclose=()=>p.remove();document.body.append(p);integrer(p)});
+ window.rangerCompetence=prendre;
+ // compétence ou dossier du conteneur → dossier d'un projet, parcouru niveau par niveau
+ const envoyerProjet=nom=>essayer(async()=>{const source=$("fq");if(!source)return noter(T.bac_sans_projet,false);
+  const p=document.createElement("dialog"),h=document.createElement("h3"),s=source.cloneNode(true),ici=document.createElement("b"),liste=document.createElement("div"),n=document.createElement("input");
+  s.removeAttribute("id");s.value=source.value;p.className="pop";h.textContent=T.bac_envoyer+" : "+nom;n.placeholder=T.bac_sous;n.setAttribute("aria-label",T.bac_sous);
+  liste.style.cssText="max-height:35vh;overflow:auto";let dossier="";
+  const parcourir=()=>essayer(async()=>{liste.replaceChildren();ici.textContent="/"+dossier;if(!s.value)return;
+   const j=await appel("/fichiers",{projet:s.value,chemin:dossier});
+   if(dossier)liste.append(bouton("⬆ ..",()=>{dossier=parentBac(dossier);parcourir()}));
+   for(const x of j.dossiers)liste.append(bouton("📁 "+x,()=>{dossier=(dossier?dossier+"/":"")+x;parcourir()}))});
+  s.onchange=()=>{dossier="";parcourir()};
+  const faire=async(deplacer,remplacer)=>{if(!s.value)return noter(T.bac_sans_projet,false);
+   if(deplacer&&!remplacer&&!await demander(T.bac_confirmer_deplacement+"\\n"+nom))return;
+   const demande={projet:s.value,dossier:[dossier,n.value.trim()].filter(Boolean).join("/"),deplacer,remplacer};
+   let d;try{d=await appel("/competences",{action:"vers_projet",nom},JSON.stringify(demande))}
+   catch(e){if(typeof e=="string"&&e.startsWith(T.bac_existe_projet)){if(await demander(e))await faire(deplacer,true);return}throw e}
+   p.close();noter((deplacer?T.bac_deplace_projet:T.bac_copie_projet)+" : "+nom);maj(d)};
+  p.append(h,s,ici,liste,n,bouton(T.bac_faire_copie,()=>essayer(()=>faire(false,false))));
+  if(nom[0]!="@")p.append(bouton(T.bac_deplacer,()=>essayer(()=>faire(true,false))));
+  p.append(bouton(T.bac_annuler,()=>p.close()));p.onclose=()=>p.remove();document.body.append(p);integrer(p);await parcourir()});
+ const versProjet=nom=>bouton(T.bac_envoyer,()=>envoyerProjet(nom));
  $("fbc").onclick=()=>prendre($("fq").value,$("fbc").dataset.c);
  new MutationObserver(()=>{if(!$("fp").hidden)charger()}).observe($("fp"),{attributes:true,attributeFilter:["hidden"]});
  $("c").addEventListener("change",charger);charger()}
@@ -2051,6 +2087,22 @@ class _Requete(BaseHTTPRequestHandler):
                     depot.canal.creer_dossier(nom)
                 elif action == "deplacer":
                     depot.canal.deplacer(nom, q.get("vers", ""))
+                elif action == "vers_projet":   # du conteneur vers le dossier d'un projet
+                    d = json.loads(corps)
+                    racine = depot.cibles().get(str(d.get("projet", "")))
+                    if racine is None:
+                        return refuser()
+
+                    def permis(relatif, racine=racine):
+                        try:
+                            dans_projet(racine, relatif)
+                            return True
+                        except ValueError:
+                            return False
+                    try:
+                        depot.canal.sortir(nom, racine, str(d.get("dossier", "")), bool(d.get("deplacer")), bool(d.get("remplacer")), permis)
+                    except FileExistsError as exc:
+                        return self._repondre(409, f'{depot.textes["bac_existe_projet"]}\n{exc}'.encode())
                 elif action == "ranger":        # depuis les fichiers d'un projet
                     d = json.loads(corps)
                     racine = depot.cibles().get(str(d.get("projet", "")))
@@ -2066,7 +2118,7 @@ class _Requete(BaseHTTPRequestHandler):
                     try:
                         copie = depot.canal.prendre(racine, [str(x) for x in d.get("chemins", [])], str(d.get("dossier", "")),
                                                     str(d.get("nom", "")), bool(d.get("deps")), bool(d.get("garder")),
-                                                    [str(x) for x in d.get("skills_dossiers", [])], bool(d.get("remplacer")), permis)
+                                                    [str(x) for x in d.get("skills_dossiers", [])], bool(d.get("remplacer")), permis, bool(d.get("deplacer")))
                     except FileExistsError as exc:
                         return self._repondre(409, f'{depot.textes["bac_existe"]}\n{exc}'.encode())
                 donnees = {"competences": depot.canal.chargees(), "dossiers": depot.canal.dossiers_bac(),
@@ -3099,9 +3151,9 @@ class ServeurDepot:
         x = {k[6:]: html.escape(v) for k, v in self.textes.items() if k.startswith("depot_")}
         hotes = list(dict.fromkeys(self.hotes()))
         if not hotes:
-            return f'<details><summary>{x["titre"]}</summary><p>{x["sans_login"]}</p></details>'
+            return f'<details class="carte" name="git"><summary>{x["titre"]}</summary><p>{x["sans_login"]}</p></details>'
         options = "".join(f'<option value="{html.escape(h)}">{html.escape(h)}</option>' for h in hotes)
-        return (f'<details id="rd"><summary>{x["titre"]}</summary><label for="rn">{x["nom"]}</label><input id="rn" autocomplete="off" autocapitalize="none">'
+        return (f'<details class="carte" name="git" id="rd"><summary>{x["titre"]}</summary><label for="rn">{x["nom"]}</label><input id="rn" autocomplete="off" autocapitalize="none">'
                 f'<label for="rh">{x["hote"]}</label><select id="rh">{options}</select>'
                 f'<label for="re">{x["description"]}</label><input id="re" autocomplete="off">'
                 f'<label><input id="rp" type="checkbox" checked style="display:inline;width:auto"> {x["prive"]}</label>'
@@ -3166,19 +3218,19 @@ class ServeurDepot:
         k = {c[5:]: html.escape(v) for c, v in self.textes.items() if c.startswith("fork_")}
         c = {n: html.escape(self.textes["clone_" + n]) for n in ("titre", "bouton")}
         clonage = "" if public or self.projets is None or not self.cloner else (
-            f'<details class="carte" open data-onglet="{c["titre"]}"><summary>{c["titre"]}</summary><form id="gcf">'
+            f'<details class="carte" name="git"><summary>{c["titre"]}</summary><form id="gcf">'
             f'<label for="gcu">{k["url"]}</label><input id="gcu" required autocomplete="off" autocapitalize="none">'
             f'<label for="gcn">{k["nom"]}</label><input id="gcn" autocomplete="off" autocapitalize="none">'
             f'<button id="gcb">{c["bouton"]}</button></form></details>')
         comptes = "".join(f'<option value="{html.escape(h)}">{html.escape(h)}</option>' for h in dict.fromkeys(self.hotes()))
-        page = page.replace("__FORK__", clonage + ("" if public or self.projets is None or not self.cloner else (
-            f'<details class="carte" open data-onglet="{k["titre"]}"><summary>{k["titre"]}</summary>' + (
+        clonage += ("" if public or self.projets is None or not self.cloner else (
+            f'<details class="carte" name="git"><summary>{k["titre"]}</summary>' + (
                 f'<p>{html.escape(self.textes.get("depot_sans_login", ""))}</p>' if not comptes else
                 f'<form id="kf"><label for="ku">{k["url"]}</label><input id="ku" required autocomplete="off" autocapitalize="none">'
                 f'<label for="kn">{k["nom"]}</label><input id="kn" autocomplete="off" autocapitalize="none">'
                 f'<label for="kh">{k["hote"]}</label><select id="kh">{comptes}</select>'
                 f'<label><input id="kp" type="checkbox" checked style="display:inline;width:auto"> {k["prive"]}</label>'
-                f'<button id="kb">{k["bouton"]}</button></form>') + '</details>')))
+                f'<button id="kb">{k["bouton"]}</button></form>') + '</details>'))
         bouton_systeme = '<button id="sys" type="button" title="__SYS_TITRE__" aria-label="__SYS_TITRE__">📊</button>'
         page = page.replace(bouton_systeme, "" if public else bouton_systeme.replace("__SYS_TITRE__", html.escape(self.textes["sys_titre"])))
         page = page.replace("__INSTALLER__", "" if public or self.projets is None else (
@@ -3190,8 +3242,7 @@ class ServeurDepot:
         x = {k: html.escape(self.textes["git_" + k]) for k in ("message", "commit", "push", "fetch_merge", "cible", "choisir", "branche", "nouvelle", "creer_branche")}
         liste = "".join(f'<option value="{html.escape(n)}" data-t="{self._type(n, d)}"{" selected" if ouvert and d == ouvert.resolve() else ""}>{html.escape(n)}</option>'
                         for n, d in exposes.items())
-        page = page.replace("__GIT__", "" if not exposes else (
-            f'<details class="carte" open id="g" data-onglet="Git"><summary>Git</summary>'
+        projet_git = "" if not exposes else (
             f'<label for="gq">{x["cible"]}</label><select id="gq"><option value="">{x["choisir"]}</option>{liste}</select>'
             f'<button id="gd" type="button">{html.escape(self.textes["git_dossier_deploy"])}</button>'
             f'<label for="gb">{x["branche"]}</label><select id="gb"></select>'
@@ -3199,8 +3250,10 @@ class ServeurDepot:
             f'<button id="gc" type="button">{x["creer_branche"]}</button>'
             f'<label for="gm">{x["message"]}</label><input id="gm">'
             f'<button id="commit" type="button">{x["commit"]}</button><button id="push" type="button">{x["push"]}</button><button id="fm_git" type="button">{x["fetch_merge"]}</button>'
-            + self._bloc_depot() +
-            '</details>'))
+            + self._bloc_depot())
+        # un seul onglet Git : projet, puis une carte repliée par action (une seule ouverte à la fois)
+        page = page.replace("__GIT__", "" if not (projet_git or clonage) else (
+            f'<details class="carte" open id="g" data-onglet="Git"><summary>Git</summary>{projet_git}{clonage}</details>'))
         onglet = ""
         if self.serena and not public:
             git = self.serena_git()
@@ -3284,7 +3337,7 @@ class ServeurDepot:
         noms = [] if public else list(self.cibles())
         x = {k[3:]: html.escape(v) for k, v in self.textes.items() if k.startswith("fp_")}
         dossiers = self.cibles() if noms else {}
-        options = "".join(f'<option value="{html.escape(n)}" data-t="{self._type(n, dossiers.get(n))}"{" data-git=1" if self.git and n in dossiers and any((p / ".git").exists() for p in (dossiers[n], *dossiers[n].parents)) else ""}>{html.escape(n)}</option>' for n in noms)
+        options = "".join(f'<option value="{html.escape(n)}" data-t="{self._type(n, dossiers.get(n))}"{" data-git=1" if self.git and n in dossiers and any((p / ".git").exists() for p in (dossiers[n], *dossiers[n].parents)) else ""}>{_libelle_projet(n, self._type(n, dossiers.get(n)))}</option>' for n in noms)
         choix = x["choisir"]
         y = {k: html.escape(self.textes[k]) for k in ("arborescence", "fermer", "actions")}
         gestion = ""
