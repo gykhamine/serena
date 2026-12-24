@@ -1,4 +1,4 @@
-"""Session unique du serveur de fichiers.
+"""Sessions du serveur de fichiers : 10 appareils au plus.
 
     python3 -m unittest tests.test_session_unique        (depuis le dossier PARENT du paquet)"""
 import importlib
@@ -35,10 +35,10 @@ class SessionUnique(unittest.TestCase):
 
     def test_le_serveur_ne_prend_ni_ne_subit_la_session(self):
         self.assertEqual(self.liste(), (200, ""))             # depuis le serveur : aucune session prise
-        self.assertEqual(self.depot.session, "")
-        self.depot.session = "externe"                        # un appareil externe la détient
+        self.assertEqual(self.depot.sessions, set())
+        self.depot.sessions.add("externe")                    # un appareil externe est connecté
         self.assertEqual(self.liste(), (200, ""))
-        self.assertEqual(self.depot.session, "externe")
+        self.assertEqual(self.depot.sessions, {"externe"})
 
     def test_compte_reconnu_par_la_connexion(self):
         import socket
@@ -46,23 +46,30 @@ class SessionUnique(unittest.TestCase):
             self.assertEqual(sf._uid_client(c.getsockname(), c.getpeername()), os.getuid())
         self.assertIsNone(sf._uid_client(("192.0.2.1", 5000), ("127.0.0.1", self.depot.port)))
 
-    def test_premier_appareil_seul(self):
+    def test_dix_appareils_au_plus(self):
         externe = mock.patch.object(sf._Requete, "_du_serveur", return_value=False)
         externe.start()
         self.addCleanup(externe.stop)
-        faux = "000000000000"[:len(self.depot.code)]
+        faux = "0" * len(self.depot.code)
         faux = faux if faux != self.depot.code else "1" * len(faux)
-        self.assertEqual(self.liste(code=faux)[0], 403)      # un code faux ne prend pas la session
-        statut, cookie = self.liste()
-        self.assertEqual(statut, 200)
-        self.assertTrue(cookie)
-        self.assertEqual(self.liste(cookie)[0], 200)
-        self.assertEqual(self.liste()[0], 423)
-        self.assertEqual(self.liste("serena_1=x")[0], 423)
-        self.depot.session = ""                              # ce que fait « Réinitialiser le code »
-        self.assertEqual(self.liste()[0], 200)
-        self.assertEqual(self.liste(cookie)[0], 423)
-
+        self.assertEqual(self.liste(code=faux)[0], 403)      # un code faux ne prend pas de place
+        cookies = []
+        for _ in range(10):
+            statut, cookie = self.liste()
+            self.assertEqual(statut, 200)
+            cookies.append(cookie)
+        self.assertEqual(len(set(cookies)), 10)
+        self.assertEqual(self.liste()[0], 423)               # le onzième est refusé
+        for cookie in cookies:
+            self.assertEqual(self.liste(cookie)[0], 200)
+        req = urllib.request.Request(f"http://127.0.0.1:{self.depot.port}/liberer", data=b"",
+                                     headers={"X-Code": self.depot.code, "Cookie": cookies[0]})
+        urllib.request.urlopen(req, timeout=10).close()
+        self.assertEqual(self.liste(cookies[0])[0], 423)     # envoi en retard : la place n'est pas reprise
+        self.assertEqual(self.liste(cookies[1])[0], 200)     # les autres restent connectés
+        self.assertEqual(self.liste()[0], 200)               # la place libre sert à un autre
+        self.depot.sessions.clear()                          # ce que fait « Réinitialiser le code »
+        self.assertEqual(len(self.depot.sessions), 0)
 
 if __name__ == "__main__":
     unittest.main()

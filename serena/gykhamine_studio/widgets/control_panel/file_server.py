@@ -487,7 +487,7 @@ class FileServerMixin:
         if self._depot:
             self._depot.code = code
             self._depot.essais.clear()
-            self._depot.session = ""      # les appareils connectés doivent saisir le nouveau code
+            self._depot.sessions.clear()  # les appareils connectés doivent saisir le nouveau code
         champ.set_text("")
         self.show_toast(_k("code_ok"))
         self._depot_afficher()
@@ -513,7 +513,7 @@ class FileServerMixin:
             self._depot.code = code
             self._depot.code_admin, self._depot.essais_admin = admin, 0
             self._depot.essais.clear()
-            self._depot.session = ""      # libère la session : le prochain appareil avec le nouveau code la prend
+            self._depot.sessions.clear()  # toutes les places sont libérées
         self.show_toast(_k("code_reinitialise"))
         self._depot_afficher()
 

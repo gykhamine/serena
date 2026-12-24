@@ -25,7 +25,7 @@ def test_double_facteur(tmp_path):
             return exc.code, ""
     try:
         assert poster("/liste")[0] == 428 and poster("/memoire")[0] == 428 and len(envois) == 1
-        assert not s.session
+        assert not s.sessions
         assert poster("/otp", b"abc")[0] == 401
         statut, cookie = poster("/otp", envois[0].encode())
         assert statut == 200

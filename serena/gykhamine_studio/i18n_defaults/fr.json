@@ -11235,7 +11235,7 @@
   "serveur_fichiers:page_git_creer_branche": "Créer la branche",
   "serveur_fichiers:page_git_modifie": "Modifications non validées : faites « Commit et Push » avant de changer de branche",
   "serveur_fichiers:page_git_branche_invalide": "Nom de branche refusé",
-  "serveur_fichiers:page_occupe": "une session est déjà ouverte sur un autre appareil",
+  "serveur_fichiers:page_occupe": "10 appareils sont déjà connectés : libérez la session sur l'un d'eux",
   "serveur_fichiers:page_echec": "échec",
   "serveur_fichiers:page_git_message": "Message du commit",
   "serveur_fichiers:page_git_commit": "Commit et Push",

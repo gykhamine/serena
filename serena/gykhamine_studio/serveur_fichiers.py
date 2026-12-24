@@ -54,7 +54,8 @@ from urllib.parse import parse_qs, quote, unquote, urlsplit
 PORT = 8899
 ESSAIS_TOTAL = 100         # accès public : au-delà, plus aucun envoi (jusqu'au redémarrage du serveur)
 LONGUEUR_CODE = 8          # code permanent (gardé entre deux démarrages, réinitialisable depuis Serena)
-CONNEXIONS_MAX = 16
+CONNEXIONS_MAX = 64
+SESSIONS_MAX = 10           # appareils externes connectés en même temps (même code)
 LOGO = Path(__file__).resolve().parent / "icon" / "serena_logo.png"
 ICONE = LOGO.with_name("serena_logo_192.png")   # légère : barre d'adresse, onglet, notifications
 ESSAIS_MAX = 10            # codes faux avant blocage d'un appareil (jusqu'à l'arrêt du serveur)
@@ -74,7 +75,7 @@ TEXTES = {"sys_titre": "État du serveur", "sys_batterie": "Batterie", "sys_sans
           "hub_source": "Source", "hub_ajouter": "Ajouter une source", "hub_serveur": "Serveur", "hub_compte": "Compte, ou adresses Git", "hub_ouvrir": "Ouvrir", "hub_retirer": "Retirer la source", "hub_actualiser": "Afficher / actualiser", "hub_explorer": "README et captures", "hub_installer": "Installer", "hub_verifier": "Vérifier la mise à jour", "hub_maj": "Mettre à jour", "hub_cours": "Serena Hub…", "hub_echec": "Échec", "hub_sans_readme": "Pas de README", "hub_serena": "Mise à jour de Serena : voir l’onglet Serena", "hub_installe": "Installé", "hub_absent": "Pas installé", "hub_a_jour": "À jour", "hub_dispo": "Mise à jour : {0} nouveaux, {1} modifiés", "hub_maj_ok": "Mise à jour appliquée", "hub_rien": "Rien d’installable dans ce dépôt", "hub_existe": "Ce dossier est déjà occupé : {0}", "hub_recharger": "Liste périmée : actualisez puis recommencez", "hub_tiers": "Code d’un tiers ({0}). Installer quand même ?", "hub_meme": "Le dossier {0} ressemble à ce dépôt ({1} %). Est-ce le même ? (OK : oui ; Annuler : non, installer)", 
           "fp_ext_finale": "Extension finale de {0} (py, js, html… ; vide : garder .txt ; - : enlever .txt)", "bac_config": "Configurer", "bac_fini": "Terminer", "bac_logo": "Logo", "bac_texte": "Texte .txt", "bac_sans_logo": "Retirer le logo", "bac_sans_texte": "Retirer le texte", "bac_info": "Info sur l'action", "bac_nom_complet": "Nom complet", "bac_prec": "Précédent", "bac_suiv": "Suivant", "notif_push": "Notifications activées : la fin d'un script arrive même si vous quittez la page", "notif_sans_push": "Notifications seulement tant que la page reste ouverte", "inv_titre": "Inventaire", "inv_cat_commandes": "Commande", "inv_cat_modules": "Module Python", "inv_cat_paquets": "Paquet RPM", "inv_natif": "natif", "inv_installe": "installé", "inv_generer": "Générer les listes", "inv_chercher": "Nom à rechercher", "inv_modules": "Modules Python", "inv_paquets": "Paquets RPM", "inv_commandes": "Commandes", "inv_present": "Présent", "inv_absent": "Absent", "inv_non_genere": "Liste non générée", "hors_ligne": "Pas d'accès à Internet : à refaire quand la connexion revient", "param_titre": "Paramètres de {0}", "param_commande": "Commande", "param_defaut": "(par défaut)", "param_si_vide": "Si vide : {0}", "param_plusieurs": "Plusieurs valeurs séparées par des espaces", "param_libres": "Arguments supplémentaires (facultatif)", "param_requis": "Champ obligatoire : {0}", "param_invalide": "Valeur invalide : {0}", "param_lancer": "Lancer", "otp_titre": "Code reçu par SMS ou e-mail", "otp_valider": "Valider le code", "otp_faux": "Code faux ou expiré", "otp_envoi": "Le code n'a pas pu être envoyé", "log": "Log", "log_vider": "Vider le log", "notif_activer": "Activer les notifications", "notif_desactiver": "Désactiver les notifications", "notif_ok": "Notifications activées : le log arrive sur les notifications du système", "notif_coupe": "Notifications désactivées", "notif_refus": "Notifications refusées : autorisez-les dans les réglages du navigateur pour ce site", "notif_https": "Les notifications exigent une connexion HTTPS", "notif_certificat": "Notifications impossibles : ce téléphone ne fait pas confiance au certificat du serveur. Installez le certificat de Serena (lien sous le bouton), puis fermez et rouvrez le navigateur.", "notif_ac": "Télécharger le certificat de Serena", "notif_absent": "Ce navigateur ne permet pas les notifications", "menu": "Menu", "actions": "Actions", "fermer": "Fermer", "arborescence": "Arborescence", "attente": "Chargement…", "traitement": "Traitement sur l'ordinateur…", "reste": "reste environ", 
           "titre": "Serena", "code": "Code affiché sur l'ordinateur", "choisir": "Fichiers",
-          "envoyer": "Envoyer", "recu": "Reçu", "refus": "Code refusé", "occupe": "Une session est déjà ouverte sur un autre appareil", "echec": "Échec",
+          "envoyer": "Envoyer", "recu": "Reçu", "refus": "Code refusé", "occupe": "10 appareils sont déjà connectés : libérez la session sur l'un d'eux", "echec": "Échec",
           "telecharger": "À télécharger", "afficher": "Afficher la liste", "voir_code": "Afficher", "masquer_code": "Masquer", "projets": "Projets", "bac": "Fichiers",
           "vide": "Rien à télécharger",
           "git_message": "Message du commit", "git_commit": "Commit et Push", "git_push": "Push", "git_fetch_merge": "Fetch and Merge", "git_cours": "En cours…", "git_init": "Initialiser Git", "git_deploy": "Préparer le déploiement", "git_dossier_deploy": "Créer le dossier deploy", "git_restart": "Redémarrer le serveur", "restart_ok": "Serveur redémarré", "restart_rien": "Aucun serveur allumé pour ce projet", "restart_echec": "Le serveur ne repart pas : voyez le terminal de Serena", "git_ok": "Réussi", "git_refuse": "Action refusée : accès public ou projet non exposé",
@@ -864,8 +865,7 @@ for(const s of document.querySelectorAll("select"))if(s.querySelector("option[da
 function memoire(){try{localStorage.removeItem("code")}catch(e){}}
 memoire();$("c").value=decodeURIComponent(location.hash.slice(1))||$("c").value;
 if(location.hash){history.replaceState(null,"",location.pathname+location.search)}
-let admis=$("c").value.trim().length==$("c").maxLength;
-const champCode=oui=>{if(oui!==undefined)admis=oui;$("c").hidden=admis&&$("c").type=="password"};
+const champCode=()=>{$("c").hidden=$("c").type=="password"};
 const voirCode=oui=>{$("c").type=oui?"text":"password";$("cc").textContent=oui?$("cc").dataset.masquer:$("cc").dataset.voir;champCode()};
 $("cc").dataset.voir=$("cc").textContent;$("cc").onclick=()=>voirCode($("c").type=="password");champCode();
 document.addEventListener("visibilitychange",()=>{if(document.hidden)voirCode(false)});
@@ -905,14 +905,6 @@ function demander(texte,defaut){return new Promise(fin=>{const saisie=defaut!==u
  if(saisie){const f=creerEl("form"),s=creerEl("input",{value:defaut,autocomplete:"off",autocapitalize:"none",spellcheck:false});f.append(s,creerEl("button",{textContent:T.canal_valider}),bouton(T.fermer,()=>d.close()));f.onsubmit=e=>{e.preventDefault();clore(s.value)};d.append(f);integrer(d);s.focus()}
  else{d.append(bouton(T.canal_oui,()=>clore(true)),bouton(T.canal_non,()=>clore(false)));integrer(d)}})}
 const saisies=new Map();
-if($("pj")){const t=$("pj").dataset;
- const agir=async(action,donnees)=>{try{const r=await fetch("/gestion?action="+action,{method:"POST",headers:{"X-Code":$("c").value.trim(),"X-Admin":encodeURIComponent($("pja")?$("pja").value.trim():"")},body:JSON.stringify(donnees||{})});
-   if(!r.ok)throw await r.text()||T.echec;return await r.json()}catch(e){noter(String(e),false)}};
- const charger=async()=>{const d=await agir("etat");if(!d)return;$("pjl").replaceChildren(...d.projets.map(p=>{const bloc=creerEl("div");
-   bloc.append(creerEl("p",{textContent:(p.actif?"✅ "+t.actif+" : ":"📁 ")+p.nom}),creerEl("small",{textContent:p.chemin}));
-   if(!p.actif)bloc.append(creerEl("br"),bouton(t.ouvrir,async()=>{if(await agir("ouvrir",{chemin:p.chemin}))location.reload()}),
-     bouton(t.supprimer,async()=>{const nom=await demander(t.confirmer+" "+p.nom,"");if(nom!==null&&await agir("supprimer",{chemin:p.chemin,nom}))location.reload()}));return bloc}))};
- charger()}
 if($("cp")){const v=n=>$("cp_"+n)?$("cp_"+n).value.trim():"";
  const agir=async(action,donnees)=>{try{const r=await fetch("/comptes?action="+action,{method:"POST",headers:{"X-Code":$("c").value.trim(),"X-Admin":encodeURIComponent(v("admin"))},body:JSON.stringify(donnees||{})});
    if(!r.ok)throw await r.text()||T.echec;return await r.json()}catch(e){noter(String(e),false)}};
@@ -1044,7 +1036,7 @@ cartes.forEach((c,i)=>{const b=document.createElement("button");b.type="button";
 // chaque champ de code (administrateur, comptes, jeton) a son bouton Afficher ; celui du haut a déjà le sien
 for(const c of document.querySelectorAll("input[type=password]:not(#c)")){const b=document.createElement("button");b.type="button";b.textContent=$("cc").dataset.voir||$("cc").textContent;
  const voir=b.textContent;b.onclick=()=>{const v=c.type=="password";c.type=v?"text":"password";b.textContent=v?$("cc").dataset.masquer:voir};c.after(b)}
-// session unique rendue volontairement : par le menu, ou en ouvrant une autre adresse depuis le Log
+// place de cet appareil rendue volontairement : par le menu, ou en ouvrant une autre adresse depuis le Log
 async function liberer(vers){const r=await fetch("/liberer",{method:"POST",headers:{"X-Code":$("c").value.trim()}}).catch(()=>null);
  if(!r||!r.ok)return noter(T.echec,false);try{sessionStorage.clear()}catch(e){}if(vers)location.assign(vers);else location.reload()}
 {const b=document.createElement("button");b.type="button";b.textContent=T.liberer;b.onclick=()=>liberer();$("o").append(b)}
@@ -1238,8 +1230,9 @@ $("f").onsubmit=async e=>{e.preventDefault();$("b").disabled=true;
  if($("m")&&$("m").checked){await appliquer();$("b").disabled=false;return}
  for(const f of [...$("x").files])if(!await un(f))break;$("b").disabled=false};
 function dire(texte){const p=document.createElement("p");p.textContent=texte;$("t").replaceChildren(p)}
-function qui(u){$("qui").hidden=$("av").hidden=!u;const p=$("ph");p.hidden=true;p.onload=()=>p.hidden=false;p.onerror=()=>p.hidden=true;
- if(u&&u.photo)p.src=u.photo;else p.removeAttribute("src");if(u){$("qn").textContent=u.nom||u.compte;$("qd").textContent=u.profession||""}}
+function qui(u){if(!u)return;      // avatar et nom ne disparaissent jamais une fois affichés
+ $("qui").hidden=$("av").hidden=!u;const p=$("ph");p.hidden=true;p.onload=()=>p.hidden=false;p.onerror=()=>p.hidden=true;
+ if(u.photo)p.src=u.photo;else p.removeAttribute("src");$("qn").textContent=u.nom||u.compte;$("qd").textContent=u.profession||""}
 function poids(n){const u=["o","Ko","Mo","Go"];let i=0;while(n>=1024&&i<3){n/=1024;i++}return (i?n.toFixed(1):n)+" "+u[i]}
 function carte(f){const el=(t,c,x)=>{const e=document.createElement(t);e.className=c;if(x)e.textContent=x;return e};
  const a=el("a","dl"),v=el("span","vg"),n=el("span","dn"),ext=f.nom.includes(".")?f.nom.split(".").pop().slice(0,4).toUpperCase():"—";
@@ -1257,10 +1250,10 @@ function secondCode(){
 async function liste(){
  const w=attente(T.attente);
  try{const r=await fetch("/liste",{method:"POST",headers:{"X-Code":$("c").value.trim()}});
-  if(r.status==428){champCode(false);qui();return secondCode()}
+  if(r.status==428){qui();return secondCode()}
   if(r.status==503){const m=await r.text();noter(m,false);return dire(m)}
-  if(!r.ok){champCode(false);qui();const m=r.status==403?T.refus:r.status==423?T.occupe:T.echec;noter(m,false);return dire(m)}
-  memoire($("c").value.trim());champCode(true);if($("gb"))branches();
+  if(!r.ok){qui();const m=r.status==403?T.refus:r.status==423?T.occupe:T.echec;noter(m,false);return dire(m)}
+  memoire($("c").value.trim());if($("gb"))branches();
   const d=await r.json();$("t").replaceChildren();qui(d.utilisateur);veiller(true);
   for(const z of ["projets","bac"]){if(!d[z].length)continue;
    const h=document.createElement("h3");h.textContent=T[z];$("t").append(h,...d[z].map(carte))}
@@ -1349,10 +1342,19 @@ if($("fp")){let dossier="",ouvert=null,vise=null,lien=null;
   try{const r=await fetch("/git?action=commit&projet="+encodeURIComponent(projet),{method:"POST",headers:{"X-Code":$("c").value.trim()},body:T.fp_maj_message});
    const t=await r.text();if(r.status==202)consigner(titre+T.hors_ligne+"\\n"+t);else noter(titre+(r.status==403?T.refus:(r.ok?T.git_ok:T.echec)+"\\n"+t),r.ok,r.ok?5000:12000);if(r.ok)await montrer(dossier)
   }catch(e){noter(titre+T.echec,false,12000)}w.fin();$("fu").disabled=q.disabled=false};
- q.onchange=()=>{fermer();ouverts.clear();publiable();montrer()};
+ q.onchange=()=>{fermer();ouverts.clear();publiable();montrer();choisi()};
+ // ouvrir ou supprimer le projet du sélecteur
+ let connus=[];const courant=()=>connus.find(p=>p.cle==q.value);
+ function choisi(){if(!$("pj"))return;const p=courant();$("pj").hidden=!p;if(p){$("pje").hidden=!p.actif;$("pjg").hidden=p.actif}}
+ if($("pj")){const t=$("pj").dataset;
+  const agir=async(action,donnees)=>{try{const r=await fetch("/gestion?action="+action,{method:"POST",headers:{"X-Code":$("c").value.trim(),"X-Admin":encodeURIComponent($("pja")?$("pja").value.trim():"")},body:JSON.stringify(donnees||{})});
+    if(!r.ok)throw await r.text()||T.echec;return await r.json()}catch(e){noter(String(e),false)}};
+  $("pjo").onclick=async()=>{const p=courant();if(p&&await agir("ouvrir",{chemin:p.chemin}))location.reload()};
+  $("pjs").onclick=async()=>{const p=courant();if(!p)return;const nom=await demander(t.confirmer+" "+p.nom,"");if(nom!==null&&await agir("supprimer",{chemin:p.chemin,nom}))location.reload()};
+  agir("etat").then(d=>{if(d){connus=d.projets;choisi()}})}
  fpEtat={lire:()=>({projet:q.value,dossier,ouverts:[...ouverts],fichier:ouvert&&ouvert.chemin,lien}),
   restaurer:async e=>{if(e&&[...q.options].some(o=>o.value==e.projet)){q.value=e.projet;publiable();dossier=e.dossier||"";ouverts.clear();(e.ouverts||[]).forEach(o=>ouverts.add(o))}
-   await montrer(dossier);if(e&&e.fichier&&q.value==e.projet){vise=e.fichier;lien=e.lien;await editer(e.fichier)}}};
+   choisi();await montrer(dossier);if(e&&e.fichier&&q.value==e.projet){vise=e.fichier;lien=e.lien;await editer(e.fichier)}}};
  $("c").addEventListener("change",()=>{if(!ouvert)montrer(dossier)})}
 if($("pr")){const champs=["prenom","nom","profession","raison","biographie"],options=["publier","ia"];
  const envoyer=async(action,corps)=>{if($("c").value.trim().length!=$("c").maxLength)return null;
@@ -1702,37 +1704,49 @@ class _Requete(BaseHTTPRequestHandler):
         nom = f"serena_auth_{depot.port}="
         recus = [c.strip()[len(nom):] for c in self.headers.get("Cookie", "").split(";") if c.strip().startswith(nom)]
         attendu = depot.jeton("connexion", depot.code).encode()
-        return any(secrets.compare_digest(v.encode(), attendu) for v in recus) and (not depot.liberee or self._du_serveur()) and not self._occupe() and self._verifie()
+        return any(secrets.compare_digest(v.encode(), attendu) for v in recus) and not self._occupe() and self._verifie()
 
     def _du_serveur(self) -> bool:
         """La requête vient de cette machine, d'un compte de Serena (pas de Tor ni d'un autre service) :
-        la session unique, réservée aux appareils externes, ne la concerne pas."""
+        la limite d'appareils, réservée aux externes, ne la concerne pas."""
         if self._par_tor():
             return False
         return _uid_client(self.client_address[:2], self.connection.getsockname()[:2]) in _uids_serveur()
 
+    def _jetons_session(self) -> list[str]:
+        nom = f"serena_{self.server.depot.port}="
+        return [c.strip()[len(nom):] for c in self.headers.get("Cookie", "").split(";") if c.strip().startswith(nom)]
+
+    def _a_une_place(self) -> bool:
+        """La requête vient d'un appareil qui détient déjà l'une des sessions."""
+        sessions = list(self.server.depot.sessions)
+        return any(secrets.compare_digest(v.encode(), s.encode()) for v in self._jetons_session() for s in sessions)
+
     def _occupe(self) -> bool:
-        """Session unique : vrai si elle est prise et que la requête ne vient pas de l'appareil qui la détient."""
+        """Vrai si toutes les places sont prises et que la requête ne vient pas d'un appareil déjà admis."""
         depot = self.server.depot
-        if not depot.session or self._du_serveur():
+        if len(depot.sessions) < SESSIONS_MAX or self._du_serveur():
             return False
-        nom = f"serena_{depot.port}="
-        recus = [c.strip()[len(nom):] for c in self.headers.get("Cookie", "").split(";") if c.strip().startswith(nom)]
-        return not any(secrets.compare_digest(v.encode(), depot.session.encode()) for v in recus)
+        return not self._a_une_place()
 
     def _prendre_session(self) -> bool:
-        """Après un code juste : le premier appareil externe reçoit le cookie de session, les autres sont refusés."""
+        """Après un code juste : chaque appareil externe reçoit son cookie de session, jusqu'à SESSIONS_MAX appareils."""
         depot = self.server.depot
-        if not depot.session_unique or self._du_serveur():   # le serveur passe sans prendre la session
+        if not depot.session_limitee or self._du_serveur():   # le serveur passe sans prendre de place
             return True
         with depot.verrou_session:
-            if depot.session:
-                return not self._occupe()
-            if depot.liberee and urlsplit(self.path).path != "/connexion":
-                return False      # session rendue : les envois en retard de l'ancienne page ne la reprennent pas
-            depot.liberee = False
-            depot.session = secrets.token_hex(32)
-            self.nouveau_cookie = (f"serena_{depot.port}={depot.session}; Path=/; Max-Age=2592000; HttpOnly; SameSite=Strict"
+            if self._a_une_place():
+                return True
+            if urlsplit(self.path).path != "/connexion":
+                jetons = self._jetons_session()
+                # place rendue : les envois en retard de l'ancienne page ne la reprennent pas
+                if depot.rendues.intersection(jetons) or (depot.rendues and not jetons and urlsplit(self.path).path != "/liste"):
+                    return False
+            if len(depot.sessions) >= SESSIONS_MAX:
+                return False
+            jeton = secrets.token_hex(32)
+            depot.sessions.add(jeton)
+            self.nouveau_cookie = (f"serena_{depot.port}={jeton}; Path=/; Max-Age=2592000; HttpOnly; SameSite=Strict"
                                    + ("; Secure" if depot.https else ""))
             return True
 
@@ -1750,11 +1764,14 @@ class _Requete(BaseHTTPRequestHandler):
         return "\n".join([depot.textes["autres_adresses"], *autres]) if autres else ""
 
     def _liberer(self):
-        """Rend la session unique et déconnecte cet appareil : un autre (ou l'adresse .onion) peut la prendre."""
+        """Rend la place de cet appareil et le déconnecte ; les autres appareils restent connectés."""
         depot = self.server.depot
-        if not self._du_serveur():      # la machine elle-même ne détient pas la session : elle ne la retire à personne
+        if not self._du_serveur():      # la machine elle-même n'occupe aucune place
             with depot.verrou_session:
-                depot.session, depot.liberee = "", True
+                for jeton in self._jetons_session():
+                    if jeton in depot.sessions:
+                        depot.sessions.discard(jeton)
+                        depot.rendues.add(jeton)
         fin = "=; Path=/; Max-Age=0; HttpOnly" + ("; Secure" if depot.https else "")
         self.nouveau_cookie, self.cookie_connexion = f"serena_{depot.port}{fin}", f"serena_auth_{depot.port}{fin}"
         return self._repondre(200)
@@ -2652,6 +2669,10 @@ class _Requete(BaseHTTPRequestHandler):
             return self._repondre(403, depot.textes["refus"].encode())
         try:
             reponse = depot.gestion(action, json.loads(brut or b"{}"))
+            if action == "etat":      # « cle » : nom du projet dans le sélecteur de « Fichiers du projet »
+                noms = {d.resolve(): n for n, d in depot.cibles().items()}
+                for p in reponse["projets"]:
+                    p["cle"] = noms.get(Path(p["chemin"]).resolve(), "")
             self._repondre(200, json.dumps(reponse).encode(), "application/json")
         except ValueError as exc:      # la raison est une clé de texte
             self._repondre(422, depot.textes.get(f"pj_{exc}", depot.textes["echec"]).encode())
@@ -2835,8 +2856,8 @@ class ServeurDepot:
         self.exclus = exclus      # dossiers des projets retirés par l'utilisateur : jamais réexportés d'office
         self.fichier_memoire, self._memoire, self._verrou_memoire = memoire, {}, threading.Lock()
         self.hotes = hotes
-        self.session_unique, self.session, self.verrou_session = session_unique, "", threading.Lock()
-        self.liberee = False      # session rendue : seule une connexion par le code la reprend
+        self.session_limitee, self.sessions, self.verrou_session = session_unique, set(), threading.Lock()
+        self.rendues = set()      # places rendues volontairement
         self.sur_deplace = sur_deplace
         self.photo = ""
         self.createur, self.utilisateur = createur, utilisateur
@@ -3085,11 +3106,6 @@ class ServeurDepot:
                        + champ("api", "password") + valider("api")
                        + champ("code", "password") + valider("code")
                        + champ("code_admin", "password") + valider("admin") + '</details>')
-        if self.gestion and not public:
-            x = {k[3:]: html.escape(v) for k, v in self.textes.items() if k.startswith("pj_")}
-            admin = f'<label for="pja">{x["admin"]}</label><input id="pja" type="password" autocomplete="off">' if self.code_admin else ""
-            onglet = (f'<details class="carte" open id="pj" data-onglet="{x["titre"]}" data-ouvrir="{x["ouvrir"]}" data-actif="{x["actif"]}" '
-                      f'data-supprimer="{x["supprimer"]}" data-confirmer="{x["confirmer"]}"><summary>{x["titre"]}</summary>{admin}<div id="pjl"></div></details>') + onglet
         page = page.replace("__SERENA__", onglet)
         if self.hub and not public:
             try:
@@ -3139,12 +3155,18 @@ class ServeurDepot:
         options = "".join(f'<option value="{html.escape(n)}" data-t="{self._type(n, dossiers.get(n))}"{" data-git=1" if self.git and n in dossiers and any((p / ".git").exists() for p in (dossiers[n], *dossiers[n].parents)) else ""}>{html.escape(n)}</option>' for n in noms)
         choix = x["choisir"]
         y = {k: html.escape(self.textes[k]) for k in ("arborescence", "fermer", "actions")}
+        gestion = ""
+        if self.gestion and not public:
+            p = {k[3:]: html.escape(v) for k, v in self.textes.items() if k.startswith("pj_")}
+            admin = f'<label for="pja">{p["admin"]}</label><input id="pja" type="password" autocomplete="off">' if self.code_admin else ""
+            gestion = (f'<div id="pj" hidden data-confirmer="{p["confirmer"]}"><p id="pje" hidden>{p["actif"]}</p><button id="pjo" type="button">{p["ouvrir"]}</button>'
+                       f'<div id="pjg">{admin}<button id="pjs" type="button">{p["supprimer"]}</button></div></div>')
         page = page.replace("__FP__", "" if not noms else (
             f'<details class="carte" open id="fp" data-onglet="{x["titre"]}"><summary>{x["titre"]}</summary>'
             f'<button id="fo" type="button">📁 {y["arborescence"]}</button><button id="fu" type="button" hidden>{x["mettre_a_jour"]}</button><div id="vo" hidden></div>'
             f'<aside id="sb" aria-label="{y["arborescence"]}"><button id="sx" type="button">✕ {y["fermer"]}</button>'
             f'<label for="fq">{x["projet"]}</label><select id="fq">{"" if len(noms) == 1 else f"<option value={chr(34) * 2}>{choix}</option>"}{options}</select>'
-            + ''
+            f'{gestion}'
             f'<div id="fn" hidden><p><b id="fd"></b></p>'
             f'<button id="fb" type="button">{x["importer"]}</button><div id="fl"></div></div></aside>'
             f'<div id="fz" hidden><div class="tf"><p><b id="ft"></b></p><div class="coin">'

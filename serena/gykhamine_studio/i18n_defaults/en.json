@@ -11235,7 +11235,7 @@
   "serveur_fichiers:page_git_creer_branche": "Create branch",
   "serveur_fichiers:page_git_modifie": "Uncommitted changes: use “Commit and Push” before switching branch",
   "serveur_fichiers:page_git_branche_invalide": "Branch name refused",
-  "serveur_fichiers:page_occupe": "a session is already open on another device",
+  "serveur_fichiers:page_occupe": "10 devices are already connected: release the session on one of them",
   "serveur_fichiers:page_echec": "failed",
   "serveur_fichiers:page_git_message": "Commit message",
   "serveur_fichiers:page_git_commit": "Commit and Push",
