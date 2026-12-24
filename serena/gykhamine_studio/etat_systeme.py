@@ -1,5 +1,5 @@
-"""etat_systeme — batterie, durée de fonctionnement, volumes et débits réseau de la machine. Sans GTK : la page du serveur
-de fichiers et la barre d'activité affichent les mêmes lignes. Lecture seule de /proc et /sys. Tests : tests/test_etat_systeme.py"""
+"""etat_systeme — batterie, durée de fonctionnement, volumes et débits réseau de la machine. Sans GTK : affiché par la page
+du serveur de fichiers. Lecture seule de /proc et /sys. Tests : tests/test_etat_systeme.py"""
 from __future__ import annotations
 
 import os

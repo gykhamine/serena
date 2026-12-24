@@ -43,21 +43,6 @@ _CHOIX = {"dossier": ("telechargements", "personnel", "projet"), "protocole": ("
           "acces": ("local", "public")}
 
 
-def _png_qr(donnees: str):
-    """Image PNG du QR code : module « qrcode », sinon commande « qrencode », sinon None."""
-    with tempfile.NamedTemporaryFile(suffix=".png", delete=False) as f:
-        chemin = f.name
-    try:
-        import qrcode
-        qrcode.make(donnees).save(chemin, format="PNG")
-        return chemin
-    except ImportError:
-        if not shutil.which("qrencode"):
-            return None
-    r = subprocess.run(["qrencode", "-o", chemin, "-s", "8", donnees], capture_output=True, timeout=15)
-    return chemin if r.returncode == 0 else None
-
-
 _MASQUE = "******"
 
 
@@ -589,7 +574,6 @@ class FileServerMixin:
             if dossier is None:
                 return
             etat = lire_etat(_fichier_etat())
-            port = int(etat.get("port") or self.get_config().get("serveur_fichiers_port") or PORT)
             certificats = None
             if self._depot_reglage("protocole") == "https":
                 certificats = chemins_certificat(self.get_config())
@@ -599,7 +583,7 @@ class FileServerMixin:
                         self._depot_ui["info"].set_label(_k("ssl_manquant"))
                     return
             depot = ServeurDepot(
-                dossier, port, {k: _k("page_" + k) for k in TEXTES},
+                dossier, PORT, {k: _k("page_" + k) for k in TEXTES},
                 sur_recu=lambda p: GLib.idle_add(self._depot_recu, str(p)),
                 sur_erreur=lambda e: GLib.idle_add(self.terminal._log, tf("serveur_fichiers:erreur", e)),
                 public=self._depot_reglage("acces") == "public",

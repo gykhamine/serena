@@ -9,6 +9,8 @@ from __future__ import annotations
 
 import hashlib
 import hmac
+import errno
+import base64
 import html
 import importlib.util
 import io
@@ -36,9 +38,9 @@ from pathlib import Path
 try:
     from . import serveurs_projet
     from . import inventaire
-    from .canal import FONCTION, scripts_projet
+    from .canal import scripts_projet
     from .parametres_script import analyser, construire
-    from .doc_api import SECTIONS as DOC_API
+    from .doc_api import TEXTES as TEXTES_API, sections as sections_api
     from .types_projets import COULEURS, type_carte
     from . import certificat_ssl
 except ImportError:
@@ -46,12 +48,12 @@ except ImportError:
     from types_projets import COULEURS, type_carte
     import inventaire
     import certificat_ssl
-    from canal import FONCTION, scripts_projet
+    from canal import scripts_projet
     from parametres_script import analyser, construire
-    from doc_api import SECTIONS as DOC_API
+    from doc_api import TEXTES as TEXTES_API, sections as sections_api
 from urllib.parse import parse_qs, quote, unquote, urlsplit
 
-PORT = 8899
+PORT = 8900      # le seul port du serveur : jamais un autre, même s'il est occupé
 ESSAIS_TOTAL = 100         # accès public : au-delà, plus aucun envoi (jusqu'au redémarrage du serveur)
 LONGUEUR_CODE = 8          # code permanent (gardé entre deux démarrages, réinitialisable depuis Serena)
 CONNEXIONS_MAX = 64
@@ -70,7 +72,7 @@ SERVICE_NOTIF = (b'self.addEventListener("install",()=>self.skipWaiting());'
                  b'self.addEventListener("notificationclick",e=>{e.notification.close();'
                  b'e.waitUntil(clients.matchAll({type:"window",includeUncontrolled:true}).then(l=>l[0]?l[0].focus():clients.openWindow("/")))});')
 
-TEXTES = {"page_retour": "Retour à Serena", "fp_ia": "Modifier par IA", "fp_ia_consigne": "Ce qu’il faut modifier", "langue_titre": "Langue de Serena", "langue_auto": "Suivre la langue du système", "sys_titre": "État du serveur", "sys_batterie": "Batterie", "sys_sans_batterie": "Aucune batterie détectée", "sys_charge": "(en charge)", "sys_decharge": "(sur batterie)", "sys_pleine": "(pleine)", "sys_uptime": "En fonctionnement depuis le dernier démarrage", "sys_depuis": "Démarré le", "sys_volumes": "Stockage", "sys_systeme": "Système", "sys_support": "Support de démarrage", "sys_disque": "Disque", "sys_wifi": "Wi-Fi", "sys_cable": "Câble réseau", "sys_libres": "libres", "sys_non_monte": "branché, non monté", "sys_reseau": "Réseau (débit entrant ↓, sortant ↑)", "sys_coupee": "déconnectée", "ia_titre": "IA Serena", "ia_projet": "Projet", "ia_ouvrir": "Ouvrir le projet", "ia_dossier": "Dossier", "ia_fichier": "Fichier", "ia_nouveau": "Nouveau fichier", "ia_nom": "Nom du nouveau fichier", "ia_consigne": "Ce qu’il faut générer", "ia_generer": "Générer", "ia_enregistrer": "Enregistrer", "ia_cours": "L’IA travaille…", "ia_ecrit": "Fichier enregistré", "ia_consigne_vide": "Écrivez une consigne", "ia_trop_gros": "Fichier trop gros pour l’IA", "ia_absente": "IA indisponible : démarrez le serveur local ou réglez un moteur externe avec son jeton", "ia_coupe": "Réponse coupée par l’IA : rien n’est proposé", "ia_existe": "Ce fichier existe déjà : modifiez-le depuis les fichiers du projet", 
+TEXTES = {**TEXTES_API, "page_retour": "Retour à Serena", "fp_ia": "Modifier par IA", "fp_ia_consigne": "Ce qu’il faut modifier", "langue_titre": "Langue de Serena", "langue_auto": "Suivre la langue du système", "sys_titre": "État du serveur", "sys_batterie": "Batterie", "sys_sans_batterie": "Aucune batterie détectée", "sys_charge": "(en charge)", "sys_decharge": "(sur batterie)", "sys_pleine": "(pleine)", "sys_uptime": "En fonctionnement depuis le dernier démarrage", "sys_depuis": "Démarré le", "sys_volumes": "Stockage", "sys_systeme": "Système", "sys_support": "Support de démarrage", "sys_disque": "Disque", "sys_wifi": "Wi-Fi", "sys_cable": "Câble réseau", "sys_libres": "libres", "sys_non_monte": "branché, non monté", "sys_reseau": "Réseau (débit entrant ↓, sortant ↑)", "sys_coupee": "déconnectée", "ia_titre": "IA Serena", "ia_projet": "Projet", "ia_ouvrir": "Ouvrir le projet", "ia_dossier": "Dossier", "ia_fichier": "Fichier", "ia_nouveau": "Nouveau fichier", "ia_nom": "Nom du nouveau fichier", "ia_consigne": "Ce qu’il faut générer", "ia_generer": "Générer", "ia_enregistrer": "Enregistrer", "ia_cours": "L’IA travaille…", "ia_ecrit": "Fichier enregistré", "ia_consigne_vide": "Écrivez une consigne", "ia_trop_gros": "Fichier trop gros pour l’IA", "ia_absente": "IA indisponible : démarrez le serveur local ou réglez un moteur externe avec son jeton", "ia_coupe": "Réponse coupée par l’IA : rien n’est proposé", "ia_existe": "Ce fichier existe déjà : modifiez-le depuis les fichiers du projet", 
           "connexion_bouton": "Se connecter", "clone_titre": "Cloner un projet", "clone_bouton": "Cloner", "clone_ok": "Projet cloné et exposé : {0}", "clone_existe": "Ce projet existe déjà", "clone_invalide": "Adresse ou nom invalide (https ou ssh)", "clone_echec": "Clonage impossible", 
           "hub_source": "Source", "hub_ajouter": "Ajouter une source", "hub_serveur": "Serveur", "hub_compte": "Compte, ou adresses Git", "hub_ouvrir": "Ouvrir", "hub_retirer": "Retirer la source", "hub_actualiser": "Afficher / actualiser", "hub_explorer": "README et captures", "hub_installer": "Installer", "hub_verifier": "Vérifier la mise à jour", "hub_maj": "Mettre à jour", "hub_cours": "Serena Hub…", "hub_echec": "Échec", "hub_sans_readme": "Pas de README", "hub_serena": "Mise à jour de Serena : voir l’onglet Serena", "hub_installe": "Installé", "hub_absent": "Pas installé", "hub_a_jour": "À jour", "hub_dispo": "Mise à jour : {0} nouveaux, {1} modifiés", "hub_maj_ok": "Mise à jour appliquée", "hub_rien": "Rien d’installable dans ce dépôt", "hub_existe": "Ce dossier est déjà occupé : {0}", "hub_recharger": "Liste périmée : actualisez puis recommencez", "hub_tiers": "Code d’un tiers ({0}). Installer quand même ?", "hub_meme": "Le dossier {0} ressemble à ce dépôt ({1} %). Est-ce le même ? (OK : oui ; Annuler : non, installer)", 
           "fp_ext_finale": "Extension finale de {0} (py, js, html… ; vide : garder .txt ; - : enlever .txt)", "bac_config": "Configurer", "bac_fini": "Terminer", "bac_logo": "Logo", "bac_texte": "Texte .txt", "bac_sans_logo": "Retirer le logo", "bac_sans_texte": "Retirer le texte", "bac_info": "Info sur l'action", "bac_nom_complet": "Nom complet", "bac_prec": "Précédent", "bac_suiv": "Suivant", "notif_push": "Notifications activées : la fin d'un script arrive même si vous quittez la page", "notif_sans_push": "Notifications seulement tant que la page reste ouverte", "inv_titre": "Inventaire", "inv_cat_commandes": "Commande", "inv_cat_modules": "Module Python", "inv_cat_paquets": "Paquet RPM", "inv_natif": "natif", "inv_installe": "installé", "inv_generer": "Générer les listes", "inv_chercher": "Nom à rechercher", "inv_modules": "Modules Python", "inv_paquets": "Paquets RPM", "inv_commandes": "Commandes", "inv_present": "Présent", "inv_absent": "Absent", "inv_non_genere": "Liste non générée", "hors_ligne": "Pas d'accès à Internet : à refaire quand la connexion revient", "param_titre": "Paramètres de {0}", "param_commande": "Commande", "param_defaut": "(par défaut)", "param_si_vide": "Si vide : {0}", "param_plusieurs": "Plusieurs valeurs séparées par des espaces", "param_libres": "Arguments supplémentaires (facultatif)", "param_requis": "Champ obligatoire : {0}", "param_invalide": "Valeur invalide : {0}", "param_lancer": "Lancer", "otp_titre": "Code reçu par SMS ou e-mail", "otp_valider": "Valider le code", "otp_faux": "Code faux ou expiré", "otp_envoi": "Le code n'a pas pu être envoyé", "log": "Log", "log_vider": "Vider le log", "notif_activer": "Activer les notifications", "notif_desactiver": "Désactiver les notifications", "notif_ok": "Notifications activées : le log arrive sur les notifications du système", "notif_coupe": "Notifications désactivées", "notif_refus": "Notifications refusées : autorisez-les dans les réglages du navigateur pour ce site", "notif_https": "Les notifications exigent une connexion HTTPS", "notif_certificat": "Notifications impossibles : ce téléphone ne fait pas confiance au certificat du serveur. Installez le certificat de Serena (lien sous le bouton), puis fermez et rouvrez le navigateur.", "notif_ac": "Télécharger le certificat de Serena", "notif_absent": "Ce navigateur ne permet pas les notifications", "menu": "Menu", "actions": "Actions", "fermer": "Fermer", "arborescence": "Arborescence", "attente": "Chargement…", "traitement": "Traitement sur l'ordinateur…", "reste": "reste environ", 
@@ -138,7 +140,7 @@ TEXTES = {"page_retour": "Retour à Serena", "fp_ia": "Modifier par IA", "fp_ia_
           "fp_encodage": "Un caractère n'existe pas dans l'encodage de ce fichier, rien n'est écrit",
           "fp_conflit": "Le fichier a changé sur l'ordinateur : rouvrez-le",
           "fp_python": "Code Python invalide, rien n'est écrit",
-          "autres_adresses": "Autres adresses de connexion :", "liberer": "Libérer la session", "canal_oui": "Oui", "canal_non": "Non", "canal_valider": "Valider", "canal_repondre": "Répondre", "canal_question": "Le script attend une réponse", "canal_arbre": "Fichiers du projet", "canal_appareil": "Envoyer depuis mon appareil", "canal_chemin": "Chemin sur le serveur", "canal_choisir": "Choisir un fichier", "cp_titre": "Comptes", "cp_admin": "Code administrateur", "cp_hote": "Serveur Git", "cp_utilisateur": "Nom d’utilisateur", "cp_jeton": "Token (GitHub, GitLab…)", "cp_nom": "Nom des commits", "cp_email": "E-mail", "cp_code": "Nouveau code de connexion", "cp_code_admin": "Nouveau code administrateur", "cp_api": "Nouveau token de l’API Serena", "cp_enregistrer": "Enregistrer", "cp_retirer": "Retirer", "cp_ok": "Enregistré", "cp_invalide": "Valeur refusée", "cp_http": "Connexion non chiffrée : les secrets circulent en clair sur le réseau.", "pj_titre": "Projets", "pj_ouvrir": "Ouvrir", "pj_actif": "Projet ouvert", "pj_supprimer": "Supprimer du disque", "pj_confirmer": "Suppression définitive. Tapez le nom du projet pour confirmer :", "pj_admin": "Code administrateur (pour supprimer)", "pj_nom": "Le nom ne correspond pas", "pj_ouvert": "Ouvrez d’abord un autre projet", "pj_protege": "Dossier protégé : suppression refusée", "pj_echecouvrir": "Le projet ne s’est pas ouvert", "bac_titre": "Compétences", "bac_ajouter": "Ajouter des scripts", "bac_aide": "Scripts rangés une fois, exécutés sur le projet sélectionné.", "bac_vide": "Le bac est vide.", "bac_confirmer": "Retirer cette compétence du bac ?", "bac_sans_projet": "Choisissez d'abord un projet", "bac_ranger": "Ranger dans les compétences", "bac_copier": "Copier dans le conteneur", "bac_existe": "Une compétence de ce nom existe déjà ici. La remplacer ?", "bac_sous": "Nouveau sous-dossier (facultatif)", "bac_deps": "Ajouter les modules importés", "bac_garder": "Garder l’arborescence du projet", "bac_tous_skills": "Les scripts de ce dossier sont des skills", "bac_range": "Rangé dans les compétences", "canal_titre": "Canal", "canal_voir": "Voir la documentation", "canal_ouvrir": "Ouvrir dans un onglet", "canal_executer": "Exécuter", "canal_copier": "Copier la documentation pour l'IA", "canal_tuer": "Tuer", "canal_pause": "Pause", "canal_reprendre": "Reprendre", "canal_nettoyer": "Nettoyer", "canal_en_pause": "En pause", "canal_actif": "processus encore actifs", "profil_titre": "Mon profil", "profil_prenom": "Prénom", "profil_nom": "Nom", "profil_profession": "Profession", "profil_raison": "Raison d'utiliser Serena", "profil_biographie": "Biographie", "profil_publier": "Ajouter aux nouveaux projets", "profil_ia": "Faire connaître mon profil à Serena (IA)", "profil_photo": "Changer la photo", "profil_retirer": "Retirer la photo", "profil_enregistrer": "Enregistrer", "profil_ok": "Profil enregistré", "profil_refus": "Image ou saisie refusée", "bac_dossier": "Nouveau dossier", "bac_deplacer": "Déplacer", "bac_ici": "Ajouter ici", "bac_racine": "Racine", "bac_dans": "Dossier de destination", "bac_nom": "Nom", "bac_valider": "Valider", "bac_annuler": "Annuler", "bac_boite": "Boîte", "bac_sans_boite": "Sans boîte", "bac_nouvelle_boite": "Nouvelle boîte", "canal_arreter": "Arrêter", "canal_supprimer": "Supprimer", "canal_confirmer": "Supprimer cette exécution et ses fichiers ?", "canal_vide": "Aucune exécution. Ouvrez un script Python dans « Fichiers du projet » puis « Exécuter ».", "canal_cours": "En cours", "canal_reussi": "Terminé", "canal_echec": "Échec", "canal_arrete": "Arrêté", "canal_journal": "Sortie du script", "canal_doc": "Canal de retour de Serena. Écris un script Python placé dans mon projet ; je l'exécute avec Serena (dossier courant = racine du projet, aucun bac à sable, pas de saisie au clavier). Pour me rendre un résultat, appelle envoyer_au_canal(chemin) sur chaque fichier ou dossier à me renvoyer : je le télécharge depuis l'onglet Canal. Les print() apparaissent dans le Log. Le script pilote aussi Serena avec api(route, corps) : api('/control/actions') liste les actions du Control Panel, api('/control/action', {'name': '_run_pg_rundb'}) en lance une (elle démarre sans attendre sa fin), api('/control/services') dit quels services sont actifs, api('/routes') donne toutes les routes. Copie ces fonctions telles quelles dans le script :"}
+          "autres_adresses": "Autres adresses de connexion :", "port_occupe": "Le port {0} est déjà utilisé par un autre programme : le serveur de fichiers n'est pas démarré.", "tor_titre": "Tor", "tor_qr": "Afficher le QR code", "tor_copier": "Copier l'adresse", "tor_sans_qr": "QR code indisponible sur cet ordinateur (module qrcode ou commande qrencode absents).", "liberer": "Libérer la session", "canal_oui": "Oui", "canal_non": "Non", "canal_valider": "Valider", "canal_repondre": "Répondre", "canal_question": "Le script attend une réponse", "canal_arbre": "Fichiers du projet", "canal_appareil": "Envoyer depuis mon appareil", "canal_chemin": "Chemin sur le serveur", "canal_choisir": "Choisir un fichier", "cp_titre": "Comptes", "cp_admin": "Code administrateur", "cp_hote": "Serveur Git", "cp_utilisateur": "Nom d’utilisateur", "cp_jeton": "Token (GitHub, GitLab…)", "cp_nom": "Nom des commits", "cp_email": "E-mail", "cp_code": "Nouveau code de connexion", "cp_code_admin": "Nouveau code administrateur", "cp_api": "Nouveau token de l’API Serena", "cp_enregistrer": "Enregistrer", "cp_retirer": "Retirer", "cp_ok": "Enregistré", "cp_invalide": "Valeur refusée", "cp_http": "Connexion non chiffrée : les secrets circulent en clair sur le réseau.", "pj_titre": "Projets", "pj_ouvrir": "Ouvrir", "pj_actif": "Projet ouvert", "pj_supprimer": "Supprimer du disque", "pj_confirmer": "Suppression définitive. Tapez le nom du projet pour confirmer :", "pj_admin": "Code administrateur (pour supprimer)", "pj_nom": "Le nom ne correspond pas", "pj_ouvert": "Ouvrez d’abord un autre projet", "pj_protege": "Dossier protégé : suppression refusée", "pj_echecouvrir": "Le projet ne s’est pas ouvert", "bac_titre": "Compétences", "bac_ajouter": "Ajouter des scripts", "bac_aide": "Scripts rangés une fois, exécutés sur le projet sélectionné.", "bac_vide": "Le bac est vide.", "bac_confirmer": "Retirer cette compétence du bac ?", "bac_sans_projet": "Choisissez d'abord un projet", "bac_ranger": "Ranger dans les compétences", "bac_copier": "Copier dans le conteneur", "bac_existe": "Une compétence de ce nom existe déjà ici. La remplacer ?", "bac_sous": "Nouveau sous-dossier (facultatif)", "bac_deps": "Ajouter les modules importés", "bac_garder": "Garder l’arborescence du projet", "bac_tous_skills": "Les scripts de ce dossier sont des skills", "bac_range": "Rangé dans les compétences", "canal_titre": "Canal", "canal_ouvrir": "Ouvrir dans un onglet", "canal_executer": "Exécuter", "canal_tuer": "Tuer", "canal_pause": "Pause", "canal_reprendre": "Reprendre", "canal_nettoyer": "Nettoyer", "canal_en_pause": "En pause", "canal_actif": "processus encore actifs", "profil_titre": "Mon profil", "profil_prenom": "Prénom", "profil_nom": "Nom", "profil_profession": "Profession", "profil_raison": "Raison d'utiliser Serena", "profil_biographie": "Biographie", "profil_publier": "Ajouter aux nouveaux projets", "profil_ia": "Faire connaître mon profil à Serena (IA)", "profil_photo": "Changer la photo", "profil_retirer": "Retirer la photo", "profil_enregistrer": "Enregistrer", "profil_ok": "Profil enregistré", "profil_refus": "Image ou saisie refusée", "bac_dossier": "Nouveau dossier", "bac_deplacer": "Déplacer", "bac_ici": "Ajouter ici", "bac_racine": "Racine", "bac_dans": "Dossier de destination", "bac_nom": "Nom", "bac_valider": "Valider", "bac_annuler": "Annuler", "bac_boite": "Boîte", "bac_sans_boite": "Sans boîte", "bac_nouvelle_boite": "Nouvelle boîte", "canal_arreter": "Arrêter", "canal_supprimer": "Supprimer", "canal_confirmer": "Supprimer cette exécution et ses fichiers ?", "canal_vide": "Aucune exécution. Ouvrez un script Python dans « Fichiers du projet » puis « Exécuter ».", "canal_cours": "En cours", "canal_reussi": "Terminé", "canal_echec": "Échec", "canal_arrete": "Arrêté", "canal_journal": "Sortie du script"}
 ZONES = ("projets", "bac")     # ce qui se télécharge : un dossier par zone
 # À la racine du projet : un chemin par ligne, relatif au projet, à ne pas exporter (le fichier lui-même ne l'est jamais).
 FICHIER_EXCLUSIONS = "serena_excludes.txt"
@@ -856,7 +858,7 @@ __LOGO__
 <details class="carte" open data-onglet="__ENVOYER__"><summary>__ENVOYER__</summary><form id="f">
 <label for="x">__CHOISIR__</label><input id="x" type="file" multiple required><div id="xn" role="status" style="white-space:pre-wrap;overflow-wrap:anywhere;font-weight:bold"></div>__MAJ____INSTALLER__<button id="b">__ENVOYER__</button></form>
 <ul id="l"></ul></details>__GIT__
-__FP____CANAL____DOCAPI____SERENA____HUB____IA__
+__TOR____FP____CANAL____DOCAPI____SERENA____HUB____IA__
 <details class="carte" open data-onglet="__TELECHARGER__"><summary>__TELECHARGER__</summary><button id="v" type="button">__AFFICHER__</button><div id="t"></div></details>__CREER____FORK__<details class="carte" open id="lg" data-onglet="__LOG__"><summary>__LOG__</summary><button id="lv" type="button">__LOG_VIDER__</button><button id="bnotif" type="button" hidden></button><div id="lj" role="log"></div></details><div id="cv" hidden><div class="actions"><button type="button" class="zm" data-d="-2">A−</button><button type="button" class="zm" data-d="2">A+</button><button type="button" id="cx">✕</button></div><p><b id="cn"></b></p><pre id="ce" tabindex="0"></pre></div><script>
 const T=__JS__,$=i=>document.getElementById(i);
 function teinter(s){const t=s.selectedOptions[0]?.dataset.t;s.className=t?"t-"+t:""}
@@ -1021,7 +1023,7 @@ function noter(texte,ok=true,duree=ok?4000:8000){consigner(texte,ok);clearTimeou
   choisir(true);try{await abonnerPush();noter(T.notif_push)}catch(e){noter(T.notif_sans_push+" : "+e,false)}};
  if(notifActives()&&$("c").value.trim().length==$("c").maxLength)abonnerPush().catch(e=>{if(e!="Service Worker")consigner(String(e),false)})}
 $("n").onclick=()=>{$("n").hidden=true;onglet(cartes.findIndex(c=>c.id=="lg"))};
-for(const b of document.querySelectorAll(".dc"))b.onclick=async()=>{const d=b.dataset.s,t=[...document.querySelectorAll(d?"#"+d:"#doc pre")].map(p=>p.textContent).join("\\n\\n");
+for(const b of document.querySelectorAll(".dc"))b.onclick=async()=>{const d=b.dataset.s,t=[...document.querySelectorAll(d?"#"+d:"#doc h3,#doc pre")].map(p=>p.textContent).join("\\n\\n");
  b.textContent=await copier(t)?"Copied":"Copy failed";setTimeout(()=>b.textContent=d?"Copy":"Copy all",1500)};
 const cartes=[...document.querySelectorAll("[data-onglet]")];
 function deplier(bouton,menu,oui){menu.classList.toggle("ouvert",oui);bouton.setAttribute("aria-expanded",oui)}
@@ -1443,8 +1445,6 @@ if($("exe")){let minuteur=0,dernier="";
   const v=el("button",T.canal_journal);v.type="button";v.onclick=()=>{versLog(e);onglet(cartes.findIndex(x=>x.id=="lg"))};c.append(v);
   const b=el("button",e.etat=="cours"?T.canal_arreter:T.canal_supprimer);b.type="button";
   b.onclick=()=>{if(e.etat=="cours")suivre("arreter",e.id);else demander(T.canal_confirmer).then(oui=>{if(oui)suivre("supprimer",e.id)})};c.append(b);return c};
- $("execp").onclick=async()=>{const t=T.canal_doc+"\\n\\n"+$("exed").textContent;
-  if(!await copier(t))return noter(T.echec,false);noter(T.fp_copie)};
  window.suivreCanal=()=>{dernier="";return suivre()};
  new MutationObserver(()=>{if(!$("exe").hidden)suivre()}).observe($("exe"),{attributes:true,attributeFilter:["hidden"]});
  $("c").addEventListener("change",()=>suivre());suivre()}
@@ -2089,7 +2089,7 @@ class _Requete(BaseHTTPRequestHandler):
                     action = "liste"
                 if action in ("terminer", "pause", "reprendre", "arreter", "supprimer"):
                     getattr(depot.canal, action)(q.get("id", ""))
-                donnees = {"executions": depot.canal.liste(), "fonction": FONCTION}
+                donnees = {"executions": depot.canal.liste()}
                 for e in donnees["executions"]:
                     e["fichiers"] = [(n, t, f"/c?id={e['id']}&nom={quote(n, safe='', errors='surrogateescape')}"
                                            f"&j={depot.jeton('c:' + e['id'], n)}") for n, t in e["fichiers"]]
@@ -2851,6 +2851,21 @@ class _Requete(BaseHTTPRequestHandler):
             reste -= len(bloc)
 
 
+def _png_qr(donnees: str):
+    """Image PNG du QR code : module « qrcode », sinon commande « qrencode », sinon None."""
+    with tempfile.NamedTemporaryFile(suffix=".png", delete=False) as f:
+        chemin = f.name
+    try:
+        import qrcode
+        qrcode.make(donnees).save(chemin, format="PNG")
+        return chemin
+    except ImportError:
+        if not shutil.which("qrencode"):
+            return None
+    r = subprocess.run(["qrencode", "-o", chemin, "-s", "8", donnees], capture_output=True, timeout=15)
+    return chemin if r.returncode == 0 else None
+
+
 class _Serveur(ThreadingHTTPServer):
     daemon_threads = True
     tls = None
@@ -2911,6 +2926,7 @@ class ServeurDepot:
             self.dossier_inventaire = canal.dossier.with_name("inventaire")
             canal.fin = self._fin_script
         self.facteur = facteur
+        self._qr_tor = (None, "")
         self.onion = ""      # adresse .onion du serveur, donnée par le panneau quand Tor est prêt
         self.exclus = exclus      # dossiers des projets retirés par l'utilisateur : jamais réexportés d'office
         self.fichier_memoire, self._memoire, self._verrou_memoire = memoire, {}, threading.Lock()
@@ -2944,13 +2960,12 @@ class ServeurDepot:
         self._cle_connexion = _cle_durable(memoire) if memoire else self._secret
         self.code = code if code_valide(code) else nouveau_code()
         self.essais: dict[str, int] = {}
-        for p in [*range(port, port + 20), 0]:   # port occupé : le suivant
-            try:
-                self._http = _Serveur(("0.0.0.0", p), _Requete)
-                break
-            except OSError:
-                if p == 0:
-                    raise
+        try:
+            self._http = _Serveur(("0.0.0.0", port), _Requete)
+        except OSError as exc:
+            if exc.errno != errno.EADDRINUSE:
+                raise
+            raise OSError(self.textes["port_occupe"].format(port)) from exc
         self._http.depot = self
         self.port = self._http.server_address[1]
 
@@ -3074,6 +3089,29 @@ class ServeurDepot:
             page = page.replace(' inputmode="numeric" maxlength', ' autocapitalize="none" spellcheck="false" maxlength')
         return page.replace("__LONGUEUR__", "64").replace("__JS__", js)
 
+    def _carte_tor(self) -> str:
+        """Onglet Tor : adresse .onion et son QR code (il contient le code : replié tant qu'on ne l'ouvre pas)."""
+        if not self.onion:
+            return ""
+        x = {k: html.escape(self.textes["tor_" + k]) for k in ("titre", "qr", "copier")}
+        cle = (self.onion, self.code)
+        if self._qr_tor[0] != cle:
+            image = ""
+            try:
+                chemin = _png_qr(f"{self.onion}#{quote(self.code, safe='')}")
+                if chemin:
+                    image = base64.b64encode(Path(chemin).read_bytes()).decode()
+                    Path(chemin).unlink(missing_ok=True)
+            except (OSError, ValueError, subprocess.SubprocessError) as exc:
+                self.sur_erreur(exc)
+            self._qr_tor = (cle, image)
+        qr = (f'<details><summary>{x["qr"]}</summary><img alt="{x["qr"]}" style="max-width:100%;width:18em;image-rendering:pixelated" '
+              f'src="data:image/png;base64,{self._qr_tor[1]}"></details>') if self._qr_tor[1] else f'<p>{html.escape(self.textes["tor_sans_qr"])}</p>'
+        url = html.escape(self.onion)
+        return (f'<details class="carte" open data-onglet="{x["titre"]}"><summary>{x["titre"]}</summary>'
+                f'<p style="overflow-wrap:anywhere;user-select:all">{url}</p>'
+                f'<button type="button" data-url="{url}" onclick="navigator.clipboard?navigator.clipboard.writeText(this.dataset.url):getSelection().selectAllChildren(this.previousElementSibling)">{x["copier"]}</button>{qr}</details>')
+
     def rafraichir_textes(self):
         if self.langue:
             self.textes = {**TEXTES, **self.langue[2]()}
@@ -3095,6 +3133,7 @@ class ServeurDepot:
             f'<aside id="ma" aria-label="{x["consigne"]}"><button id="mx" type="button">✕ {html.escape(self.textes["fermer"])}</button>'
             f'<p><b>{x["consigne"]}</b></p><div id="a"></div></aside><p id="r" role="status"></p></div>')
         page = page.replace("__MAJ__", bloc)
+        page = page.replace("__TOR__", "" if public else self._carte_tor())
         x = {k: html.escape(self.textes["installer_" + k]) for k in ("case", "nom")}
         y = {k: html.escape(self.textes["creer_" + k]) for k in ("titre", "nom", "bouton", "type", "uuid", "description")}
         hub = {"dossier": "projet", "agentgy": "django", "gnome": "extension"}      # type de création -> type Serena Hub
@@ -3187,7 +3226,7 @@ class ServeurDepot:
                 from page_ia import onglet as onglet_ia
             bloc_ia = onglet_ia(self.textes, projets_ia)
         page = page.replace("__IA__", bloc_ia)
-        k = {c: html.escape(self.textes["canal_" + c]) for c in ("titre", "copier", "voir", "doc")}
+        k = {"titre": html.escape(self.textes["canal_titre"])}
         champs = "".join(f'<label for="pr_{c}">{html.escape(self.textes["profil_" + c])}</label>'
                          + (f'<textarea id="pr_{c}" rows="4" style="width:100%;box-sizing:border-box;font:inherit"></textarea>' if c in ("raison", "biographie") else f'<input id="pr_{c}">')
                          for c in ("prenom", "nom", "profession", "raison", "biographie"))
@@ -3207,8 +3246,7 @@ class ServeurDepot:
             + f'<button id="pre" type="button" disabled>{y["enregistrer"]}</button></details>')
         page = page.replace("__CANAL__", profil + ("" if public or not self.canal else (
             f'<details class="carte" open id="exe" data-onglet="{k["titre"]}"><summary>{k["titre"]}</summary>'
-            f'<button id="execp" type="button">{k["copier"]}</button><details><summary>{k["voir"]}</summary><p>{k["doc"]}</p>'
-            f'<pre id="exed" style="overflow:auto">{html.escape(FONCTION)}</pre></details><div id="exel"></div></details>'
+            f'<div id="exel"></div></details>'
             f'<details class="carte" open id="inv" data-onglet="{html.escape(self.textes["inv_titre"])}"><summary>{html.escape(self.textes["inv_titre"])}</summary>'
             f'<button id="invg" type="button">{html.escape(self.textes["inv_generer"])}</button><div id="invf"></div>'
             '<div id="invc" class="actions" role="group">'
@@ -3216,11 +3254,12 @@ class ServeurDepot:
                       for c in ("commandes", "modules", "paquets")) + '</div>'
             f'<input id="invq" type="search" placeholder="{html.escape(self.textes["inv_chercher"])}" aria-label="{html.escape(self.textes["inv_chercher"])}">'
             f'<div id="invr" aria-live="polite"></div></details>')))
+        d = {c: html.escape(self.textes["api_" + c]) for c in ("titre", "tout", "copier")}
         page = page.replace("__DOCAPI__", "" if public or not self.canal else (
-            '<details class="carte" open id="doc" lang="en" data-onglet="API docs"><summary>API docs</summary><button type="button" class="dc" data-s="">Copy all</button>'
-            + "".join(f'<h3>{html.escape(titre)}</h3><button type="button" class="dc" data-s="doc{i}">Copy</button>'
+            f'<details class="carte" open id="doc" data-onglet="{d["titre"]}"><summary>{d["titre"]}</summary><button type="button" class="dc" data-s="">{d["tout"]}</button>'
+            + "".join(f'<h3>{html.escape(titre)}</h3><button type="button" class="dc" data-s="doc{i}">{d["copier"]}</button>'
                       f'<pre id="doc{i}" style="white-space:pre-wrap;overflow-wrap:anywhere">{html.escape(texte)}</pre>'
-                      for i, (titre, texte) in enumerate(DOC_API)) +
+                      for i, (titre, texte) in enumerate(sections_api(self.textes))) +
             '</details>'))
         noms = [] if public else list(self.cibles())
         x = {k[3:]: html.escape(v) for k, v in self.textes.items() if k.startswith("fp_")}

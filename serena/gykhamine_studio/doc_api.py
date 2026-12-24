@@ -1,47 +1,29 @@
-"""AI-ready documentation of the Canal and the internal API, shown by the file server (English only, static).
-Keep it in step with canal.py and plugin_api_server.py."""
+"""Documentation du Canal et de l'API interne pour une IA, affichée par le serveur de fichiers (onglet Documentation API).
+Les textes passent par l'i18n (clés « serveur_fichiers:page_api_* ») ; les blocs de code, communs à toutes les langues, sont ici.
+À tenir à jour avec canal.py et plugin_api_server.py."""
 from __future__ import annotations
 
-SECTIONS: tuple[tuple[str, str], ...] = (
-("1. Context and rules", """You write Python automation scripts for Serena, a GTK desktop IDE with a Control Panel.
-- The script file lives inside the user's project. The user runs it from the Serena file server page (project files > Run).
-- It runs on the Serena computer: cwd = project root, no sandbox, Serena's rights, no keyboard input (never call input()).
-- Command line arguments are optional (sys.argv).
-- print() output appears in the Log tab. Exit code 0 = success, anything else = failure.
-- Environment: SERENA_PROJET (project root), SERENA_CANAL (folder for files returned to the user), SERENA_API_URL, SERENA_API_TOKEN.
-- The internal API works even when the plugin API server is off. Serena itself must be running.
-- Use the standard library only. Never print or save SERENA_API_TOKEN."""),
+import ast
+import re
 
-("2. Base functions (copy into every script)", '''import json, os, shutil, sys, time, urllib.error, urllib.request
+try:
+    from .canal import FONCTION
+except ImportError:
+    from canal import FONCTION
 
-def api(route, body=None):
-    """GET when body is None, otherwise POST. Returns the "data" field (may be None)."""
-    request = urllib.request.Request(
-        os.environ["SERENA_API_URL"] + route,
-        None if body is None else json.dumps(body).encode(),
-        {"X-GY-Plugin-Token": os.environ["SERENA_API_TOKEN"], "Content-Type": "application/json"})
-    try:
-        with urllib.request.build_opener(urllib.request.ProxyHandler({})).open(request, timeout=90) as response:
-            return json.load(response).get("data")
-    except urllib.error.HTTPError as exc:
-        raise RuntimeError(json.load(exc).get("error", str(exc))) from None
 
-def send_to_canal(source, name=None):
-    """Returns a file (or a folder, zipped) to the user."""
-    canal = os.environ.get("SERENA_CANAL") or os.path.abspath("canal_serena")
-    os.makedirs(canal, exist_ok=True)
-    source = os.path.abspath(source)
-    name = os.path.basename(name or source).lstrip(".")
-    temp = os.path.join(canal, "." + name + ".part")
-    if os.path.isdir(source):
-        temp = shutil.make_archive(temp, "zip", source)
-        name = name if name.endswith(".zip") else name + ".zip"
-    else:
-        shutil.copyfile(source, temp)
-    os.replace(temp, os.path.join(canal, name))'''),
+def _sans_commentaires(source: str) -> str:
+    """Les fonctions de `commun.py` sans docstrings ni commentaires : le texte explicatif est celui de la langue choisie."""
+    arbre = ast.parse(source)
+    for f in arbre.body:
+        if ast.get_docstring(f):
+            del f.body[0]
+    return ast.unparse(arbre)
 
-("3. Open the right project first", """The Control Panel acts on the project currently open in Serena, which may not be the script's project.
-Start every script like this:
+
+CODE = {
+    "canal": _sans_commentaires(FONCTION),
+    'projet': r"""import os, sys, time
 
 root = os.environ["SERENA_PROJET"]
 if (api("/project") or {}).get("path") != root:
@@ -51,178 +33,190 @@ if (api("/project") or {}).get("path") != root:
         if (api("/project") or {}).get("path") == root:
             break
     else:
-        sys.exit("Project did not open")
-
-Opening a project changes what the user sees on the Serena screen.
-
-Exception: if the script must act on the working folder the user has open RIGHT NOW, do NOT open anything.
-Use this object instead of SERENA_PROJET (paths are relative to the open project):
-
-from pathlib import Path
-
-class OpenProject:
-    def __init__(self):
-        path = (api("/project") or {}).get("path")
-        if not path:
-            sys.exit("No project is open in Serena")
-        self.root = Path(path).resolve()
-        self.name = self.root.name
-
-    def path(self, relative="."):
-        target = (self.root / relative).resolve()
-        if not target.is_relative_to(self.root):
-            raise ValueError("Outside the project: %s" % relative)
-        return target
-
-    def read(self, relative):
-        return api("/files/read", {"path": str(self.path(relative))})["content"]
-
-    def write(self, relative, text):
-        target = self.path(relative)
-        if not target.exists():
-            api("/files/create", {"path": str(target)})
-        api("/files/write", {"path": str(target), "content": text})"""),
-
-("4. Control Panel actions", """api("/control/actions") -> {"actions": [no-argument names], "avec_arguments": {name: signature}}
+        sys.exit("Project did not open")""",
+    'actions': r"""api("/control/actions") -> {"actions": [...], "avec_arguments": {...}}
 api("/control/action", {"name": "_run_pg_rundb"})
-api("/control/action", {"name": "_run_manage_command", "args": ["migrate"]})
-
-Common actions without arguments:
-Django servers: _start_devserver, _start_gunicorn, _start_uvicorn, _stop_all_services
-PostgreSQL: _run_pg_initdb, _run_pg_creatdb, _run_pg_rundb, _run_pg_stopdb, _run_pg_backup
-Redis: _run_redis_start, _run_redis_stop
-Nginx: _run_nginx_start, _run_nginx_stop, _run_nginx_restart
-Coturn: _run_coturn_start, _run_coturn_stop
-Venv: _run_venv_create, _run_venv_activate
-File server: _run_file_server_stop (cuts the user's page: never call it unless asked)
-
-Rules:
-- Use exact method names listed by /control/actions. Do not pass button labels: a partial label can click the wrong button.
-- Some actions open a dialog or ask for a password on the Serena screen: a script cannot answer it.
-- Never run destructive actions (reset, restore, delete, promote) unless the user explicitly asks."""),
-
-("5. Waiting and checking results (important)", """- An accepted action only means it was started. It returns no exit code and no output.
-- If the Serena interface is blocked for more than 10 s, the API can answer success although nothing ran. Always verify the effect.
-- For services, poll api("/control/services") -> {name: true/false}. Call it once to learn the exact names.
-
-def wait_service(name, state=True, seconds=60):
+api("/control/action", {"name": "_run_manage_command", "args": ["migrate"]})""",
+    'attente': r"""def wait_service(name, state=True, seconds=60):
     end = time.time() + seconds
     while time.time() < end:
         if (api("/control/services") or {}).get(name) is state:
             return
         time.sleep(2)
-    raise RuntimeError("Service %s did not reach %s" % (name, state))
-
-- When a step needs a real result (migrations, tests, backup, check), do not use the API. Run it directly:
-
-import subprocess
-subprocess.run([sys.executable, "manage.py", "migrate", "--no-input"], check=True)
-
-sys.executable is the project interpreter."""),
-
-("6. Other useful routes", """All routes are relative to SERENA_API_URL. api("/routes") returns the full list.
-GET  /ping, /project, /project/recent, /editor/current
+    raise RuntimeError("Service %s did not reach %s" % (name, state))""",
+    'direct': r"""import subprocess
+subprocess.run([sys.executable, "manage.py", "migrate", "--no-input"], check=True)""",
+    'routes': r"""GET  /ping, /project, /project/recent, /editor/current
 POST /files/read {path}        -> {content, path}   (absolute path inside the open project)
 POST /files/write {path, content}
 POST /files/create {path} | /files/delete {path} | /files/rename {path, new_name}
 POST /terminal/run {cmd}       (visible in the Serena terminal; no output returned)
 POST /terminal/log {msg}
 POST /ui/toast {msg}
-POST /ai/prompt {prompt}       -> {response}"""),
-
-("Skill box inside a project", """A project that has a "skill" folder at its root is a skill box, listed as @project.
-Its scripts behave like any skill: they run on whichever project is selected, with progress and process controls.
-Optional skill/skill.json restricts which files are skills (patterns relative to the project root):
-{"scripts": ["tools/*.py"]}
-Without it, every .py file of the project is a skill. The box is read-only from the Skills tab: edit the files in the project."""),
-
-("7. Expected script structure", """1. Base functions (section 2).
-2. Open and check the project (section 3).
-3. One step at a time: act, verify, print the result.
-4. Stop at the first failure with sys.exit("clear message").
-5. Return logs or backups with send_to_canal(path).
-6. Make the script safe to run twice (check before starting a service).
-Return one complete .py file and say which steps cannot be verified."""),
-
-("8. Direct bridge: import serena", """Instead of rewriting Serena features, call them. They run inside Serena on the GTK main loop.
-import serena
-serena.panneau._run_pg_rundb()          # Control Panel method, like clicking the button
-serena.panneau.liste()                  # names available (also serena.fichiers, serena.app)
-serena.app.project_root.lire()          # read a value
-serena.serena_hub.readme("repo")        # any Serena module
-Callbacks cannot be passed as arguments. Dialogs open on the Serena computer. A long call freezes the Serena window."""),
-
-("9. Serena modules (import serena)", """serena.app       the application: app.config, app.project_root, app.win, app.extensions
-serena.panneau   Control Panel (servers, databases, venv, git...). serena.panneau.liste() lists what it offers
-serena.fichiers  file panel
-serena.<module>  any module of the Serena package, e.g. serena.serena_hub, serena.projet_gtk, serena.git_support
-Useful modules: canal (script runner behind the Skills tab), serveur_fichiers (this web page), serena_hub and
-hub_installes (catalogue and installs), creation_projets and types_projets (new projects), extensions,
-widgets.plugin_loader (plugins), projet_gtk (project GTK interface), i18n (languages), authors (user profile).
-Before calling a module you do not know, read it: print(help(serena.<module>)) or list serena.<module> with dir().
-Serena's own UI texts are never hard coded: they are keys in i18n_defaults/fr.json and en.json."""),
-
-("10. Project types", """Serena recognises a project by its files:
-plugin.json -> plugin        extension.json or extension.py -> Serena extension      mobile.json -> mobile app
-manage.py -> Django          .gscode_gtk.json -> GTK interface                       otherwise -> plain project
-Publishing on Serena Hub (optional): deploy/hub.json {"nom","version","date","type","developpeur","compte","logo","captures"},
-deploy/description.txt, deploy/logo.png. Types: serena, plugin, extension, mobile, gtk, django, blackops, api, projet."""),
-
-("11. GTK projects", """A project can show its own GTK 4 interface inside the Serena window.
-Setting, per project, in <project>/.gscode_gtk.json:
-{"entree": "interface/main.py", "auto": true, "plein_ecran": true}
-entree = entry file relative to the project; auto = start when the project opens; plein_ecran = full screen.
-The entry file defines a Gtk.Window subclass (same contract as a plugin):
-    class Main(Gtk.Window):
-        def __init__(self, parent=None, log_callback=None, on_open_in_editor=None): ...
-Integrated mode imports the file and uses Serena's GTK main loop: never start a second loop, never call sys.exit().
-It can also be run separately as a normal program (the project's .venv or venv Python, project root as cwd)."""),
-
-("12. Plugins", """A plugin adds a button and a window to the Control Panel.
-Folder form (recommended): <plugins>/<id>/ with plugin.json {"name","id","main":"plugin.py","version","api_version":1,
-"description","languages":["fr","en"]}. The old single file form <plugins>/name.py also works.
-The entry file sets PLUGIN_NAME (button label) and PLUGIN_DIALOG (the Gtk.Window class):
-    class MyWindow(Gtk.Window):
-        def __init__(self, parent=None, log_callback=None, on_open_in_editor=None): ...
-Keep the logic in a package with a unique name (the plugin folder is added to sys.path), texts in i18n/fr.json and en.json,
-tests runnable without GTK."""),
-
-("13. Serena extensions", """An extension changes the Serena interface itself: <plugins>/extensions/<id>/extension.py
-with extension.json {"name","id","version","api":1,"enabled":true,"description","languages","settings"}.
-def activate(api): ...      required
-def deactivate(): ...       optional; everything registered through api is removed anyway
-api.on("file.saved", cb)                       events: file.*, editor.tab_*, project.*, window.opened / window.closed
+POST /ai/prompt {prompt}       -> {response}""",
+    'pont': r"""import serena
+serena.panneau._run_pg_rundb()
+serena.panneau.liste()
+serena.app.project_root.lire()
+serena.serena_hub.readme("repo")""",
+    'extension': r"""def activate(api): ...
+def deactivate(): ...
+api.on("file.saved", cb)
 api.add_command(id, title, cb, accel)          api.run_command(id)
 api.add_widget(zone, widget), api.add_button(zone, label, cb)
-    zones: "editor.toolbar", "editor.tabs", "control_panel", "file_panel"
-api.wrap(obj, "method", f)                     replaces a behaviour: f(original, *args, **kwargs); api.before / api.after observe
+
+api.wrap(obj, "method", f)
 api.add_css(css), api.timeout(ms, cb), api.run_async(work, on_done), api.toast(text), api.log(text)
 api.storage (persistent JSON), api.path (extension folder), api.config
-api.window, api.editor, api.files, api.control_panel, api.app     real interface objects
-api.on_window(pattern, cb, on_close), api.windows(), api.window_of(name)   windows of plugins and project GTK interfaces
-Import GTK only inside the functions that need it. The newest extension wins a conflict."""),
+api.window, api.editor, api.files, api.control_panel, api.app""",
+    'page': r"""from commun import envoyer_page
+envoyer_page("pages/home.html", "Home")""",
+}
 
-("14. Mobile apps", """A mobile app is a project whose Python scripts appear as buttons (skills) on this web page.
-mobile.json {"name","description","version"}      skill/skill.json {"scripts": ["actions/*.py"]}
-actions/<name>.py = one button, run from the project root. Optional card: skill/actions/<name>.txt and <name>.png.
-input() and getpass.getpass() open a form on the phone; "(y/n)" gives Yes / No buttons; a question containing
-"file" or "path" opens the file picker. commun.py holds the functions of section 15 and 2."""),
+# Français par défaut (sans Serena) ; les autres langues viennent de i18n_defaults/.
+TEXTES = {
+    'api_hors': r"""Hors du projet : """,
+    'api_aucun': r"""Aucun projet ouvert dans Serena""",
+    'api_titre': r"""Documentation API""",
+    'api_tout': r"""Tout copier""",
+    'api_copier': r"""Copier""",
+    'api_t1': r"""1. Contexte et règles""",
+    'api_p1': r"""Tu écris des scripts d'automatisation Python pour Serena, un environnement de développement GTK avec un Control Panel.
+- Le script se trouve dans le projet de l'utilisateur, qui le lance depuis la page du serveur de fichiers (fichiers du projet > Exécuter).
+- Il s'exécute sur l'ordinateur de Serena : dossier courant = racine du projet, aucun bac à sable, droits de Serena, pas de saisie au clavier (sauf applications mobiles, section 14).
+- Les arguments de ligne de commande sont facultatifs (sys.argv).
+- Les print() apparaissent dans l'onglet Log. Code de sortie 0 = réussite, autre = échec.
+- Les fichiers rendus avec envoyer_au_canal() (section 2) se téléchargent depuis l'onglet Canal.
+- Variables d'environnement : SERENA_PROJET (racine du projet), SERENA_CANAL (dossier des fichiers rendus), SERENA_API_URL, SERENA_API_TOKEN.
+- L'API interne fonctionne même si le serveur API des plugins est éteint. Serena doit être en marche.
+- N'utilise que la bibliothèque standard. N'affiche et n'enregistre jamais SERENA_API_TOKEN.""",
+    'api_t2': r"""2. Fonctions de base (à copier dans chaque script)""",
+    'api_p2': r"""api(route, corps) appelle l'API interne : GET sans corps, POST sinon ; elle renvoie le champ « data » (parfois None).
+envoyer_au_canal(source, nom) rend un fichier, ou un dossier compressé en ZIP. envoyer_page(source, titre) rend une page web (section 15).
+etape(nom, etat, port) annonce une étape, affichée sur la page pendant l'exécution (etat : cours, fait, pause, echec).
+projet_ouvert() donne le dossier ouvert en ce moment (section 3).
 
-("15. Returning a page", """A script can answer with a web page. When it finishes, the page opens in the same browser tab
-(no new tab), under a "Back to Serena" bar provided by Serena: do not add your own.
-    from commun import envoyer_page          # mobile apps created from the template
-    envoyer_page("pages/home.html", "Home")  # a .html file, or the HTML string itself
-The page must be one self-contained file (inline CSS, JS and images): relative links do not work.
-It is isolated: it cannot read the Serena page, its access code or its API. Maximum 5 MB.
-The function, to copy into a script or into the commun.py of an older app:
-def envoyer_page(source, title="page"):
-    import os
-    if not str(source).lstrip().startswith("<"):
-        source = open(source, encoding="utf-8").read()
-    canal = os.environ.get("SERENA_CANAL") or os.path.abspath("canal_serena")
-    os.makedirs(canal, exist_ok=True)
-    target = os.path.join(canal, title + ".page.html")   # title: no slash, not starting with a dot
-    with open(target + ".part", "w", encoding="utf-8") as f:
-        f.write(source)
-    os.replace(target + ".part", target)"""),
-)
+[canal]""",
+    'api_t3': r"""3. Ouvrir d'abord le bon projet""",
+    'api_p3': r"""Le Control Panel agit sur le projet actuellement ouvert dans Serena, qui n'est pas forcément celui du script. Commence chaque script ainsi :
+
+[projet]
+
+Ouvrir un projet change ce que l'utilisateur voit sur l'écran de Serena.
+
+Exception : si le script doit agir sur le dossier que l'utilisateur a ouvert EN CE MOMENT, n'ouvre rien. Utilise p = projet_ouvert() (section 2) à la place de SERENA_PROJET : p.lire(), p.ecrire(), p.chemin(), avec des chemins relatifs au projet ouvert.""",
+    'api_t4': r"""4. Actions du Control Panel""",
+    'api_p4': r"""La première route donne les actions sans argument (actions) et avec arguments (avec_arguments).
+
+[actions]
+
+Actions courantes sans argument :
+Serveurs Django : _start_devserver, _start_gunicorn, _start_uvicorn, _stop_all_services
+PostgreSQL : _run_pg_initdb, _run_pg_creatdb, _run_pg_rundb, _run_pg_stopdb, _run_pg_backup
+Redis : _run_redis_start, _run_redis_stop
+Nginx : _run_nginx_start, _run_nginx_stop, _run_nginx_restart
+Coturn : _run_coturn_start, _run_coturn_stop
+Venv : _run_venv_create, _run_venv_activate
+Serveur de fichiers : _run_file_server_stop (coupe la page de l'utilisateur : ne l'appelle que s'il le demande)
+
+Règles :
+- Utilise les noms exacts listés par /control/actions, jamais le libellé d'un bouton : un libellé partiel peut cliquer le mauvais bouton.
+- Certaines actions ouvrent un dialogue ou demandent un mot de passe sur l'écran de Serena : un script ne peut pas répondre.
+- N'exécute jamais d'action destructrice (réinitialiser, restaurer, supprimer, promouvoir) sans demande explicite.""",
+    'api_t5': r"""5. Attendre et vérifier les résultats (important)""",
+    'api_p5': r"""- Une action acceptée est seulement lancée : elle ne renvoie ni code de sortie ni texte.
+- Si l'interface de Serena est bloquée plus de 10 s, l'API peut répondre « réussi » alors que rien n'a tourné. Vérifie toujours l'effet.
+- Pour les services, interroge api("/control/services") -> {nom: true/false}. Appelle-la une fois pour connaître les noms exacts.
+
+[attente]
+
+- Quand une étape exige un vrai résultat (migrations, tests, sauvegarde, vérification), n'utilise pas l'API, lance-la directement (sys.executable est l'interpréteur du projet) :
+
+[direct]""",
+    'api_t6': r"""6. Autres routes utiles""",
+    'api_p6': r"""Les routes sont relatives à SERENA_API_URL. api("/routes") donne la liste complète.
+/files/read attend un chemin absolu dans le projet ouvert. /terminal/run s'exécute dans le terminal visible et ne renvoie pas de texte.
+
+[routes]""",
+    'api_t7': r"""Boîte à compétences d'un projet""",
+    'api_p7': r"""Un projet avec un dossier « skill » à sa racine est une boîte à compétences, listée sous @projet.
+Ses scripts se comportent comme toute compétence : ils agissent sur le projet choisi, avec progression et contrôle des processus.
+Le fichier facultatif skill/skill.json limite les fichiers retenus (motifs relatifs à la racine) : {"scripts": ["tools/*.py"]}
+Sans lui, chaque fichier .py du projet est une compétence. La boîte est en lecture seule depuis l'onglet des compétences : modifie les fichiers dans le projet.""",
+    'api_t8': r"""7. Structure attendue d'un script""",
+    'api_p8': r"""1. Fonctions de base (section 2).
+2. Ouvrir et vérifier le projet (section 3).
+3. Une étape à la fois : agir, vérifier, afficher le résultat.
+4. S'arrêter au premier échec avec sys.exit("message clair").
+5. Rendre journaux ou sauvegardes avec envoyer_au_canal(chemin).
+6. Le script doit pouvoir être lancé deux fois (vérifier avant de démarrer un service).
+Rends un seul fichier .py complet et dis quelles étapes ne peuvent pas être vérifiées.""",
+    'api_t9': r"""8. Pont direct : import serena""",
+    'api_p9': r"""Au lieu de réécrire les fonctions de Serena, appelle-les. Elles s'exécutent dans Serena, sur la boucle principale GTK.
+
+[pont]
+
+Dans l'ordre : appeler une méthode du Control Panel comme un clic, lister les noms disponibles (aussi serena.fichiers, serena.app), lire une valeur, utiliser un module de Serena.
+On ne peut pas passer de fonction de rappel en argument. Les dialogues s'ouvrent sur l'ordinateur de Serena. Un appel long fige sa fenêtre.""",
+    'api_t10': r"""9. Modules de Serena (import serena)""",
+    'api_p10': r"""serena.app       l'application : app.config, app.project_root, app.win, app.extensions
+serena.panneau   le Control Panel (serveurs, bases, venv, git...) ; serena.panneau.liste() liste ce qu'il offre
+serena.fichiers  le panneau des fichiers
+serena.<module>  tout module du paquet, par exemple serena.serena_hub, serena.projet_gtk, serena.git_support
+Modules utiles : canal (exécution des scripts), serveur_fichiers (cette page web), serena_hub et hub_installes (catalogue et installations), creation_projets et types_projets (nouveaux projets), extensions, widgets.plugin_loader (plugins), projet_gtk (interface GTK de projet), i18n (langues), authors (profil).
+Avant d'appeler un module inconnu, lis-le : print(help(serena.<module>)) ou dir().
+Aucun texte d'interface de Serena n'est écrit en dur : ce sont des clés de i18n_defaults/fr.json et en.json.""",
+    'api_t11': r"""10. Types de projets""",
+    'api_p11': r"""Serena reconnaît un projet à ses fichiers :
+plugin.json -> plugin ; extension.json ou extension.py -> extension Serena ; mobile.json -> application mobile ; manage.py -> Django ; .gscode_gtk.json -> interface GTK ; sinon projet simple.
+Publication sur Serena Hub (facultative) : deploy/hub.json {"nom","version","date","type","developpeur","compte","logo","captures"}, deploy/description.txt, deploy/logo.png.
+Types : serena, plugin, extension, mobile, gtk, django, blackops, api, projet.""",
+    'api_t12': r"""11. Projets GTK""",
+    'api_p12': r"""Un projet peut afficher sa propre interface GTK 4 dans la fenêtre de Serena.
+Réglage par projet, dans <projet>/.gscode_gtk.json : {"entree": "interface/main.py", "auto": true, "plein_ecran": true}
+entree = fichier d'entrée relatif au projet ; auto = démarre à l'ouverture du projet ; plein_ecran = plein écran.
+Le fichier d'entrée définit une sous-classe de Gtk.Window (même contrat qu'un plugin) :
+    class Main(Gtk.Window):
+        def __init__(self, parent=None, log_callback=None, on_open_in_editor=None): ...
+En mode intégré, Serena importe le fichier et utilise sa propre boucle GTK : ne lance jamais de seconde boucle, n'appelle jamais sys.exit().
+Il peut aussi tourner comme programme normal (Python du .venv ou venv du projet, dossier courant = racine).""",
+    'api_t13': r"""12. Plugins""",
+    'api_p13': r"""Un plugin ajoute un bouton et une fenêtre au Control Panel.
+Forme dossier (conseillée) : <plugins>/<id>/ avec plugin.json {"name","id","main":"plugin.py","version","api_version":1,"description","languages":["fr","en"]}. L'ancienne forme <plugins>/nom.py marche aussi.
+Le fichier d'entrée définit PLUGIN_NAME (libellé du bouton) et PLUGIN_DIALOG (la classe Gtk.Window) :
+    class MaFenetre(Gtk.Window):
+        def __init__(self, parent=None, log_callback=None, on_open_in_editor=None): ...
+Place la logique dans un paquet au nom unique (le dossier du plugin est ajouté à sys.path), les textes dans i18n/fr.json et en.json, avec des tests exécutables sans GTK.""",
+    'api_t14': r"""13. Extensions Serena""",
+    'api_p14': r"""Une extension modifie l'interface de Serena : <plugins>/extensions/<id>/extension.py avec extension.json {"name","id","version","api":1,"enabled":true,"description","languages","settings"}.
+activate(api) est obligatoire ; deactivate() est facultatif (tout ce qui est enregistré par api est retiré de toute façon).
+
+[extension]
+
+api.on : événements file.*, editor.tab_*, project.*, window.opened / window.closed.
+Zones : "editor.toolbar", "editor.tabs", "control_panel", "file_panel".
+api.wrap remplace un comportement : f(original, *args, **kwargs) ; api.before et api.after observent.
+api.storage : JSON persistant ; api.path : dossier de l'extension ; window, editor, files, control_panel, app : objets réels de l'interface.
+on_window, windows, window_of : fenêtres des plugins et des interfaces GTK de projet.
+N'importe GTK que dans les fonctions qui en ont besoin. En cas de conflit, l'extension la plus récente l'emporte.""",
+    'api_t15': r"""14. Applications mobiles""",
+    'api_p15': r"""Une application mobile est un projet dont les scripts Python apparaissent comme boutons (compétences) sur cette page web.
+mobile.json {"name","description","version"} ; skill/skill.json {"scripts": ["actions/*.py"]}
+actions/<nom>.py = un bouton, lancé depuis la racine du projet. Fiche facultative : skill/actions/<nom>.txt et <nom>.png.
+input() et getpass.getpass() ouvrent un formulaire sur le téléphone ; « (y/n) » donne des boutons Oui / Non ; une question contenant "file" ou "path" ouvre le sélecteur de fichiers.
+commun.py contient les fonctions de la section 2.""",
+    'api_t16': r"""15. Renvoyer une page""",
+    'api_p16': r"""Un script peut répondre par une page web avec envoyer_page (section 2) : un fichier .html, ou le HTML lui-même. À la fin du script, elle s'ouvre dans le même onglet du navigateur, sous une barre « Retour à Serena » fournie par Serena : n'en ajoute pas.
+
+[page]
+
+La page doit tenir en un seul fichier (CSS, JS et images intégrés) : les liens relatifs ne marchent pas.
+Elle est isolée : elle ne peut lire ni la page de Serena, ni son code d'accès, ni son API. 5 Mo au maximum.""",
+}
+
+
+def sections(textes: dict) -> list[tuple[str, str]]:
+    """(titre, texte) de chaque section dans la langue de `textes`, blocs de code insérés à leur marque [nom]."""
+    code = {**CODE, "canal": CODE["canal"].replace("Hors du projet : ", textes["api_hors"]).replace("Aucun projet ouvert dans Serena", textes["api_aucun"])}
+    return [(textes[f"api_t{i}"], re.sub(r"^\[(\w+)\]$", lambda m: code[m[1]], textes[f"api_p{i}"], flags=re.M))
+            for i in range(1, 17)]
