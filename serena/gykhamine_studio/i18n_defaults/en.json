@@ -11375,6 +11375,7 @@
   "serveur_fichiers:code_ok": "Sign-in code saved",
   "serveur_fichiers:code_invalide": "8 to 64 characters, no spaces or accents",
   "serveur_fichiers:page_autres_adresses": "Other connection addresses:",
+  "serveur_fichiers:page_liberer": "Release the session",
   "serveur_fichiers:page_canal_oui": "Yes",
   "serveur_fichiers:page_canal_non": "No",
   "serveur_fichiers:page_canal_valider": "Submit",

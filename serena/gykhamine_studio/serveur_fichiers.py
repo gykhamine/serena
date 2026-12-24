@@ -135,7 +135,7 @@ TEXTES = {"sys_titre": "État du serveur", "sys_batterie": "Batterie", "sys_sans
           "fp_encodage": "Un caractère n'existe pas dans l'encodage de ce fichier, rien n'est écrit",
           "fp_conflit": "Le fichier a changé sur l'ordinateur : rouvrez-le",
           "fp_python": "Code Python invalide, rien n'est écrit",
-          "autres_adresses": "Autres adresses de connexion :", "canal_oui": "Oui", "canal_non": "Non", "canal_valider": "Valider", "canal_repondre": "Répondre", "canal_question": "Le script attend une réponse", "canal_arbre": "Fichiers du projet", "canal_appareil": "Envoyer depuis mon appareil", "canal_chemin": "Chemin sur le serveur", "canal_choisir": "Choisir un fichier", "cp_titre": "Comptes", "cp_admin": "Code administrateur", "cp_hote": "Serveur Git", "cp_utilisateur": "Nom d’utilisateur", "cp_jeton": "Token (GitHub, GitLab…)", "cp_nom": "Nom des commits", "cp_email": "E-mail", "cp_code": "Nouveau code de connexion", "cp_code_admin": "Nouveau code administrateur", "cp_api": "Nouveau token de l’API Serena", "cp_enregistrer": "Enregistrer", "cp_retirer": "Retirer", "cp_ok": "Enregistré", "cp_invalide": "Valeur refusée", "cp_http": "Connexion non chiffrée : les secrets circulent en clair sur le réseau.", "pj_titre": "Projets", "pj_ouvrir": "Ouvrir", "pj_actif": "Projet ouvert", "pj_supprimer": "Supprimer du disque", "pj_confirmer": "Suppression définitive. Tapez le nom du projet pour confirmer :", "pj_admin": "Code administrateur (pour supprimer)", "pj_nom": "Le nom ne correspond pas", "pj_ouvert": "Ouvrez d’abord un autre projet", "pj_protege": "Dossier protégé : suppression refusée", "pj_echecouvrir": "Le projet ne s’est pas ouvert", "bac_titre": "Compétences", "bac_ajouter": "Ajouter des scripts", "bac_aide": "Scripts rangés une fois, exécutés sur le projet sélectionné.", "bac_vide": "Le bac est vide.", "bac_confirmer": "Retirer cette compétence du bac ?", "bac_sans_projet": "Choisissez d'abord un projet", "bac_ranger": "Ranger dans les compétences", "bac_copier": "Copier dans le conteneur", "bac_existe": "Une compétence de ce nom existe déjà ici. La remplacer ?", "bac_sous": "Nouveau sous-dossier (facultatif)", "bac_deps": "Ajouter les modules importés", "bac_garder": "Garder l’arborescence du projet", "bac_tous_skills": "Les scripts de ce dossier sont des skills", "bac_range": "Rangé dans les compétences", "canal_titre": "Canal", "canal_voir": "Voir la documentation", "canal_ouvrir": "Ouvrir dans un onglet", "canal_executer": "Exécuter", "canal_copier": "Copier la documentation pour l'IA", "canal_tuer": "Tuer", "canal_pause": "Pause", "canal_reprendre": "Reprendre", "canal_nettoyer": "Nettoyer", "canal_en_pause": "En pause", "canal_actif": "processus encore actifs", "profil_titre": "Mon profil", "profil_prenom": "Prénom", "profil_nom": "Nom", "profil_profession": "Profession", "profil_raison": "Raison d'utiliser Serena", "profil_biographie": "Biographie", "profil_publier": "Ajouter aux nouveaux projets", "profil_ia": "Faire connaître mon profil à Serena (IA)", "profil_photo": "Changer la photo", "profil_retirer": "Retirer la photo", "profil_enregistrer": "Enregistrer", "profil_ok": "Profil enregistré", "profil_refus": "Image ou saisie refusée", "bac_dossier": "Nouveau dossier", "bac_deplacer": "Déplacer", "bac_ici": "Ajouter ici", "bac_racine": "Racine", "bac_dans": "Dossier de destination", "bac_nom": "Nom", "bac_valider": "Valider", "bac_annuler": "Annuler", "bac_boite": "Boîte", "bac_sans_boite": "Sans boîte", "bac_nouvelle_boite": "Nouvelle boîte", "canal_arreter": "Arrêter", "canal_supprimer": "Supprimer", "canal_confirmer": "Supprimer cette exécution et ses fichiers ?", "canal_vide": "Aucune exécution. Ouvrez un script Python dans « Fichiers du projet » puis « Exécuter ».", "canal_cours": "En cours", "canal_reussi": "Terminé", "canal_echec": "Échec", "canal_arrete": "Arrêté", "canal_journal": "Sortie du script", "canal_doc": "Canal de retour de Serena. Écris un script Python placé dans mon projet ; je l'exécute avec Serena (dossier courant = racine du projet, aucun bac à sable, pas de saisie au clavier). Pour me rendre un résultat, appelle envoyer_au_canal(chemin) sur chaque fichier ou dossier à me renvoyer : je le télécharge depuis l'onglet Canal. Les print() apparaissent dans le Log. Le script pilote aussi Serena avec api(route, corps) : api('/control/actions') liste les actions du Control Panel, api('/control/action', {'name': '_run_pg_rundb'}) en lance une (elle démarre sans attendre sa fin), api('/control/services') dit quels services sont actifs, api('/routes') donne toutes les routes. Copie ces fonctions telles quelles dans le script :"}
+          "autres_adresses": "Autres adresses de connexion :", "liberer": "Libérer la session", "canal_oui": "Oui", "canal_non": "Non", "canal_valider": "Valider", "canal_repondre": "Répondre", "canal_question": "Le script attend une réponse", "canal_arbre": "Fichiers du projet", "canal_appareil": "Envoyer depuis mon appareil", "canal_chemin": "Chemin sur le serveur", "canal_choisir": "Choisir un fichier", "cp_titre": "Comptes", "cp_admin": "Code administrateur", "cp_hote": "Serveur Git", "cp_utilisateur": "Nom d’utilisateur", "cp_jeton": "Token (GitHub, GitLab…)", "cp_nom": "Nom des commits", "cp_email": "E-mail", "cp_code": "Nouveau code de connexion", "cp_code_admin": "Nouveau code administrateur", "cp_api": "Nouveau token de l’API Serena", "cp_enregistrer": "Enregistrer", "cp_retirer": "Retirer", "cp_ok": "Enregistré", "cp_invalide": "Valeur refusée", "cp_http": "Connexion non chiffrée : les secrets circulent en clair sur le réseau.", "pj_titre": "Projets", "pj_ouvrir": "Ouvrir", "pj_actif": "Projet ouvert", "pj_supprimer": "Supprimer du disque", "pj_confirmer": "Suppression définitive. Tapez le nom du projet pour confirmer :", "pj_admin": "Code administrateur (pour supprimer)", "pj_nom": "Le nom ne correspond pas", "pj_ouvert": "Ouvrez d’abord un autre projet", "pj_protege": "Dossier protégé : suppression refusée", "pj_echecouvrir": "Le projet ne s’est pas ouvert", "bac_titre": "Compétences", "bac_ajouter": "Ajouter des scripts", "bac_aide": "Scripts rangés une fois, exécutés sur le projet sélectionné.", "bac_vide": "Le bac est vide.", "bac_confirmer": "Retirer cette compétence du bac ?", "bac_sans_projet": "Choisissez d'abord un projet", "bac_ranger": "Ranger dans les compétences", "bac_copier": "Copier dans le conteneur", "bac_existe": "Une compétence de ce nom existe déjà ici. La remplacer ?", "bac_sous": "Nouveau sous-dossier (facultatif)", "bac_deps": "Ajouter les modules importés", "bac_garder": "Garder l’arborescence du projet", "bac_tous_skills": "Les scripts de ce dossier sont des skills", "bac_range": "Rangé dans les compétences", "canal_titre": "Canal", "canal_voir": "Voir la documentation", "canal_ouvrir": "Ouvrir dans un onglet", "canal_executer": "Exécuter", "canal_copier": "Copier la documentation pour l'IA", "canal_tuer": "Tuer", "canal_pause": "Pause", "canal_reprendre": "Reprendre", "canal_nettoyer": "Nettoyer", "canal_en_pause": "En pause", "canal_actif": "processus encore actifs", "profil_titre": "Mon profil", "profil_prenom": "Prénom", "profil_nom": "Nom", "profil_profession": "Profession", "profil_raison": "Raison d'utiliser Serena", "profil_biographie": "Biographie", "profil_publier": "Ajouter aux nouveaux projets", "profil_ia": "Faire connaître mon profil à Serena (IA)", "profil_photo": "Changer la photo", "profil_retirer": "Retirer la photo", "profil_enregistrer": "Enregistrer", "profil_ok": "Profil enregistré", "profil_refus": "Image ou saisie refusée", "bac_dossier": "Nouveau dossier", "bac_deplacer": "Déplacer", "bac_ici": "Ajouter ici", "bac_racine": "Racine", "bac_dans": "Dossier de destination", "bac_nom": "Nom", "bac_valider": "Valider", "bac_annuler": "Annuler", "bac_boite": "Boîte", "bac_sans_boite": "Sans boîte", "bac_nouvelle_boite": "Nouvelle boîte", "canal_arreter": "Arrêter", "canal_supprimer": "Supprimer", "canal_confirmer": "Supprimer cette exécution et ses fichiers ?", "canal_vide": "Aucune exécution. Ouvrez un script Python dans « Fichiers du projet » puis « Exécuter ».", "canal_cours": "En cours", "canal_reussi": "Terminé", "canal_echec": "Échec", "canal_arrete": "Arrêté", "canal_journal": "Sortie du script", "canal_doc": "Canal de retour de Serena. Écris un script Python placé dans mon projet ; je l'exécute avec Serena (dossier courant = racine du projet, aucun bac à sable, pas de saisie au clavier). Pour me rendre un résultat, appelle envoyer_au_canal(chemin) sur chaque fichier ou dossier à me renvoyer : je le télécharge depuis l'onglet Canal. Les print() apparaissent dans le Log. Le script pilote aussi Serena avec api(route, corps) : api('/control/actions') liste les actions du Control Panel, api('/control/action', {'name': '_run_pg_rundb'}) en lance une (elle démarre sans attendre sa fin), api('/control/services') dit quels services sont actifs, api('/routes') donne toutes les routes. Copie ces fonctions telles quelles dans le script :"}
 ZONES = ("projets", "bac")     # ce qui se télécharge : un dossier par zone
 # À la racine du projet : un chemin par ligne, relatif au projet, à ne pas exporter (le fichier lui-même ne l'est jamais).
 FICHIER_EXCLUSIONS = "serena_excludes.txt"
@@ -1036,6 +1036,12 @@ cartes.forEach((c,i)=>{const b=document.createElement("button");b.type="button";
 // chaque champ de code (administrateur, comptes, jeton) a son bouton Afficher ; celui du haut a déjà le sien
 for(const c of document.querySelectorAll("input[type=password]:not(#c)")){const b=document.createElement("button");b.type="button";b.textContent=$("cc").dataset.voir||$("cc").textContent;
  const voir=b.textContent;b.onclick=()=>{const v=c.type=="password";c.type=v?"text":"password";b.textContent=v?$("cc").dataset.masquer:voir};c.after(b)}
+// session unique rendue volontairement : par le menu, ou en ouvrant une autre adresse depuis le Log
+async function liberer(vers){const r=await fetch("/liberer",{method:"POST",headers:{"X-Code":$("c").value.trim()}}).catch(()=>null);
+ if(!r||!r.ok)return noter(T.echec,false);try{sessionStorage.clear()}catch(e){}if(vers)location.assign(vers);else location.reload()}
+{const b=document.createElement("button");b.type="button";b.textContent=T.liberer;b.onclick=()=>liberer();$("o").append(b)}
+$("lj").addEventListener("click",async e=>{const a=e.target.closest("a[href]");if(!a||!journal.some(x=>x.texte.startsWith(T.autres_adresses)&&x.texte.split("\\n").includes(a.textContent)))return;
+ e.preventDefault();await copier(a.textContent);liberer(a.href)},true);
 // le profil s'ouvre par l'avatar, pas par le menu (le bouton reste en place, masqué : le menu suit l'ordre des cartes)
 {const i=cartes.findIndex(c=>c.id=="pr"),a=$("av");if(i>=0){$("o").children[i].style.display="none";a.style.cursor="pointer";a.tabIndex=0;a.setAttribute("role","button");
  a.title=a.ariaLabel=cartes[i].dataset.onglet;a.onclick=()=>onglet(i);a.onkeydown=e=>{if(e.key=="Enter"||e.key==" "){e.preventDefault();onglet(i)}}}}
@@ -1688,7 +1694,7 @@ class _Requete(BaseHTTPRequestHandler):
         nom = f"serena_auth_{depot.port}="
         recus = [c.strip()[len(nom):] for c in self.headers.get("Cookie", "").split(";") if c.strip().startswith(nom)]
         attendu = depot.jeton("connexion", depot.code).encode()
-        return any(secrets.compare_digest(v.encode(), attendu) for v in recus) and not self._occupe() and self._verifie()
+        return any(secrets.compare_digest(v.encode(), attendu) for v in recus) and (not depot.liberee or self._du_serveur()) and not self._occupe() and self._verifie()
 
     def _du_serveur(self) -> bool:
         """La requête vient de cette machine, d'un compte de Serena (pas de Tor ni d'un autre service) :
@@ -1714,6 +1720,9 @@ class _Requete(BaseHTTPRequestHandler):
         with depot.verrou_session:
             if depot.session:
                 return not self._occupe()
+            if depot.liberee and urlsplit(self.path).path != "/connexion":
+                return False      # session rendue : les envois en retard de l'ancienne page ne la reprennent pas
+            depot.liberee = False
             depot.session = secrets.token_hex(32)
             self.nouveau_cookie = (f"serena_{depot.port}={depot.session}; Path=/; Max-Age=2592000; HttpOnly; SameSite=Strict"
                                    + ("; Secure" if depot.https else ""))
@@ -1731,6 +1740,16 @@ class _Requete(BaseHTTPRequestHandler):
             return ""
         autres = [u for u in (depot.url, depot.onion) if u and "//127." not in u and urlsplit(u).hostname != urlsplit("//" + hote).hostname]
         return "\n".join([depot.textes["autres_adresses"], *autres]) if autres else ""
+
+    def _liberer(self):
+        """Rend la session unique et déconnecte cet appareil : un autre (ou l'adresse .onion) peut la prendre."""
+        depot = self.server.depot
+        if not self._du_serveur():      # la machine elle-même ne détient pas la session : elle ne la retire à personne
+            with depot.verrou_session:
+                depot.session, depot.liberee = "", True
+        fin = "=; Path=/; Max-Age=0; HttpOnly" + ("; Secure" if depot.https else "")
+        self.nouveau_cookie, self.cookie_connexion = f"serena_{depot.port}{fin}", f"serena_auth_{depot.port}{fin}"
+        return self._repondre(200)
 
     def _restreint(self) -> bool:
         """Limites de l'accès public. Par Tor : mêmes droits que sur le réseau local."""
@@ -2133,7 +2152,7 @@ class _Requete(BaseHTTPRequestHandler):
                 except Exception as exc:
                     depot.sur_erreur(exc)
             return self._repondre(200, json.dumps(contenu).encode(), "application/json")
-        if url.path not in ("/push", "/inventaire", "/envoi", "/maj", "/comparer", "/git", "/serena", "/hub", "/ia", "/installer", "/creer", "/cloner", "/colorer", "/fichiers", "/lire", "/ecrire", "/memoire", "/otp", "/executer", "/canal", "/competences", "/profil", "/systeme", "/comptes", "/gestion"):
+        if url.path not in ("/push", "/inventaire", "/envoi", "/maj", "/comparer", "/git", "/serena", "/hub", "/ia", "/installer", "/creer", "/cloner", "/colorer", "/fichiers", "/lire", "/ecrire", "/memoire", "/otp", "/executer", "/canal", "/competences", "/profil", "/systeme", "/comptes", "/gestion", "/liberer"):
             return self._repondre(404)
         try:
             taille = int(self.headers.get("Content-Length", ""))
@@ -2152,6 +2171,9 @@ class _Requete(BaseHTTPRequestHandler):
         if not self._verifie():
             self._vider(taille)
             return self._repondre(428)
+        if url.path == "/liberer":      # ici l'appareil détient la session (ou personne ne la détient)
+            self._vider(taille)
+            return self._liberer()
         if not self._prendre_session():
             self._vider(taille)
             return self._repondre(423, depot.textes["occupe"].encode())
@@ -2803,6 +2825,7 @@ class ServeurDepot:
         self.fichier_memoire, self._memoire, self._verrou_memoire = memoire, {}, threading.Lock()
         self.hotes = hotes
         self.session_unique, self.session, self.verrou_session = session_unique, "", threading.Lock()
+        self.liberee = False      # session rendue : seule une connexion par le code la reprend
         self.sur_deplace = sur_deplace
         self.photo = ""
         self.createur, self.utilisateur = createur, utilisateur
@@ -3130,7 +3153,7 @@ class ServeurDepot:
                                                     "maj_cours", "maj_identiques", "maj_examen", "maj_nouveaux", "maj_modifies", "maj_rien", "maj_valider", "maj_annuler", "maj_ecrits", "maj_supprimes", "maj_commit",
                                                     "hors_ligne", "git_cours", "git_ok", "git_choisir", "serena_redemarre", "serena_maj", "serena_admin_seul", "depot_confirmer", "depot_public",
                                                     "installer_cours", "installer_ok", "installer_non_expose",
-                                                    "creer_cours", "creer_ok", "creer_non_expose", "compte", "fermer",
+                                                    "creer_cours", "creer_ok", "creer_non_expose", "compte", "fermer", "liberer", "autres_adresses",
                                                     *(k for k in self.textes if k.startswith(("fp_", "canal_", "bac_", "notif_", "inv_"))))}}).replace("<", "\\u003c")
         page = page.replace("__LOGO__", '<img src="/logo.png" alt="Serena">' if LOGO.is_file() else "")
         if not self.code.isdigit():
