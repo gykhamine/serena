@@ -936,7 +936,8 @@ function questionner(e,suite,forcer){const q=e.demande;if(!q||questionOuverte||!
  if(q.genre=="oui_non")d.append(bouton(T.canal_oui,()=>repondre(q.oui)),bouton(T.canal_non,()=>repondre(q.non)));
  else if(q.genre=="chemin")d.append(zoneFichier(e.projet,repondre));
  else{const f=creerEl("form"),s=creerEl("input",{type:q.secret?"password":"text",autocomplete:"off",autocapitalize:"none",spellcheck:false});f.append(s,creerEl("button",{textContent:T.canal_valider}));f.onsubmit=x=>{x.preventDefault();repondre(s.value)};d.append(f)}
- d.append(bouton(T.fermer,()=>d.close()));integrer(d,true)}
+ d.append(bouton(T.fermer,()=>d.close()));d.classList.add("saisie");integrer(d,true);
+ viser(d,q.genre=="oui_non"?null:d.querySelector("input:not([type=file]),button"))}
 let dernierClic=null;addEventListener("click",e=>{dernierClic=e.target},true);
 // tout s'affiche dans la page, à côté de ce qui l'a demandé ; partout=true : en tête de page
 function integrer(d,partout){const c=!partout&&(dernierClic?.isConnected&&dernierClic.closest("dialog,aside,details.carte")||document.querySelector("#sb.ouvert,#ma.ouvert"));
@@ -987,8 +988,11 @@ async function parametres(appel,q,titre,parti){
   const valeurs=lecteurs.map(x=>x[2]()),commande=menu?menu.value:null;
   try{const r=await appel("/executer",{...q,formulaire:"valeurs"},JSON.stringify({valeurs,commande,extra:extra.value}));
    saisies.set(cle,{commande,extra:extra.value,v:Object.fromEntries(lecteurs.flatMap(([k,c],n)=>c.secret?[]:[[k,valeurs[n]]]))});
-   d.close();await parti(r)}catch(x){erreur.textContent=String(x);ok.disabled=false}};
- d.onclose=()=>d.remove();d.append(f);document.body.append(d);integrer(d)}
+   d.close();await parti(r)}catch(x){erreur.textContent=String(x);ok.disabled=false;
+   const fautif=i.champs.find(c=>String(x).endsWith(" "+c.nom));if(fautif)cibler(fautif.nom)}};
+ const cibler=nom=>{const l=lignes.filter(([,b])=>!b.hidden),[,b]=(nom?l.find(([c])=>c.nom==nom):l.find(([c,b])=>c.requis&&!b.querySelector("input,select")?.value)||l[0])||[];
+  viser(b||extra,b?b.querySelector("button")||b.querySelector("input,select"):extra)};
+ d.onclose=()=>d.remove();d.append(f);document.body.append(d);d.classList.add("saisie");integrer(d);cibler()}
 const lignes=new WeakMap();
 const TONS={vert:["#b","#ba","#fb","#fdl","#nb","#kb","#gc","#commit","a[download]","fp_telecharger","maj_valider","otp_valider"],violet:["#fex","canal_executer","param_lancer"],
  ambre:["#fu","#push","#fm_git","#sm","#sg","#frp","#frn","fp_renommer","fp_remplacer"],rouge:["#fsu","#lv","fp_supprimer","canal_supprimer","canal_arreter"],gris:["#cx","#sx","#fx","#mx","maj_annuler","param_fermer"]};
@@ -1075,6 +1079,13 @@ function lateral(oui){if(!$("sb"))return;$("sb").classList.toggle("ouvert",oui);
 function volet(oui){if(!$("ma"))return;$("ma").classList.toggle("ouvert",oui);$("mv").hidden=!oui}
 function onglet(i){volet(false);cartes.forEach((c,j)=>{c.hidden=i!=j;$("o").children[j].setAttribute("aria-selected",i==j)});$("ot").textContent=cartes[i].dataset.onglet;
  lateral(cartes[i].id=="fp"&&$("fz").hidden);try{sessionStorage.setItem("onglet",i)}catch(e){}}
+// amène sur ce qui attend l'utilisateur : ouvre l'onglet et les blocs repliés, défile, place le curseur
+function viser(n,saisie){if(!n)return;const i=cartes.findIndex(c=>c.contains(n));if(i>=0&&cartes[i].hidden)onglet(i);
+ for(let d=n.closest("details");d;d=d.parentElement.closest("details"))d.open=true;
+ setTimeout(()=>{n.scrollIntoView({block:"center",behavior:"smooth"});saisie?.focus({preventScroll:true})},150)}
+// le log d'une exécution, ou directement son fichier s'il en a rendu un
+function montrerLog(id){const x=journal.find(j=>j.id==id),p=x&&lignes.get(x);if(!p)return;
+ lateral(false);onglet(cartes.findIndex(c=>c.id=="lg"));viser(x.fichiers?.length?p.lastChild.firstChild:p)}
 cartes.forEach((c,i)=>{const b=document.createElement("button");b.type="button";b.textContent=c.dataset.onglet;b.onclick=()=>onglet(i);$("o").append(b)});
 // chaque champ de code (administrateur, comptes, jeton) a son bouton Afficher ; celui du haut a déjà le sien
 for(const c of document.querySelectorAll("input[type=password]:not(#c)")){const b=document.createElement("button");b.type="button";b.textContent=$("cc").dataset.voir||$("cc").textContent;
@@ -1373,7 +1384,7 @@ if($("fp")){let dossier="",ouvert=null,vise=null,lien=null;
  const supprimer=async(chemin,estDossier)=>{if(await demander((estDossier?T.fp_confirmer_suppr_dossier:T.fp_confirmer_suppr)+"\\n"+chemin))
   essayer(async()=>{await appel("/ecrire",{chemin,mode:"supprimer"});dire(T.fp_supprime+" : "+chemin);await apres(chemin,null)})};
  const executer=chemin=>essayer(()=>parametres(appel,{projet:q.value,chemin},chemin.split("/").pop(),
-  async r=>{window.attendrePage?.(r.id);sortie(r.id,T.canal_cours+" : "+q.value+" / "+chemin);lateral(false);onglet(cartes.findIndex(c=>c.id=="lg"));await window.suivreCanal()}));
+  async r=>{window.attendrePage?.(r.id);sortie(r.id,T.canal_cours+" : "+q.value+" / "+chemin);montrerLog(r.id);await window.suivreCanal()}).catch(x=>{noter(String(x),false);viser(lignes.get(journal.at(-1)))}));
  $("fex").onclick=()=>executer(ouvert.chemin);
  // modifier un fichier par l'IA, dans un pop-up : proposition relue et corrigeable, enregistrée seulement sur confirmation
  const modifierIA=chemin=>{const projet=q.value,d=boite(T.fp_ia+" : "+chemin),champ=(n,p)=>Object.assign(document.createElement(n),p),
@@ -1477,7 +1488,8 @@ if($("exe")){let minuteur=0,dernier="";
  const attendues=()=>{try{return JSON.parse(sessionStorage.getItem("pages"))||[]}catch(x){return[]}},noterPages=l=>{try{sessionStorage.setItem("pages",JSON.stringify(l.slice(-50)))}catch(x){}};
  window.attendrePage=id=>noterPages([...attendues(),id]);
  const ouvrirPage=liste=>{for(const e of liste){if(e.etat=="cours"||!attendues().includes(e.id))continue;noterPages(attendues().filter(i=>i!=e.id));
-   const f=(e.fichiers||[]).find(x=>x[0].endsWith(".page.html"));if(f){garder();return location.assign(f[2]+"&page=1")}}};
+   const f=(e.fichiers||[]).find(x=>x[0].endsWith(".page.html"));if(f){garder();return location.assign(f[2]+"&page=1")}
+   if(!document.querySelector("dialog.saisie[open]"))montrerLog(e.id)}};
  const carte=e=>{const c=el("div");
   c.append(el("b",titre(e)));
   if(e.demande)action(c,T.canal_repondre,()=>questionner(e,suivre,true));
@@ -1527,7 +1539,7 @@ if($("bc")){
  const retirer=nom=>bouton(T.fp_supprimer,async()=>{if(await demander(T.bac_confirmer+"\\n"+nom))agir({action:"supprimer",nom})});
  const court=n=>base(n).replace(/\\.py$/,"");
  const lancer=nom=>{const projet=$("fq").value;if(!projet)return noter(T.bac_sans_projet,false);
-  essayer(()=>parametres(appel,{projet,competence:nom},court(nom),async r=>{window.attendrePage?.(r.id);sortie(r.id,T.canal_cours+" : "+projet+" / "+nom);onglet(cartes.findIndex(x=>x.id=="lg"));await window.suivreCanal()}))};
+  essayer(()=>parametres(appel,{projet,competence:nom},court(nom),async r=>{window.attendrePage?.(r.id);sortie(r.id,T.canal_cours+" : "+projet+" / "+nom);montrerLog(r.id);await window.suivreCanal()}).catch(x=>{noter(String(x),false);viser(lignes.get(journal.at(-1)))}))};
  const montrerTexte=(titre,texte)=>{const p=document.createElement("dialog"),h=document.createElement("h3"),t=document.createElement("p");p.className="pop";h.textContent=titre;t.textContent=texte;p.append(h,t,bouton(T.fermer,()=>p.close()));p.onclose=()=>p.remove();document.body.append(p);integrer(p)};
  const logoDe=(nom,d)=>{const i=new Image();i.src=d.fiches[nom]?.logo||"/icone.png";i.alt="";return i};
  // image réduite dans le navigateur : une photo du téléphone convient telle quelle
