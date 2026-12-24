@@ -21,6 +21,7 @@ class Inventaire(unittest.TestCase):
         self.assertTrue(r["modules"]["present"])
         self.assertTrue(inv.chercher(tmp.name, "bash")["paquets"]["present"])
         self.assertTrue(inv.chercher(tmp.name, "sh")["commandes"]["present"])
+        self.assertEqual(list(inv.chercher(tmp.name, "bash", "paquets")), ["paquets"])
         self.assertFalse(inv.chercher(tmp.name, "requests")["paquets"]["present"])     # proche, pas exact
         with mock.patch.object(inv, "_lancer", side_effect=OSError("pas de dnf")):
             self.assertIn("paquets", inv.generer(tmp.name, sys.executable))

@@ -20,12 +20,16 @@ Boutons "Explorateur universel no-code" / "Utiliser une commande système" /
 partagée reste utilisée ailleurs, ex. le bouton "＋ Dépendance" des autres
 constructeurs — voir universal_builder_dialog.py).
 """
+import threading
+
+from ..erreurs import signaler_erreur
+from ..etat_systeme import CLES_SYSTEME, rapport
 from ..i18n import t, t_const
 from ..popover_borne import borner_popover
 import gi
 from ..i18n import tf
 gi.require_version("Gtk", "4.0")
-from gi.repository import Gtk
+from gi.repository import GLib, Gtk
 from ..ui_icons import glyph_button, set_glyph, collapse_toggle
 
 
@@ -163,8 +167,60 @@ class ActivityBar(Gtk.Box):
             bottom.set_vexpand(False)  # `top` prend l'espace libre ; le bas de barre reste en bas
             self.append(bottom)
             self._add_separator(bottom)
+            bottom.append(self._bouton_systeme())
             self._add_button(bottom, "⚙", t("widgets/activity_bar.py:g:143:44"), on_settings)
             self._add_button(bottom, "🔧", t("widgets/activity_bar.py:settings_py"), control_panel.open_settings_editor)
+
+    def _bouton_systeme(self):
+        """Pourcentage de batterie ; au clic, batterie, durée de fonctionnement, volumes et débits (etat_systeme.py)."""
+        textes = {k: t("serveur_fichiers:page_" + k) for k in CLES_SYSTEME}
+        texte = Gtk.Label(label="…", xalign=0, selectable=True, wrap=True)
+        for bord in ("top", "bottom", "start", "end"):
+            getattr(texte, "set_margin_" + bord)(10)
+        pop = Gtk.Popover()
+        pop.set_child(Gtk.ScrolledWindow(child=texte, propagate_natural_width=True, propagate_natural_height=True,
+                                         min_content_width=320, hscrollbar_policy=Gtk.PolicyType.NEVER))
+        borner_popover(pop)
+        bouton = Gtk.MenuButton(label="📊", direction=Gtk.ArrowType.RIGHT)
+        bouton.set_popover(pop)
+        bouton.set_tooltip_text(textes["sys_titre"])
+        bouton.add_css_class("flat")
+        occupe = [False]
+
+        def appliquer(r):
+            occupe[0] = False
+            if r is not None:
+                bouton.set_label("📊" if r["batterie"] is None else f"{r['batterie']}%")
+                if r["texte"]:
+                    texte.set_text(r["texte"])
+            return False
+
+        def relever(delai):
+            if not occupe[0]:      # une mesure à la fois, hors du fil de l'interface
+                occupe[0] = True
+
+                def travail():
+                    try:
+                        r = rapport(textes, delai)
+                    except Exception:      # noqa: BLE001 — l'interface ne dépend pas de cette mesure
+                        signaler_erreur()
+                        r = None
+                    GLib.idle_add(appliquer, r)
+                threading.Thread(target=travail, daemon=True).start()
+            return True
+
+        def rafraichir():
+            if not pop.get_visible():
+                return False
+            return relever(1.0)
+
+        def ouvert(*_):
+            relever(1.0)
+            GLib.timeout_add(2000, rafraichir)
+        pop.connect("show", ouvert)
+        relever(0)
+        GLib.timeout_add_seconds(60, relever, 0)
+        return bouton
 
     def _make_button(self, icon, tooltip, handler):
         btn = glyph_button(icon, tooltip)

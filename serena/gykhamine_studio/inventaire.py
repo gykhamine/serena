@@ -94,11 +94,11 @@ def etat(dossier) -> dict:
     return trouves
 
 
-def chercher(dossier, demande: str) -> dict:
-    """{liste: {present, resultats}} ; None pour une liste pas encore générée."""
+def chercher(dossier, demande: str, liste: str | None = None) -> dict:
+    """{liste: {present, resultats}} ; None pour une liste pas encore générée. `liste` : cette catégorie seulement."""
     demande = demande.strip().lower()
     reponse = {}
-    for cle in FICHIERS:
+    for cle in (liste,) if liste in FICHIERS else FICHIERS:
         lignes = _lignes(dossier, cle)
         if lignes is None or not demande:
             reponse[cle] = None

@@ -6,6 +6,7 @@ SERENA_API_URL et SERENA_API_TOKEN donnent l'API interne (plugin_api_server.acce
 Tests : tests/test_canal.py"""
 from __future__ import annotations
 
+import ast
 import fnmatch
 import json
 import os
@@ -136,6 +137,65 @@ def scripts_projet(racine) -> list[str]:
     return sorted(trouves)
 
 
+# Dans un dossier du conteneur, « .dependances » liste les fichiers copiés pour accompagner des skills : ils ne sont pas
+# présentés comme des compétences, et ce dossier est ajouté au chemin des imports.
+DEPENDANCES = ".dependances"
+MAX_LOT, MAX_LOT_OCTETS = 500, 20_000_000
+
+
+def _marque(dossier: Path) -> set[str]:
+    try:
+        liste = json.loads((dossier / DEPENDANCES).read_text(encoding="utf-8"))
+        return {x for x in liste if isinstance(x, str)}
+    except (OSError, ValueError, TypeError):
+        return set()
+
+
+def _fichiers_de(dossier: Path):
+    for courant, dossiers, fichiers in os.walk(dossier):      # liens vers des dossiers non suivis
+        dossiers[:] = [d for d in dossiers if not d.startswith(".") and d not in _IGNORES
+                       and not os.path.exists(os.path.join(courant, d, "pyvenv.cfg"))]
+        yield from (Path(courant) / n for n in fichiers if not n.startswith("."))
+
+
+def dependances(racine, script: Path) -> list[str]:
+    """Modules du projet qu'un script importe, directement ou non (chemins relatifs). Seuls les « import » sont lus :
+    un fichier ouvert par son nom ou un import construit à l'exécution reste à cocher à la main."""
+    racine = Path(racine).resolve()
+    vus, a_lire = {script}, [script]
+    while a_lire:
+        courant = a_lire.pop()
+        try:
+            arbre = ast.parse(courant.read_bytes())
+        except (OSError, SyntaxError, ValueError):
+            continue
+        demandes = []      # (dossiers où chercher, parties du module)
+        for n in ast.walk(arbre):
+            if isinstance(n, ast.Import):
+                demandes += [((courant.parent, racine), a.name.split(".")) for a in n.names]
+            elif isinstance(n, ast.ImportFrom):
+                bases = (courant.parents[n.level - 1],) if n.level else (courant.parent, racine)
+                module = n.module.split(".") if n.module else []
+                demandes += [(bases, module)] + [(bases, module + [a.name]) for a in n.names if a.name != "*"]
+        for bases, parties in demandes:
+            for base in bases:
+                trouves = []
+                for i in range(1, len(parties) + 1):
+                    dossier = base.joinpath(*parties[:i])
+                    trouves += [c for c in (dossier / "__init__.py", dossier.with_name(dossier.name + ".py")) if c.is_file()]
+                if not parties:      # « from . import x » : le paquet lui-même
+                    trouves = [c for c in (base / "__init__.py",) if c.is_file()]
+                trouves = [c for c in trouves if c.resolve().is_relative_to(racine)
+                           and not set(c.relative_to(racine).parts) & _IGNORES]
+                if trouves:
+                    for c in trouves:
+                        if c not in vus:
+                            vus.add(c)
+                            a_lire.append(c)
+                    break
+    return sorted(c.relative_to(racine).as_posix() for c in vus - {script})
+
+
 class Canal:
     def __init__(self, dossier, python=lambda racine: sys.executable, sur_erreur=lambda e: None, env=lambda: {}):
         self.dossier, self.python, self.sur_erreur, self.env = Path(dossier), python, sur_erreur, env
@@ -164,7 +224,18 @@ class Canal:
         return [(f, r.as_posix()) for f, r in tous if not any(x.startswith(".") for x in r.parts)]
 
     def competences(self) -> list[str]:
-        return sorted(r for f, r in self._contenu() if f.suffix == ".py" and f.is_file())
+        return sorted(r for f, r in self._contenu() if f.suffix == ".py" and f.is_file() and not self._accompagne(f))
+
+    def _paquets(self, chemin: Path):
+        """Dossiers du conteneur, au-dessus de `chemin`, qui ont une liste de dépendances."""
+        for dossier in chemin.parents:
+            if not dossier.is_relative_to(self.bac):
+                return
+            if (dossier / DEPENDANCES).is_file():
+                yield dossier
+
+    def _accompagne(self, chemin: Path) -> bool:
+        return any(chemin.relative_to(d).as_posix() in _marque(d) for d in self._paquets(chemin))
 
     def dossiers_bac(self) -> list[str]:
         return sorted(r for f, r in self._contenu() if f.is_dir() and not f.is_symlink())
@@ -197,7 +268,8 @@ class Canal:
             return []
         fichiers = dossier.rglob("*.py") if boite else dossier.glob("*.py")
         return sorted(f.relative_to(self.bac).as_posix() for f in fichiers
-                      if f.is_file() and not any(x.startswith(".") for x in f.relative_to(self.bac).parts))
+                      if f.is_file() and not any(x.startswith(".") for x in f.relative_to(self.bac).parts)
+                      and not self._accompagne(f))
 
     def competence(self, nom: str) -> Path:
         if nom.startswith("@"):
@@ -218,6 +290,109 @@ class Canal:
             raise ValueError(nom)
         chemin.parent.mkdir(parents=True, exist_ok=True)
         chemin.write_bytes(donnees)
+
+    def prendre(self, racine, chemins: list[str], dossier: str = "", nom: str = "", deps: bool = True,
+                garder: bool = True, skills_dossiers=(), remplacer: bool = False, permis=lambda relatif: True) -> dict:
+        """Copie des fichiers et dossiers d'un projet dans le conteneur, au dossier choisi (créé au besoin).
+
+        Un .py coché devient un skill ; le contenu d'un dossier coché et les modules importés (`deps`) l'accompagnent,
+        sauf les dossiers de `skills_dossiers`. `garder` : l'arborescence du projet est conservée. `nom` renomme un
+        fichier seul. Tout est vérifié avant d'écrire : FileExistsError liste ce qui serait remplacé.
+        {"skills": [...], "accompagnement": [...]} en chemins relatifs au conteneur."""
+        racine = Path(racine).resolve()
+        dossier = dossier.strip().strip("/")
+        base = self._dans_bac(dossier) if dossier else self.bac
+        choisis = []
+        for c in chemins:
+            c = c.strip("/")
+            source = (racine / c).resolve()
+            if not c or source != racine / c or not permis(c) or not source.exists():
+                raise ValueError(c)
+            choisis.append((c, source))
+        if not choisis:
+            raise ValueError("vide")
+        lot = {}      # {destination relative à `base`: (source, est un skill)}
+
+        def ajouter(source: Path, cible: str, skill: bool):
+            ancien = lot.get(cible)
+            if ancien and ancien[0] != source:
+                raise ValueError(cible)      # deux sources pour un même fichier
+            lot[cible] = (source, skill or bool(ancien and ancien[1]))
+            if len(lot) > MAX_LOT:
+                raise ValueError("trop de fichiers")
+
+        nom = nom.strip()
+        seul = len(choisis) == 1 and choisis[0][1].is_file()
+        if nom and (not seul or "/" in nom or nom.startswith(".")):
+            raise ValueError(nom)
+        for c, source in choisis:
+            if source.is_file():
+                modules = dependances(racine, source) if deps and source.suffix == ".py" else []
+                modules = [m for m in modules if permis(m)]
+                if garder and (len(choisis) > 1 or modules):
+                    cible = c
+                else:
+                    cible = source.name
+                if nom:
+                    cible = "/".join(filter(None, [cible.rpartition("/")[0], nom if nom.endswith(source.suffix) else nom + source.suffix]))
+                ajouter(source, cible, source.suffix == ".py")
+                for m in modules:
+                    # sans l'arborescence, seuls les modules voisins ou plus bas gardent leur place
+                    relatif = m if garder else Path(os.path.relpath(racine / m, source.parent)).as_posix()
+                    if relatif.startswith(".."):
+                        raise ValueError(m)
+                    ajouter(racine / m, relatif, False)
+            else:
+                prefixe = c if garder else source.name
+                for fichier in _fichiers_de(source):
+                    relatif = fichier.relative_to(racine).as_posix()
+                    if fichier.is_file() and fichier.resolve().is_relative_to(racine) and permis(relatif):
+                        ajouter(fichier, f"{prefixe}/{fichier.relative_to(source).as_posix()}",
+                                c in skills_dossiers and fichier.suffix == ".py" and fichier.name != "__init__.py")
+        if not lot:
+            raise ValueError("vide")
+        # fiches des skills : dans skill/ (boîte de projet), sinon à côté du script
+        for cible, (source, skill) in list(lot.items()):
+            if not skill:
+                continue
+            for ext in (*LOGOS, ".txt"):
+                for annexe in (racine / DOSSIER_SKILL / source.relative_to(racine).with_suffix(ext), source.with_suffix(ext)):
+                    if annexe.is_file() and annexe.resolve().is_relative_to(racine):
+                        ajouter(annexe, Path(cible).with_suffix(ext).as_posix(), False)
+                        break
+        if sum(s.stat().st_size for s, _ in lot.values()) > MAX_LOT_OCTETS:
+            raise ValueError("trop gros")
+        prefixe = dossier + "/" if dossier else ""
+        cibles = {c: self._dans_bac(prefixe + c) for c in lot}
+        differents = sorted(prefixe + c for c, p in cibles.items()
+                            if os.path.lexists(p) and not (p.is_file() and p.read_bytes() == lot[c][0].read_bytes()))
+        if any(p.is_dir() or any(x.is_file() for x in p.parents if x.is_relative_to(self.bac)) for p in cibles.values()):
+            raise ValueError("dossier et fichier de même nom")
+        if differents and not remplacer:
+            raise FileExistsError("\n".join(differents[:20]))
+        deja = {c for c, p in cibles.items() if p.is_file() and not self._accompagne(p)}      # skills en place : pas masqués
+        for c, (source, _) in lot.items():
+            cibles[c].parent.mkdir(parents=True, exist_ok=True)
+            cibles[c].write_bytes(source.read_bytes())
+        for c, (source, skill) in lot.items():
+            if skill:      # jamais la fiche de l'ancien script
+                for ext in (*LOGOS, ".txt"):
+                    fiche = Path(c).with_suffix(ext).as_posix()
+                    if fiche not in lot:
+                        cibles[c].with_suffix(ext).unlink(missing_ok=True)
+        skills = {c for c, (_, skill) in lot.items() if skill}
+        caches = {c for c, (s, skill) in lot.items() if not skill and s.suffix == ".py" and c not in deja}
+        base.mkdir(parents=True, exist_ok=True)
+        marque = (_marque(base) - skills) | caches
+        if marque or len(lot) > 1:
+            (base / DEPENDANCES).write_text(json.dumps(sorted(marque)), encoding="utf-8")
+        # un skill recopié là où une liste au-dessus le masquait redevient visible
+        for c in skills:
+            for d in self._paquets(cibles[c]):
+                liste, relatif = _marque(d), cibles[c].relative_to(d).as_posix()
+                if relatif in liste:
+                    (d / DEPENDANCES).write_text(json.dumps(sorted(liste - {relatif})), encoding="utf-8")
+        return {"skills": sorted(prefixe + c for c in skills), "accompagnement": sorted(prefixe + c for c in set(lot) - skills)}
 
     # Fiche d'une compétence : logo et texte « info », à côté du script (bac) ou dans skill/ (projet).
     def _annexe(self, nom: str, ext: str) -> Path:
@@ -280,6 +455,9 @@ class Canal:
         chemin = self._dans_bac(nom)
         if chemin.is_dir() and not any(chemin.iterdir()):
             chemin.rmdir()
+        elif (chemin.is_dir() and not chemin.is_symlink() and any(chemin.rglob(DEPENDANCES))
+              and not any(c == nom or c.startswith(nom + "/") for c in self.competences())):
+            shutil.rmtree(chemin)      # il ne reste que l'accompagnement de skills déjà retirés
         elif chemin.is_file():
             chemin.unlink()
             for ext in (*LOGOS, ".txt"):
@@ -307,9 +485,10 @@ class Canal:
         # La boîte d'où vient le script, s'il est une compétence d'un projet : (nom, racine, chemin relatif).
         origine = next(((n, Path(r).resolve(), script.relative_to(Path(r).resolve()).as_posix()) for n, r in self.projets().items()
                         if script.is_relative_to(Path(r).resolve()) and script.relative_to(Path(r).resolve()).as_posix() in scripts_projet(r)), None)
+        paquets = [str(d) for d in self._paquets(script)] if script.is_relative_to(self.bac.resolve()) else []
         env = dict(os.environ, SERENA_CANAL=str((dossier / "fichiers").resolve()), SERENA_PROJET=str(racine),
                    SERENA_ETAPES=str((dossier / "etapes.jsonl").resolve()),
-                   PYTHONUNBUFFERED="1", PYTHONPATH=os.pathsep.join(filter(None, [str(Path(__file__).resolve().parent / "pont"), str(racine), origine and str(origine[1]), os.environ.get("PYTHONPATH")])))
+                   PYTHONUNBUFFERED="1", PYTHONPATH=os.pathsep.join(filter(None, [str(Path(__file__).resolve().parent / "pont"), *paquets, str(racine), origine and str(origine[1]), os.environ.get("PYTHONPATH")])))
         try:
             env.update(self.env())      # accès à l'API interne ; en cas d'échec le script tourne quand même
         except Exception as exc:

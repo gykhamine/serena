@@ -17,6 +17,7 @@ from ...i18n import t, tf
 from ...canal import Canal
 from ... import annonce
 from ...page_hub import PageHub
+from ...page_ia import PageIA
 from ...plugin_api_server import acces_interne
 from ...serveur_fichiers import ServeurDepot, _origine_zip, TEXTES, PORT, LOGO, chemins_certificat, contexte_tls, dossier_personnel, telechargements, ZONES, lister, preparer_partage, ajouter_au_bac, exporter_projet, lire_etat, ecrire_etat, nouveau_code, synchroniser_git, HORS_LIGNE
 from ...config import set_margins, enable_window_controls, get_graphical_session_user, work_subdir
@@ -579,6 +580,7 @@ class FileServerMixin:
                 hotes=lambda: [h for h, _u in git_support.list_logins()],
                 code=str(etat.get("code") or ""),
                 serena=self._depot_serena,
+                ia=PageIA(self.app_principale),
                 hub=PageHub(self.app_principale, work_subdir("conf") / "hub_sources.json", apres_maj=lambda d: GLib.idle_add(self._depot_hub_maj, d)),
                 serena_etat=self._depot_serena_etat,
                 code_admin=str(etat.get("code_admin") or nouveau_code()),
