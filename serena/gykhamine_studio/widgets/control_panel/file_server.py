@@ -502,6 +502,13 @@ class FileServerMixin:
         self._run_file_server_start(reprise=True)
         return False
 
+    def _depot_profil(self, action, corps):
+        """« Mon profil » demandé par la page (fil du serveur) ; l'avatar de Serena suit."""
+        p = authors.modifier(action, corps)
+        if action != "lire":
+            GLib.idle_add(lambda: self.app_principale._maj_avatar() and False)
+        return p
+
     def _depot_serena_etat(self):
         """Veilleuse de la page : texte de la mise à jour en attente (serena_veille), "" si à jour."""
         veille = getattr(self.app_principale, "_veille_serena", None)
@@ -583,6 +590,7 @@ class FileServerMixin:
                 createur=self._depot_creer,
                 types=creation_projets.types_disponibles(),
                 utilisateur=_utilisateur,
+                profil=self._depot_profil,
                 sur_installe=lambda p: GLib.idle_add(self._depot_installe, str(p)),
                 partages={z: preparer_partage(d) for z, d in _dossiers_partage().items()})
         except (OSError, ValueError, subprocess.SubprocessError) as exc:

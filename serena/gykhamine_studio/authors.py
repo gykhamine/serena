@@ -91,6 +91,37 @@ def enregistrer(p: dict, racine=None) -> Path:
     return f
 
 
+def modifier(action: str, corps: bytes = b"", racine=None) -> dict:
+    """Profil modifié depuis la page web. action : lire, enregistrer (JSON des champs), photo (octets de l'image) ou retirer_photo.
+    Renvoie le profil ; ValueError si la demande n'est pas acceptable."""
+    p = charger(racine)
+    if action == "enregistrer":
+        saisie = json.loads(corps)
+        if not isinstance(saisie, dict):
+            raise ValueError(action)
+        p.update({c: str(saisie[c])[:5000] for c in CHAMPS if c in saisie})
+        p.update({o: bool(saisie[o]) for o in OPTIONS if o in saisie})
+        enregistrer(p, racine)
+    elif action == "photo":
+        ext = (".jpg" if corps.startswith(b"\xff\xd8\xff") else ".png" if corps.startswith(b"\x89PNG\r\n")
+               else ".webp" if corps[:4] == b"RIFF" and corps[8:12] == b"WEBP" else "")
+        if not ext or len(corps) > TAILLE_PHOTO_MAX:
+            raise ValueError(action)
+        d = dossier_profil(racine)
+        d.mkdir(parents=True, exist_ok=True)
+        temp = d / ("envoi" + ext)
+        temp.write_bytes(corps)
+        try:
+            enregistrer(p | {"photo": str(temp)}, racine)
+        finally:
+            temp.unlink(missing_ok=True)
+    elif action == "retirer_photo":
+        enregistrer(p | {"photo": ""}, racine)
+    elif action != "lire":
+        raise ValueError(action)
+    return charger(racine)
+
+
 def _fiche_lisible(p: dict, photo: str) -> str:
     lignes = [f"# {nom_complet(p) or identifiant()}", ""]
     if photo:

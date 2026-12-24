@@ -77,21 +77,89 @@ class Canal:
     def bac(self) -> Path:
         return self.dossier.with_name("competences")
 
+    # Les noms sont des chemins relatifs au bac (« web/django/lancer.py ») : dossiers et sous-dossiers libres.
+    def _dans_bac(self, nom: str) -> Path:
+        parties = nom.split("/")
+        if any(not x or x.startswith(".") or "\\" in x or "\0" in x for x in parties):
+            raise ValueError(nom)
+        chemin = self.bac.joinpath(*parties)
+        if not chemin.resolve().is_relative_to(self.bac.resolve()):      # lien symbolique qui sort du bac
+            raise ValueError(nom)
+        return chemin
+
+    def _contenu(self):
+        if not self.bac.is_dir():
+            return []
+        tous = [(f, f.relative_to(self.bac)) for f in self.bac.rglob("*")]
+        return [(f, r.as_posix()) for f, r in tous if not any(x.startswith(".") for x in r.parts)]
+
     def competences(self) -> list[str]:
-        return sorted(f.name for f in self.bac.glob("*.py") if f.is_file()) if self.bac.is_dir() else []
+        return sorted(r for f, r in self._contenu() if f.suffix == ".py" and f.is_file())
+
+    def dossiers_bac(self) -> list[str]:
+        return sorted(r for f, r in self._contenu() if f.is_dir() and not f.is_symlink())
+
+    # Boîtes : chaque dossier à la racine du bac. Une seule est chargée à la fois ; "" = les scripts posés à la racine.
+    def boites(self) -> list[str]:
+        return sorted(f.name for f in self.bac.iterdir() if f.is_dir() and not f.is_symlink() and not f.name.startswith(".")) if self.bac.is_dir() else []
+
+    def boite(self) -> str:
+        try:
+            nom = (self.bac / ".boite").read_text(encoding="utf-8")
+        except OSError:
+            return ""
+        return nom if nom in self.boites() else ""
+
+    def choisir_boite(self, nom: str):
+        if nom and nom not in self.boites():
+            raise ValueError(nom)
+        self.bac.mkdir(parents=True, exist_ok=True)
+        (self.bac / ".boite").write_text(nom, encoding="utf-8")
+
+    def chargees(self) -> list[str]:
+        """Compétences de la boîte chargée : les autres boîtes ne sont pas parcourues."""
+        boite = self.boite()
+        dossier = self.bac / boite
+        if not dossier.is_dir():
+            return []
+        fichiers = dossier.rglob("*.py") if boite else dossier.glob("*.py")
+        return sorted(f.relative_to(self.bac).as_posix() for f in fichiers
+                      if f.is_file() and not any(x.startswith(".") for x in f.relative_to(self.bac).parts))
 
     def competence(self, nom: str) -> Path:
-        chemin = self.bac / nom
-        if nom != os.path.basename(nom) or nom.startswith(".") or chemin.suffix != ".py" or not chemin.is_file():
+        chemin = self._dans_bac(nom)
+        if chemin.suffix != ".py" or not chemin.is_file():
             raise ValueError(nom)
         return chemin.resolve()
 
     def ranger(self, nom: str, donnees: bytes):
         """Ajoute ou remplace une compétence."""
-        if nom != os.path.basename(nom) or nom.startswith(".") or not nom.endswith(".py"):
+        chemin = self._dans_bac(nom)
+        if chemin.suffix != ".py":
             raise ValueError(nom)
-        self.bac.mkdir(parents=True, exist_ok=True)
-        (self.bac / nom).write_bytes(donnees)
+        chemin.parent.mkdir(parents=True, exist_ok=True)
+        chemin.write_bytes(donnees)
+
+    def creer_dossier(self, nom: str):
+        self._dans_bac(nom).mkdir(parents=True, exist_ok=True)
+
+    def deplacer(self, nom: str, vers: str):
+        """Déplace ou renomme une compétence ou un dossier. Rien n'est jamais écrasé."""
+        source, cible = self._dans_bac(nom), self._dans_bac(vers)
+        if (not source.exists() or cible.exists() or cible.is_relative_to(source) or not cible.parent.is_dir()
+                or (source.is_file() and cible.suffix != ".py")):
+            raise ValueError(vers)
+        os.rename(source, cible)
+
+    def retirer(self, nom: str):
+        """Retire une compétence, ou un dossier vide."""
+        chemin = self._dans_bac(nom)
+        if chemin.is_dir() and not any(chemin.iterdir()):
+            chemin.rmdir()
+        elif chemin.is_file():
+            chemin.unlink()
+        else:
+            raise ValueError(nom)
 
     def _exec(self, ident: str) -> Path:
         if not ident.replace("-", "").isdigit() or not (self.dossier / ident / "etat.json").is_file():
@@ -118,8 +186,8 @@ class Canal:
         except Exception as exc:
             self.sur_erreur(exc)
         etat = {"id": ident, "projet": projet, "script": (script.relative_to(Path(racine).resolve()).as_posix() if script.is_relative_to(Path(racine).resolve())
-                          else "🧰 " + script.name),
-                "etat": "cours", "code": None, "skill": script.name in self.competences(), "debut": time.strftime("%Y-%m-%d %H:%M:%S")}
+                          else "🧰 " + (script.relative_to(self.bac.resolve()).as_posix() if script.is_relative_to(self.bac.resolve()) else script.name)),
+                "etat": "cours", "code": None, "skill": script.is_relative_to(self.bac.resolve()) or script.name in {os.path.basename(n) for n in self.competences()}, "debut": time.strftime("%Y-%m-%d %H:%M:%S")}
         self._ecrire(dossier, etat)
         try:
             with open(dossier / "journal.txt", "wb") as journal:

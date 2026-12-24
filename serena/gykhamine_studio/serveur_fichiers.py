@@ -127,7 +127,7 @@ TEXTES = {"hors_ligne": "Pas d'accès à Internet : à refaire quand la connexio
           "fp_encodage": "Un caractère n'existe pas dans l'encodage de ce fichier, rien n'est écrit",
           "fp_conflit": "Le fichier a changé sur l'ordinateur : rouvrez-le",
           "fp_python": "Code Python invalide, rien n'est écrit",
-          "bac_titre": "Compétences", "bac_ajouter": "Ajouter des scripts", "bac_aide": "Scripts rangés une fois, exécutés sur le projet sélectionné.", "bac_vide": "Le bac est vide.", "bac_confirmer": "Retirer cette compétence du bac ?", "bac_sans_projet": "Choisissez d'abord un projet", "bac_ranger": "Ranger dans les compétences", "bac_range": "Rangé dans les compétences", "canal_titre": "Canal", "canal_voir": "Voir la documentation", "canal_ouvrir": "Ouvrir dans un onglet", "canal_executer": "Exécuter", "canal_copier": "Copier la documentation pour l'IA", "canal_tuer": "Tuer", "canal_pause": "Pause", "canal_reprendre": "Reprendre", "canal_nettoyer": "Nettoyer", "canal_en_pause": "En pause", "canal_actif": "processus encore actifs", "canal_arreter": "Arrêter", "canal_supprimer": "Supprimer", "canal_confirmer": "Supprimer cette exécution et ses fichiers ?", "canal_vide": "Aucune exécution. Ouvrez un script Python dans « Fichiers du projet » puis « Exécuter ».", "canal_cours": "En cours", "canal_reussi": "Terminé", "canal_echec": "Échec", "canal_arrete": "Arrêté", "canal_journal": "Sortie du script", "canal_doc": "Canal de retour de Serena. Écris un script Python placé dans mon projet ; je l'exécute avec Serena (dossier courant = racine du projet, aucun bac à sable, pas de saisie au clavier). Pour me rendre un résultat, appelle envoyer_au_canal(chemin) sur chaque fichier ou dossier à me renvoyer : je le télécharge depuis l'onglet Canal. Les print() apparaissent dans le Log. Le script pilote aussi Serena avec api(route, corps) : api('/control/actions') liste les actions du Control Panel, api('/control/action', {'name': '_run_pg_rundb'}) en lance une (elle démarre sans attendre sa fin), api('/control/services') dit quels services sont actifs, api('/routes') donne toutes les routes. Copie ces fonctions telles quelles dans le script :"}
+          "bac_titre": "Compétences", "bac_ajouter": "Ajouter des scripts", "bac_aide": "Scripts rangés une fois, exécutés sur le projet sélectionné.", "bac_vide": "Le bac est vide.", "bac_confirmer": "Retirer cette compétence du bac ?", "bac_sans_projet": "Choisissez d'abord un projet", "bac_ranger": "Ranger dans les compétences", "bac_range": "Rangé dans les compétences", "canal_titre": "Canal", "canal_voir": "Voir la documentation", "canal_ouvrir": "Ouvrir dans un onglet", "canal_executer": "Exécuter", "canal_copier": "Copier la documentation pour l'IA", "canal_tuer": "Tuer", "canal_pause": "Pause", "canal_reprendre": "Reprendre", "canal_nettoyer": "Nettoyer", "canal_en_pause": "En pause", "canal_actif": "processus encore actifs", "profil_titre": "Mon profil", "profil_prenom": "Prénom", "profil_nom": "Nom", "profil_profession": "Profession", "profil_raison": "Raison d'utiliser Serena", "profil_biographie": "Biographie", "profil_publier": "Ajouter aux nouveaux projets", "profil_ia": "Faire connaître mon profil à Serena (IA)", "profil_photo": "Changer la photo", "profil_retirer": "Retirer la photo", "profil_enregistrer": "Enregistrer", "profil_ok": "Profil enregistré", "profil_refus": "Image ou saisie refusée", "bac_dossier": "Nouveau dossier", "bac_deplacer": "Déplacer", "bac_ici": "Ajouter ici", "bac_racine": "Racine", "bac_dans": "Dossier de destination", "bac_nom": "Nom", "bac_valider": "Valider", "bac_annuler": "Annuler", "bac_boite": "Boîte", "bac_sans_boite": "Sans boîte", "bac_nouvelle_boite": "Nouvelle boîte", "canal_arreter": "Arrêter", "canal_supprimer": "Supprimer", "canal_confirmer": "Supprimer cette exécution et ses fichiers ?", "canal_vide": "Aucune exécution. Ouvrez un script Python dans « Fichiers du projet » puis « Exécuter ».", "canal_cours": "En cours", "canal_reussi": "Terminé", "canal_echec": "Échec", "canal_arrete": "Arrêté", "canal_journal": "Sortie du script", "canal_doc": "Canal de retour de Serena. Écris un script Python placé dans mon projet ; je l'exécute avec Serena (dossier courant = racine du projet, aucun bac à sable, pas de saisie au clavier). Pour me rendre un résultat, appelle envoyer_au_canal(chemin) sur chaque fichier ou dossier à me renvoyer : je le télécharge depuis l'onglet Canal. Les print() apparaissent dans le Log. Le script pilote aussi Serena avec api(route, corps) : api('/control/actions') liste les actions du Control Panel, api('/control/action', {'name': '_run_pg_rundb'}) en lance une (elle démarre sans attendre sa fin), api('/control/services') dit quels services sont actifs, api('/routes') donne toutes les routes. Copie ces fonctions telles quelles dans le script :"}
 ZONES = ("projets", "bac")     # ce qui se télécharge : un dossier par zone
 # À la racine du projet : un chemin par ligne, relatif au projet, à ne pas exporter (le fichier lui-même ne l'est jamais).
 FICHIER_EXCLUSIONS = "serena_excludes.txt"
@@ -856,10 +856,22 @@ function teindre(){for(const b of document.querySelectorAll("button,a.dl")){cons
  const ton=Object.keys(TONS).find(n=>TONS[n].some(c=>c[0]=="#"||c[0]=="a"&&c[1]=="["?b.matches(c):T[c]===texte));if(ton&&b.dataset.ton!=ton)b.dataset.ton=ton;else if(!ton&&b.dataset.ton)delete b.dataset.ton}}
 new MutationObserver(teindre).observe(document.body,{childList:true,subtree:true,characterData:true});teindre();
 function instant(){const d=new Date(),z=n=>String(n).padStart(2,"0");return d.getFullYear()+"-"+z(d.getMonth()+1)+"-"+z(d.getDate())+" "+z(d.getHours())+":"+z(d.getMinutes())+":"+z(d.getSeconds())}
+// aperçu dans la page : image, vidéo, son, PDF et texte ; les autres fichiers gardent seulement leurs boutons
+function apercu(n,taille,url){const ext=n.split(".").pop().toLowerCase(),voir=url+"&voir=1";
+ const creer=(t,attributs)=>{const e=Object.assign(document.createElement(t),attributs);e.style.cssText="display:block;max-width:100%;margin:.4em 0";return e};
+ if(/^(png|jpe?g|gif|webp|bmp|svg)$/.test(ext))return creer("img",{src:voir,alt:n,loading:"lazy"});
+ if(/^(mp4|webm|mkv|mov|m4v|ogv)$/.test(ext))return creer("video",{src:voir,controls:true,preload:"metadata",playsInline:true});
+ if(/^(mp3|wav|ogg|m4a|aac|flac|opus)$/.test(ext)){const a=creer("audio",{src:voir,controls:true,preload:"metadata"});a.style.width="100%";return a}
+ if(ext=="pdf"){if(!navigator.pdfViewerEnabled)return null;      // sans lecteur intégré (Android) : bouton Ouvrir
+  const f=creer("iframe",{src:voir,title:n,loading:"lazy"});f.style.cssText="width:100%;height:70vh;border:0";return f}
+ if(/^(txt|md|log|csv|tsv|json|xml|ya?ml|toml|ini|cfg|conf|py|js|ts|css|html|sh|sql|c|h|cpp|rs|go|java)$/.test(ext)){
+  const t=creer("pre",{});t.style.cssText="max-height:18em;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere";
+  fetch(voir,taille>100000?{headers:{Range:"bytes=0-99999"}}:{}).then(x=>x.ok?x.text():Promise.reject()).then(x=>t.textContent=x+(taille>100000?"\\n…":"")).catch(()=>t.remove());return t}
+ return null}
 function retours(liste){const boite=document.createElement("div");      // chaque fichier rendu : Télécharger toujours, Ouvrir en plus
  for(const[n,taille,url]of liste||[]){const c=document.createElement("div"),nom=document.createElement("b"),a=document.createElement("a"),o=document.createElement("a");
   nom.textContent=n+" ("+(taille<1048576?(taille/1024).toFixed(1)+" Ko":(taille/1048576).toFixed(2)+" Mo")+")";
-  a.textContent="⬇ "+T.fp_telecharger;a.href=url;a.download=n;o.textContent=T.canal_ouvrir+" ↗";o.href=url+"&voir=1";o.target="_blank";o.rel="noopener";a.className=o.className="dl";c.append(nom,a,o);boite.append(c)}
+  a.textContent="⬇ "+T.fp_telecharger;a.href=url;a.download=n;o.textContent=T.canal_ouvrir+" ↗";o.href=url+"&voir=1";o.target="_blank";o.rel="noopener";a.className=o.className="dl";c.append(nom);const v=apercu(n,taille,url);if(v)c.append(v);c.append(a,o);boite.append(c)}
  return boite}
 function ligne(x){const p=document.createElement("p"),h=document.createElement("small"),s=document.createElement("span"),b=document.createElement("button");p.className=x.ok?"":"err";s.textContent=x.heure;
  b.type="button";b.textContent=T.fp_copier;b.onclick=async()=>{b.textContent=await copier(x.texte)?T.fp_copie:T.echec;setTimeout(()=>b.textContent=T.fp_copier,1500)};
@@ -879,7 +891,7 @@ async function notifier(x){if(!notifActives())return;
 function consigner(texte,ok=true){const x={texte:String(texte).slice(0,20000),ok,heure:instant()};journal=[...journal,x].slice(-200);ligne(x);notifier(x);try{sessionStorage.setItem("log",JSON.stringify(journal))}catch(e){}garder()}
 function sortie(id,texte,ok=true,fichiers=[]){let x=journal.find(j=>j.id==id);
  if(!x){x={id,texte,ok,fichiers,heure:instant()};journal=[...journal,x].slice(-200);ligne(x);notifier(x)}
- else if(x.texte!=texte||x.ok!=ok||JSON.stringify(x.fichiers||[])!=JSON.stringify(fichiers)){const change=x.ok!=ok||x.texte.split("\\n")[0]!=texte.split("\\n")[0];Object.assign(x,{texte,ok,fichiers});if(change)notifier(x);const p=lignes.get(x);if(p){p.className=ok?"":"err";p.childNodes[1].textContent=texte;p.lastChild.replaceWith(retours(fichiers))}}else return;
+ else if(x.texte!=texte||x.ok!=ok||JSON.stringify(x.fichiers||[])!=JSON.stringify(fichiers)){const memes=JSON.stringify(x.fichiers||[])==JSON.stringify(fichiers),change=x.ok!=ok||x.texte.split("\\n")[0]!=texte.split("\\n")[0];Object.assign(x,{texte,ok,fichiers});if(change)notifier(x);const p=lignes.get(x);if(p){p.className=ok?"":"err";p.childNodes[1].textContent=texte;if(!memes)p.lastChild.replaceWith(retours(fichiers))}}else return;
  try{sessionStorage.setItem("log",JSON.stringify(journal))}catch(e){}garder()}
 $("lv").onclick=()=>{journal=[];$("lj").replaceChildren();try{sessionStorage.removeItem("log")}catch(e){}};
 function noter(texte,ok=true,duree=ok?4000:8000){consigner(texte,ok);clearTimeout(minuterie);const n=$("n");minuterie=setTimeout(()=>n.hidden=true,duree);{const i=new Image(),d=document.createElement("div"),t=document.createElement("b");i.src="/icone.png";i.alt="";i.onerror=()=>i.remove();t.textContent="Serena";d.append(t,String(texte).split("\\n")[0]);n.replaceChildren(i,d)}n.className=ok?"":"err";n.hidden=false;if(navigator.vibrate)navigator.vibrate(ok?200:[100,80,100])}
@@ -1198,6 +1210,26 @@ if($("fp")){let dossier="",ouvert=null,vise=null,lien=null;
   restaurer:async e=>{if(e&&[...q.options].some(o=>o.value==e.projet)){q.value=e.projet;publiable();dossier=e.dossier||"";ouverts.clear();(e.ouverts||[]).forEach(o=>ouverts.add(o))}
    await montrer(dossier);if(e&&e.fichier&&q.value==e.projet){vise=e.fichier;lien=e.lien;await editer(e.fichier)}}};
  $("c").addEventListener("change",()=>{if(!ouvert)montrer(dossier)})}
+if($("pr")){const champs=["prenom","nom","profession","raison","biographie"],options=["publier","ia"];
+ const envoyer=async(action,corps)=>{if($("c").value.trim().length!=$("c").maxLength)return null;
+  try{const r=await fetch("/profil?action="+action,{method:"POST",headers:{"X-Code":$("c").value.trim()},body:corps});
+   if(!r.ok){noter(r.status==403?T.refus:await r.text()||T.echec,false);return null}return await r.json()}catch(e){noter(T.echec,false);return null}};
+ const montrerProfil=(p,textes=true)=>{if(!p)return false;if(textes){for(const c of champs)$("pr_"+c).value=p[c];for(const o of options)$("pr_"+o).checked=p[o]}
+  const i=$("pri");i.hidden=!p.photo;if(p.photo)i.src=p.photo;$("pre").disabled=false;return true};
+ const entete=p=>qui({nom:[p.prenom,p.nom].filter(Boolean).join(" "),compte:$("qn").textContent,profession:p.profession,photo:p.photo});
+ // chargé à la première ouverture seulement : une saisie en cours n'est jamais écrasée
+ let charge=false;const charger=async()=>{if(!charge&&!$("pr").hidden)charge=montrerProfil(await envoyer("lire"))};
+ new MutationObserver(charger).observe($("pr"),{attributes:true,attributeFilter:["hidden"]});$("c").addEventListener("change",charger);$("pr").addEventListener("pointerenter",charger);
+ const fini=(p,textes)=>{if(!montrerProfil(p,textes))return;entete(p);noter(T.profil_ok)};
+ $("pre").onclick=async()=>fini(await envoyer("enregistrer",JSON.stringify(Object.fromEntries([...champs.map(c=>[c,$("pr_"+c).value]),...options.map(o=>[o,$("pr_"+o).checked])]))));
+ $("prr").onclick=async()=>fini(await envoyer("retirer_photo"),false);
+ $("prp").onclick=()=>{$("prf").value="";$("prf").click()};
+ // photo réduite à 1024 px avant l'envoi : celles d'un téléphone dépassent souvent la limite
+ $("prf").onchange=async()=>{const f=$("prf").files[0];if(!f)return;
+  try{const m=await createImageBitmap(f),k=Math.min(1,1024/Math.max(m.width,m.height)),t=document.createElement("canvas");t.width=m.width*k;t.height=m.height*k;
+   const x=t.getContext("2d");x.fillStyle="#fff";x.fillRect(0,0,t.width,t.height);x.drawImage(m,0,0,t.width,t.height);
+   fini(await envoyer("photo",await new Promise(ok=>t.toBlob(ok,"image/jpeg",.9))),false)}catch(e){noter(T.profil_refus,false)}};
+ charger()}
 if($("exe")){let minuteur=0,dernier="";
  const tournent=new Map();      // spinner tant qu'un script tourne : une attente par exécution en cours
  const spinner=liste=>{const cours=liste.filter(e=>e.etat=="cours");
@@ -1208,7 +1240,7 @@ if($("exe")){let minuteur=0,dernier="";
  const suivre=async(action="liste",id="")=>{clearTimeout(minuteur);if($("c").value.trim().length!=$("c").maxLength)return;let encours=false;
   try{const r=await fetch("/canal?"+new URLSearchParams({action,id}),{method:"POST",headers:{"X-Code":$("c").value.trim()}});
    if(!r.ok)return spinner([]);const d=await r.json(),brut=JSON.stringify(d);encours=d.executions.some(e=>e.etat=="cours"||e.ressources);spinner(d.executions);
-   if(brut!=dernier){dernier=brut;for(const e of d.executions)if(journal.some(x=>x.id==e.id))versLog(e);$("exel").replaceChildren(...d.executions.map(carte));if(!d.executions.length)$("exel").textContent=T.canal_vide}}
+   if(brut!=dernier){dernier=brut;for(const e of d.executions)if(journal.some(x=>x.id==e.id))versLog(e);afficher(d.executions)}}
   catch(e){encours=true}
   if(encours)minuteur=setTimeout(suivre,2000)};
  const el=(nom,texte)=>{const x=document.createElement(nom);if(texte!==undefined)x.textContent=texte;return x};
@@ -1221,13 +1253,20 @@ if($("exe")){let minuteur=0,dernier="";
    c.append(el("small",r.processus.map(p=>p[1]+" ("+p[0]+")").join(", ")));if(e.etat!="cours")c.append(el("p","🟢 "+T.canal_actif))}
   if(e.journal){const d=el("details"),p=el("pre",e.journal.slice(-3000));p.style.cssText="overflow:auto;max-height:12em";d.open=deplies.has(e.id);
    d.ontoggle=()=>d.open?deplies.add(e.id):deplies.delete(e.id);d.append(el("summary",T.canal_journal),p);c.append(d)}
-  c.append(retours(e.fichiers));
   if(r){action(c,e.pause?T.canal_reprendre:T.canal_pause,()=>suivre(e.pause?"reprendre":"pause",e.id));action(c,T.canal_arreter,()=>suivre("terminer",e.id));action(c,T.canal_tuer,()=>suivre("arreter",e.id))}
   action(c,T.canal_nettoyer,()=>{if(confirm(T.canal_confirmer))suivre("supprimer",e.id)});return c};
- const carte=e=>{const c=el("div");c.className="carte";
+ const gardees=new Map();
+ const afficher=liste=>{const zone=$("exel");
+  for(const[id,g]of gardees)if(!liste.some(e=>e.id==id)){g.noeud.remove();gardees.delete(id)}
+  if(!liste.length)return zone.textContent=T.canal_vide;
+  if(!gardees.size)zone.textContent="";
+  let avant=zone.firstChild;
+  for(const e of liste){let g=gardees.get(e.id);if(!g){g={noeud:el("div"),corps:el("div"),media:el("div"),vus:""};g.noeud.className="carte";g.noeud.append(g.corps,g.media);gardees.set(e.id,g)}
+   g.corps.replaceChildren(...carte(e).childNodes);const vus=JSON.stringify(e.fichiers);if(vus!=g.vus){g.vus=vus;g.media.replaceChildren(retours(e.fichiers))}
+   if(g.noeud==avant)avant=avant.nextSibling;else zone.insertBefore(g.noeud,avant)}};
+ const carte=e=>{const c=el("div");
   c.append(el("b",titre(e)));
   if(e.skill)return skill(c,e);
-  c.append(retours(e.fichiers));
   const v=el("button",T.canal_journal);v.type="button";v.onclick=()=>{versLog(e);onglet(cartes.findIndex(x=>x.id=="lg"))};c.append(v);
   const b=el("button",e.etat=="cours"?T.canal_arreter:T.canal_supprimer);b.type="button";
   b.onclick=()=>{if(e.etat=="cours")suivre("arreter",e.id);else if(confirm(T.canal_confirmer))suivre("supprimer",e.id)};c.append(b);return c};
@@ -1241,15 +1280,39 @@ if($("bc")){
   if(!r.ok)throw await r.text()||T.echec;return r.json()};
  const essayer=async f=>{try{await f()}catch(e){noter(String(e),false)}};
  const bouton=(texte,action)=>{const b=document.createElement("button");b.type="button";b.textContent=texte;b.onclick=action;return b};
- const montrer=d=>{$("bl").replaceChildren(...d.competences.map(nom=>{const c=document.createElement("div"),t=document.createElement("b");c.className="carte";t.textContent=nom;
-   const go=bouton("▶",()=>{const projet=$("fq").value;if(!projet)return noter(T.bac_sans_projet,false);
-     essayer(()=>parametres(appel,{projet,competence:nom},nom,async r=>{sortie(r.id,T.canal_cours+" : "+projet+" / "+nom);onglet(cartes.findIndex(x=>x.id=="lg"));await window.suivreCanal()}))});go.className="go";go.title=T.canal_executer;go.setAttribute("aria-label",T.canal_executer+" : "+nom);
-   c.append(go,t,bouton(T.fp_supprimer,()=>{if(confirm(T.bac_confirmer+"\\n"+nom))essayer(async()=>maj(await appel("/competences",{action:"supprimer",nom})))}));return c}));
-  if(!d.competences.length)$("bl").textContent=T.bac_vide};
+ const ouvertsBac=new Set(),base=n=>n.split("/").pop(),parentBac=n=>n.split("/").slice(0,-1).join("/");
+ const agir=q=>essayer(async()=>maj(await appel("/competences",q)));
+ const nouveauDossier=dans=>{const n=(prompt(T.bac_dossier)||"").trim();if(!n)return;if(dans)ouvertsBac.add(dans);agir({action:"creer_dossier",nom:(dans?dans+"/":"")+n})};
+ // destination choisie dans la liste exacte des dossiers, nom modifiable
+ const deplacement=(boite,nom,dossiers)=>{boite.querySelector(":scope>.dep")?.remove();const f=document.createElement("div"),s=document.createElement("select"),i=document.createElement("input");f.className="dep";
+  for(const x of ["",...dossiers].filter(x=>x!=nom&&!x.startsWith(nom+"/"))){const o=new Option(x||T.bac_racine,x);s.add(o)}
+  s.value=parentBac(nom);i.value=base(nom);s.setAttribute("aria-label",T.bac_dans);i.setAttribute("aria-label",T.bac_nom);
+  f.append(s,i,bouton(T.bac_valider,()=>{const vers=(s.value?s.value+"/":"")+i.value.trim();if(vers==nom)return f.remove();if(s.value)ouvertsBac.add(s.value);agir({action:"deplacer",nom,vers})}),bouton(T.bac_annuler,()=>f.remove()));boite.append(f)};
+ const retirer=nom=>bouton(T.fp_supprimer,()=>{if(confirm(T.bac_confirmer+"\\n"+nom))agir({action:"supprimer",nom})});
+ const fiche=(nom,dossiers)=>{const c=document.createElement("div"),t=document.createElement("b");c.className="carte";t.textContent=base(nom);
+  const go=bouton("▶",()=>{const projet=$("fq").value;if(!projet)return noter(T.bac_sans_projet,false);
+    essayer(()=>parametres(appel,{projet,competence:nom},base(nom),async r=>{sortie(r.id,T.canal_cours+" : "+projet+" / "+nom);onglet(cartes.findIndex(x=>x.id=="lg"));await window.suivreCanal()}))});go.className="go";go.title=T.canal_executer;go.setAttribute("aria-label",T.canal_executer+" : "+nom);
+  c.append(go,t,bouton(T.bac_deplacer,()=>deplacement(c,nom,dossiers)),retirer(nom));return c};
+ const branche=(dans,d)=>[...d.dossiers.filter(x=>parentBac(x)==dans).map(x=>{const p=document.createElement("details"),s=document.createElement("summary");p.className="carte";s.textContent="📁 "+base(x);p.open=ouvertsBac.has(x);
+   p.ontoggle=()=>p.open?ouvertsBac.add(x):ouvertsBac.delete(x);
+   p.append(s,bouton(T.bac_ici,()=>{ouvertsBac.add(x);choisirFichiers(x)}),bouton(T.bac_dossier,()=>nouveauDossier(x)),bouton(T.bac_deplacer,()=>deplacement(p,x,d.dossiers)),retirer(x),...branche(x,d));return p}),
+  ...d.competences.filter(x=>parentBac(x)==dans).map(x=>fiche(x,d.dossiers))];
+ const popup=d=>{const p=document.createElement("dialog"),t=document.createElement("p");t.textContent=T.bac_boite;p.style.cssText="width:min(20em,90vw);border-radius:.8em";
+  const choix=(texte,nom)=>{const b=bouton(texte,()=>{p.close();agir({action:"boite",nom})});if(nom==boite)b.setAttribute("aria-current","true");return b};
+  p.append(t,choix((boite?"":"✓ ")+T.bac_sans_boite,""),...d.boites.map(x=>choix((x==boite?"✓ ":"")+"📦 "+x,x)),
+   bouton("＋ "+T.bac_nouvelle_boite,()=>{const n=(prompt(T.bac_nouvelle_boite)||"").trim();if(!n||n.includes("/"))return;p.close();
+    essayer(async()=>{await appel("/competences",{action:"creer_dossier",nom:n});maj(await appel("/competences",{action:"boite",nom:n}))})}),bouton(T.bac_annuler,()=>p.close()));
+  p.onclose=()=>p.remove();document.body.append(p);p.showModal()};
+ const montrer=d=>{boite=d.boite;const tete=document.createElement("div");tete.append(bouton("📦 "+(boite||T.bac_sans_boite)+" ▾",()=>popup(d)));
+  if(boite)tete.append(bouton("📁 "+T.bac_dossier,()=>nouveauDossier(boite)),bouton(T.bac_deplacer,()=>deplacement(tete,boite,d.dossiers)),retirer(boite));
+  $("bl").replaceChildren(tete,...(boite?branche(boite,d):d.competences.map(x=>fiche(x,d.dossiers))));
+  if(!d.competences.length&&!(boite&&d.dossiers.some(x=>x.startsWith(boite+"/"))))$("bl").append(T.bac_vide)};
  const maj=d=>{montrer(d);window.majArbre?.()};
  const charger=()=>{if($("c").value.trim().length==$("c").maxLength)essayer(async()=>montrer(await appel("/competences",{action:"liste"})))};
- $("ba").onclick=()=>{$("bi").value="";$("bi").click()};
- $("bi").onchange=()=>essayer(async()=>{for(const f of $("bi").files)if(!f.name.endsWith(".py"))noter(T.fp_nom_invalide+" (.py) : "+f.name,false);else maj(await appel("/competences",{action:"ajouter",nom:f.name},f))});
+ let ajoutDans="";const choisirFichiers=dossier=>{ajoutDans=dossier;$("bi").value="";$("bi").click()};
+ let boite="";
+ $("ba").onclick=()=>choisirFichiers(boite);
+ $("bi").onchange=()=>essayer(async()=>{for(const f of $("bi").files)if(!f.name.endsWith(".py"))noter(T.fp_nom_invalide+" (.py) : "+f.name,false);else maj(await appel("/competences",{action:"ajouter",nom:(ajoutDans?ajoutDans+"/":"")+f.name},f))});
  $("fbc").onclick=()=>essayer(async()=>{const chemin=$("fbc").dataset.c;await appel("/competences",{action:"ranger",projet:$("fq").value,chemin});noter(T.bac_range+" : "+chemin);charger();window.majArbre?.()});
  new MutationObserver(()=>{if(!$("fp").hidden)charger()}).observe($("fp"),{attributes:true,attributeFilter:["hidden"]});
  $("c").addEventListener("change",charger);charger()}
@@ -1463,6 +1526,22 @@ class _Requete(BaseHTTPRequestHandler):
             return self._repondre(404)
         self._envoyer_fichier(cible, nom, "voir" in q)
 
+    def _profil(self, taille: int, action: str):
+        """Lit ou modifie « Mon profil ». Jamais en accès public."""
+        depot = self.server.depot
+        if self._restreint() or not depot.profil or taille > (5 * 1024 * 1024 if action == "photo" else 100_000):
+            self._vider(taille)
+            return self._repondre(409, depot.textes["profil_refus"].encode())
+        try:
+            p = depot.profil(action, self.rfile.read(taille))
+        except (ValueError, OSError):
+            return self._repondre(422, depot.textes["profil_refus"].encode())
+        chemin = p.pop("photo", "")
+        if chemin and os.path.isfile(chemin):
+            depot.photo = chemin
+            p["photo"] = f"/photo?j={depot.jeton('photo', chemin)}&t={os.stat(chemin).st_mtime_ns}"
+        return self._repondre(200, json.dumps(p).encode(), "application/json")
+
     def _canal(self, route: str, taille: int, q: dict):
         """Exécute un script Python d'un projet exposé, ou gère les exécutions du canal. Jamais en accès public."""
         depot = self.server.depot
@@ -1480,14 +1559,21 @@ class _Requete(BaseHTTPRequestHandler):
                 if action == "ajouter":
                     depot.canal.ranger(nom, corps.encode())
                 elif action == "supprimer":
-                    depot.canal.competence(nom).unlink()
+                    depot.canal.retirer(nom)
+                elif action == "boite":
+                    depot.canal.choisir_boite(nom)
+                elif action == "creer_dossier":
+                    depot.canal.creer_dossier(nom)
+                elif action == "deplacer":
+                    depot.canal.deplacer(nom, q.get("vers", ""))
                 elif action == "ranger":        # depuis les fichiers d'un projet
                     racine = depot.cibles().get(q.get("projet", ""))
                     source = dans_projet(racine, q.get("chemin", "")) if racine else None
                     if source is None or not source.is_file():
                         return refuser()
-                    depot.canal.ranger(source.name, source.read_bytes())
-                donnees = {"competences": depot.canal.competences()}
+                    depot.canal.ranger("/".join(filter(None, [depot.canal.boite(), source.name])), source.read_bytes())
+                donnees = {"competences": depot.canal.chargees(), "dossiers": depot.canal.dossiers_bac(),
+                           "boite": depot.canal.boite(), "boites": depot.canal.boites()}
             elif route == "/executer":
                 projet = q.get("projet", "")
                 racine = depot.cibles().get(projet)
@@ -1639,7 +1725,7 @@ class _Requete(BaseHTTPRequestHandler):
                 except Exception as exc:
                     depot.sur_erreur(exc)
             return self._repondre(200, json.dumps(contenu).encode(), "application/json")
-        if url.path not in ("/envoi", "/maj", "/comparer", "/git", "/serena", "/installer", "/creer", "/cloner", "/colorer", "/fichiers", "/lire", "/ecrire", "/memoire", "/otp", "/executer", "/canal", "/competences"):
+        if url.path not in ("/envoi", "/maj", "/comparer", "/git", "/serena", "/installer", "/creer", "/cloner", "/colorer", "/fichiers", "/lire", "/ecrire", "/memoire", "/otp", "/executer", "/canal", "/competences", "/profil"):
             return self._repondre(404)
         try:
             taille = int(self.headers.get("Content-Length", ""))
@@ -1661,6 +1747,8 @@ class _Requete(BaseHTTPRequestHandler):
         if not self._prendre_session():
             self._vider(taille)
             return self._repondre(423, depot.textes["occupe"].encode())
+        if url.path == "/profil":
+            return self._profil(taille, parse_qs(url.query).get("action", [""])[0])
         if url.path == "/memoire":
             return self._memoriser(taille)
         if url.path in ("/executer", "/canal", "/competences"):
@@ -1764,7 +1852,7 @@ class _Requete(BaseHTTPRequestHandler):
                     (n, t, f"/p?projet={quote(projet, safe='')}&chemin={quote(base + n, safe='', errors='surrogateescape')}"
                            f"&j={depot.jeton('p:' + projet, base + n)}") for n, t in contenu["fichiers"]]
                 contenu["modifies"] = modifies_git(racine, base)
-                rangees = set(depot.canal.competences()) if depot.canal else set()
+                rangees = {os.path.basename(n) for n in depot.canal.chargees()} if depot.canal else set()
                 contenu["competences"] = [n for n, *_ in contenu["fichiers"] if n in rangees]
                 return self._repondre(200, json.dumps(contenu).encode(), "application/json")
             cible = dans_projet(racine, chemin)
@@ -2136,7 +2224,7 @@ class ServeurDepot:
                  serena_etat=lambda: "", code_admin: str = "",
                  code: str = "", serena=None, serena_git=lambda: False, serena_depot=lambda: False,
                  projets=None, sur_installe=lambda p: None, sur_modifie=lambda racine, fichier: None,
-                 createur=None, types: dict | None = None, utilisateur=lambda: None,
+                 createur=None, types: dict | None = None, utilisateur=lambda: None, profil=None,
                  sur_deplace=lambda racine, ecrits, supprimes: None, hotes=lambda: (), session_unique: bool = False, tous_projets: bool = False, cloner=None, memoire=None, exclus=lambda: (), facteur=None, canal=None):
         self.canal = canal
         self.facteur = facteur
@@ -2147,6 +2235,7 @@ class ServeurDepot:
         self.sur_deplace = sur_deplace
         self.photo = ""
         self.createur, self.utilisateur = createur, utilisateur
+        self.profil = profil
         self.types = dict(types) if createur and types else {"dossier": ()}
         self.sur_modifie, self.ecriture = sur_modifie, threading.Lock()
         self.comparaisons = {}
@@ -2353,10 +2442,20 @@ class ServeurDepot:
                       f'{"" if git else "<p>" + x["sans_git"] + "</p>"}</details>')
         page = page.replace("__SERENA__", onglet)
         k = {c: html.escape(self.textes["canal_" + c]) for c in ("titre", "copier", "voir", "doc")}
-        page = page.replace("__CANAL__", "" if public or not self.canal else (
+        champs = "".join(f'<label for="pr_{c}">{html.escape(self.textes["profil_" + c])}</label>'
+                         + (f'<textarea id="pr_{c}" rows="4" style="width:100%;box-sizing:border-box;font:inherit"></textarea>' if c in ("raison", "biographie") else f'<input id="pr_{c}">')
+                         for c in ("prenom", "nom", "profession", "raison", "biographie"))
+        y = {c: html.escape(self.textes["profil_" + c]) for c in ("titre", "publier", "ia", "photo", "retirer", "enregistrer")}
+        profil = "" if public or not self.profil else (
+            f'<details class="carte" open id="pr" data-onglet="{y["titre"]}"><summary>{y["titre"]}</summary>'
+            f'<img id="pri" alt="" hidden style="width:8em;height:8em;object-fit:cover"><input id="prf" type="file" accept="image/*" hidden>'
+            f'<button id="prp" type="button">{y["photo"]}</button><button id="prr" type="button">{y["retirer"]}</button>{champs}'
+            + "".join(f'<label><input type="checkbox" id="pr_{o}" style="width:auto"> {y[o]}</label>' for o in ("publier", "ia"))
+            + f'<button id="pre" type="button" disabled>{y["enregistrer"]}</button></details>')
+        page = page.replace("__CANAL__", profil + ("" if public or not self.canal else (
             f'<details class="carte" open id="exe" data-onglet="{k["titre"]}"><summary>{k["titre"]}</summary>'
             f'<button id="execp" type="button">{k["copier"]}</button><details><summary>{k["voir"]}</summary><p>{k["doc"]}</p>'
-            f'<pre id="exed" style="overflow:auto">{html.escape(FONCTION)}</pre></details><div id="exel"></div></details>'))
+            f'<pre id="exed" style="overflow:auto">{html.escape(FONCTION)}</pre></details><div id="exel"></div></details>')))
         page = page.replace("__DOCAPI__", "" if public or not self.canal else (
             '<details class="carte" open id="doc" lang="en" data-onglet="API docs"><summary>API docs</summary><button type="button" class="dc" data-s="">Copy all</button>'
             + "".join(f'<h3>{html.escape(titre)}</h3><button type="button" class="dc" data-s="doc{i}">Copy</button>'
@@ -2387,7 +2486,7 @@ class ServeurDepot:
             '<input id="fi" type="file" multiple hidden><input id="fr" type="file" hidden></details>'))
         for cle in ("log", "log_vider", "titre", "destination", "code", "choisir", "envoyer", "telecharger", "afficher", "menu", "voir_code", "masquer_code"):
             page = page.replace(f"__{cle.upper()}__", html.escape(self.textes[cle]))
-        js = json.dumps({**{k: v for k, v in self.textes.items() if k.startswith("param_")}, "param_fermer": self.textes["fermer"], **{k: self.textes[k] for k in ("otp_titre", "otp_valider", "otp_faux", "attente", "traitement", "reste", "recu", "refus", "occupe", "echec", "projets", "bac", "vide", "maj_analyse", "maj_illisible", "maj_choisir", "maj_choisir_cible", "maj_vide",
+        js = json.dumps({**{k: v for k, v in self.textes.items() if k.startswith("param_")}, **{k: v for k, v in self.textes.items() if k.startswith("bac_")}, "profil_ok": self.textes["profil_ok"], "profil_refus": self.textes["profil_refus"], "param_fermer": self.textes["fermer"], **{k: self.textes[k] for k in ("otp_titre", "otp_valider", "otp_faux", "attente", "traitement", "reste", "recu", "refus", "occupe", "echec", "projets", "bac", "vide", "maj_analyse", "maj_illisible", "maj_choisir", "maj_choisir_cible", "maj_vide",
                                                     "maj_cours", "maj_identiques", "maj_examen", "maj_nouveaux", "maj_modifies", "maj_rien", "maj_valider", "maj_annuler", "maj_ecrits", "maj_supprimes", "maj_commit",
                                                     "hors_ligne", "git_cours", "git_ok", "git_choisir", "serena_redemarre", "serena_maj", "serena_admin_seul", "depot_confirmer", "depot_public",
                                                     "installer_cours", "installer_ok", "installer_non_expose",
