@@ -33,3 +33,5 @@ print(serena.app.project_root.as_posix())      # lire une valeur
 
 ## Test
 `python -m unittest discover -s tests`
+
+Le style est dans `pages/style.css` (le même que la page principale du serveur de fichiers) ; le bouton « page » l'intègre à l'envoi.

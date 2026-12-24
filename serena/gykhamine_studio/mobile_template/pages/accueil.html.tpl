@@ -1,44 +1,42 @@
 <!doctype html>
 <html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<style>
-:root{color-scheme:light dark}
-body{font-family:system-ui,sans-serif;margin:1em}
-button,input{font:inherit;min-height:3em;border-radius:.6em;border:1px solid #8888;padding:0 1em}
-input{box-sizing:border-box;width:100%;margin:.4em 0}
-#boutons{display:grid;gap:.6em}
-pre{white-space:pre-wrap;overflow-wrap:anywhere;border-top:1px solid #8886;padding-top:.8em}
-header{display:flex;align-items:center;gap:.5em;margin:-1em -1em 1em;padding:.35em .6em;border-bottom:1px solid #8886}
-header img{width:2.5em;height:2.5em;object-fit:contain}#photo{border-radius:50%;object-fit:cover;border:1px solid #8886}
-#qui{margin-right:auto;min-width:0;font-size:.8em;line-height:1.25}#qui b,#qui span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-</style></head>
+<link rel="stylesheet" href="style.css">
+</head>
 <body>
-<header data-serena-entete>
-  <img id="photo" alt="" hidden>
-  <div id="qui"><b id="prenom"></b><span id="profession"></span></div>
-  <button type="button" id="retour" hidden></button>
-  <img src="/logo.png" alt="Serena">
+<header id="tete" data-serena-entete>
+  <div id="av" hidden><svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><circle cx="12" cy="9" r="4.2"/><path d="M3.5 22c.6-4.8 4.1-7.5 8.5-7.5s7.9 2.7 8.5 7.5z"/></svg><img id="ph" alt="" hidden></div>
+  <div id="qui" hidden><b id="qn"></b><span id="qd"></span></div>
+  <div id="barre"><button type="button" id="retour" hidden></button></div>
 </header>
-<h1>@NAME@</h1>
-<p>@DESC@</p>
+<img src="/logo.png" alt="Serena">
+<div class="nom">@NAME@</div>
 
-<!-- Ajouter un bouton : créer actions/nom.py, puis copier une ligne ci-dessous. -->
-<div id="boutons">
-  <button data-script="actions/bonjour.py">Dire bonjour</button>
-  <button data-script="actions/infos.py">Voir le projet ouvert</button>
-  <button data-script="actions/recuperer.py">Télécharger un fichier</button>
-  <button data-script="actions/demo_serena.py">Découvrir le module Serena</button>
-</div>
+<details class="carte" open>
+  <summary>Compétences</summary>
+  <p>@DESC@</p>
+  <!-- Ajouter un bouton : créer actions/nom.py, puis copier une ligne ci-dessous. -->
+  <div class="actions" id="boutons">
+    <button type="button" data-script="actions/bonjour.py">Dire bonjour</button>
+    <button type="button" data-script="actions/infos.py">Voir le projet ouvert</button>
+    <button type="button" data-script="actions/recuperer.py">Télécharger un fichier</button>
+    <button type="button" data-script="actions/demo_serena.py">Découvrir le module Serena</button>
+  </div>
+</details>
 
-<p id="statut" role="status"></p>
-<form id="question" hidden>
-  <label id="invite" for="reponse"></label>
-  <input id="reponse" autocomplete="off">
-  <button id="envoyer">Envoyer</button>
-  <button type="button" id="oui">Oui</button>
-  <button type="button" id="non">Non</button>
-</form>
-<button type="button" id="arreter" hidden>Arrêter</button>
-<pre id="journal"></pre>
+<details class="carte" open id="suivi" hidden>
+  <summary id="statut" role="status"></summary>
+  <form id="question" hidden>
+    <label id="invite" for="reponse"></label>
+    <input id="reponse" type="text" autocomplete="off">
+    <button id="envoyer">Envoyer</button>
+    <div class="actions">
+      <button type="button" id="oui" data-ton="vert">Oui</button>
+      <button type="button" id="non" data-ton="rouge">Non</button>
+    </div>
+  </form>
+  <button type="button" id="arreter" data-ton="rouge" hidden>Arrêter</button>
+  <div id="lj" role="log"><p id="journal" hidden></p></div>
+</details>
 
 <script>
 const $ = id => document.getElementById(id);
@@ -64,8 +62,10 @@ serena({serena: "entete"});   // demande à Serena la photo, le prénom et le li
 addEventListener("message", e => {
   const m = e.data;
   if (e.source === parent && m?.serena === "entete") {
-    $("prenom").textContent = m.prenom; $("profession").textContent = m.profession;
-    if (m.photo) { $("photo").src = m.photo; $("photo").hidden = false; }
+    $("qn").textContent = m.prenom; $("qd").textContent = m.profession;
+    $("qui").hidden = !(m.prenom || m.profession);
+    $("av").hidden = false;
+    if (m.photo) { $("ph").src = m.photo; $("ph").hidden = false; }
     $("retour").textContent = "← " + m.retour; $("retour").hidden = false;
     return;
   }
@@ -74,7 +74,10 @@ addEventListener("message", e => {
   boutons.forEach(b => b.disabled = cours);
   $("arreter").hidden = !cours;
   $("statut").textContent = libelles[m.etat] || m.etat;
+  $("suivi").hidden = false;
   $("journal").textContent = m.journal;
+  $("journal").hidden = !m.journal;
+  $("journal").className = m.etat === "echec" || m.etat === "refuse" ? "err" : "";
   if (!m.demande) { $("question").hidden = true; question = null; return; }
   if (question?.n === m.demande.n) return;   // ne pas effacer la saisie en cours
   question = m.demande;

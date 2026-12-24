@@ -31,3 +31,5 @@ print(serena.app.project_root.as_posix())      # read a value
 
 ## Buttons in the page
 `pages/accueil.html` has buttons that run the scripts in `actions/`. To add one: create `actions/name.py`, then `<button data-script="actions/name.py">Label</button>`. `input()` questions, output and stop are handled in the page. Open it with the "page" button; only scripts listed by `skill/skill.json` are allowed.
+
+Styles live in `pages/style.css` (same as the file server main page); the "page" button inlines it when sending.
