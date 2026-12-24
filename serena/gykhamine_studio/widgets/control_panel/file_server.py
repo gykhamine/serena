@@ -144,6 +144,7 @@ class FileServerMixin:
     _depot_export = False      # un export de projet est en cours
     _depot_onion = ""          # URL .onion du serveur, tant qu'il est exposé sur Tor
     _depot_tor_voulu = False   # exposer dès que le serveur est prêt
+    _depot_tor_essais = 0      # tentatives après un échec
 
     def _build_file_server_section(self):
         sep = Gtk.Separator(); sep.set_margin_top(8); sep.set_margin_bottom(4); self.append(sep)
@@ -707,9 +708,8 @@ class FileServerMixin:
         self.terminal._log(tf("serveur_fichiers:actif", depot.url, _MASQUE, depot.dossier))
         self._set_dot("serveur_fichiers", True)
         self._depot_afficher()
-        if self._depot_tor_voulu or etat.get("tor"):
-            self._depot_tor_voulu = False
-            self._depot_exposer_tor(depot)
+        self._depot_tor_voulu, self._depot_tor_essais = False, 0
+        self._depot_exposer_tor(depot)      # serveur actif = adresse .onion active, sans rien à cliquer
         return False
 
     # ── Accès par adresse .onion (même processus Tor que les autres serveurs) ──
@@ -757,6 +757,15 @@ class FileServerMixin:
         message = tf("serveur_fichiers:tor_adresse", url) if url else _k("tor_echec")
         self.terminal._log(message); self.show_toast(message)
         self._depot_afficher()
+        # Échec (réseau pas encore là après un redémarrage, Tor pas prêt) : nouvelles tentatives, toutes les minutes.
+        if not url and self._depot and self._depot_tor_essais < 30:
+            self._depot_tor_essais += 1
+            GLib.timeout_add_seconds(60, self._depot_reessayer_tor, self._depot)
+        return False
+
+    def _depot_reessayer_tor(self, depot):
+        if self._depot is depot and not self._depot_onion and lire_etat(_fichier_etat()).get("tor"):
+            self._depot_exposer_tor(depot)
         return False
 
     def _run_file_server_tor_stop(self, *_):
