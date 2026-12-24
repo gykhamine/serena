@@ -73,6 +73,10 @@ api.window, api.editor, api.files, api.control_panel, api.app""",
 envoyer_page("pages/home.html", "Home")""",
 }
 
+# Ce qu'on veut construire -> numéros des sections (api_t<n>) copiées avec l'introduction.
+BUTS = {"script": (1, 2, 3, 4, 5, 6, 8, 9, 18, 17), "mobile": (1, 2, 7, 15, 16, 18, 17), "plugin": (13, 9, 10, 17),
+        "extension": (14, 9, 10, 17), "gtk": (12, 9, 10, 17), "gnome": (19, 17), "hub": (11, 17)}
+
 # Français par défaut (sans Serena) ; les autres langues viennent de i18n_defaults/.
 TEXTES = {
     'api_hors': r"""Hors du projet : """,
@@ -212,6 +216,40 @@ commun.py contient les fonctions de la section 2.""",
 
 La page doit tenir en un seul fichier (CSS, JS et images intégrés) : les liens relatifs ne marchent pas.
 Elle est isolée : elle ne peut lire ni la page de Serena, ni son code d'accès, ni son API. 5 Mo au maximum.""",
+    'api_pour': r"""Copier pour l'IA, selon ce que je veux construire :""",
+    'api_but_script': r"""Script""",
+    'api_but_mobile': r"""Application mobile""",
+    'api_but_plugin': r"""Plugin""",
+    'api_but_extension': r"""Extension Serena""",
+    'api_but_gtk': r"""Projet GTK""",
+    'api_but_gnome': r"""Extension GNOME""",
+    'api_but_hub': r"""Publication Hub""",
+    'api_intro': r"""Tu travailles avec moi sur Serena, un environnement de développement GTK 4 sous Linux. Voici le contrat à respecter.
+- N'invente ni route, ni méthode, ni fichier : si une information manque, demande-la.
+- Code court et intelligent ; réutilise ce qui existe.
+- Interfaces : du texte, pas d'icônes ni d'emojis. Textes traduits (i18n, français et anglais).
+Ma demande est à la suite de ce contrat.""",
+    'api_t17': r"""Rendre le résultat (ZIP)""",
+    'api_p17': r"""Rends un ZIP qui ne contient que le dossier du projet.
+Je l'envoie depuis la page du serveur de fichiers : « Envoyer », puis « Ce zip est une mise à jour de projet » (projet existant) ou « Installer ce zip comme nouveau projet ».
+Mise à jour : seuls les fichiers nouveaux ou modifiés sont écrits ; un fichier absent du ZIP est conservé. Pour supprimer, mets à la racine du projet le fichier .gyboard_delete.txt : un chemin relatif par ligne (# pour un commentaire).
+Ne mets pas dans le ZIP : __pycache__, .git, venv, .venv, node_modules, .idea, .vscode.
+Un fichier .py avec une erreur de syntaxe fait refuser la mise à jour : vérifie chaque fichier avant de rendre.
+Rends des fichiers entiers, jamais des extraits ni « le reste est inchangé ».""",
+    'api_t18': r"""Paramètres d'un script (formulaire automatique)""",
+    'api_p18': r"""Serena lit le script sans l'exécuter et affiche un formulaire avant de le lancer.
+- Préfère argparse, avec help= sur chaque argument (affiché dans le formulaire).
+- choices= donne une liste ; action="store_true" une case ; nargs ou action="append" plusieurs valeurs ; required=True un champ obligatoire ; add_subparsers un choix de commande.
+- Un nom contenant password, passwd, mot_de_passe, mdp, secret ou token est saisi masqué.
+- Écris noms, choix et valeurs par défaut en valeurs littérales : une valeur calculée n'est pas lue.
+- Sans argparse, les sys.argv[1], sys.argv[2]... deviennent des champs.""",
+    'api_t19': r"""Extensions GNOME Shell""",
+    'api_p19': r"""Cible : GNOME Shell 45 à 49, JavaScript en modules ES.
+<uuid>/metadata.json : {"uuid": "nom@domaine", "name", "description", "shell-version": ["45", "46", "47", "48", "49"]} ; l'uuid est le nom du dossier.
+<uuid>/extension.js : export default class ... extends Extension, avec enable() et disable().
+Imports : import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
+disable() retire tout ce que enable() a créé (widgets, signaux, minuteries). Aucune création dans le constructeur.
+Les préférences vont dans prefs.js (GTK 4 et Adw) ; jamais de Gtk dans extension.js.""",
 }
 
 
@@ -219,4 +257,4 @@ def sections(textes: dict) -> list[tuple[str, str]]:
     """(titre, texte) de chaque section dans la langue de `textes`, blocs de code insérés à leur marque [nom]."""
     code = {**CODE, "canal": CODE["canal"].replace("Hors du projet : ", textes["api_hors"]).replace("Aucun projet ouvert dans Serena", textes["api_aucun"])}
     return [(textes[f"api_t{i}"], re.sub(r"^\[(\w+)\]$", lambda m: code[m[1]], textes[f"api_p{i}"], flags=re.M))
-            for i in range(1, 17)]
+            for i in range(1, 20)]

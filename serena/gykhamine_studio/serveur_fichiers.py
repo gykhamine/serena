@@ -40,7 +40,7 @@ try:
     from . import inventaire
     from .canal import scripts_projet
     from .parametres_script import analyser, construire
-    from .doc_api import TEXTES as TEXTES_API, sections as sections_api
+    from .doc_api import BUTS as BUTS_API, TEXTES as TEXTES_API, sections as sections_api
     from .types_projets import COULEURS, type_carte
     from . import certificat_ssl
 except ImportError:
@@ -50,7 +50,7 @@ except ImportError:
     import certificat_ssl
     from canal import scripts_projet
     from parametres_script import analyser, construire
-    from doc_api import TEXTES as TEXTES_API, sections as sections_api
+    from doc_api import BUTS as BUTS_API, TEXTES as TEXTES_API, sections as sections_api
 from urllib.parse import parse_qs, quote, unquote, urlsplit
 
 PORT = 8900      # le seul port du serveur : jamais un autre, même s'il est occupé
@@ -75,7 +75,7 @@ SERVICE_NOTIF = (b'self.addEventListener("install",()=>self.skipWaiting());'
 TEXTES = {**TEXTES_API, "page_retour": "Retour à Serena", "fp_ia": "Modifier par IA", "fp_ia_consigne": "Ce qu’il faut modifier", "langue_titre": "Langue de Serena", "langue_auto": "Suivre la langue du système", "sys_titre": "État du serveur", "sys_batterie": "Batterie", "sys_sans_batterie": "Aucune batterie détectée", "sys_charge": "(en charge)", "sys_decharge": "(sur batterie)", "sys_pleine": "(pleine)", "sys_uptime": "En fonctionnement depuis le dernier démarrage", "sys_depuis": "Démarré le", "sys_volumes": "Stockage", "sys_systeme": "Système", "sys_support": "Support de démarrage", "sys_disque": "Disque", "sys_wifi": "Wi-Fi", "sys_cable": "Câble réseau", "sys_libres": "libres", "sys_non_monte": "branché, non monté", "sys_reseau": "Réseau (débit entrant ↓, sortant ↑)", "sys_coupee": "déconnectée", "ia_titre": "IA Serena", "ia_projet": "Projet", "ia_ouvrir": "Ouvrir le projet", "ia_dossier": "Dossier", "ia_fichier": "Fichier", "ia_nouveau": "Nouveau fichier", "ia_nom": "Nom du nouveau fichier", "ia_consigne": "Ce qu’il faut générer", "ia_generer": "Générer", "ia_enregistrer": "Enregistrer", "ia_cours": "L’IA travaille…", "ia_ecrit": "Fichier enregistré", "ia_consigne_vide": "Écrivez une consigne", "ia_trop_gros": "Fichier trop gros pour l’IA", "ia_absente": "IA indisponible : démarrez le serveur local ou réglez un moteur externe avec son jeton", "ia_coupe": "Réponse coupée par l’IA : rien n’est proposé", "ia_existe": "Ce fichier existe déjà : modifiez-le depuis les fichiers du projet", 
           "connexion_bouton": "Se connecter", "clone_titre": "Cloner un projet", "clone_bouton": "Cloner", "clone_ok": "Projet cloné et exposé : {0}", "clone_existe": "Ce projet existe déjà", "clone_invalide": "Adresse ou nom invalide (https ou ssh)", "clone_echec": "Clonage impossible", 
           "hub_source": "Source", "hub_ajouter": "Ajouter une source", "hub_serveur": "Serveur", "hub_compte": "Compte, ou adresses Git", "hub_ouvrir": "Ouvrir", "hub_retirer": "Retirer la source", "hub_actualiser": "Afficher / actualiser", "hub_explorer": "README et captures", "hub_installer": "Installer", "hub_verifier": "Vérifier la mise à jour", "hub_maj": "Mettre à jour", "hub_cours": "Serena Hub…", "hub_echec": "Échec", "hub_sans_readme": "Pas de README", "hub_serena": "Mise à jour de Serena : voir l’onglet Serena", "hub_installe": "Installé", "hub_absent": "Pas installé", "hub_a_jour": "À jour", "hub_dispo": "Mise à jour : {0} nouveaux, {1} modifiés", "hub_maj_ok": "Mise à jour appliquée", "hub_rien": "Rien d’installable dans ce dépôt", "hub_existe": "Ce dossier est déjà occupé : {0}", "hub_recharger": "Liste périmée : actualisez puis recommencez", "hub_tiers": "Code d’un tiers ({0}). Installer quand même ?", "hub_meme": "Le dossier {0} ressemble à ce dépôt ({1} %). Est-ce le même ? (OK : oui ; Annuler : non, installer)", 
-          "fp_ext_finale": "Extension finale de {0} (py, js, html… ; vide : garder .txt ; - : enlever .txt)", "bac_config": "Configurer", "bac_fini": "Terminer", "bac_logo": "Logo", "bac_texte": "Texte .txt", "bac_sans_logo": "Retirer le logo", "bac_sans_texte": "Retirer le texte", "bac_info": "Info sur l'action", "bac_nom_complet": "Nom complet", "bac_prec": "Précédent", "bac_suiv": "Suivant", "notif_push": "Notifications activées : la fin d'un script arrive même si vous quittez la page", "notif_sans_push": "Notifications seulement tant que la page reste ouverte", "inv_titre": "Inventaire", "inv_cat_commandes": "Commande", "inv_cat_modules": "Module Python", "inv_cat_paquets": "Paquet RPM", "inv_natif": "natif", "inv_installe": "installé", "inv_generer": "Générer les listes", "inv_chercher": "Nom à rechercher", "inv_modules": "Modules Python", "inv_paquets": "Paquets RPM", "inv_commandes": "Commandes", "inv_present": "Présent", "inv_absent": "Absent", "inv_non_genere": "Liste non générée", "hors_ligne": "Pas d'accès à Internet : à refaire quand la connexion revient", "param_titre": "Paramètres de {0}", "param_commande": "Commande", "param_defaut": "(par défaut)", "param_si_vide": "Si vide : {0}", "param_plusieurs": "Plusieurs valeurs séparées par des espaces", "param_libres": "Arguments supplémentaires (facultatif)", "param_requis": "Champ obligatoire : {0}", "param_invalide": "Valeur invalide : {0}", "param_lancer": "Lancer", "otp_titre": "Code reçu par SMS ou e-mail", "otp_valider": "Valider le code", "otp_faux": "Code faux ou expiré", "otp_envoi": "Le code n'a pas pu être envoyé", "log": "Log", "log_vider": "Vider le log", "notif_activer": "Activer les notifications", "notif_desactiver": "Désactiver les notifications", "notif_ok": "Notifications activées : le log arrive sur les notifications du système", "notif_coupe": "Notifications désactivées", "notif_refus": "Notifications refusées : autorisez-les dans les réglages du navigateur pour ce site", "notif_https": "Les notifications exigent une connexion HTTPS", "notif_certificat": "Notifications impossibles : ce téléphone ne fait pas confiance au certificat du serveur. Installez le certificat de Serena (lien sous le bouton), puis fermez et rouvrez le navigateur.", "notif_ac": "Télécharger le certificat de Serena", "notif_absent": "Ce navigateur ne permet pas les notifications", "menu": "Menu", "actions": "Actions", "fermer": "Fermer", "arborescence": "Arborescence", "attente": "Chargement…", "traitement": "Traitement sur l'ordinateur…", "reste": "reste environ", 
+          "fp_ext_finale": "Extension finale de {0} (py, js, html… ; vide : garder .txt ; - : enlever .txt)", "bac_config": "Configurer", "bac_fini": "Terminer", "bac_logo": "Logo", "bac_texte": "Texte .txt", "bac_sans_logo": "Retirer le logo", "bac_sans_texte": "Retirer le texte", "bac_info": "Info sur l'action", "bac_nom_complet": "Nom complet", "bac_prec": "Précédent", "bac_suiv": "Suivant", "notif_push": "Notifications activées : la fin d'un script arrive même si vous quittez la page", "notif_sans_push": "Notifications seulement tant que la page reste ouverte", "inv_titre": "Inventaire", "inv_copier": "Copier", "inv_cat_commandes": "Commande", "inv_cat_modules": "Module Python", "inv_cat_paquets": "Paquet RPM", "inv_natif": "natif", "inv_installe": "installé", "inv_generer": "Générer les listes", "inv_chercher": "Nom à rechercher", "inv_modules": "Modules Python", "inv_paquets": "Paquets RPM", "inv_commandes": "Commandes", "inv_present": "Présent", "inv_absent": "Absent", "inv_non_genere": "Liste non générée", "hors_ligne": "Pas d'accès à Internet : à refaire quand la connexion revient", "param_titre": "Paramètres de {0}", "param_commande": "Commande", "param_defaut": "(par défaut)", "param_si_vide": "Si vide : {0}", "param_plusieurs": "Plusieurs valeurs séparées par des espaces", "param_libres": "Arguments supplémentaires (facultatif)", "param_requis": "Champ obligatoire : {0}", "param_invalide": "Valeur invalide : {0}", "param_lancer": "Lancer", "otp_titre": "Code reçu par SMS ou e-mail", "otp_valider": "Valider le code", "otp_faux": "Code faux ou expiré", "otp_envoi": "Le code n'a pas pu être envoyé", "log": "Log", "log_vider": "Vider le log", "notif_activer": "Activer les notifications", "notif_desactiver": "Désactiver les notifications", "notif_ok": "Notifications activées : le log arrive sur les notifications du système", "notif_coupe": "Notifications désactivées", "notif_refus": "Notifications refusées : autorisez-les dans les réglages du navigateur pour ce site", "notif_https": "Les notifications exigent une connexion HTTPS", "notif_certificat": "Notifications impossibles : ce téléphone ne fait pas confiance au certificat du serveur. Installez le certificat de Serena (lien sous le bouton), puis fermez et rouvrez le navigateur.", "notif_ac": "Télécharger le certificat de Serena", "notif_absent": "Ce navigateur ne permet pas les notifications", "menu": "Menu", "actions": "Actions", "fermer": "Fermer", "arborescence": "Arborescence", "attente": "Chargement…", "traitement": "Traitement sur l'ordinateur…", "reste": "reste environ", 
           "titre": "Serena", "code": "Code affiché sur l'ordinateur", "choisir": "Fichiers",
           "envoyer": "Envoyer", "recu": "Reçu", "refus": "Code refusé", "occupe": "10 appareils sont déjà connectés : libérez la session sur l'un d'eux", "echec": "Échec",
           "telecharger": "À télécharger", "afficher": "Afficher la liste", "voir_code": "Afficher", "masquer_code": "Masquer", "projets": "Projets", "bac": "Fichiers",
@@ -806,6 +806,29 @@ def _css_code() -> str:
             "padding-right:.8em;margin-right:.8em;border-right:1px solid #8886;user-select:none;-webkit-user-select:none}")
 
 
+# Champs de saisie : la même famille que les boutons (dégradé léger, bordure teintée, halo au focus). Partagé par la porte et la page.
+_CSS_CHAMPS = """
+input,select,textarea{--t:47,128,237;accent-color:rgb(var(--t))}
+input:not([type=checkbox],[type=radio],[type=range],[type=file]),select,textarea{-webkit-appearance:none;appearance:none;box-sizing:border-box;font:inherit;color:inherit;padding:.7em .9em;border:1.5px solid rgba(var(--t),.45);border-radius:.7em;background:linear-gradient(135deg,rgba(var(--t),.13),rgba(var(--t),.04));box-shadow:inset 0 1px 3px rgba(var(--t),.18);outline:0;transition:border-color .15s,box-shadow .15s}
+textarea{width:100%;min-height:6em;resize:vertical;line-height:1.4}
+input::placeholder,textarea::placeholder{color:inherit;opacity:.5}
+input:not([type=checkbox],[type=radio],[type=file]):hover,select:hover,textarea:hover{border-color:rgba(var(--t),.75)}
+input:focus,select:focus,textarea:focus{border-color:rgb(var(--t))!important;box-shadow:0 0 0 3px rgba(var(--t),.28),0 2px 8px rgba(var(--t),.22)!important;outline:0}
+input:disabled,select:disabled,textarea:disabled{opacity:.45}
+select{padding-right:2.4em!important;cursor:pointer;background:linear-gradient(45deg,transparent 50%,rgb(var(--t)) 50%) right 1.15em center/.38em .38em no-repeat,linear-gradient(135deg,rgb(var(--t)) 50%,transparent 50%) right .77em center/.38em .38em no-repeat,linear-gradient(135deg,rgba(var(--t),.13),rgba(var(--t),.04))}
+select[class^=t-]{background-image:linear-gradient(45deg,transparent 50%,rgb(var(--t)) 50%),linear-gradient(135deg,rgb(var(--t)) 50%,transparent 50%)!important;background-position:right 1.15em center,right .77em center!important;background-size:.38em .38em!important;background-repeat:no-repeat!important}
+option{background:Canvas;color:CanvasText}
+input[type=checkbox],input[type=radio]{-webkit-appearance:none;appearance:none;display:inline-grid!important;place-content:center;flex:none;width:1.25em!important;height:1.25em;margin:0 .55em 0 0!important;padding:0!important;vertical-align:-.25em;border:1.5px solid rgba(var(--t),.75);border-radius:.35em;background:linear-gradient(135deg,rgba(var(--t),.18),rgba(var(--t),.05));box-shadow:0 1px 4px rgba(var(--t),.22);cursor:pointer}
+input[type=radio]{border-radius:50%}
+input[type=checkbox]:checked,input[type=radio]:checked{background:rgb(var(--t));border-color:rgb(var(--t))}
+input[type=checkbox]:checked::before{content:"";width:.3em;height:.62em;margin-top:-.12em;border:solid #fff;border-width:0 .16em .16em 0;transform:rotate(45deg)}
+input[type=radio]:checked::before{content:"";width:.45em;height:.45em;border-radius:50%;background:#fff}
+input[type=file]{box-sizing:border-box;font:inherit;font-size:.85em;padding:.7em;border:1.5px dashed rgba(var(--t),.6);border-radius:.8em;background:rgba(var(--t),.06);cursor:pointer}
+input[type=file]:hover{background:rgba(var(--t),.14);border-color:rgb(var(--t))}
+label{font-weight:600;font-size:.92em}
+"""
+
+
 _PAGE = """<!doctype html><html><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,minimum-scale=0.1,maximum-scale=10"><title>__TITRE__</title><link rel="icon" type="image/png" sizes="192x192" href="/icone.png"><link rel="apple-touch-icon" href="/icone.png"><style>
 img{display:block;width:96px;height:96px;object-fit:contain;margin:0 auto}.nom{text-align:center;font-size:1.6em;font-weight:bold;margin:.2em 0 0}h1{text-align:center}
@@ -846,6 +869,7 @@ button:active,a.dl:active,#fm button:hover{background:rgba(var(--t),.45)!importa
 dialog.integre{position:static;display:block;box-sizing:border-box;width:auto!important;max-width:100%;max-height:none!important;margin:.8em auto!important;grid-column:1/-1;border:1px solid #8886;border-radius:.8em;background:Canvas;color:CanvasText}dialog.integre:not([open]){display:none}
 #etat{width:min(92vw,28em);max-height:85vh;overflow:auto;box-sizing:border-box;border:1px solid #8886;border-radius:1em;background:Canvas;color:CanvasText;text-align:left}#etat::backdrop{background:#000a}#etat section{border:1px solid #8884;border-radius:.8em;padding:.1em .8em .5em;margin:.6em 0}#etat h4{margin:.6em 0 .2em;opacity:.7;font-size:.85em}#etat section div{margin:.4em 0}#etat b,#etat small{display:block}#etat small{opacity:.7;white-space:pre-wrap}#etat progress{width:100%;height:.5em}#etat>button{position:sticky;bottom:0;float:right}
 #tete:has(#c[type=text]:not([hidden])) #qui{display:none}#tete #c[type=text]{flex:1 1 9em}
+__CSS_CHAMPS__#tete #c{margin:0;padding:.5em .7em;background:linear-gradient(135deg,rgba(var(--t),.13),rgba(var(--t),.04)),Canvas}
 </style></head><body>
 <header id="tete"><div id="av" hidden><svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><circle cx="12" cy="9" r="4.2"/><path d="M3.5 22c.6-4.8 4.1-7.5 8.5-7.5s7.9 2.7 8.5 7.5z"/></svg><img id="ph" alt="" hidden></div><div id="qui" hidden><b id="qn"></b><span id="qd"></span></div>
 <input id="c" form="f" type="password" autocomplete="off" inputmode="numeric" maxlength="__LONGUEUR__" placeholder="__CODE__" aria-label="__CODE__" title="__CODE__" required>
@@ -1023,8 +1047,8 @@ function noter(texte,ok=true,duree=ok?4000:8000){consigner(texte,ok);clearTimeou
   choisir(true);try{await abonnerPush();noter(T.notif_push)}catch(e){noter(T.notif_sans_push+" : "+e,false)}};
  if(notifActives()&&$("c").value.trim().length==$("c").maxLength)abonnerPush().catch(e=>{if(e!="Service Worker")consigner(String(e),false)})}
 $("n").onclick=()=>{$("n").hidden=true;onglet(cartes.findIndex(c=>c.id=="lg"))};
-for(const b of document.querySelectorAll(".dc"))b.onclick=async()=>{const d=b.dataset.s,t=[...document.querySelectorAll(d?"#"+d:"#doc h3,#doc pre")].map(p=>p.textContent).join("\\n\\n");
- b.textContent=await copier(t)?"Copied":"Copy failed";setTimeout(()=>b.textContent=d?"Copy":"Copy all",1500)};
+for(const b of document.querySelectorAll(".dc"))b.onclick=async()=>{const d=b.dataset.s,t=[...document.querySelectorAll(d||"#intro,#doc h3,#doc pre")].map(p=>p.textContent).join("\\n\\n");
+ const ok=await copier(t);noter(ok?T.fp_copie:T.echec,ok)};
 const cartes=[...document.querySelectorAll("[data-onglet]")];
 function deplier(bouton,menu,oui){menu.classList.toggle("ouvert",oui);bouton.setAttribute("aria-expanded",oui)}
 function menu(bouton,boite){bouton.onclick=()=>deplier(bouton,boite,!boite.classList.contains("ouvert"));
@@ -1452,7 +1476,9 @@ if($("inv")){
  let tour=0;
  const demander=async q=>{const r=await fetch("/inventaire?"+new URLSearchParams(q),{method:"POST",headers:{"X-Code":$("c").value.trim()}});if(!r.ok)throw await r.text()||T.echec;return r.json()};
  const ligne=(balise,texte)=>{const e=document.createElement(balise);e.textContent=texte;return e};
- const listes=d=>{$("invf").replaceChildren(...Object.entries(d.listes).map(([cle,l])=>carte({nom:l.nom,url:l.url,taille:l.taille,detail:T["inv_"+cle]+" : "+l.total+" · "+l.date})),
+ const copierListe=(cle,l)=>bouton(T.inv_copier+" : "+T["inv_"+cle],async()=>{const r=await fetch(l.url).catch(()=>null);
+  const ok=r&&r.ok&&await copier(T["inv_"+cle]+" ("+l.total+", "+l.date+") :\\n"+await r.text());noter(ok?T.fp_copie:T.echec,!!ok)});
+ const listes=d=>{$("invf").replaceChildren(...Object.entries(d.listes).flatMap(([cle,l])=>[carte({nom:l.nom,url:l.url,taille:l.taille,detail:T["inv_"+cle]+" : "+l.total+" · "+l.date}),copierListe(cle,l)]),
    ...Object.entries(d.erreurs||{}).map(([cle,m])=>ligne("p","⚠ "+T["inv_"+cle]+" : "+m)))};
  let categorie="commandes";
  const GENRE_INV={commandes:["CMD","#2a7de1"],modules:["PY","#1e8e5a"],paquets:["RPM","#c0392b"]};
@@ -1680,7 +1706,8 @@ def _cle_durable(memoire) -> bytes:
 _CONNEXION = """<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Serena</title>
 <link rel="icon" href="/icone.png"><style>[hidden]{display:none!important}:root{background:Canvas;color-scheme:light dark}body{overflow-wrap:anywhere;font:17px system-ui,sans-serif;max-width:30em;margin:0 auto;padding:1em}
 input,button{display:block;width:100%;box-sizing:border-box;margin:.4em 0;font:inherit;padding:.7em}img{display:block;width:96px;height:96px;object-fit:contain;margin:0 auto}.nom{text-align:center;font-size:1.6em;font-weight:bold;margin:.2em 0 0}.carte{border:1px solid #8886;border-radius:.5em;padding:.4em .8em;margin:.6em 0}
-button{width:fit-content;border-radius:.5em;color:inherit;cursor:pointer;padding:.45em .9em;--t:47,128,237;border:1.5px solid rgba(var(--t),.75);background:linear-gradient(135deg,rgba(var(--t),.30),rgba(var(--t),.12));box-shadow:0 2px 8px rgba(var(--t),.22)}</style></head><body>
+button{width:fit-content;border-radius:.5em;color:inherit;cursor:pointer;padding:.45em .9em;--t:47,128,237;border:1.5px solid rgba(var(--t),.75);background:linear-gradient(135deg,rgba(var(--t),.30),rgba(var(--t),.12));box-shadow:0 2px 8px rgba(var(--t),.22)}
+__CSS_CHAMPS__</style></head><body>
 <img src="/logo.png" alt=""><div class="nom">Serena</div>
 <div class="carte"><form id="f"><input id="c" type="password" autocomplete="new-password" inputmode="numeric" maxlength="__LONGUEUR__" placeholder="__code__" aria-label="__code__" required>
 <button id="v" type="button">__voir_code__</button>
@@ -3081,7 +3108,7 @@ class ServeurDepot:
         """La porte : un champ vide, jamais prérempli ; seul le QR (code après « # ») le remplit."""
         self.rafraichir_textes()
         t = self.textes
-        page = _CONNEXION
+        page = _CONNEXION.replace("__CSS_CHAMPS__", _CSS_CHAMPS)
         for k in ("code", "connexion_bouton", "otp_titre", "otp_valider", "voir_code", "masquer_code"):
             page = page.replace(f"__{k}__", html.escape(t[k]))
         js = json.dumps({k: t[k] for k in ("refus", "echec", "otp_faux")}).replace("<", "\\u003c")
@@ -3119,7 +3146,7 @@ class ServeurDepot:
     def page(self, public: bool | None = None) -> str:
         self.rafraichir_textes()   # la langue a pu changer (page ou ordinateur)
         public = self.public if public is None else public
-        page = _PAGE.replace("__CSS_CODE__", _css_code() + _css_types())
+        page = _PAGE.replace("__CSS_CODE__", _css_code() + _css_types()).replace("__CSS_CHAMPS__", _CSS_CHAMPS)
         cibles = [] if public or not self.appliquer else list(self.cibles())
         x = {k: html.escape(self.textes["maj_" + k]) for k in ("case", "cible", "choisir_cible", "consigne")}
         dernier = self.lire_memoire("maj").get("projet") if cibles else None
@@ -3254,12 +3281,15 @@ class ServeurDepot:
                       for c in ("commandes", "modules", "paquets")) + '</div>'
             f'<input id="invq" type="search" placeholder="{html.escape(self.textes["inv_chercher"])}" aria-label="{html.escape(self.textes["inv_chercher"])}">'
             f'<div id="invr" aria-live="polite"></div></details>')))
-        d = {c: html.escape(self.textes["api_" + c]) for c in ("titre", "tout", "copier")}
+        d = {c: html.escape(self.textes["api_" + c]) for c in ("titre", "tout", "copier", "pour")}
+        buts = "".join(f'<button type="button" class="dc" style="width:auto" data-s="#intro,{",".join(f"#th{n},#doc{n}" for n in numeros)}">{html.escape(self.textes["api_but_" + but])}</button>'
+                       for but, numeros in BUTS_API.items())
         page = page.replace("__DOCAPI__", "" if public or not self.canal else (
-            f'<details class="carte" open id="doc" data-onglet="{d["titre"]}"><summary>{d["titre"]}</summary><button type="button" class="dc" data-s="">{d["tout"]}</button>'
-            + "".join(f'<h3>{html.escape(titre)}</h3><button type="button" class="dc" data-s="doc{i}">{d["copier"]}</button>'
-                      f'<pre id="doc{i}" style="white-space:pre-wrap;overflow-wrap:anywhere">{html.escape(texte)}</pre>'
-                      for i, (titre, texte) in enumerate(sections_api(self.textes))) +
+            f'<details class="carte" open id="doc" data-onglet="{d["titre"]}"><summary>{d["titre"]}</summary><p>{d["pour"]}</p><div style="display:flex;flex-wrap:wrap;gap:.3em">{buts}</div>'
+            f'<button type="button" class="dc" data-s="">{d["tout"]}</button><pre id="intro" hidden>{html.escape(self.textes["api_intro"])}</pre>'
+            + "".join(f'<h3 id="th{n}">{html.escape(titre)}</h3><button type="button" class="dc" data-s="#doc{n}">{d["copier"]}</button>'
+                      f'<pre id="doc{n}" style="white-space:pre-wrap;overflow-wrap:anywhere">{html.escape(texte)}</pre>'
+                      for n, (titre, texte) in enumerate(sections_api(self.textes), 1)) +
             '</details>'))
         noms = [] if public else list(self.cibles())
         x = {k[3:]: html.escape(v) for k, v in self.textes.items() if k.startswith("fp_")}
