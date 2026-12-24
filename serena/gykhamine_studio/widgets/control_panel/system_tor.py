@@ -12,8 +12,9 @@ from ...config import global_log, set_margins
 from ...async_utils import run_async
 from ..tor_hidden_service_dialog import (
     read_onion_address_sync, hidden_service_status, remove_hidden_service, hs_dir_for, _slugify,
-    get_onion_port_for_service,
+    get_onion_port_for_service, suivre_changement_adresse,
 )
+from ...erreurs import signaler_erreur
 
 
 class SystemTorMixin:
@@ -89,7 +90,30 @@ class SystemTorMixin:
         
         GLib.idle_add(self._update_tor_status)
         GLib.idle_add(self._refresh_hidden_service_dot)
+        suivre_changement_adresse("panneau", self._adresse_onion_changee)
         return box
+
+    def _adresse_onion_changee(self, slug: str, ancienne: str, nouvelle: str):
+        """Une adresse .onion vient d'être remplacée : oublie l'ancienne partout où le panneau la garde."""
+        if slug == _slugify("serveur_fichiers") and self._depot_onion:
+            schema = self._depot_onion.partition("://")[0]
+            self._depot_onion = f"{schema}://{nouvelle}" if nouvelle else ""
+            if self._depot:
+                self._depot.onion = self._depot_onion      # annonce.py envoie la nouvelle adresse
+            self._set_dot("serveur_fichiers_tor", bool(nouvelle))
+            self._depot_afficher()
+        if self._onion_service_name and _slugify(self._onion_service_name) == slug:
+            self._onion_address = nouvelle or None
+        if ancienne:      # serveurs_actifs.json (liste des serveurs : ouvrir / copier)
+            try:
+                f = self._SERVER_CONTEXT_FILE
+                texte = f.read_text(encoding="utf-8")
+                if ancienne in texte:
+                    f.write_text(texte.replace(ancienne, nouvelle), encoding="utf-8")
+            except FileNotFoundError:
+                pass
+            except OSError:
+                signaler_erreur()
 
     def _refresh_hidden_service_dot(self, *_):
         """Vérifie en tâche de fond si le service caché de la session en

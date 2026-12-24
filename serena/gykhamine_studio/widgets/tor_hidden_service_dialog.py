@@ -353,6 +353,65 @@ def remove_hidden_service(raw_name: str, log_cb=None) -> bool:
         return False
 
 
+# Qui garde une adresse en mémoire s'abonne ici (clé unique : un panneau reconstruit remplace l'ancien).
+_SUIVIS_ADRESSE: dict = {}
+
+
+def suivre_changement_adresse(cle: str, rappel) -> None:
+    """rappel(slug, ancienne, nouvelle) est appelé sur le fil GTK après un changement d'adresse."""
+    _SUIVIS_ADRESSE[cle] = rappel
+
+
+def _prevenir_changement(slug: str, ancienne: str, nouvelle: str) -> None:
+    for rappel in list(_SUIVIS_ADRESSE.values()):
+        GLib.idle_add(lambda r=rappel: r(slug, ancienne, nouvelle) and False)
+
+
+def renew_onion_address(raw_name: str, log_cb=None) -> tuple[bool, str, str]:
+    """Adresse compromise ou clés corrompues : détruit les clés (Tor ET sauvegarde),
+    redémarre Tor qui en génère de nouvelles, puis sauvegarde celles-ci.
+    Irréversible. Bloquant. Retourne (ok, ancienne, nouvelle)."""
+    log_cb = log_cb or (lambda *_a: None)
+    slug = _slugify(raw_name)
+    bloc = next((m for m in _BLOCK_SCAN.finditer(_read_torrc_sync(log_cb))
+                 if m.group("name") == slug), None)
+    if bloc is None:
+        return False, "", ""
+    hs_dir = bloc.group("dir").strip().rstrip("/") + "/"
+    ancienne = saved_onion_address(slug) or read_onion_address_sync(hs_dir, log_cb, retries=1, delay=0)
+    hs, saved = shlex.quote(hs_dir), shlex.quote(str(onion_backup_dir(slug)))
+    cles = ("hs_ed25519_secret_key", "hs_ed25519_public_key", "hostname")
+    a_detruire = " ".join([hs + c for c in cles] + [f"{saved}/{c}" for c in cles])
+    script = f"""
+set -e
+rm -f {a_detruire}
+echo GSCODE_CLES_DETRUITES
+systemctl restart tor
+for i in $(seq 40); do [ -s {hs}hostname ] && [ -s {hs}hs_ed25519_secret_key ] && break; sleep 0.5; done
+test -s {hs}hostname
+test -s {hs}hs_ed25519_secret_key
+cp -f {hs}hs_ed25519_secret_key {hs}hs_ed25519_public_key {hs}hostname {saved}/
+chown {os.getuid()}:{os.getgid()} {saved}/*
+chmod 600 {saved}/*
+cat {hs}hostname
+"""
+    detruites, ok, nouvelle = False, False, ""
+    try:
+        proc = _run_privileged(["bash", "-c", script], log_cb=log_cb, timeout=60)
+        lignes = proc.stdout.split()
+        detruites = "GSCODE_CLES_DETRUITES" in lignes
+        ok = proc.returncode == 0
+        if ok:
+            nouvelle = lignes[-1]
+        else:
+            log_cb(f"❌ {proc.stderr.strip()}")
+    except Exception as e:
+        log_cb(f"❌ {e}")
+    if detruites:      # même en échec : l'ancienne adresse n'est plus servie par cette machine
+        _prevenir_changement(slug, ancienne, nouvelle)
+    return ok, ancienne, nouvelle
+
+
 def export_onion_keys(hs_dir: str, dest_path: str, log_cb=None) -> bool:
     """Exporte le bundle de clés d'un service caché (hs_ed25519_secret_key,
     hs_ed25519_public_key, hostname) vers un fichier .tar.gz à copier sur
@@ -792,6 +851,33 @@ class TorHiddenServiceDialog(Gtk.Window):
         threading.Thread(target=thread, daemon=True).start()
 
     # ══════════════════════════════════════════════════════════════════
+    # Nouvelle adresse (adresse compromise ou clés corrompues)
+    # ══════════════════════════════════════════════════════════════════
+
+    def _confirm_renew(self, name: str):
+        dlg = Adw.AlertDialog(heading=tf("widgets/tor_hidden_service_dialog.py:renew:heading", name), body=t("widgets/tor_hidden_service_dialog.py:renew:body"))
+        dlg.add_response("cancel", t("widgets/tor_hidden_service_dialog.py:keys:cancel"))
+        dlg.add_response("renew", t("widgets/tor_hidden_service_dialog.py:renew:confirm"))
+        dlg.set_response_appearance("renew", Adw.ResponseAppearance.DESTRUCTIVE)
+        dlg.connect("response", lambda _d, r: self._renew_service(name) if r == "renew" else None)
+        dlg.present(self)
+
+    def _renew_service(self, name: str):
+        self._append_log(tf("widgets/tor_hidden_service_dialog.py:renew:running", name))
+
+        def thread():
+            ok, ancienne, nouvelle = renew_onion_address(name, self._append_log)
+            if ok:
+                message = tf("widgets/tor_hidden_service_dialog.py:renew:done", name, ancienne or "?", nouvelle)
+            else:
+                message = tf("widgets/tor_hidden_service_dialog.py:renew:failed", name)
+            self._append_log(message)
+            GLib.idle_add(lambda: self.show_toast(message))
+            GLib.idle_add(self._reload_services)
+
+        threading.Thread(target=thread, daemon=True).start()
+
+    # ══════════════════════════════════════════════════════════════════
     # Suppression
     # ══════════════════════════════════════════════════════════════════
 
@@ -859,6 +945,11 @@ class TorHiddenServiceDialog(Gtk.Window):
             btn_export.set_tooltip_text(t("widgets/tor_hidden_service_dialog.py:keys:export_tip"))
             btn_export.connect("clicked", lambda *_b, s=svc: self._export_keys_dialog(s["name"], s["dir"] if s["dir"].endswith("/") else s["dir"] + "/"))
             top.append(btn_export)
+
+            btn_renew = Gtk.Button(icon_name="emblem-synchronizing-symbolic", css_classes=["destructive-action"])
+            btn_renew.set_tooltip_text(t("widgets/tor_hidden_service_dialog.py:renew:tip"))
+            btn_renew.connect("clicked", lambda *_b, s=svc: self._confirm_renew(s["name"]))
+            top.append(btn_renew)
 
             btn_del = Gtk.Button(icon_name="user-trash-symbolic", css_classes=["destructive-action"])
             btn_del.set_tooltip_text(t("widgets/tor_hidden_service_dialog.py:478:38"))
