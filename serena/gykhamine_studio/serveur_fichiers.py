@@ -1079,10 +1079,10 @@ cartes.forEach((c,i)=>{const b=document.createElement("button");b.type="button";
 // chaque champ de code (administrateur, comptes, jeton) a son bouton Afficher ; celui du haut a déjà le sien
 for(const c of document.querySelectorAll("input[type=password]:not(#c)")){const b=document.createElement("button");b.type="button";b.textContent=$("cc").dataset.voir||$("cc").textContent;
  const voir=b.textContent;b.onclick=()=>{const v=c.type=="password";c.type=v?"text":"password";b.textContent=v?$("cc").dataset.masquer:voir};c.after(b)}
-// place de cet appareil rendue volontairement : par le menu, ou en ouvrant une autre adresse depuis le Log
+// place de cet appareil rendue volontairement : depuis la page du profil (à défaut, le menu), ou en ouvrant une autre adresse depuis le Log
 async function liberer(vers){const r=await fetch("/liberer",{method:"POST",headers:{"X-Code":$("c").value.trim()}}).catch(()=>null);
  if(!r||!r.ok)return noter(T.echec,false);try{sessionStorage.clear()}catch(e){}if(vers)location.assign(vers);else location.reload()}
-{const b=document.createElement("button");b.type="button";b.textContent=T.liberer;b.onclick=()=>liberer();$("o").append(b)}
+{const b=document.createElement("button");b.type="button";b.textContent=T.liberer;b.onclick=()=>liberer();($("pr")||$("o")).append(b)}
 $("lj").addEventListener("click",async e=>{const a=e.target.closest("a[href]");if(!a||!journal.some(x=>x.texte.startsWith(T.autres_adresses)&&x.texte.split("\\n").includes(a.textContent)))return;
  e.preventDefault();await copier(a.textContent);liberer(a.href)},true);
 // le profil s'ouvre par l'avatar, pas par le menu (le bouton reste en place, masqué : le menu suit l'ordre des cartes)
