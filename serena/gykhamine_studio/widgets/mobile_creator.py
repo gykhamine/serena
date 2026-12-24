@@ -23,6 +23,9 @@ def creer(projets, nom: str, description: str = "") -> Path:
                 continue
             cible = dest / src.relative_to(TEMPLATE).as_posix().removesuffix(".tpl")
             cible.parent.mkdir(parents=True, exist_ok=True)
+            if src.suffix == ".png":      # image d'exemple : binaire, copiée telle quelle
+                shutil.copyfile(src, cible)
+                continue
             texte = src.read_text(encoding="utf-8")
             for cle, valeur in ctx.items():
                 texte = texte.replace(f"@{cle}@", json.dumps(valeur, ensure_ascii=False)[1:-1] if cible.suffix == ".json" else html.escape(valeur) if cible.suffix == ".html" else valeur)

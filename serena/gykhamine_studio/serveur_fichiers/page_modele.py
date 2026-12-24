@@ -47,6 +47,7 @@ dialog.integre{position:static;display:block;box-sizing:border-box;width:auto!im
 #tete:has(#c[type=text]:not([hidden])) #qui{display:none}#tete #c[type=text]{flex:1 1 9em}
 __CSS_CHAMPS__#tete #c{margin:0;padding:.5em .7em;background:linear-gradient(135deg,rgba(var(--t),.13),rgba(var(--t),.04)),Canvas}
 #qui:not([hidden]){background:Canvas;border-radius:.6em;padding:.2em .5em}
+#tete #qui{flex:none;max-width:7em}#tete #qui b{display:block;white-space:nowrap}#tete #c{min-width:4em}
 #tete>button,#barre>button{background:linear-gradient(135deg,rgba(var(--t),.30),rgba(var(--t),.12)),Canvas!important}
 #tete>button:active,#barre>button:active{background:linear-gradient(rgba(var(--t),.45),rgba(var(--t),.45)),Canvas!important}
 </style></head><body>
@@ -178,7 +179,8 @@ function apercu(n,taille,url){const ext=n.split(".").pop().toLowerCase(),voir=ur
  return null}
 function retours(liste){const boite=document.createElement("div");      // chaque fichier rendu : Télécharger toujours, Ouvrir en plus
  for(const[n,taille,url]of liste||[]){const c=document.createElement("div"),o=document.createElement("a");
-  const page=n.endsWith(".page.html");o.textContent=T.canal_ouvrir+(page?"":" ↗");o.href=url+(page?"&page=1":"&voir=1");if(!page){o.target="_blank";o.rel="noopener"}o.className="dl";const v=apercu(n,taille,url);if(v)c.append(v);c.append(carte({nom:n,taille,url}),o);boite.append(c)}
+  if(/[.]html?$/i.test(n)){o.textContent=n.replace(/([.]page)?[.]html?$/i,"")+" — "+T.canal_ouvrir;o.href=url+"&page=1&onglet=1";o.target="_blank";o.rel="noopener";o.className="dl";boite.append(o);continue}
+  o.textContent=T.canal_ouvrir+" ↗";o.href=url+"&voir=1";o.target="_blank";o.rel="noopener";o.className="dl";const v=apercu(n,taille,url);if(v)c.append(v);c.append(carte({nom:n,taille,url}),o);boite.append(c)}
  return boite}
 function ligne(x){const p=document.createElement("p"),h=document.createElement("small"),s=document.createElement("span"),b=document.createElement("button");p.className=x.ok?"":"err";s.textContent=x.heure;
  b.type="button";b.textContent=T.fp_copier;b.onclick=async()=>{b.textContent=await copier(x.texte)?T.fp_copie:T.echec;setTimeout(()=>b.textContent=T.fp_copier,1500)};
@@ -481,9 +483,9 @@ $("f").onsubmit=async e=>{e.preventDefault();$("b").disabled=true;
  if($("m")&&$("m").checked){await appliquer();$("b").disabled=false;return}
  for(const f of [...$("x").files])if(!await un(f))break;$("b").disabled=false};
 function dire(texte){const p=document.createElement("p");p.textContent=texte;$("t").replaceChildren(p)}
-function qui(u){if(!u)return;      // avatar et nom ne disparaissent jamais une fois affichés
+function qui(u){if(!u)return;$("qui").dataset.compte=u.compte;      // avatar et nom ne disparaissent jamais une fois affichés
  $("qui").hidden=$("av").hidden=!u;const p=$("ph");p.hidden=true;p.onload=()=>p.hidden=false;p.onerror=()=>p.hidden=true;
- if(u.photo)p.src=u.photo;else p.removeAttribute("src");$("qn").textContent=u.nom||u.compte;$("qd").textContent=u.profession||""}
+ if(u.photo)p.src=u.photo;else p.removeAttribute("src");$("qn").textContent=u.prenom||u.nom||u.compte;$("qd").textContent=u.profession||""}
 function poids(n){const u=["o","Ko","Mo","Go"];let i=0;while(n>=1024&&i<3){n/=1024;i++}return (i?n.toFixed(1):n)+" "+u[i]}
 function carte(f){const el=(t,c,x)=>{const e=document.createElement(t);e.className=c;if(x)e.textContent=x;return e};
  const a=el("a","dl"),v=el("span","vg"),n=el("span","dn"),ext=f.nom.includes(".")?f.nom.split(".").pop().slice(0,4).toUpperCase():"—";
@@ -632,7 +634,7 @@ if($("pr")){const champs=["prenom","nom","profession","raison","biographie"],opt
    if(!r.ok){noter(r.status==403?T.refus:await r.text()||T.echec,false);return null}return await r.json()}catch(e){noter(T.echec,false);return null}};
  const montrerProfil=(p,textes=true)=>{if(!p)return false;if(textes){for(const c of champs)$("pr_"+c).value=p[c];for(const o of options)$("pr_"+o).checked=p[o]}
   const i=$("pri");i.hidden=!p.photo;if(p.photo)i.src=p.photo;$("pre").disabled=false;return true};
- const entete=p=>qui({nom:[p.prenom,p.nom].filter(Boolean).join(" "),compte:$("qn").textContent,profession:p.profession,photo:p.photo});
+ const entete=p=>qui({prenom:p.prenom,nom:[p.prenom,p.nom].filter(Boolean).join(" "),compte:$("qui").dataset.compte,profession:p.profession,photo:p.photo});
  // chargé à la première ouverture seulement : une saisie en cours n'est jamais écrasée
  let charge=false;const charger=async()=>{if(!charge&&!$("pr").hidden)charge=montrerProfil(await envoyer("lire"))};
  new MutationObserver(charger).observe($("pr"),{attributes:true,attributeFilter:["hidden"]});$("c").addEventListener("change",charger);$("pr").addEventListener("pointerenter",charger);

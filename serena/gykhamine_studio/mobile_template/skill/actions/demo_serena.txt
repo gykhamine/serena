@@ -1,0 +1,1 @@
+Démontre comment exploiter le module serena (lecture seule).

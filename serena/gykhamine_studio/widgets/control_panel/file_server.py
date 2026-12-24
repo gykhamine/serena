@@ -117,6 +117,7 @@ def _utilisateur() -> dict:
     """Utilisateur de la session d'après « Mon profil » : nom, profession, photo ; au minimum le compte. Pas de biographie."""
     p = authors.charger()
     return {"nom": authors.nom_complet(p), "profession": p.get("profession", "").strip(), "compte": authors.identifiant(),
+            "prenom": p.get("prenom", "").strip(),
             "photo": p.get("photo", "")}
 
 

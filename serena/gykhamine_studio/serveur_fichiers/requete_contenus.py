@@ -1,6 +1,7 @@
 """Requêtes HTTP : méthodes _telecharger à _profil."""
 from __future__ import annotations
 
+import base64
 import html
 import json
 import os
@@ -70,7 +71,9 @@ class _Contenus:
             cible = depot.canal.fichier(ident, nom)
         except (OSError, ValueError):
             return self._repondre(404)
-        if "page" in q and nom.endswith(".page.html"):
+        if "page" in q and nom.lower().endswith((".html", ".htm")):
+            if "onglet" in q:      # nouvel onglet : servie ici, sans cookie, l'onglet de Serena ne change pas
+                return self._page_script(cible, nom)
             return self._ouvrir_page(cible, {"id": ident, "nom": nom, "j": q["j"]})
         self._envoyer_fichier(cible, nom, "voir" in q)
 
@@ -120,15 +123,48 @@ class _Contenus:
         depot = self.server.depot      # cible : <exécution>/fichiers/<nom>
         droits = depot.canal.boutons(cible.parent.parent.name)
         pont = script_pont(depot.code, *droits) if droits else ""
+        photo = ""
+        try:
+            chemin = str((depot.utilisateur() or {}).get("photo") or "")
+            if Path(chemin).suffix.lower() in (".png", ".jpg", ".jpeg", ".webp") and Path(chemin).is_file():
+                depot.photo = chemin
+                photo = f'<img class="p" alt="" src="/photo?j={depot.jeton("photo", chemin)}">'
+        except Exception as exc:
+            depot.sur_erreur(exc)
         corps = ('<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
                  f'<title>{html.escape(nom.removesuffix(".page.html"))}</title><style>:root{{color-scheme:light dark}}'
                  'html,body{margin:0;height:100%}body{display:flex;flex-direction:column;font-family:system-ui,sans-serif}'
-                 'a{padding:.8em 1em;border-bottom:1px solid #8886;color:inherit;text-decoration:none;font-weight:bold}'
-                 '#rendus a{display:block}'
+                 'header{display:flex;align-items:center;gap:.6em;padding:.4em .8em;border-bottom:1px solid #8886}'
+                 'header img{width:2.4em;height:2.4em;object-fit:contain}header b{margin-right:auto;font-size:1.15em}header .p{border-radius:50%;object-fit:cover}'
+                 'header a{padding:.45em .8em;border:1px solid #8886;border-radius:.6em;color:inherit;text-decoration:none;font-weight:bold}'
+                 '#rendus{max-height:45vh;overflow:auto;flex:none}#rendus a{display:block;padding:.6em 1em}'
+                 '#rendus img,#rendus video,#rendus audio{display:block;max-width:100%;margin:.4em auto}#rendus audio{width:100%}'
                  'iframe{flex:1;border:0;width:100%;background:#fff}</style></head><body>'
-                 f'<a href="/" onclick="document.cookie=\'serena_page_{self.server.depot.port}=; Path=/; Max-Age=0\'">&#8592; {html.escape(self.server.depot.textes["page_retour"])}</a>'
+                 f'<header><img src="/logo.png" alt=""><b>Serena</b><a href="/" onclick="document.cookie=\'serena_page_{self.server.depot.port}=; Path=/; Max-Age=0\'">&#8592; {html.escape(self.server.depot.textes["page_retour"])}</a>{photo}</header>'
                  f'<iframe sandbox="allow-scripts allow-forms allow-popups allow-modals" srcdoc="{html.escape(contenu)}"></iframe><div id="rendus"></div>{pont}</body></html>')
+        if "data-serena-entete" in contenu:      # la page a son propre en-tête : pas de seconde barre
+            debut = corps.index('<header>'); fin = corps.index('</header>') + len('</header>')
+            corps = corps[:debut] + corps[fin:].replace("</body>", self._entete_page() + "</body>")
         self._repondre(200, corps.encode(errors="replace"), "text/html; charset=utf-8")
+
+    def _entete_page(self) -> str:
+        """Répond à l'en-tête d'une page isolée : photo (intégrée, l'iframe n'a pas la session), prénom, et retour."""
+        depot = self.server.depot
+        infos = {"serena": "entete", "prenom": "", "profession": "", "photo": "", "retour": depot.textes["page_retour"]}
+        try:
+            u = depot.utilisateur() or {}
+            infos["prenom"] = str(u.get("prenom") or u.get("nom") or u.get("compte") or "")
+            infos["profession"] = str(u.get("profession") or "")
+            chemin = Path(str(u.get("photo") or ""))
+            genre = {".png": "png", ".jpg": "jpeg", ".jpeg": "jpeg", ".webp": "webp"}.get(chemin.suffix.lower())
+            if genre and chemin.is_file():
+                infos["photo"] = f"data:image/{genre};base64," + base64.b64encode(chemin.read_bytes()).decode()
+        except Exception as exc:
+            depot.sur_erreur(exc)
+        return ('<script>addEventListener("message",e=>{const f=document.querySelector("iframe");'
+                'if(e.source!==f.contentWindow)return;const s=(e.data||{}).serena;'
+                f'if(s==="entete")f.contentWindow.postMessage({json.dumps(infos).replace("<", chr(92) + "u003c")},"*");'
+                f'if(s==="retour"){{document.cookie="serena_page_{depot.port}=; Path=/; Max-Age=0";location.href="/"}}}})</script>')
 
     def _push(self, taille: int, action: str):
         """Abonnement d'un navigateur aux notifications de fin de script. Jamais en accès public."""
