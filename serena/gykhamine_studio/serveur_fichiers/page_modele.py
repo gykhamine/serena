@@ -177,10 +177,12 @@ function apercu(n,taille,url){const ext=n.split(".").pop().toLowerCase(),voir=ur
   const t=creer("pre",{});t.style.cssText="max-height:18em;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere";
   fetch(voir,taille>100000?{headers:{Range:"bytes=0-99999"}}:{}).then(x=>x.ok?x.text():Promise.reject()).then(x=>t.textContent=x+(taille>100000?"\\n…":"")).catch(()=>t.remove());return t}
  return null}
+// aperçus chargés quand ils arrivent à l'écran : un Log fermé ou loin ne télécharge rien
+const aLaVue=new IntersectionObserver(es=>{for(const e of es)if(e.isIntersecting){aLaVue.unobserve(e.target);e.target.charger()}},{rootMargin:"200px"});
 function retours(liste){const boite=document.createElement("div");      // chaque fichier rendu : Télécharger toujours, Ouvrir en plus
  for(const[n,taille,url]of liste||[]){const c=document.createElement("div"),o=document.createElement("a");
   if(/[.]html?$/i.test(n)){o.textContent=n.replace(/([.]page)?[.]html?$/i,"")+" — "+T.canal_ouvrir;o.href=url+"&page=1&onglet=1";o.target="_blank";o.rel="noopener";o.className="dl";boite.append(o);continue}
-  o.textContent=T.canal_ouvrir+" ↗";o.href=url+"&voir=1";o.target="_blank";o.rel="noopener";o.className="dl";const v=apercu(n,taille,url);if(v)c.append(v);c.append(carte({nom:n,taille,url}),o);boite.append(c)}
+  o.textContent=T.canal_ouvrir+" ↗";o.href=url+"&voir=1";o.target="_blank";o.rel="noopener";o.className="dl";const place=document.createElement("div");place.style.minHeight="1px";place.charger=()=>{const v=apercu(n,taille,url);if(v)place.append(v)};aLaVue.observe(place);c.append(place,carte({nom:n,taille,url}),o);boite.append(c)}
  return boite}
 function ligne(x){const p=document.createElement("p"),h=document.createElement("small"),s=document.createElement("span"),b=document.createElement("button");p.className=x.ok?"":"err";s.textContent=x.heure;
  b.type="button";b.textContent=T.fp_copier;b.onclick=async()=>{b.textContent=await copier(x.texte)?T.fp_copie:T.echec;setTimeout(()=>b.textContent=T.fp_copier,1500)};
@@ -878,14 +880,21 @@ if($("bc")){
  new MutationObserver(()=>{if(!$("fp").hidden)charger()}).observe($("fp"),{attributes:true,attributeFilter:["hidden"]});
  $("c").addEventListener("change",charger);charger()}
 // état de la page gardé côté serveur : rendu à chaque rechargement
-{let pret=false,enCours=false,minuteur;const avant=journal.length;
+{let pret=false,enCours=false,minuteur,dernierEtat="",dernierJournal="";const avant=journal.length;
  const champs=()=>[...document.querySelectorAll("input[id],select[id]")].filter(x=>x.type!="file"&&!x.dataset.otp&&!["c","gb","lg"].includes(x.id));   // lg : la langue est un réglage de Serena, la rejouer rechargerait la page en boucle
  const envoyer=(corps,plus)=>fetch("/memoire",{method:"POST",headers:{"X-Code":$("c").value.trim()},body:corps,...plus});
  const etat=()=>JSON.stringify({onglet:cartes.find(c=>!c.hidden)?.dataset.onglet,zoom,defile:scrollY,fp:fpEtat&&fpEtat.lire(),
-  journal:journal.slice(-100).map(x=>({...x,texte:x.texte.slice(0,2000)})),
   champs:Object.fromEntries(champs().map(x=>[x.id,x.type=="checkbox"?x.checked:x.value]))});
- const ecrire=plus=>{clearTimeout(minuteur);minuteur=0;if(pret&&$("c").value)envoyer(etat(),plus).catch(()=>{})};
- garder=()=>{if(pret){clearTimeout(minuteur);minuteur=setTimeout(ecrire,400)}};
+ // rien ne part si rien n'a changé, et le journal (le plus lourd) seulement quand il change ; un seul envoi à la fois
+ let envol=false;
+ const ecrire=async plus=>{clearTimeout(minuteur);minuteur=0;if(!pret||!$("c").value)return;
+  if(envol&&!plus)return garder();
+  const base=etat(),j=JSON.stringify(journal.slice(-100).map(x=>({...x,texte:x.texte.slice(0,2000)}))),change=j!=dernierJournal;
+  if(base==dernierEtat&&!change)return;
+  envol=true;
+  try{const r=await envoyer(change?base.slice(0,-1)+',"journal":'+j+"}":base,plus);if(r.ok){dernierEtat=base;dernierJournal=j}}catch(e){}
+  envol=false};
+ garder=()=>{if(pret){clearTimeout(minuteur);minuteur=setTimeout(ecrire,1500)}};
  async function restaurer(){
   if(pret||enCours||$("c").value.trim().length!=$("c").maxLength)return;enCours=true;
   let e=null;try{const r=await envoyer("");if(r.ok)e=await r.json()}catch(x){}

@@ -1,6 +1,7 @@
 """Requêtes HTTP : méthodes log_message à _second_code."""
 from __future__ import annotations
 
+import gzip
 import ipaddress
 import secrets
 from urllib.parse import urlsplit
@@ -13,15 +14,22 @@ class _Acces:
     def log_message(self, *_):
         pass
 
-    def _repondre(self, statut: int, corps: bytes = b"", type_="text/plain; charset=utf-8"):
+    def _repondre(self, statut: int, corps: bytes = b"", type_="text/plain; charset=utf-8", cache="no-store"):
         avant, fin, apres = corps.rpartition(b"</body>")
         if fin and type_.startswith("text/html"):
             corps = avant + _AJUSTE_TEXTE + fin + apres
+        # page, listes et état compressés : par Tor, chaque kilo-octet se paie en secondes
+        compresse = (len(corps) > 1024 and type_.startswith(("text/", "application/json"))
+                     and "gzip" in self.headers.get("Accept-Encoding", ""))
+        if compresse:
+            corps = gzip.compress(corps, 6)
         self.send_response(statut)
         self.send_header("Content-Type", type_)
+        if compresse:
+            self.send_header("Content-Encoding", "gzip")
         self.send_header("Content-Length", str(len(corps)))
         self.send_header("X-Content-Type-Options", "nosniff")
-        self.send_header("Cache-Control", "no-store")
+        self.send_header("Cache-Control", cache)
         self.send_header("Connection", "close")
         if self.nouveau_cookie:
             self.send_header("Set-Cookie", self.nouveau_cookie)

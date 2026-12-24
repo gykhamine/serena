@@ -82,10 +82,11 @@ class _Routes:
             return self._logo()
         if urlsplit(self.path).path == "/i":
             return self._telecharger_inventaire()
-        if urlsplit(self.path).path == "/logo.png" and LOGO.is_file():
-            return self._repondre(200, LOGO.read_bytes(), "image/png")
-        if urlsplit(self.path).path in ("/icone.png", "/favicon.ico") and ICONE.is_file():
-            return self._repondre(200, ICONE.read_bytes(), "image/png")
+        if urlsplit(self.path).path in ("/logo.png", "/icone.png", "/favicon.ico"):
+            # la version 192 px (48 Ko au lieu de 1,2 Mo), gardée un jour par le navigateur
+            image = ICONE if ICONE.is_file() else LOGO
+            if image.is_file():
+                return self._repondre(200, image.read_bytes(), "image/png", cache="max-age=86400")
         if urlsplit(self.path).path == "/sw.js":      # service worker des notifications du log
             return self._repondre(200, SERVICE_NOTIF, "text/javascript; charset=utf-8")
         if urlsplit(self.path).path == "/ac.crt":     # autorité à installer sur le téléphone (certificat public, sans clé)

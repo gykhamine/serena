@@ -39,6 +39,10 @@ class _Projets:
                 etat = json.loads(self.rfile.read(taille))
                 if not isinstance(etat, dict):
                     raise ValueError
+                if "journal" not in etat:      # journal inchangé : la page ne le renvoie pas
+                    ancien = depot.lire_memoire(cle)
+                    if "journal" in ancien:
+                        etat["journal"] = ancien["journal"]
                 depot.garder_memoire(cle, etat)
                 return self._repondre(200)
             self._repondre(200, json.dumps(depot.lire_memoire(cle)).encode(), "application/json")
