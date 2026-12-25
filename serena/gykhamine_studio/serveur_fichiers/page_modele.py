@@ -345,7 +345,7 @@ let zoom=14;try{zoom=+localStorage.getItem("zoom")||14}catch(e){}
 function zoomer(d){if(d)zoom=Math.max(.5,+(zoom*(d>0?1.2:1/1.2)).toFixed(2));document.documentElement.style.setProperty("--z",zoom+"px");try{localStorage.setItem("zoom",zoom)}catch(e){}}
 // zoom propre à une carte : un facteur (--zi) qui se cumule avec le zoom global (--z)
 const zooms=new Map();
-function zoomCarte(carte,cle=carte){const poser=f=>{zooms.set(cle,f);carte.style.setProperty("--zi",f)};poser(zooms.get(cle)||1);
+function zoomCarte(carte,cle=carte,variable="--zi"){const poser=f=>{zooms.set(cle,f);carte.style.setProperty(variable,f)};poser(zooms.get(cle)||1);
  return [["A−",1/1.2],["A+",1.2]].map(([t,k])=>{const b=bouton(t,()=>poser(Math.min(4,Math.max(.4,+((zooms.get(cle)||1)*k).toFixed(3)))));b.style.cssText="width:auto;display:inline-block;margin:.15em";return b})}
 zoomer(0);document.querySelectorAll(".zm").forEach(b=>b.onclick=()=>zoomer(+b.dataset.d));
 $("cx").onclick=()=>$("cv").hidden=true;addEventListener("keydown",e=>{if(e.key=="Escape")$("cv").hidden=true});

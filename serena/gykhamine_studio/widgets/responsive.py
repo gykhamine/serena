@@ -420,10 +420,12 @@ def adaptive_paned(paned, breakpoint=760):
     paned._gy_adaptive = True  # Reflow ne le réorganise pas une seconde fois
     saved = {"narrow": False, "pos": None, "shrink": paned.get_shrink_start_child()}
 
-    def _stack_pos():
+    def _stack_pos(essais=20):
         h = paned.get_height()
-        if h <= 0:
-            return True  # pas encore alloué : réessaie au tour suivant
+        if h <= 0:  # pas encore alloué : réessais espacés et comptés (un idle répété monopolise un cœur)
+            if essais:
+                GLib.timeout_add(50, _stack_pos, essais - 1)
+            return False
         paned.set_position(max(120, int(h * 0.4)))
         return False
 
@@ -447,7 +449,7 @@ def adaptive_paned(paned, breakpoint=760):
                     paned.set_position(saved["pos"])
         return True
 
-    paned.add_tick_callback(_tick)
+    suivre_taille(paned, _tick)  # pas de tick_callback permanent : il réveille l'affichage à chaque image
     return paned
 
 

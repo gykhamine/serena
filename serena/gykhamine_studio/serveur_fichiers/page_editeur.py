@@ -4,8 +4,12 @@ Les couleurs viennent de Serena (/colorer), les suggestions de son autocompléti
 SCRIPT = r"""<style>.cc-wrap{position:relative;min-width:0}.cc-calque{position:absolute;overflow:hidden;pointer-events:none}
 .cc-pre{margin:0;border:0;background:none;white-space:pre;min-width:100%;box-sizing:border-box;font-variant-ligatures:none}
 .cc-ta{color:transparent!important;white-space:pre!important;line-height:1.5!important;font-variant-ligatures:none}.cc-ta::selection{color:transparent;background:#3e5c7a80}
+.cc-calque .cc-pre span{font-size:inherit!important}.cc-wrap:has(>textarea[hidden]){display:none}
+.cc-zoom{display:flex;justify-content:flex-end;gap:.3em}.cc-zoom button{width:auto;display:inline-block;margin:.1em 0;min-width:2.8em}
+textarea.cc-z.cc-z{font-size:calc(var(--cb)*var(--ze))!important}
 .cc-sug{max-height:11em;overflow:auto}dialog .cc-sug{position:sticky;bottom:0;background:Canvas}.cc-sug button{display:block;width:100%;text-align:left;margin:.1em 0;overflow-wrap:anywhere}</style>
 <script>
+const zoomsChamps=new Map();
 // fermeture automatique des paires, comme autoclose.py sur le bureau. Sur « input » : les claviers de téléphone n'envoient pas les touches.
 function fermerPaires(ta){const O={"(":")","[":"]","{":"}"},F=")]}",Q="\"'`";let avant=ta.value,sel="";
  ta.addEventListener("focus",()=>avant=ta.value);
@@ -27,12 +31,16 @@ function fermerPaires(ta){const O={"(":")","[":"]","{":"}"},F=")]}",Q="\"'`";let
   avant=ta.value})}
 function editeurCode(ta,nom,projet){
  ta.dataset.nom=nom;ta.dataset.projet=projet;
- if(ta._cc||!ta.parentNode)return;
+ if(!ta.parentNode)return;
+ if(ta._cc){// champ replacé ailleurs par la page : son habillage le suit
+  if(ta.parentNode!==ta._wrap){ta.parentNode.insertBefore(ta._wrap,ta);ta._wrap.insertBefore(ta,ta._wrap.children[1])}return}
+ const actif=document.activeElement===ta,cadre=ta.closest("dialog,details")||document,cle=nom+":"+[...cadre.querySelectorAll("textarea")].indexOf(ta);
  const wrap=creerEl("div",{className:"cc-wrap"}),calque=creerEl("div",{className:"cc-calque"}),pre=creerEl("pre",{className:"cc-pre"}),sug=creerEl("div",{className:"cc-sug",translate:false});
  ta._cc=true;calque.setAttribute("aria-hidden","true");calque.append(pre);
  const couleur=getComputedStyle(ta).color;pre.style.color=ta.style.caretColor=couleur;
  ta.classList.add("cc-ta");ta.wrap="off";ta.spellcheck=false;ta.setAttribute("autocapitalize","off");ta.setAttribute("autocorrect","off");
- ta.parentNode.insertBefore(wrap,ta);wrap.append(ta,calque,sug);
+ const barre=creerEl("div",{className:"cc-zoom"});ta._wrap=wrap;
+ ta.parentNode.insertBefore(wrap,ta);wrap.append(barre,ta,calque,sug);if(actif)ta.focus();
  const envoyer=async(route,params,corps)=>{const r=await fetch(route+"?"+new URLSearchParams(params),{method:"POST",headers:{"X-Code":$("c").value.trim()},body:corps});if(!r.ok)throw 0;return r.json()};
  function geometrie(){const cs=getComputedStyle(ta),p=pre.style,c=calque.style;
   for(const k of ["fontFamily","fontSize","fontWeight","lineHeight","letterSpacing","tabSize","paddingTop","paddingRight","paddingBottom","paddingLeft"])p[k]=cs[k];
@@ -51,6 +59,13 @@ function editeurCode(ta,nom,projet){
     if(n!=demande||pos!=ta.selectionStart)return;if(r.items.length)choix=()=>poser(r.items[0],r.pre);
     sug.replaceChildren(...r.items.map(it=>{const b=creerEl("button",{type:"button",textContent:it[0]+(it[4]?"  —  "+it[4]:"")});b.onpointerdown=e=>e.preventDefault();b.onclick=()=>poser(it,r.pre);return b}))}catch(e){}},250)}
  fermerPaires(ta);
+ ta._geo=geometrie;
+ ta._zoomer=()=>{const f=zoomsChamps.get(cle)||1;ta.classList.remove("cc-z");
+  if(f!=1){ta.style.setProperty("--cb",getComputedStyle(ta).fontSize);ta.style.setProperty("--ze",f);ta.classList.add("cc-z")}};
+ for(const [t,k] of [["A−",1/1.2],["A+",1.2]]){const b=creerEl("button",{type:"button",textContent:t});
+  b.onpointerdown=e=>e.preventDefault();// le clavier du téléphone reste ouvert
+  b.onclick=()=>{zoomsChamps.set(cle,Math.min(4,Math.max(.4,(zoomsChamps.get(cle)||1)*k)));ta._zoomer();numeroterChamp(ta);geometrie()};barre.append(b)}
+ ta._zoomer();
  const desc=Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,"value");
  Object.defineProperty(ta,"value",{configurable:true,get(){return desc.get.call(this)},set(v){desc.set.call(this,v);rendre()}});
  ta.addEventListener("input",()=>{rendre();proposer()});ta.addEventListener("scroll",geometrie,{passive:true});ta.addEventListener("click",fermer);
@@ -65,6 +80,9 @@ function numeroterChamp(ta){const n=ta.value.split("\n").length,cs=getComputedSt
   for(let i=0;i<n;i++)svg+='<text x="'+(l-4)+'" y="'+(haut+i*h+h*.72)+'">'+(i+d)+'</text>';
   ta.style.backgroundImage='url("data:image/svg+xml,'+encodeURIComponent(svg+"</svg>")+'")';ta.style.backgroundRepeat="no-repeat"}
  ta.style.backgroundPosition="0 "+-ta.scrollTop+"px"}
-const numeroterTout=()=>document.querySelectorAll("textarea").forEach(t=>{if(!t.spellcheck&&t.offsetParent&&!t.classList.contains("nc-ligne"))numeroterChamp(t)});
+// tout champ de code visible (spellcheck coupé) est un éditeur : couleurs et zoom, où qu'il soit
+const numeroterTout=()=>document.querySelectorAll("textarea").forEach(t=>{if(t.spellcheck||!t.getClientRects().length)return;
+ editeurCode(t,t.dataset.nom||"code."+(window.extCode||"py"),t.dataset.projet||"");t._zoomer();
+ if(!t.classList.contains("nc-ligne"))numeroterChamp(t);t._geo()});
 setInterval(numeroterTout,400);document.addEventListener("scroll",e=>{if(e.target._num)numeroterChamp(e.target)},true);document.addEventListener("input",e=>{if(e.target._num)numeroterChamp(e.target)},true);
 </script>"""

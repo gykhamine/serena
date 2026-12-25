@@ -185,11 +185,13 @@ class BrowserGuideMixin:
 
     def _guide_place(self):
         """Partage la place à parts à peu près égales (la page un peu moins) ; réessaie tant que le Paned n'est pas alloué."""
-        def _pos():
+        def _pos(essais=20):
             horiz = self._split.get_orientation() == Gtk.Orientation.HORIZONTAL
             size = self._split.get_width() if horiz else self._split.get_height()
-            if size <= 0:
-                return True
+            if size <= 0:   # réessais espacés et comptés, jamais un idle sans fin
+                if essais:
+                    GLib.timeout_add(50, _pos, essais - 1)
+                return False
             self._split.set_position(int(size * 0.45))
             return False
         GLib.idle_add(_pos)

@@ -24,7 +24,7 @@ function formulairePy(x,poser){const v=x.valeur,g=x.genre,l=creerEl("div");l.sty
  return l}
 // pastilles et calculatrice : la forme de NoCodeExpressionField (GTK)
 function calculatrice(champ,info,utiliser){
- const d=boite("🖩 "+(champ.libelle||"")),rangs=creerEl("div"),termes=[],joins=[...champ.joins];d.style.width="min(40em,96vw)";
+ const d=boite("🧮 "+(champ.libelle||"")),rangs=creerEl("div"),termes=[],joins=[...champ.joins];d.style.width="min(40em,96vw)";d.className="nc-forme";d.append(...zoomCarte(d,"calculatrice"));
  const liste=(paires,v)=>{const s=creerEl("select");s.append(...paires.map(([a,b])=>new Option(b,a)));if(v!=null)s.value=v;return s};
  const operande=([genre,v]=["lit",""])=>{const c=creerEl("div"),noms=Object.entries(info.variables),sorte=liste([["lit","Valeur"],...(noms.length?[["var","Variable"]]:[])],genre),
    lit=creerEl("textarea",{value:genre=="lit"?v:"",rows:genre=="lit"?v.split("\n").length:1,spellcheck:false,wrap:"off"}),vari=liste(noms,genre=="var"?v:null);
@@ -38,19 +38,20 @@ function calculatrice(champ,info,utiliser){
  (champ.termes.length?champ.termes:[undefined]).forEach(t=>terme(t));
  d.append(rangs,bouton("+ condition",()=>terme()),bouton(T.canal_valider,()=>{
   const v=termes.map((t,k)=>t.texte()+(k<termes.length-1?" "+t.suite.value+" ":"")).join("");d.close();utiliser(v)}),bouton(T.fermer,()=>d.close()));d.showModal()}
-function formulaireGTK(x,info,poser){const l=creerEl("div");l.style.cssText="display:flex;flex-wrap:wrap;gap:.3em;align-items:flex-start;min-width:0";
+document.head.append(creerEl("style",{textContent:".nc-forme :is(b,span,input,textarea,select){font-size:calc((var(--z,14px) + 3px)*var(--zi,1)*var(--zn,1))!important}"}));
+function formulaireGTK(x,info,poser){const l=creerEl("div",{className:"nc-forme"});l.style.cssText="display:flex;flex-wrap:wrap;gap:.3em;align-items:flex-start;min-width:0";
  if(x.titre)l.append(creerEl("b",{textContent:x.titre}));
  for(const c of x.champs){if(c.libelle)l.append(creerEl("b",{textContent:c.libelle}));
   if(c.type=="choix"){const s=creerEl("select");s.append(...c.choix.map(v=>new Option(v,v)));s.value=c.valeur;s.onchange=()=>poser(c.nom,s.value);l.append(s)}
-  else if(c.type=="texte"){const n=c.valeur.split("\n").length,z=creerEl(n>1||c.nom=="bloc"?"textarea":"input",{value:c.valeur,spellcheck:false,autocapitalize:"off"});
-   if(z.tagName=="TEXTAREA"){z.rows=n;z.wrap="off";z.className="nc-ligne";z.style.cssText="width:100%;min-height:0;overflow-y:hidden"}z.onchange=()=>poser(c.nom,z.value);l.append(z)}
+  else if(c.type=="texte"){const n=c.valeur.split("\n").length,z=creerEl("textarea",{value:c.valeur,spellcheck:false,autocapitalize:"off"});
+   z.rows=n;z.wrap="off";z.className="nc-ligne";z.style.cssText="width:100%;min-height:0;overflow-y:hidden";if(n==1&&c.nom!="bloc")z.onkeydown=e=>{if(e.key=="Enter"){e.preventDefault();z.blur()}};z.onchange=()=>poser(c.nom,z.value);l.append(z)}
   else{const v=creerEl("div"),p=creerEl("div");v.style.cssText="max-width:100%;min-width:0";p.style.cssText="display:flex;flex-wrap:wrap;gap:.25em";
    for(const [texte,genre] of c.puces){const s=creerEl("span",{textContent:texte});
-    s.style.cssText="padding:.2em .6em;border-radius:1em;max-width:100%;overflow:auto;white-space:pre;font-size:calc(var(--z,14px)*var(--zi,1));background:"+({variable:"#2a7de140",operator:"#d9822b40",connector:"#8a4fd040",modifier:"#d3333340"}[genre]||"#8883");p.append(s)}
-   v.append(p,bouton("🖩",()=>calculatrice(c,info,t=>poser(c.nom,t))));l.append(v)}}
+    s.style.cssText="padding:.2em .6em;border-radius:1em;max-width:100%;overflow:auto;white-space:pre;background:"+({variable:"#2a7de140",operator:"#d9822b40",connector:"#8a4fd040",modifier:"#d3333340"}[genre]||"#8883");p.append(s)}
+   v.append(p,bouton("🧮",()=>calculatrice(c,info,t=>poser(c.nom,t))));l.append(v)}}
  return l}
 function arbreNoCode(bloc,appel,change,imports){
- const colorer=()=>{const ext={py:"py",js:"js",c:"c",sh:"sh",css:"css"}[famille]||"py",onglet=$("nbk")&&!$("nbk").hidden?$("nbp"):$("q");
+ const colorer=()=>{const ext={py:"py",js:"js",c:"c",sh:"sh",css:"css"}[famille]||"py",onglet=$("nbk")&&!$("nbk").hidden?$("nbp"):$("q");window.extCode=ext;
   zone.querySelectorAll("textarea").forEach(z=>editeurCode(z,"bloc."+ext,onglet?.value||""))};
  const racine=creerEl("div"),zone=creerEl("div"),err=creerEl("p",{className:"err"});
  let code=bloc.texte,occupe=false;
@@ -76,7 +77,7 @@ function arbreNoCode(bloc,appel,change,imports){
    if(form)c.append(form);
    else if(x.genre!="try"&&x.genre!="match"){const z=creerEl("textarea",{value:x.valeur,rows:x.valeur.split("\n").length+1,spellcheck:false});
     z.style.cssText="width:100%;box-sizing:border-box;overflow-y:hidden;font:calc(max(16px,var(--z,16px))*var(--zi,1)) monospace";z.onchange=()=>agir("modifier",{valeur:z.value});c.append(z)}
-   const actions=creerEl("div");actions.style.cssText="display:flex;flex-wrap:wrap";actions.append(btn("▲",T.fp_nc_monter,()=>agir("deplacer",{sens:-1})),btn("▼",T.fp_nc_descendre,()=>agir("deplacer",{sens:1})),btn("🗑",T.fp_supprimer,()=>agir("supprimer")));
+   const actions=creerEl("div");actions.style.cssText="display:flex;flex-wrap:wrap";actions.append(btn("▲",T.fp_nc_monter,()=>agir("deplacer",{sens:-1})),btn("▼",T.fp_nc_descendre,()=>agir("deplacer",{sens:1})),btn("🗑",T.fp_supprimer,()=>agir("supprimer")),...zoomCarte(c,JSON.stringify([bloc.nom,liste,i]),"--zn"));
    c.append(actions);    // en ligne, sous l'élément
    for(const l of x.listes){const sous=creerEl("div");sous.style.marginLeft=".6em";
     if(l.cle)sous.append(creerEl("small",{textContent:l.nom}));sous.append(niveau(l.noeuds,[...liste,[i,l.cle]],genres));c.append(sous)}
