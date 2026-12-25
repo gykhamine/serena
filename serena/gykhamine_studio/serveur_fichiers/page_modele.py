@@ -89,7 +89,8 @@ function zoneFichier(projet,choisi){const z=creerEl("div"),arbre=creerEl("div"),
  z.append(bouton(T.canal_arbre,async()=>{try{const d=await canalAppel({action:"arbre",projet}),dossiers=new Map([["",arbre]]);arbre.replaceChildren();
    for(const f of d.fichiers){const parties=f.split("/");let cle="",parent=arbre;
     for(const nom of parties.slice(0,-1)){cle+=nom+"/";let n=dossiers.get(cle);if(!n){n=creerEl("details");n.style.marginLeft=".8em";n.append(creerEl("summary",{textContent:""+nom}));parent.append(n);dossiers.set(cle,n)}parent=n}
-    parent.append(bouton(""+parties.at(-1),()=>choisi(f)))}}catch(e){noter(String(e),false)}}),arbre,
+    parent.append(bouton(""+parties.at(-1),()=>choisi(f)))}
+   arbre.prepend(filtreArbre(arbre,"button"))}catch(e){noter(String(e),false)}}),arbre,
   creerEl("label",{textContent:T.canal_appareil}),envoi,creerEl("label",{textContent:T.canal_chemin}),chemin,bouton(T.canal_valider,()=>{if(chemin.value.trim())choisi(chemin.value.trim())}));
  envoi.onchange=async()=>{const f=envoi.files[0];if(!f)return;const w=attente(T.attente);try{choisi((await canalAppel({action:"envoyer",projet,nom:f.name},f)).chemin)}catch(e){noter(String(e),false)}w.fin()};
  return z}
@@ -273,9 +274,15 @@ function peindre(){const t=[...taches].pop();$("w").hidden=!t;if(!t){clearInterv
  const s=Math.floor((Date.now()-t.debut)/1000),p=t.part;let x=t.texte;
  if(p!==null&&p<1){x+=" — "+Math.floor(p*100)+" %";if(s>=2&&p>0)x+=" — "+T.reste+" "+Math.ceil(s*(1-p)/p)+" s"}
  else{if(p!==null)x+=" — "+T.traitement;x+=" ("+s+" s)"}
- $("wt").textContent=x}
+ // barre et % : mesurés pendant un envoi, sinon estimés (≈) d'après la durée de la dernière attente semblable
+ const mesure=p!==null&&p<1,v=mesure?p:Math.min(.95,1-Math.exp(-2*(Date.now()-t.debut)/1000/duree(t.texte))),b=document.createElement("progress");
+ b.max=1;b.value=v;b.style.cssText="display:block;width:100%";
+ if(!mesure)x+=" — ≈ "+Math.floor(v*100)+" %";
+ if(taches.size>1)x+=" (+"+(taches.size-1)+")";
+ $("wt").textContent=x;$("wt").append(b)}
+function duree(texte){try{return +localStorage.getItem("duree:"+texte)||10}catch(e){return 10}}
 function attente(texte){const t={texte,debut:Date.now(),part:null};taches.add(t);tictac||=setInterval(peindre,500);peindre();
- return {avance(p){t.part=p;peindre()},fin(){taches.delete(t);peindre()}}}
+ return {avance(p){t.part=p;peindre()},fin(){if(taches.delete(t))try{localStorage.setItem("duree:"+texte,Math.max(.5,(Date.now()-t.debut)/1000))}catch(e){}peindre()}}}
 // un .txt reçoit son extension finale ; null : annulé
 async function extension(nom){if(!/\\.txt$/i.test(nom))return "";const dans=nom.slice(0,-4).match(/\\.([A-Za-z0-9]{1,8})$/);
  const e=await demander(T.fp_ext_finale.replace("{0}",nom),dans?dans[1]:"");if(e===null)return null;const x=e.trim().replace(/^\\./,"");
@@ -324,7 +331,7 @@ if($("m")){
     liste.push({nom:new TextDecoder().decode(octets.subarray(c+46,c+46+l)),utf8:v.getUint16(c+8,true)&2048,crc:v.getUint32(c+16,true),taille:v.getUint32(c+24,true),cd:octets.slice(c,c+n),debut:v.getUint32(c+42,true)});c+=n}
    const racine=arbre(liste.map(x=>x.nom));
    const vue=branche(racine,racine.d.size==1&&!racine.f.length);
-   zip=octets;entrees=liste;fin=debutIndex;a.replaceChildren(vue);
+   zip=octets;entrees=liste;fin=debutIndex;a.replaceChildren(vue);a.prepend(filtreArbre(a,"label"));
   }catch(e){if(moi==tour){zip=null;a.textContent=T.maj_illisible;noter(T.maj_illisible,false)}}finally{w.fin()}};
  $("a").onchange=cocher;$("mb").onclick=()=>volet(true);$("mx").onclick=$("mv").onclick=()=>volet(false);
  addEventListener("keydown",e=>{if(e.key=="Escape")volet(false)});
@@ -581,7 +588,11 @@ if($("fp")){let dossier="",ouvert=null,vise=null,lien=null;
   for(const [n,,url] of c.fichiers){
    ligne(""+n,m.has(n)?"M":"",()=>ouvrir(n,url),actions(n,url)).dataset.chemin=pre+n}
   if(!boite.children.length)boite.textContent=T.fp_vide};
- const montrer=(d="")=>essayer(async()=>{if(!q.value){$("fn").hidden=true;return}dossier=d;await niveau("",$("fl"),0);$("fn").hidden=false;$("fd").textContent="/"+d;garder()});
+ const recherche=rechercheProjet((texte,contenu)=>appel("/fichiers",{q:texte,...(contenu?{contenu:1}:{})}),(chemin,ligne,url)=>essayer(async()=>{
+  const n=chemin.split("/").pop();if(n.endsWith(".ipynb")&&window.ouvrirNotebook)return window.ouvrirNotebook(q.value,chemin);
+  fermer();vise=chemin;lien=[url,n];await editer(chemin);allerLigne($("fe"),ligne)}));
+ $("fl").before(recherche);let projetCherche="";
+ const montrer=(d="")=>essayer(async()=>{if(projetCherche!=q.value){projetCherche=q.value;recherche.vider()}if(!q.value){$("fn").hidden=true;return}dossier=d;await niveau("",$("fl"),0);$("fn").hidden=false;$("fd").textContent="/"+d;garder()});
  window.majArbre=()=>montrer(dossier);
  // édition à la main : le fichier entier, ou un seul bloc découpé par Serena. « Aperçu » enregistre et revient à la coloration
  const saisir=(z,texte)=>{z.value=texte;z.style.cssText="width:100%;box-sizing:border-box;white-space:pre;overflow:auto;font:calc(var(--z,14px)*var(--zi,1)) monospace"};
@@ -615,7 +626,7 @@ if($("fp")){let dossier="",ouvert=null,vise=null,lien=null;
    return d}));
   if(!c.blocs.length)$("fg").textContent=T.fp_vide;
   const barre=document.createElement("div");barre.className="actions";
-  barre.append(bouton(vueB.c?"Découpage normal":"Découpage compact",()=>revoir(()=>vueB={c:vueB.c?0:1,e:[]})),bouton(T.fp_statistiques,()=>statistiques(chemin,c.blocs)));$("fg").prepend(barre)};
+  barre.append(filtreBlocs($("fg")),bouton(vueB.c?"Découpage normal":"Découpage compact",()=>revoir(()=>vueB={c:vueB.c?0:1,e:[]})),bouton(T.fp_statistiques,()=>statistiques(chemin,c.blocs)));$("fg").prepend(barre)};
  // statistiques du fichier, comme sur le bureau : blocs, lignes, répartition par type
  const statistiques=(chemin,blocs)=>{const d=boite(T.fp_statistiques),el=(n,css,texte)=>{const x=document.createElement(n);x.style.cssText=css;if(texte!==undefined)x.textContent=texte;return x};
   const total=blocs.reduce((n,b)=>n+b.lignes,0),types={};for(const b of blocs){const t=types[b.type||"other"]||={n:0,l:0};t.n++;t.l+=b.lignes}
@@ -1060,4 +1071,7 @@ from .page_editeur import SCRIPT as _EDITEUR
 from .page_menus import SCRIPT as _MENUS
 from .page_nocode import SCRIPT as _NOCODE
 from .page_blackops import SCRIPT as _BLACKOPS
+from .page_recherche import SCRIPT as _RECHERCHE
+from .page_taches import SCRIPT as _TACHES
+_PAGE = _PAGE.replace("<script>", _RECHERCHE + _TACHES + "<script>", 1)
 _PAGE = _PAGE.replace("</script></body></html>", "</script>" + _EDITEUR + _NOCODE + _BLACKOPS + _MENUS + "</body></html>")

@@ -13,7 +13,7 @@ TYPE_ICONS = {"import": "📦", "class": "🏛", "function": "⚡", "separator":
 
 
 # Extensions to ignore in file explorer
-IGNORED_DIRS = {"__pycache__", "node_modules", ".git", ".venv", "venv", ".mypy_cache", ".pytest_cache", ".tox", "dist", "build", ".eggs", "*.egg-info"}
+from ...recherche_fichiers import IGNORED_DIRS
 
 
 EXT_ICONS = {

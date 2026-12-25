@@ -8,6 +8,7 @@ import gi
 from ..i18n import t
 from ..i18n import tf
 from ..i18n import speech_language
+from ..widgets.spinner_pct import SpinnerPct
 gi.require_version("Gtk", "4.0")
 from gi.repository import Gtk, GLib, Gdk
 from ..ui_icons import EMOJI_ICON_MAP as _EICON
@@ -57,8 +58,9 @@ class _ChatView(Gtk.Box):
         self.entry.set_placeholder_text(placeholder)
         self.entry.connect("submit", self._on_send_clicked)
 
-        self.spinner = Gtk.Spinner()
+        self.spinner = SpinnerPct()
         self.spinner.set_visible(False)
+        self.spinner.stop()
 
         # Bouton micro 🎙️ : Démarrer / Pause-Reprendre (toggle), + Terminer/Annuler
         # à côté, visibles uniquement pendant l'écoute — contrôle 100% manuel,
@@ -288,6 +290,7 @@ class _ChatView(Gtk.Box):
         sphinx_lm_path = cfg.get("sphinx_lm_path", "").strip()
         sphinx_dict_path = cfg.get("sphinx_dict_path", "").strip()
         self.spinner.set_visible(True)
+        self.spinner.start()
         threading.Thread(
             target=self._thread_transcribe_frames,
             args=(frames, engine, lang, sphinx_model_dir, sphinx_lm_path, sphinx_dict_path, cfg, session),
@@ -427,6 +430,7 @@ class _ChatView(Gtk.Box):
         le texte dans le champ de saisie pour relecture — aucun envoi ni
         bulle de chat automatique : l'utilisateur valide lui-même (📤 ou Entrée)."""
         self.spinner.set_visible(False)
+        self.spinner.stop()
         if session != self._mic_session:
             return
         if text:

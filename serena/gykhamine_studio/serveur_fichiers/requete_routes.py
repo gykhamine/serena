@@ -19,6 +19,7 @@ except ImportError:
 from .reglages import (BLOC, ICONE, LOGO, MARGE_DISQUE, SERVICE_NOTIF)
 from .rendu import (_IMAGES, _type_lecture)
 from .fichiers import (_reserver, avec_extension, nom_sur, rendre_au_proprietaire)
+from .requete_taches import FOND
 
 
 class _Routes:
@@ -162,7 +163,7 @@ class _Routes:
                 except Exception as exc:
                     depot.sur_erreur(exc)
             return self._repondre(200, json.dumps(contenu).encode(), "application/json")
-        if url.path not in ("/push", "/inventaire", "/envoi", "/maj", "/comparer", "/git", "/serena", "/hub", "/ia", "/installer", "/creer", "/cloner", "/colorer", "/completer", "/fichiers", "/lire", "/ecrire", "/nocode", "/nb", "/memoire", "/otp", "/executer", "/canal", "/competences", "/langue", "/profil", "/systeme", "/comptes", "/gestion", "/liberer", "/blackops"):
+        if url.path not in ("/push", "/inventaire", "/envoi", "/maj", "/comparer", "/git", "/serena", "/hub", "/ia", "/installer", "/creer", "/cloner", "/colorer", "/completer", "/fichiers", "/lire", "/ecrire", "/nocode", "/nb", "/memoire", "/otp", "/executer", "/canal", "/competences", "/langue", "/profil", "/systeme", "/comptes", "/gestion", "/liberer", "/blackops", "/tache"):
             return self._repondre(404)
         try:
             taille = int(self.headers.get("Content-Length", ""))
@@ -187,6 +188,11 @@ class _Routes:
         if not self._prendre_session():
             self._vider(taille)
             return self._repondre(423, depot.textes["occupe"].encode())
+        if url.path == "/tache":
+            self._vider(taille)
+            return self._resultat(parse_qs(url.query).get("id", [""])[0])
+        if url.path in FOND and self.headers.get("X-Fond"):
+            self._en_fond(taille)
         if url.path == "/systeme":
             self._vider(taille)
             q = {k: v[0] for k, v in parse_qs(url.query).items()}

@@ -4,133 +4,21 @@ Même fonctionnement que la barre du panneau de contrôle (widgets/control_panel
 entrée de recherche + liste de résultats inline (Revealer, jamais de Popover, le focus reste dans la
 recherche), insensible à la casse et aux accents, 30 résultats maximum (nom + chemin relatif),
 Entrée = premier résultat, clic = aller à l'élément, Échap = fermer les résultats."""
-import os, select, shutil, subprocess, unicodedata
+import os
 from pathlib import Path
 import gi
 from ...i18n import t, tf
 from ...async_utils import run_async
-from ...erreurs import journaliser_erreur
-from .tree_scan import IGNORED_DIRS
+from ...recherche_fichiers import CONTENT_MAX, normaliser, rang, scan_contents
 gi.require_version("Gtk", "4.0")
 from gi.repository import Gtk
-
-CONTENT_MAX = 200   # résultats de contenu affichés au plus ; le dépassement est dit à l'écran
-
-
-SCAN_MAX = 5000   # résultats collectés avant tri (les CONTENT_MAX plus courts sont affichés)
-
-
-_VARIANTES = {}   # lettre de base -> toutes ses formes accentuées (minuscules et majuscules)
-for _c in list(range(0xC0, 0x250)) + list(range(0x1E00, 0x1F00)):
-    _ch = chr(_c)
-    _base = "".join(x for x in unicodedata.normalize("NFKD", _ch) if not unicodedata.combining(x))
-    if len(_base) == 1 and _base.isalpha() and _base.isascii():
-        _VARIANTES.setdefault(_base.lower(), set()).update({_ch, _ch.lower(), _ch.upper()})
-
-
-def _motif_accents(text):
-    """Motif grep -E : chaque lettre tapée correspond à elle-même ET à toutes ses formes accentuées (e = e é è ê ë…, é = e é è…),
-    majuscules comprises ; les autres caractères sont cherchés tels quels."""
-    out = []
-    for ch in text:
-        base = "".join(x for x in unicodedata.normalize("NFKD", ch) if not unicodedata.combining(x))
-        base = base.lower() if len(base) == 1 else ch.lower()
-        if len(base) == 1 and base.isascii() and base.isalpha():
-            out.append("[" + base + base.upper() + "".join(sorted(_VARIANTES.get(base, ()))) + "]")
-        else:
-            out.append("\\" + ch if ch in "\\.[]{}()*+?^$|" else ch)
-    return "".join(out)
-
-
-def _grep_contents(root, raw, show_hidden, cancelled):
-    """Vraie commande `grep -rIn` (texte seulement, sans casse, accents et lettres de base trouvés ensemble). Renvoie None si grep est absent ou en échec
-    (l'appelant retombe alors sur le parcours Python), sinon [(chemin, n° de ligne, extrait)]."""
-    exe = shutil.which("grep")
-    if not exe:
-        return None
-    cmd = [exe, "-rInHZ", "-i", "-E"] + [f"--exclude-dir={d}" for d in IGNORED_DIRS if "*" not in d] + ["-e", _motif_accents(raw), "--", root]
-    try:
-        proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, env={**os.environ, "LC_ALL": "C.UTF-8"})   # UTF-8 : les classes d'accents comptent comme des caractères
-    except OSError:
-        journaliser_erreur()
-        return None
-    out, buf = [], b""
-    try:
-        while True:
-            if cancelled():
-                return out
-            if not select.select([proc.stdout], [], [], 0.2)[0]:
-                if proc.poll() is not None:
-                    break
-                continue
-            chunk = os.read(proc.stdout.fileno(), 65536)
-            if not chunk:
-                break
-            buf += chunk
-            *lines, buf = buf.split(b"\n")
-            for ln in lines:
-                path, sep, rest = ln.partition(b"\0")
-                num, _, txt = rest.partition(b":")
-                if not sep or not num.isdigit():
-                    continue
-                p = path.decode("utf-8", "replace")
-                if not show_hidden and any(c.startswith(".") for c in os.path.relpath(p, root).split(os.sep)):
-                    continue
-                out.append((p, int(num), txt.decode("utf-8", "replace").strip()[:160]))
-            if len(out) >= SCAN_MAX:
-                break
-    finally:
-        if proc.poll() is None:
-            proc.kill()
-        proc.wait()
-    if proc.returncode not in (0, 1, -9) and not out:
-        return None   # grep a échoué : repli sur le parcours Python
-    return out
-
-
-def scan_contents(root, query, show_hidden, cancelled, norm, raw=None):
-    """[(chemin, n° de ligne, extrait)] des lignes de texte du projet contenant la recherche, les plus courtes d'abord.
-    Avec grep si présent (rapide) ; sans grep : parcours Python (sans casse ni accents)."""
-    res = _grep_contents(root, raw, show_hidden, cancelled) if raw else None
-    if res is None:
-        res = _scan_python(root, query, show_hidden, cancelled, norm)
-    res.sort(key=lambda r: (len(r[2]), r[0], r[1]))
-    return res
-
-
-def _scan_python(root, query, show_hidden, cancelled, norm):
-    """Repli sans grep : [(chemin, n° de ligne, extrait)] des lignes des fichiers texte contenant `query` (sans casse ni accents)."""
-    out = []
-    for d, dirs, files in os.walk(root):
-        dirs[:] = [x for x in dirs if x not in IGNORED_DIRS and (show_hidden or not x.startswith("."))]
-        for f in files:
-            if cancelled() or (f.startswith(".") and not show_hidden):
-                continue
-            p = os.path.join(d, f)
-            try:
-                with open(p, "rb") as fh:
-                    if b"\0" in fh.read(4096):
-                        continue   # binaire : pas de contenu texte
-                with open(p, encoding="utf-8", errors="replace") as fh:
-                    for n, line in enumerate(fh, 1):
-                        if query in norm(line):
-                            out.append((p, n, line.strip()[:160]))
-                            if len(out) >= SCAN_MAX:
-                                return out
-            except OSError:
-                journaliser_erreur()
-    return out
-
 
 class FileSearchMixin:
     """Méthodes de FilePanel : recherche d'un fichier ou dossier de l'arbre affiché."""
 
     @staticmethod
     def _fp_normalize(text):
-        if not text:
-            return ""
-        decomposed = unicodedata.normalize("NFKD", text)
-        return "".join(c for c in decomposed if not unicodedata.combining(c)).lower()
+        return normaliser(text)
 
     def build_file_search_bar(self):
         """Construit (une seule fois) la barre de recherche et son Revealer de résultats ; retourne la boîte
@@ -194,10 +82,7 @@ class FileSearchMixin:
                 except ValueError:
                     rel = full_path
                 out.append((full_path, name, rel))
-        def _rang(m):
-            n = self._fp_normalize(m[1])
-            return (0 if n == query or os.path.splitext(n)[0] == query else 1 if n.startswith(query) else 2, len(n), m[2].lower())
-        out.sort(key=_rang)   # nom exact d'abord, puis début de nom, puis contient ; à rang égal le plus court
+        out.sort(key=lambda m: rang(m[1], query, m[2]))
         return out
 
     def _clear_search_rows(self):

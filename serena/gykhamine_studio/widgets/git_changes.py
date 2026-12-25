@@ -18,6 +18,7 @@ import threading
 from pathlib import Path
 
 import gi
+from .spinner_pct import SpinnerPct
 gi.require_version("Gtk", "4.0")
 from gi.repository import Gdk, GLib, Gtk, Pango
 
@@ -192,7 +193,7 @@ class GitChanges:
         root.append(Gtk.Separator())
         bar = Gtk.Box(spacing=8)
         set_margins(bar, 6)
-        self.spin = Gtk.Spinner()
+        self.spin = SpinnerPct()
         self.msg = Gtk.Label(xalign=0, hexpand=True, ellipsize=Pango.EllipsizeMode.END, css_classes=["dim-label"])
         bar.append(self.spin)
         bar.append(self.msg)

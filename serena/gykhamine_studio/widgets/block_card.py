@@ -5,6 +5,7 @@ import re
 import gi
 from ..i18n import t, tf, t_const
 from ..async_utils import run_async
+from .spinner_pct import SpinnerPct
 gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
 gi.require_version("GtkSource", "5")
@@ -234,7 +235,7 @@ class BlockCard(Gtk.Box):
         bind_window_close_controls(win)
         _install_failsafe_close_bar(win)
 
-        spin = Gtk.Spinner()
+        spin = SpinnerPct()
         spin.set_size_request(32, 32)
         spin.set_halign(Gtk.Align.CENTER)
         spin.set_valign(Gtk.Align.CENTER)

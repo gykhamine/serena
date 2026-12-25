@@ -8,6 +8,7 @@ import os
 import threading
 
 import gi
+from .spinner_pct import SpinnerPct
 gi.require_version("Gtk", "4.0")
 from gi.repository import GLib, Gtk
 
@@ -343,7 +344,7 @@ def show_publish_dialog(parent, store, git, cwd, remote_url, creds, log, on_done
         box.append(w)
     status = Gtk.Label(xalign=0, wrap=True, max_width_chars=48)
     box.append(status)
-    spin = Gtk.Spinner()
+    spin = SpinnerPct()
     row = Gtk.Box(spacing=6, halign=Gtk.Align.END)
     ok = Gtk.Button(css_classes=["suggested-action"], tooltip_text=t(_P + "pub_tip"))
     inner = Gtk.Box(spacing=6)

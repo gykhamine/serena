@@ -27,7 +27,7 @@ from .outils_projet import outil
 from .carnet import carnet
 from .completion import completer
 from .fichiers import (_reserver, avec_extension, nom_sur, preparer_partage, rendre_au_proprietaire)
-from .projets import (completer_zip, contenu_dossier, contient_protege, dans_projet, empreinte,
+from .projets import (chercher, completer_zip, contenu_dossier, contient_protege, dans_projet, empreinte,
     exporter_projet, fichiers_identiques, installer_projet, modifies_git, plan_git)
 
 from .installee import CLE, ecrire as ecrire_installee
@@ -141,6 +141,12 @@ class _Projets:
                 return self._repondre(401, depot.textes["serena_admin_requis"].encode())
             if route == "/fichiers":
                 self._vider(taille)
+                projet = q.get("projet", "")
+                if q.get("q"):
+                    trouves, plus = chercher(racine, q["q"][:100], bool(q.get("contenu")))
+                    return json_({"plus": plus, "resultats": [
+                        (rel, n, texte, f"/p?projet={quote(projet, safe='')}&chemin={quote(rel, safe='', errors='surrogateescape')}"
+                                        f"&j={depot.jeton('p:' + projet, rel)}") for rel, n, texte in trouves]})
                 contenu = contenu_dossier(racine, chemin)
                 projet, base = q.get("projet", ""), "".join(x + "/" for x in chemin.split("/") if x not in ("", "."))
                 contenu["fichiers"] = [

@@ -18,6 +18,7 @@ import gi
 from ..i18n import t
 from ..i18n import tf
 from ..i18n import speech_language
+from .spinner_pct import SpinnerPct
 gi.require_version("Gtk", "4.0")
 from gi.repository import Gtk, GLib
 from ..config import global_log, set_margins
@@ -66,8 +67,9 @@ class MicContextButton(Gtk.MenuButton):
         self.spectrogram.set_visible(False)
         box.append(self.spectrogram)
 
-        self.spinner = Gtk.Spinner()
+        self.spinner = SpinnerPct()
         self.spinner.set_visible(False)
+        self.spinner.stop()
 
         ctl = Gtk.Box(spacing=6, halign=Gtk.Align.CENTER)
         self.btn_mic = Gtk.Button(icon_name="audio-input-microphone-symbolic",
@@ -225,6 +227,7 @@ class MicContextButton(Gtk.MenuButton):
         sphinx_lm_path = cfg.get("sphinx_lm_path", "").strip()
         sphinx_dict_path = cfg.get("sphinx_dict_path", "").strip()
         self.spinner.set_visible(True)
+        self.spinner.start()
         threading.Thread(
             target=self._thread_transcribe_frames,
             args=(frames, engine, lang, sphinx_model_dir, sphinx_lm_path, sphinx_dict_path, cfg, session),
@@ -345,6 +348,7 @@ class MicContextButton(Gtk.MenuButton):
 
     def _on_transcription_done(self, text: str, error: str, session: int = 0):
         self.spinner.set_visible(False)
+        self.spinner.stop()
         if session != self._mic_session:
             return
         self._popover.popdown()

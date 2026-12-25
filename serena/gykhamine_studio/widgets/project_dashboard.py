@@ -13,6 +13,7 @@ from pathlib import Path
 from collections import Counter
 
 import gi
+from .spinner_pct import SpinnerPct
 gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
 from gi.repository import Gtk, Adw, GLib, Gdk, Gio
@@ -801,7 +802,7 @@ class ProjectDashboardDialog(Gtk.Window):
         bind_window_close_controls(self)
         _install_failsafe_close_bar(self)
 
-        self.spinner = Gtk.Spinner(); self.spinner.set_size_request(-1, -1)
+        self.spinner = SpinnerPct(); self.spinner.set_size_request(-1, -1)
         self.status_label = Gtk.Label(label=t("widgets/project_dashboard.py:693:45"))
         self.content.append(self.spinner); self.content.append(self.status_label)
 
@@ -824,7 +825,7 @@ class ProjectDashboardDialog(Gtk.Window):
         while (child := self.content.get_first_child()):
             self.content.remove(child)
         self.stack.set_visible_child_name("loading")
-        self.spinner = Gtk.Spinner(); self.spinner.set_size_request(-1, -1); self.spinner.start()
+        self.spinner = SpinnerPct(); self.spinner.set_size_request(-1, -1); self.spinner.start()
         self.status_label = Gtk.Label(label=t("widgets/project_dashboard.py:710:45"))
         self.content.append(self.spinner); self.content.append(self.status_label)
 

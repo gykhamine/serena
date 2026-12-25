@@ -1,6 +1,7 @@
 """Export ZIP, installation, comparaison."""
 from __future__ import annotations
 
+from ..recherche_fichiers import CONTENT_MAX, IGNORED_DIRS, normaliser, rang, scan_contents
 import hashlib
 import io
 import os
@@ -277,6 +278,35 @@ def contenu_dossier(racine, relatif: str) -> dict:
             elif e.is_file(follow_symlinks=False):
                 fichiers.append((e.name, e.stat(follow_symlinks=False).st_size))
     return {"dossiers": sorted(dossiers, key=str.lower), "fichiers": sorted(fichiers, key=lambda x: x[0].lower())}
+
+
+def chercher(racine, requete: str, contenu: bool) -> tuple[list, bool]:
+    """[(chemin relatif, n° de ligne ou 0, extrait)], et True s'il y en a davantage. Seuls les fichiers que la page voit."""
+    base, q = str(Path(racine).resolve()), normaliser(requete.strip())
+    if not q:
+        return [], False
+    def visible(rel):
+        try:
+            dans_projet(racine, rel)
+            return True
+        except ValueError:
+            return False
+    if contenu:
+        maxi, trouves = CONTENT_MAX, [(os.path.relpath(p, base), n, t) for p, n, t in
+                                      scan_contents(base, q, False, lambda: False, normaliser, requete.strip())]
+    else:
+        maxi, trouves = 30, []
+        for courant, dossiers, fichiers in os.walk(base):
+            dossiers[:] = [d for d in dossiers if d not in IGNORED_DIRS and not d.startswith(".")]
+            trouves += [(os.path.relpath(os.path.join(courant, f), base), 0, "") for f in fichiers if q in normaliser(f)]
+        trouves.sort(key=lambda r: rang(os.path.basename(r[0]), q, r[0]))
+    out = []
+    for r in trouves:
+        if visible(r[0]):
+            out.append(r)
+            if len(out) > maxi:
+                break
+    return out[:maxi], len(out) > maxi
 
 
 def _etat_git(racine, base: str) -> list[tuple[str, str]]:

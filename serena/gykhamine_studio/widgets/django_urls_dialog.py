@@ -24,6 +24,7 @@ from pathlib import Path
 import ast
 
 import gi
+from .spinner_pct import SpinnerPct
 gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
 from gi.repository import Gtk, Adw, GLib
@@ -94,7 +95,7 @@ class DjangoUrlsEditorDialog(Gtk.Window):
         # (async_utils.run_async) pour ne jamais geler l'ouverture de la
         # fenêtre sur un gros projet Django. Le reste de l'interface n'est
         # construit qu'une fois l'analyse terminée, dans _build_body().
-        self._analysis_spinner = Gtk.Spinner(); self._analysis_spinner.set_size_request(28, 28)
+        self._analysis_spinner = SpinnerPct(); self._analysis_spinner.set_size_request(28, 28)
         self._analysis_spinner.set_halign(Gtk.Align.START)
         self._analysis_spinner.start()
         self.root.append(self._analysis_spinner)

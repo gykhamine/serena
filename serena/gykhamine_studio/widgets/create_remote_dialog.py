@@ -8,6 +8,7 @@ import re
 import threading
 
 import gi
+from .spinner_pct import SpinnerPct
 gi.require_version("Gtk", "4.0")
 from gi.repository import GLib, Gtk
 
@@ -75,7 +76,7 @@ def show_create_remote_dialog(parent, git, cwd, log, on_done=None, arm=None):
 
     status = Gtk.Label(xalign=0, wrap=True, max_width_chars=48)
     box.append(status)
-    spin = Gtk.Spinner()
+    spin = SpinnerPct()
     row = Gtk.Box(spacing=6, halign=Gtk.Align.END)
     cancel = Gtk.Button(icon_name="window-close-symbolic", tooltip_text=t(_P + "annuler"))
     cancel.connect("clicked", lambda *_: dlg.close())
