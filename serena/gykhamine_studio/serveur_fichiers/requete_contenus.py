@@ -139,8 +139,10 @@ class _Contenus:
                  'header{display:flex;align-items:center;gap:.6em;padding:.4em .8em;border-bottom:1px solid #8886}'
                  'header img{width:2.4em;height:2.4em;object-fit:contain}header b{margin-right:auto;font-size:1.15em}header .p{border-radius:50%;object-fit:cover}'
                  'header a{padding:.45em .8em;border:1px solid #8886;border-radius:.6em;color:inherit;text-decoration:none;font-weight:bold}'
-                 '#rendus{max-height:45vh;overflow:auto;flex:none}#rendus a{display:block;padding:.6em 1em}'
-                 '#rendus img,#rendus video,#rendus audio{display:block;max-width:100%;margin:.4em auto}#rendus audio{width:100%}'
+                 # fichiers rendus : un cadre à la largeur de la page, l'image tient dedans en entier
+                 '#rendus{box-sizing:border-box;width:calc(100% - 1.6em);max-width:30em;margin:.5em auto;padding:.5em;max-height:45vh;overflow:auto;flex:none;border:1px solid #8886;border-radius:.6em}'
+                 '#rendus:empty{display:none}#rendus a{display:block;padding:.4em;overflow-wrap:anywhere}'
+                 '#rendus img,#rendus video,#rendus audio{display:block;max-width:100%;margin:.4em auto}#rendus img,#rendus video{max-height:30vh;object-fit:contain}#rendus audio{width:100%}'
                  'iframe{flex:1;border:0;width:100%;background:#fff}</style></head><body>'
                  f'<header><img src="/logo.png" alt=""><b>Serena</b><a href="/" onclick="document.cookie=\'serena_page_{self.server.depot.port}=; Path=/; Max-Age=0\'">&#8592; {html.escape(self.server.depot.textes["page_retour"])}</a>{photo}</header>'
                  f'<iframe sandbox="allow-scripts allow-forms allow-popups allow-modals" srcdoc="{html.escape(contenu)}"></iframe><div id="rendus"></div>{pont}</body></html>')

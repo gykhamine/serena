@@ -343,6 +343,10 @@ async function voirZip(nom){const x=entrees.find(e=>e.nom==nom);if(!x||!zip)retu
  }catch(e){noter(typeof e=="string"?e:T.echec,false)}}
 let zoom=14;try{zoom=+localStorage.getItem("zoom")||14}catch(e){}
 function zoomer(d){if(d)zoom=Math.max(.5,+(zoom*(d>0?1.2:1/1.2)).toFixed(2));document.documentElement.style.setProperty("--z",zoom+"px");try{localStorage.setItem("zoom",zoom)}catch(e){}}
+// zoom propre à une carte : un facteur (--zi) qui se cumule avec le zoom global (--z)
+const zooms=new Map();
+function zoomCarte(carte,cle=carte){const poser=f=>{zooms.set(cle,f);carte.style.setProperty("--zi",f)};poser(zooms.get(cle)||1);
+ return [["A−",1/1.2],["A+",1.2]].map(([t,k])=>{const b=bouton(t,()=>poser(Math.min(4,Math.max(.4,+((zooms.get(cle)||1)*k).toFixed(3)))));b.style.cssText="width:auto;display:inline-block;margin:.15em";return b})}
 zoomer(0);document.querySelectorAll(".zm").forEach(b=>b.onclick=()=>zoomer(+b.dataset.d));
 $("cx").onclick=()=>$("cv").hidden=true;addEventListener("keydown",e=>{if(e.key=="Escape")$("cv").hidden=true});
 function filtrer(exclus,deja=new Set()){
@@ -579,7 +583,7 @@ if($("fp")){let dossier="",ouvert=null,vise=null,lien=null;
  const montrer=(d="")=>essayer(async()=>{if(!q.value){$("fn").hidden=true;return}dossier=d;await niveau("",$("fl"),0);$("fn").hidden=false;$("fd").textContent="/"+d;garder()});
  window.majArbre=()=>montrer(dossier);
  // édition à la main : le fichier entier, ou un seul bloc découpé par Serena. « Aperçu » enregistre et revient à la coloration
- const saisir=(z,texte)=>{z.value=texte;z.style.cssText="width:100%;box-sizing:border-box;white-space:pre;overflow:auto;font:var(--z,14px) monospace"};
+ const saisir=(z,texte)=>{z.value=texte;z.style.cssText="width:100%;box-sizing:border-box;white-space:pre;overflow:auto;font:calc(var(--z,14px)*var(--zi,1)) monospace"};
  const garderSaisie=(chemin,empreinte,texte,plus)=>appel("/ecrire",{chemin,mode:"editer",manuel:1,empreinte,...plus},texte);
  const vueEntiere=()=>{$("fs").hidden=$("fg").hidden=true;$("fg").replaceChildren();$("fe").hidden=false;$("fed").hidden=false;$("fed").textContent=T.fp_editer;$("fdb").textContent=T.fp_blocs};
  $("fed").onclick=()=>essayer(async()=>{const s=$("fs"),{chemin}=ouvert;
@@ -592,14 +596,14 @@ if($("fp")){let dossier="",ouvert=null,vise=null,lien=null;
   const revoir=change=>essayer(async()=>{if($("fg").querySelector("textarea:not([hidden])")&&!await demander(T.fp_autres_saisies))return;change();await decouper(chemin)});$("fe").hidden=$("fs").hidden=$("fed").hidden=true;$("fg").hidden=false;$("fdb").textContent=T.fp_entier;
   let suivante=1;
   $("fg").replaceChildren(...c.blocs.map((b,i)=>{const debut=suivante;suivante+=b.texte.split("\\n").length-1;const d=document.createElement("div"),titre=document.createElement("b"),pre=document.createElement("pre"),code=document.createElement("code"),z=document.createElement("textarea");
-   d.className="carte";titre.textContent=b.nom;const info=document.createElement("small");info.textContent=" · "+(b.type||"other").toUpperCase()+" · "+b.lignes+" l."+(b.lignes>200?" 🔴":"");code.innerHTML=b.html;const nums=document.createElement("span");nums.className="nl";nums.setAttribute("aria-hidden","true");nums.textContent=Array.from({length:code.textContent.replace(/\\r?\\n$/,"").split("\\n").length},(_,k)=>debut+k).join("\\n");pre.append(nums,code);pre.className="bn";pre.style.cssText="overflow:auto;font:var(--z,14px) monospace";code.style.font="inherit";z.dataset.debut=debut;
+   d.className="carte";titre.textContent=b.nom;const info=document.createElement("small");info.textContent=" · "+(b.type||"other").toUpperCase()+" · "+b.lignes+" l."+(b.lignes>200?" 🔴":"");code.innerHTML=b.html;const nums=document.createElement("span");nums.className="nl";nums.setAttribute("aria-hidden","true");nums.textContent=Array.from({length:code.textContent.replace(/\\r?\\n$/,"").split("\\n").length},(_,k)=>debut+k).join("\\n");pre.append(nums,code);pre.className="bn";pre.style.cssText="overflow:auto;font:calc(var(--z,14px)*var(--zi,1)) monospace";code.style.font="inherit";z.dataset.debut=debut;
    z.hidden=true;z.rows=Math.min(20,b.texte.split("\\n").length+1);z.wrap="off";z.spellcheck=false;z.autocapitalize="off";z.setAttribute("autocorrect","off");
    const e=bouton(T.fp_editer,()=>essayer(async()=>{
     if(z.hidden){saisir(z,b.texte);z.hidden=false;editeurCode(z,chemin,q.value);pre.hidden=true;e.textContent=T.fp_apercu;return}
     if(z.value==b.texte){z.hidden=true;pre.hidden=false;e.textContent=T.fp_editer;return}
     if([...$("fg").querySelectorAll("textarea:not([hidden])")].length>1&&!await demander(T.fp_autres_saisies))return;
     await garderSaisie(chemin,c.empreinte,z.value,{bloc:i,vue:vue()});dire(T.ia_ecrit+" : "+chemin);await montrer(dossier);await decouper(chemin)}));
-   d.append(titre,info,pre,z,e,bouton(T.fp_fiche,()=>voirFiche(chemin,i,b.nom,vue())));
+   d.append(titre,info,pre,z,e,bouton(T.fp_fiche,()=>voirFiche(chemin,i,b.nom,vue())),...zoomCarte(d,chemin+"#"+i));
    if(b.nc)d.append(bouton(T.fp_nocode,()=>noCode(b,corps=>appel("/nocode",{chemin},corps),async(code,imports)=>{
     await garderSaisie(chemin,c.empreinte,code,{bloc:i,vue:vue()});
     if(imports.length){const f=await appel("/lire",{chemin}),r=await appel("/nocode",{chemin},JSON.stringify({imports,code:f.texte.replace(/\\r\\n/g,"\\n")}));await garderSaisie(chemin,f.empreinte,r.code,{})}dire(T.ia_ecrit+" : "+chemin);await montrer(dossier);await decouper(chemin)})));
