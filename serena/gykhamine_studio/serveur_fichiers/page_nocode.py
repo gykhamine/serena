@@ -22,6 +22,33 @@ function formulairePy(x,poser){const v=x.valeur,g=x.genre,l=creerEl("div");l.sty
   z.onkeydown=e=>{if(e.key=="Enter"){e.preventDefault();z.blur()}};
   z.onchange=()=>poser(modele(...saisies.map(s=>s.value)));saisies.push(z);l.append(z)});
  return l}
+// pastilles et calculatrice : la forme de NoCodeExpressionField (GTK)
+function calculatrice(champ,info,utiliser){
+ const d=boite("🖩 "+(champ.libelle||"")),rangs=creerEl("div"),termes=[],joins=[...champ.joins];d.style.width="min(40em,96vw)";
+ const liste=(paires,v)=>{const s=creerEl("select");s.append(...paires.map(([a,b])=>new Option(b,a)));if(v!=null)s.value=v;return s};
+ const operande=([genre,v]=["lit",""])=>{const c=creerEl("div"),noms=Object.entries(info.variables),sorte=liste([["lit","Valeur"],...(noms.length?[["var","Variable"]]:[])],genre),
+   lit=creerEl("textarea",{value:genre=="lit"?v:"",rows:genre=="lit"?v.split("\n").length:1,spellcheck:false,wrap:"off"}),vari=liste(noms,genre=="var"?v:null);
+  lit.style.cssText="width:100%;min-height:0;overflow-y:hidden;font-family:monospace";lit.oninput=()=>lit.rows=lit.value.split("\n").length;
+  (sorte.onchange=()=>{lit.hidden=sorte.value!="lit";vari.hidden=!lit.hidden})();c.append(sorte,lit,vari);return {c,texte:()=>(sorte.value=="lit"?lit.value:vari.value).trim()}};
+ const terme=([non,g,op,dr]=[false,undefined,null,null])=>{const c=creerEl("div"),ng=creerEl("input",{type:"checkbox",checked:non}),l=creerEl("label",{textContent:"NON "}),
+   a=operande(g||undefined),o=liste([["","(aucun opérateur)"],...info.operateurs],op||""),b=operande(dr||undefined);
+  if(termes.length){const j=liste([["and","ET"],["or","OU"]],joins[termes.length-1]||"and");c.append(j);termes[termes.length-1].suite=j}
+  c.style.cssText="border:1px solid #8886;border-radius:.6em;padding:.4em;margin:.4em 0";l.prepend(ng);(o.onchange=()=>b.c.hidden=!o.value)();c.append(l,a.c,o,b.c);rangs.append(c);
+  termes.push({texte:()=>(ng.checked?"not ":"")+a.texte()+(o.value?" "+o.value+" "+b.texte():"")})};
+ (champ.termes.length?champ.termes:[undefined]).forEach(t=>terme(t));
+ d.append(rangs,bouton("+ condition",()=>terme()),bouton(T.canal_valider,()=>{
+  const v=termes.map((t,k)=>t.texte()+(k<termes.length-1?" "+t.suite.value+" ":"")).join("");d.close();utiliser(v)}),bouton(T.fermer,()=>d.close()));d.showModal()}
+function formulaireGTK(x,info,poser){const l=creerEl("div");l.style.cssText="display:flex;flex-wrap:wrap;gap:.3em;align-items:flex-start;min-width:0";
+ if(x.titre)l.append(creerEl("b",{textContent:x.titre}));
+ for(const c of x.champs){if(c.libelle)l.append(creerEl("b",{textContent:c.libelle}));
+  if(c.type=="choix"){const s=creerEl("select");s.append(...c.choix.map(v=>new Option(v,v)));s.value=c.valeur;s.onchange=()=>poser(c.nom,s.value);l.append(s)}
+  else if(c.type=="texte"){const n=c.valeur.split("\n").length,z=creerEl(n>1||c.nom=="bloc"?"textarea":"input",{value:c.valeur,spellcheck:false,autocapitalize:"off"});
+   if(z.tagName=="TEXTAREA"){z.rows=n;z.wrap="off";z.className="nc-ligne";z.style.cssText="width:100%;min-height:0;overflow-y:hidden"}z.onchange=()=>poser(c.nom,z.value);l.append(z)}
+  else{const v=creerEl("div"),p=creerEl("div");v.style.cssText="max-width:100%;min-width:0";p.style.cssText="display:flex;flex-wrap:wrap;gap:.25em";
+   for(const [texte,genre] of c.puces){const s=creerEl("span",{textContent:texte});
+    s.style.cssText="padding:.2em .6em;border-radius:1em;max-width:100%;overflow:auto;white-space:pre;font-size:calc(var(--z,14px)*var(--zi,1));background:"+({variable:"#2a7de140",operator:"#d9822b40",connector:"#8a4fd040",modifier:"#d3333340"}[genre]||"#8883");p.append(s)}
+   v.append(p,bouton("🖩",()=>calculatrice(c,info,t=>poser(c.nom,t))));l.append(v)}}
+ return l}
 function arbreNoCode(bloc,appel,change,imports){
  const colorer=()=>{const ext={py:"py",js:"js",c:"c",sh:"sh",css:"css"}[famille]||"py",onglet=$("nbk")&&!$("nbk").hidden?$("nbp"):$("q");
   zone.querySelectorAll("textarea").forEach(z=>editeurCode(z,"bloc."+ext,onglet?.value||""))};
@@ -29,11 +56,11 @@ function arbreNoCode(bloc,appel,change,imports){
  let code=bloc.texte,occupe=false;
  const btn=(t,titre,f)=>{const b=creerEl("button",{type:"button",textContent:t,title:titre,onclick:f});b.style.cssText="width:auto;margin:.15em";return b};
  async function faire(op){if(occupe)return;occupe=true;err.textContent="";
-  try{const r=await appel(JSON.stringify({type:bloc.type,code,op}));code=r.code;famille=r.famille;change(code);zone.replaceChildren(niveau(r.arbre,[],r.ajouts));colorer();
+  try{const r=await appel(JSON.stringify({type:bloc.type,code,op}));code=r.code;famille=r.famille;info=r;change(code);zone.replaceChildren(niveau(r.arbre,[],r.ajouts));colorer();
    if(["py","js","c","sh"].includes(r.famille))zone.prepend(btn("🔎 "+T.fp_nc_explorer,"",()=>explorateur(r.famille,appel,(valeur,ajoutes)=>{
      ajoutes.forEach(i=>imports.add(i));faire({action:"inserer",liste:[],i:r.arbre.length,genre:"leaf",valeur})})))}
   catch(e){err.textContent=typeof e=="string"?e:T.echec}finally{occupe=false}}
- let famille="";
+ let famille="",info={};
  function ajout(liste,i,genres){if(famille=="py"){const s=creerEl("select",{className:"nc-plus",title:T.fp_nc_ajouter});s.setAttribute("aria-label",T.fp_nc_ajouter);
    s.append(new Option("+",""),...PY_AJOUTS.map((a,k)=>new Option(a[0],k)));
    s.onchange=()=>{faire({action:"inserer",liste,i,genre:PY_AJOUTS[s.value][1]})};return s}
@@ -43,7 +70,7 @@ function arbreNoCode(bloc,appel,change,imports){
  function niveau(noeuds,liste,genres){const n=creerEl("div");
   noeuds.forEach((x,i)=>{const c=creerEl("div"),py=famille=="py",agir=(action,plus)=>faire({action,liste,i,...plus});
    c.style.cssText="border-left:3px solid #2a7de1;padding:.2em .5em;margin:.2em 0;min-width:0";
-   const form=py&&formulairePy(x,valeur=>agir("modifier",{valeur}));
+   const form=py&&(x.champs?formulaireGTK(x,info,(champ,valeur)=>agir("champ",{champ,valeur})):formulairePy(x,valeur=>agir("modifier",{valeur})));
    const titre=creerEl("b",{textContent:(py?(PY_ICONES[x.genre]||"▫️")+" ":"")+(x.genre=="try"&&py?"ESSAYER":x.genre=="match"&&py?"SELON":form?"":T["fp_nc_"+x.genre]||x.genre)});
    c.append(titre);
    if(form)c.append(form);

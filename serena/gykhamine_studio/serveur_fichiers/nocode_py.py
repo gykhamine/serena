@@ -5,6 +5,8 @@ import ast
 import io
 import tokenize
 
+from .nocode_formes import Formes
+
 
 def _suites(texte: str) -> set:
     """Numéros (à partir de 0) des lignes qui continuent une chaîne : leur retrait fait partie de la chaîne."""
@@ -46,6 +48,7 @@ class Source:
             self.lignes[-1] += "\n"
         self.suites = _suites(code)
         corps = ast.parse(code).body
+        self.formes = None
         if fonction:
             f = next(n for n in corps if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef)))
             retrait = _retrait(self.lignes[f.body[0].lineno - 1])
@@ -186,13 +189,16 @@ class Source:
         return "".join(self.lignes)[a:b]
 
     def arbre(self, liste: dict | None = None) -> list:
+        self.formes = self.formes or Formes(self.ir, self)
         liste = liste or self.racine
         res = []
         for e in liste["elements"]:
             retrait = liste["retrait"]
             if retrait is None:
                 retrait = _retrait(self.lignes[e["a"]])
-            res.append({"genre": e["genre"], "valeur": self._valeur(e, retrait), "listes": [
+            forme = self.formes.champs(e)
+            res.append({"genre": e["genre"], "valeur": self._valeur(e, retrait),
+                        **({"titre": forme[0], "champs": forme[1]} if forme else {}), "listes": [
                 {"cle": k, "nom": k.rpartition("::")[2], "noeuds": self.arbre(v)} for k, v in e["listes"].items()]})
         return res
 
@@ -211,13 +217,18 @@ class Source:
             fils = parent["listes"][""]["retrait"]
             lignes[parent["b"]:parent["b"]] = [tete + "else:\n", fils + "pass\n"]
             return "".join(lignes)
-        if liste["retrait"] is None and action != "modifier":
+        if liste["retrait"] is None and action not in ("modifier", "champ"):
             if action != "supprimer":
                 raise ValueError("elif")
             e = liste["elements"][0]
             del lignes[e["a"]:e["b"]]
             return "".join(lignes)
         elements, retrait = liste["elements"], liste["retrait"]
+        if action == "champ":
+            e = elements[i]
+            self.formes = self.formes or Formes(self.ir, self)
+            return self.formes.ecrire(e, op["champ"], op["valeur"].replace("\r\n", "\n"),
+                                      retrait if retrait is not None else _retrait(lignes[e["a"]]))
         if action == "modifier":
             e = elements[i]
             valeur = op["valeur"].replace("\r\n", "\n")

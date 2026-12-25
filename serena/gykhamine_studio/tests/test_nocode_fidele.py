@@ -77,3 +77,12 @@ class Fidele(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class Formulaires(unittest.TestCase):
+    def test_un_champ_ne_change_que_sa_portion(self):
+        arbre = traiter(CODE)["arbre"]
+        self.assertEqual([c["nom"] for c in arbre[2]["champs"]], ["target", "value"])
+        neuf = agir(CODE, action="champ", i=2, champ="target", valeur="poids")
+        self.assertEqual(neuf, CODE.replace("    params = {", "    poids = {"))
+        self.assertIn("return 1", agir(CODE, action="champ", i=6, champ="value", valeur="1"))

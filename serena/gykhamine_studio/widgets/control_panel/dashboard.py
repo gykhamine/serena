@@ -1,6 +1,7 @@
 """dashboard — tableau de bord du panneau : une tuile par section (carte), la section s'ouvre au clic.
 
 Habillage seulement : les cartes (et leurs boutons) sont celles de _group_into_cards(), rien n'est recréé."""
+from ..responsive import suivre_taille
 from ...i18n import t, tf
 import gi
 gi.require_version("Gtk", "4.0")
@@ -143,7 +144,7 @@ class DashboardMixin:
         self._dash_back = Gtk.Button(icon_name="view-grid-symbolic", halign=Gtk.Align.START, css_classes=["flat"],
                                      tooltip_text=t("widgets/control_panel/dashboard.py:33:51"))
         self._dash_back.connect("clicked", lambda *_: self._show_dashboard())
-        self._dash_flow.add_tick_callback(self._adapt_dash_columns)
+        suivre_taille(self._dash_flow, self._adapt_dash_columns)
         self.prepend(self._dash_flow)
         self.prepend(self._dash_legend)
         self.prepend(self._dash_back)

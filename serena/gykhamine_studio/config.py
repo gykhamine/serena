@@ -1656,7 +1656,7 @@ def install_global_window_reflow():
             return
         win._gy_reflow_on = True
         try:
-            from .widgets.responsive import Reflow, ResponsiveRoot, TABLET_MAX_WIDTH
+            from .widgets.responsive import Reflow, ResponsiveRoot, TABLET_MAX_WIDTH, suivre_taille
         except Exception:
             journaliser_erreur()
             return
@@ -1673,7 +1673,7 @@ def install_global_window_reflow():
             except Exception:
                 journaliser_erreur()
             return True
-        win.add_tick_callback(tick)
+        suivre_taille(win, tick)
 
     orig_init = Gtk.Window.__init__
 

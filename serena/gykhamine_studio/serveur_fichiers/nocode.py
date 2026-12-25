@@ -181,7 +181,9 @@ def _traiter_py(d, code: str, op: dict | None) -> dict:
         neuf = source.appliquer(op, fabriquer).rstrip() + code[len(code.rstrip()):]
         ast.parse(neuf)                 # jamais de code cassé : sinon SyntaxError, rien ne change
         code, source = neuf, Source(ir, neuf, fonction)
-    return {"code": code, "arbre": source.arbre(), "ajouts": _AJOUTS["py"], "famille": "py"}
+    arbre = source.arbre()
+    return {"code": code, "arbre": arbre, "ajouts": _AJOUTS["py"], "famille": "py",
+            "operateurs": source.formes.operateurs(), "variables": source.formes.variables}
 
 
 def traiter(nom: str, genre: str, code: str, op: dict | None = None) -> dict:

@@ -209,6 +209,30 @@ class WrapLayout(Gtk.LayoutManager):
             y += lh + self._sp
 
 
+def suivre_taille(widget, rappel, periode_ms=200):
+    """Appelle `rappel(widget, None)` tant que `widget` est affiché. Remplace un add_tick_callback permanent,
+    qui garde l'horloge d'affichage active à chaque image même quand rien ne bouge."""
+    source = [0]
+
+    def passe():
+        rappel(widget, None)
+        return True
+
+    def demarrer(*_):
+        if not source[0]:
+            source[0] = GLib.timeout_add(periode_ms, passe)
+
+    def arreter(*_):
+        if source[0]:
+            GLib.source_remove(source[0])
+            source[0] = 0
+
+    widget.connect("map", demarrer)
+    widget.connect("unmap", arreter)
+    if widget.get_mapped():
+        demarrer()
+
+
 class Reflow:
     """Réorganisation automatique en mode étroit (voir patchs/portrait_reflow.py). `get_targets()` renvoie les
     widgets racine à examiner (ceux de la page affichée) ; seule la chaîne qui DÉBORDE est descendue et modifiée."""

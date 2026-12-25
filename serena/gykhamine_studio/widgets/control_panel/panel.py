@@ -1,6 +1,7 @@
 """panel — ControlPanel : construction de l'interface et cartes de services.
 
 Extrait de `widgets/control_panel.py` (scission par scripts/scinder_module.py, 1000 lignes maximum par fichier)."""
+from ..responsive import suivre_taille
 from ...erreurs import signaler_erreur
 from ...i18n import t
 from ...i18n import t, tf
@@ -320,7 +321,7 @@ class ControlPanel(ServiceStateMixin, LaunchersMixin, SearchMixin, AiServicesMix
         self._cards_flow.set_max_children_per_line(4)
         self._cards_flow.set_min_children_per_line(1)
         self._flow_width = -1
-        self.add_tick_callback(self._adapt_cards_columns)
+        suivre_taille(self, self._adapt_cards_columns)
         for card in self._cards:
             self._cards_flow.append(card)
         self.append(self._cards_flow)
