@@ -35,7 +35,7 @@ from ..ui_icons import icon_button
 from pathlib import Path
 
 import gi
-from .spinner_pct import SpinnerPct
+from ..spinner_pct import SpinnerPct
 gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
 from gi.repository import Gtk, Adw

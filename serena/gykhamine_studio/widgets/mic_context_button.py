@@ -18,7 +18,7 @@ import gi
 from ..i18n import t
 from ..i18n import tf
 from ..i18n import speech_language
-from .spinner_pct import SpinnerPct
+from ..spinner_pct import SpinnerPct
 gi.require_version("Gtk", "4.0")
 from gi.repository import Gtk, GLib
 from ..config import global_log, set_margins

@@ -8,7 +8,7 @@ import re
 import threading
 
 import gi
-from .spinner_pct import SpinnerPct
+from ..spinner_pct import SpinnerPct
 gi.require_version("Gtk", "4.0")
 from gi.repository import GLib, Gtk
 

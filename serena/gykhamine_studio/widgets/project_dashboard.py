@@ -13,7 +13,7 @@ from pathlib import Path
 from collections import Counter
 
 import gi
-from .spinner_pct import SpinnerPct
+from ..spinner_pct import SpinnerPct
 gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
 from gi.repository import Gtk, Adw, GLib, Gdk, Gio

@@ -5,7 +5,7 @@ import re
 import gi
 from ..i18n import t, tf, t_const
 from ..async_utils import run_async
-from .spinner_pct import SpinnerPct
+from ..spinner_pct import SpinnerPct
 gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
 gi.require_version("GtkSource", "5")
