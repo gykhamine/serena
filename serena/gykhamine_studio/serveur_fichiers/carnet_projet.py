@@ -70,13 +70,32 @@ def _notebook(racine: str, fichier: str) -> Path:
     return dans_projet(Path(racine), fichier)
 
 
+def poser_garde(nb: dict, d) -> None:
+    """Page de garde saisie dans la page, ramenée aux champs connus de notebook_core.new_cover()."""
+    if not isinstance(d, dict):
+        return
+    nbc = _serena("notebook_core")
+    garde = nbc.new_cover()
+    for cle, defaut in garde.items():
+        if cle == "authors":
+            garde[cle] = [{k: str(a.get(k) or "")[:200] for k in ("first", "last", "id")}
+                          for a in (d.get(cle) or [])[:50] if isinstance(a, dict)]
+        elif isinstance(defaut, bool):
+            garde[cle] = bool(d.get(cle, defaut))
+        else:
+            garde[cle] = str(d.get(cle) or "")[:2_000_000 if cle == "logo" else 500]
+    nbc.set_cover(nb, garde)
+
+
 def ouvrir(racine: str, fichier: str, rendre) -> dict:
     chemin = _notebook(racine, fichier)
     nb = _serena("notebook_core").load_notebook(chemin)
     cellules = [{"type": c.get("cell_type", "code"), "code": c["source"], "sorties": rendre(c.get("outputs") or []),
                  "numero": c.get("execution_count") or 0,
                  "meta": {k: c[k] for k in ("id", "metadata", "attachments") if k in c}} for c in nb["cells"]]
-    return {"fichier": fichier, "empreinte": str(chemin.stat().st_mtime_ns), "cellules": cellules}
+    nbc = _serena("notebook_core")
+    garde = nbc.get_cover(nb) if nbc.COVER_KEY in (nb.get("metadata") or {}) else None
+    return {"fichier": fichier, "empreinte": str(chemin.stat().st_mtime_ns), "cellules": cellules, "garde": garde}
 
 
 def sauver(racine: str, d: dict, textes: dict) -> dict:
@@ -115,6 +134,7 @@ def sauver(racine: str, d: dict, textes: dict) -> dict:
                         image.write_bytes(contenu.encode() if ext == "svg" else base64.b64decode(contenu))
                         rendre_au_proprietaire(image, travail)
         nb["cells"].append(cellule)
+    poser_garde(nb, d.get("garde"))
     nbc.save_notebook(nb, chemin)
     rendre_au_proprietaire(chemin, chemin.parent)
     script = travail / f"{stem}.py"

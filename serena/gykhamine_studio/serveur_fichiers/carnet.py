@@ -169,6 +169,13 @@ def carnet(projet: str, cwd: str, d: dict, message: str = "Python", canal=None, 
         return exporter(cwd, d)
     if action == "markdown":
         return {"html": _html_md(str(d["code"]))}
+    if action == "garde":        # libellés de l'éditeur du bureau : mêmes champs, même langue
+        i18n, nbc = _serena("i18n"), _serena("notebook_core")
+        cles = ("title o_enabled sec_school sec_work sec_authors sec_more sec_options f_institution f_department f_formation f_course f_year "
+                "f_type f_type_custom f_title f_subtitle f_supervisor f_client f_place f_date f_version ph_year ph_date ph_version a_first a_last "
+                "a_id a_add a_remove f_logo logo_none logo_clear o_toc o_break apply cancel").split()
+        return {"textes": {c: i18n.t("widgets/notebook_cover.py:" + c) for c in cles},
+                "types": [[k, i18n.t("notebook_core.py:wt_" + k)] for k in nbc.WORK_TYPES], "defaut": nbc.new_cover()}
     if action == "ouvrir":
         return carnet_projet.ouvrir(cwd, str(d["fichier"]), _rendre)
     if action == "sauver":
@@ -209,6 +216,7 @@ def exporter(cwd: str, d: dict) -> dict:
             cellule["outputs"] = [{k: v for k, v in o.items() if k != "rendu"} for o in c.get("sorties") or []]
             cellule["execution_count"] = c.get("numero") or None
         nb["cells"].append(cellule)
+    carnet_projet.poser_garde(nb, d.get("garde"))
     with tempfile.TemporaryDirectory() as tmp:
         sortie = Path(tmp) / f"notebook.{fmt}"
         if fmt == "py":
@@ -235,5 +243,6 @@ def carte(textes: dict, projets) -> str:
             f'<select id="nbp">' + "".join(f"<option>{escape(p)}</option>" for p in projets) + '</select>'
             f'<input id="nbf" placeholder="{t("fp_nb_nom")}" aria-label="{t("fp_nb_nom")}">'
             '<div class="actions"><button type="button" class="zm" data-d="-2">A−</button><button type="button" class="zm" data-d="2">A+</button></div>'
+            f'<button type="button" id="nbg">📄 {escape(_serena("i18n").t("widgets/notebook_cover.py:title"))}</button><div id="nbgc"></div>'
             f'<button type="button" popovertarget="nbmenu">☰ Actions</button><div id="nbmenu" popover style="margin:4em auto auto;max-height:75vh;overflow:auto;width:min(22em,92vw);background:Canvas;color:CanvasText;border-radius:.8em"><button type="button" id="nba">+ {t("fp_nb_cellule")}</button>'
             f'<button type="button" id="nbr">{t("fp_nb_redemarrer")}</button><button type="button" id="nbe">{t("fp_telecharger")}</button></div><div id="nbc"></div></details>')
