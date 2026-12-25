@@ -16,7 +16,7 @@ from pathlib import Path
 
 from gi.repository import GLib
 
-from . import venv_projet
+from . import blackops_source, venv_projet
 from .config import work_subdir
 from .database import is_port_in_use
 from .net_dualstack import hostport
@@ -66,6 +66,12 @@ def url_api(p: int) -> str:
 
 def en_marche() -> bool:
     return _proc is not None and _proc.poll() is None
+
+
+def suivre_source(cfg) -> None:
+    """Le code installé depuis un projet le suit ; le serveur en marche redémarre après chaque mise à jour."""
+    blackops_source.surveiller(dossier, trouver_manage, lambda: en_marche() and redemarrer(cfg),
+                               lambda e: print(f"[blackops] source : {e}", flush=True))
 
 
 def connecter(rappel) -> None:

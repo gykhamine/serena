@@ -11,13 +11,22 @@ SCRIPT = r"""<script>
  auto.style.cssText=ia.style.cssText="width:auto;margin-right:.5em";journal.style.cssText="white-space:pre;overflow:auto;max-height:45vh;font:var(--z,14px) monospace";
  const lt=creerEl("span"),at=creerEl("span"),it=creerEl("span");lp.append(lt,port);la.append(auto,at);li.append(ia,it);
  for(const a of ["lancer","redemarrer","arreter"]){const b=boutons[a]=creerEl("button",{type:"button",onclick:()=>agir({action:a},b)});b.style.cssText="width:auto;margin:.15em";actions.append(b)}
- corps.append(etatp,url,actions,lp,la,li,ok,titre,journal);
+ const projet=creerEl("select"),installer=creerEl("button",{type:"button",textContent:"Installer depuis ce projet"}),detacher=creerEl("button",{type:"button",textContent:"Ne plus suivre"}),suivi=creerEl("p"),lien=creerEl("div");
+ suivi.style.overflowWrap="anywhere";
+ const lister=()=>{const o=[...($("fq")?.options||[])],v=projet.value;if(o.length!=projet.options.length){projet.replaceChildren(...o.map(x=>x.cloneNode(true)));if(v)projet.value=v}};
+ projet.onfocus=projet.onpointerdown=lister;
+ installer.onclick=()=>{if(projet.value)agir({action:"installer",projet:projet.value},installer)};
+ detacher.onclick=()=>agir({action:"detacher"},detacher);
+ lien.append(creerEl("b",{textContent:"Code de Black Ops"}),suivi,projet,installer,detacher);
+ corps.append(etatp,url,actions,lien,lp,la,li,ok,titre,journal);
  port.oninput=auto.onchange=ia.onchange=()=>saisie=true;
  ok.onclick=()=>agir({action:"regler",port:port.value,auto:auto.checked,ia:ia.checked},ok);
  function peindre(r){const T_=r.textes;etatp.textContent=(r.marche?"● ":"○ ")+(r.present?T_[r.marche?"tip_marche":"tip_arrete"]:r.absent);url.textContent=r.url;
   for(const a in boutons)boutons[a].textContent=T_[a];lt.textContent=T_.port;at.textContent=T_.auto;it.textContent=T_.ia;ok.textContent=T_.enregistrer;titre.textContent=T_.journal;
   boutons.lancer.disabled=r.marche||!r.present;boutons.arreter.disabled=!r.marche;boutons.redemarrer.disabled=!r.present;
   if(!saisie){port.value=r.port;auto.checked=r.auto;ia.checked=r.ia}
+  lister();detacher.hidden=!r.source;
+  suivi.textContent=(r.source?"Suit le projet : "+r.source:"Aucun projet suivi.")+" — Installation : "+r.chemin+(r.erreur?" — Mise à jour refusée : "+r.erreur:"");
   if(journal.textContent!=r.journal){journal.textContent=r.journal;journal.scrollTop=journal.scrollHeight}}
  async function agir(d,b){clearTimeout(minuteur);if($("c").value.trim().length!=$("c").maxLength)return;if(b)b.disabled=true;
   try{const r=await appel(d);if(d.action=="regler"&&r.ok)saisie=false;if(b)b.disabled=false;peindre(r);if(r.message)noter(r.message,r.ok)}
@@ -50,6 +59,20 @@ class PageBlackOps:
             res = bo.regler(cfg, d.get("port"), bool(d.get("auto")), bool(d.get("ia")))
             if res[0]:
                 _serena("database").save_config(cfg)
+        elif action in ("installer", "detacher"):
+            src = _serena("blackops_source")
+            bo.suivre_source(cfg)
+            if action == "detacher":
+                src.detacher(bo.dossier(cfg))
+                message = "Mise à jour automatique arrêtée. Le code installé reste en place."
+            else:
+                try:
+                    n = src.synchroniser(bo.dossier(cfg), bo.trouver_manage, d["racine"])
+                    if n and bo.en_marche():
+                        bo.redemarrer(cfg)
+                    message, reussi = f"Code installé ({n} fichiers). Il suivra ce projet.", True
+                except (OSError, ValueError) as e:
+                    message, reussi = str(e), False
         elif action != "etat":
             raise ValueError(action)
         dossier, port = bo.dossier(cfg), bo.port(cfg)
@@ -62,6 +85,13 @@ class PageBlackOps:
         reponse = {"marche": bo.en_marche(), "present": bo.trouver_manage(dossier) is not None, "port": port, "url": bo.url_api(port),
                    "auto": bool(cfg.get(bo.CLE_AUTO, True)), "ia": bool(cfg.get(bo.CLE_IA, False)), "journal": journal,
                    "absent": i18n.tf(bo.P + "manage_introuvable", str(dossier)), "textes": {c: i18n.t(bo.P + c) for c in CLES}}
+        src = _serena("blackops_source")
+        lie = src.lire(dossier).get("projet", "")
+        reponse.update(source=lie, erreur=src.erreur, chemin=str(dossier))
+        if action == "installer":
+            reponse.update(ok=reussi, message=message)
+        elif action == "detacher":
+            reponse.update(ok=True, message=message)
         if res:
             ok, cle, args = res
             reponse.update(ok=ok, message=i18n.tf(cle, *args) if args else i18n.t(cle))

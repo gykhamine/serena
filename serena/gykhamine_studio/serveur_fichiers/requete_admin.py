@@ -263,7 +263,13 @@ class _Admin:
             self._vider(taille)
             return self._repondre(409, depot.textes["fp_refuse"].encode())
         try:
-            res = depot.blackops.agir(json.loads(self.rfile.read(taille)))
+            d = json.loads(self.rfile.read(taille))
+            d.pop("racine", None)      # le chemin vient du serveur, jamais de la page
+            if d.get("action") == "installer":
+                d["racine"] = depot.cibles().get(str(d.get("projet")))
+                if d["racine"] is None:
+                    return self._repondre(409, depot.textes["fp_refuse"].encode())
+            res = depot.blackops.agir(d)
         except (ValueError, TypeError, AttributeError) as exc:
             return self._repondre(422, str(exc).encode())
         except Exception as exc:

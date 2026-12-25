@@ -375,6 +375,7 @@ class GykhamineStudioApp(ServersMixin, ShellMixin, NetworkMixin, ProjectsMixin, 
         header.pack_start(self._blackops.button)
         GLib.timeout_add(3000, lambda: (self._blackops.demarrage_auto(), False)[1])   # après l'affichage de la fenêtre : jamais de ralentissement au démarrage
         self.connect("shutdown", lambda *_: blackops.arreter(2.0))
+        blackops.suivre_source(self.config)
 
         # Voyant mainteneur/production = BORDURE du bouton logo (styles.py : .gy-logo-*). Rouge = système
         # persistant du mainteneur (aucune restriction) ; vert = live (utilisateur final).
