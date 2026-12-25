@@ -394,7 +394,8 @@ class ServeurDepot:
                 from ..page_modeles import ONGLET as onglet_modeles
             except ImportError:
                 from page_modeles import ONGLET as onglet_modeles
-            bloc_ia = onglet_ia(self.textes, projets_ia) + onglet_modeles
+            # dans la carte « IA Serena » : hors d'une carte, le panneau s'affichait sous tous les onglets
+            bloc_ia = onglet_ia(self.textes, projets_ia).replace("</details>\n<script>", onglet_modeles + "</details>\n<script>", 1)
         page = page.replace("__IA__", bloc_ia)
         k = {"titre": html.escape(self.textes["canal_titre"])}
         champs = "".join(f'<label for="pr_{c}">{html.escape(self.textes["profil_" + c])}</label>'

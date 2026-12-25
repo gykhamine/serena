@@ -631,6 +631,11 @@ if($("fp")){let dossier="",ouvert=null,vise=null,lien=null;
   b.id="flv";$("ftb").after(b)}
  if(!$("fsd")){const b=bouton("📘 "+T.fp_serena,()=>manuelSerena(p=>appel("/lire",p)));b.id="fsd";$("flv").after(b)}
  if(!$("fms")){const b=bouton(T.fp_manuel,()=>manuelSysteme(p=>appel("/lire",p)));b.id="fms";$("flv").after(b)}
+ if(!$("fou")){const menu=creerEl("div",{popover:"auto",id:"foum"});menu.style.cssText="margin:4em auto auto;max-height:75vh;overflow:auto;width:min(22em,92vw);background:Canvas;color:CanvasText;border-radius:.8em";
+  for(const [nom,texte,confirmer] of [["arbre",T.fp_outil_arbre],["hub",T.fp_outil_hub],["pycache",T.fp_outil_pycache,1],["bak",T.fp_outil_bak,1]])
+   menu.append(bouton(texte,()=>essayer(async()=>{menu.hidePopover();if(confirmer&&!await demander(texte+" ?"))return;
+    const r=await appel("/ecrire",{outil:nom});dire(texte+" : "+(r.faits.length?r.faits.length+" ✔":"0"));await montrer(dossier)})));
+  const b=bouton("🧰 "+T.fp_outils,()=>menu.showPopover());b.id="fou";$("fsd").after(b,menu)}
  if(!$("fnc")){const b=bouton(T.fp_nocode,()=>essayer(async()=>{const {chemin}=ouvert,c=await appel("/lire",{chemin,blocs:1});
   noCodeFichier(chemin,c.blocs,corps=>appel("/nocode",{chemin},corps),async texte=>{
    await garderSaisie(chemin,c.empreinte,texte,{});dire(T.ia_ecrit+" : "+chemin);await montrer(dossier);await editer(chemin)})}));

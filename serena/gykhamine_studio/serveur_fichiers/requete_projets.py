@@ -23,6 +23,7 @@ from .nocode import traiter
 from .explorateur import explorer, importer
 from .manuel import manuel
 from .page_formation import formation
+from .outils_projet import outil
 from .carnet import carnet
 from .completion import completer
 from .fichiers import (_reserver, avec_extension, nom_sur, preparer_partage, rendre_au_proprietaire)
@@ -165,6 +166,12 @@ class _Projets:
             if route == "/lire" and q.get("tableau"):
                 self._vider(taille)
                 return json_({"texte": tableau(racine)})
+            if route == "/ecrire" and q.get("outil"):      # boutons du panneau de fichiers
+                self._vider(taille)
+                if installee:
+                    return refuser(409, "refuse")
+                with depot.ecriture:
+                    return json_(outil(racine, q["outil"], lambda rel: dans_projet(racine, rel)))
             cible = dans_projet(racine, chemin)
             if route == "/lire":
                 self._vider(taille)
