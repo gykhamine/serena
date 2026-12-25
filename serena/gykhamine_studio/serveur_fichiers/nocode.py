@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import ast
+import re
 from pathlib import Path
 
 from .edition import _serena
@@ -152,6 +153,35 @@ def _listes(n) -> dict:
     return {"": n.children, **n.branches, **cas}
 
 
+_BRUTS = ("script", "style")      # leur contenu est un seul champ de code, pas un arbre de morceaux
+
+
+def _element(n, res: dict) -> None:
+    """Balise comme dans le formulaire du bureau : nom, attributs, contenu."""
+    res.update(balise=n.tag, attrs=[[a.name, a.value or ""] for a in n.attrs], vide=bool(n.void))
+    if n.tag.lower() in _BRUTS:
+        res.update(brut=_serena("html_ir").render_content(n.children), listes=[])
+
+
+def _modifier_element(n, op: dict) -> None:
+    ir = _serena("html_ir")
+    if "brut" in op:
+        n.children = ir.parse_content(str(op["brut"]))
+        return
+    balise = str(op["balise"]).strip()
+    attrs = [(str(a).strip(), str(v)) for a, v in op["attrs"] if str(a).strip()]
+    if not re.fullmatch(r"[A-Za-z][\w:.-]*", balise) or any(re.search(r"[\s\"'<>/=]", a) for a, _ in attrs):
+        raise ValueError("Nom de balise ou d'attribut invalide")
+    n.tag, n.void = balise, balise.lower() in ir.VOID_ELEMENTS
+    n.attrs = [ir.HtmlAttr(name=a, value=v or None) for a, v in attrs]
+
+
+def _catalogue() -> dict:
+    cat = _serena("widgets.html_catalog")
+    balises = {e.tag: [a for a, _ in e.attrs] for es in cat.catalog_by_category().values() for e in es}
+    return {"balises": balises, "globaux": [a for a, _ in cat.GLOBAL_ATTRS]}
+
+
 def _arbre(noeuds) -> list:
     res = []
     for n in noeuds:
@@ -164,6 +194,8 @@ def _arbre(noeuds) -> list:
         res.append({"genre": n.kind, "valeur": _valeur(n),
                     "listes": [{"cle": k, "nom": noms.get(k, k.rpartition("::")[2]), "noeuds": _arbre(v)}
                                for k, v in listes.items()]})
+        if n.kind == "element" and hasattr(n, "attrs"):
+            _element(n, res[-1])
     return res
 
 
@@ -202,7 +234,9 @@ def traiter(nom: str, genre: str, code: str, op: dict | None = None) -> dict:
             n = liste[i]
             liste = n.branches.setdefault(cle, []) if cle == "else" else _listes(n)[cle]
         action, i = op["action"], op["i"]
-        if action == "modifier":
+        if action == "balise":
+            _modifier_element(liste[i], op)
+        elif action == "modifier":
             _modifier(_serena("logic_ir") if d.family == "py" else None, liste[i], op["valeur"])
         elif action == "supprimer":
             del liste[i]
@@ -221,4 +255,5 @@ def traiter(nom: str, genre: str, code: str, op: dict | None = None) -> dict:
             liste[i:i] = neuf if isinstance(neuf, list) else [neuf]
         code = rendre(noeuds).rstrip() + code[len(code.rstrip()):]      # lignes vides de fin gardées
         noeuds = _ouvrir(d, code)[0]      # relu : l'arbre montre toujours le code réel
-    return {"code": code, "arbre": _arbre(noeuds), "ajouts": _AJOUTS[d.family], "famille": d.family}
+    return {"code": code, "arbre": _arbre(noeuds), "ajouts": _AJOUTS[d.family], "famille": d.family,
+            **({"catalogue": _catalogue()} if d.family == "html" else {})}

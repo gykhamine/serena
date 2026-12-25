@@ -67,22 +67,49 @@ function arbreNoCode(bloc,appel,change,imports){
   const s=creerEl("select",{className:"nc-plus",title:T.fp_nc_ajouter});s.setAttribute("aria-label",T.fp_nc_ajouter);
   s.append(new Option("+",""),...genres.map(g=>new Option(T["fp_nc_"+g],g)));
   s.onchange=()=>faire({action:"inserer",liste,i,genre:s.value});return s}
+ const deplies=new Map();
+ function carteBalise(x,i,liste,genres,agir){
+  const cle=JSON.stringify([liste,i]),c=creerEl("details",{open:deplies.get(cle)??liste.length<2}),s=creerEl("summary");
+  const id=x.attrs.find(a=>a[0]=="id"),cl=x.attrs.find(a=>a[0]=="class");
+  s.textContent="<"+x.balise+(id&&id[1]?" #"+id[1]:"")+(cl&&cl[1]?" ."+cl[1].trim().split(/\s+/).join(" ."):"")+">";
+  c.style.cssText="border:1px solid #8886;border-radius:.6em;padding:.3em .5em;margin:.3em 0;min-width:0;overflow-wrap:anywhere";
+  c.ontoggle=()=>deplies.set(cle,c.open);
+  const champ=(valeur,indice,propositions)=>{const z=creerEl("input",{value:valeur,placeholder:indice,spellcheck:false,autocapitalize:"off"});z.style.cssText="flex:1;min-width:0;width:auto;font-family:monospace";
+    if(propositions){const l=creerEl("datalist",{id:"nc-l"+Math.random().toString(36).slice(2)});l.append(...propositions.map(v=>new Option(v,v)));z.setAttribute("list",l.id);c.append(l)}return z};
+  const rang=(...e)=>{const r=creerEl("div");r.style.cssText="display:flex;gap:.3em;align-items:center;margin:.2em 0";r.append(...e);return r};
+  const cat=info.catalogue||{balises:{},globaux:[]},nom=champ(x.balise,"balise",Object.keys(cat.balises)),paires=x.attrs.map(a=>[...a]);
+  const poser=()=>agir("balise",{balise:nom.value,attrs:paires});
+  nom.onchange=poser;c.append(s,rang("<",nom,">"),creerEl("small",{textContent:"Attributs"}));
+  const propositions=[...new Set([...(cat.balises[x.balise]||[]),...cat.globaux])],attributs=creerEl("div");
+  const ligne=p=>{const a=champ(p[0],"nom",propositions),v=champ(p[1],"valeur");a.onchange=()=>{p[0]=a.value;poser()};v.onchange=()=>{p[1]=v.value;poser()};
+    attributs.append(rang(a,"=",v,btn("✕",T.fp_supprimer,()=>{paires.splice(paires.indexOf(p),1);poser()})))};
+  paires.forEach(ligne);
+  c.append(attributs,btn("+ Attribut",T.fp_nc_ajouter,()=>{const p=["",""];paires.push(p);ligne(p)}));
+  if(x.brut!==undefined){const z=creerEl("textarea",{value:x.brut,rows:Math.min(20,x.brut.split("\n").length+1),spellcheck:false,wrap:"off"});
+    z.dataset.nom=x.balise=="style"?"bloc.css":"bloc.js";z.style.cssText="width:100%;box-sizing:border-box;font-family:monospace";z.onchange=()=>agir("balise",{brut:z.value});c.append(z)}
+  else if(!x.vide){c.append(creerEl("small",{textContent:"Contenu",style:"display:block"}));
+    for(const l of x.listes){const sous=creerEl("div");sous.style.cssText="margin-left:.3em;border-left:2px solid #2a7de1;padding-left:.4em";sous.append(niveau(l.noeuds,[...liste,[i,l.cle]],genres));c.append(sous)}}
+  return c}
  function niveau(noeuds,liste,genres){const n=creerEl("div");
   noeuds.forEach((x,i)=>{const c=creerEl("div"),py=famille=="py",agir=(action,plus)=>faire({action,liste,i,...plus});
+   const actions=creerEl("div");actions.style.cssText="display:flex;flex-wrap:wrap";actions.append(btn("▲",T.fp_nc_monter,()=>agir("deplacer",{sens:-1})),btn("▼",T.fp_nc_descendre,()=>agir("deplacer",{sens:1})),btn(T.fp_supprimer,T.fp_supprimer,()=>agir("supprimer")));
+   // retours à la ligne entre deux balises : gardés dans le code, pas montrés
+   if(famille=="html"&&x.genre=="text"&&!x.valeur.trim())return;
+   if(x.balise!==undefined){const b=carteBalise(x,i,liste,genres,agir);actions.append(...zoomCarte(b,JSON.stringify([bloc.nom,liste,i]),"--zn"));b.append(actions);n.append(ajout(liste,i,genres),b);return}
    c.style.cssText="border-left:3px solid #2a7de1;padding:.2em .5em;margin:.2em 0;min-width:0";
    const form=py&&(x.champs?formulaireGTK(x,info,(champ,valeur)=>agir("champ",{champ,valeur})):formulairePy(x,valeur=>agir("modifier",{valeur})));
    const titre=creerEl("b",{textContent:(x.genre=="try"&&py?"ESSAYER":x.genre=="match"&&py?"SELON":form?"":T["fp_nc_"+x.genre]||x.genre)});
    c.append(titre);
    if(form)c.append(form);
-   else if(x.genre=="element"||x.genre=="decl"){// deux champs nommés, comme au bureau
-    const css=x.genre=="decl",k=x.valeur.indexOf(css?":":" "),saisies=(k<0?[x.valeur,""]:[x.valeur.slice(0,k),x.valeur.slice(k+1).trim()]).map((v,n)=>{
+   else if(x.genre=="decl"){// deux champs nommés, comme au bureau
+    const css=true,k=x.valeur.indexOf(":"),saisies=(k<0?[x.valeur,""]:[x.valeur.slice(0,k),x.valeur.slice(k+1).trim()]).map((v,n)=>{
      const z=creerEl("textarea",{value:v,rows:1,spellcheck:false,autocapitalize:"off",wrap:"off",className:"nc-ligne"});
      z.style.cssText="width:100%;min-height:0;overflow-y:hidden";z.onkeydown=e=>{if(e.key=="Enter"){e.preventDefault();z.blur()}};
      z.onchange=()=>agir("modifier",{valeur:saisies[0].value+(css?": ":" ")+saisies[1].value});
      c.append(creerEl("small",{textContent:(css?["Propriété","Valeur"]:["Nom de la balise","Attributs"])[n],style:"display:block"}),z);return z})}
    else if(x.genre!="try"&&x.genre!="match"){const z=creerEl("textarea",{value:x.valeur,rows:x.valeur.split("\n").length+1,spellcheck:false});
     z.style.cssText="width:100%;box-sizing:border-box;overflow-y:hidden;font:calc(max(16px,var(--z,16px))*var(--zi,1)) monospace";z.onchange=()=>agir("modifier",{valeur:z.value});c.append(z)}
-   const actions=creerEl("div");actions.style.cssText="display:flex;flex-wrap:wrap";actions.append(btn("▲",T.fp_nc_monter,()=>agir("deplacer",{sens:-1})),btn("▼",T.fp_nc_descendre,()=>agir("deplacer",{sens:1})),btn(T.fp_supprimer,T.fp_supprimer,()=>agir("supprimer")),...zoomCarte(c,JSON.stringify([bloc.nom,liste,i]),"--zn"));
+   actions.append(...zoomCarte(c,JSON.stringify([bloc.nom,liste,i]),"--zn"));
    c.append(actions);    // en ligne, sous l'élément
    for(const l of x.listes){const sous=creerEl("div");sous.style.marginLeft=".6em";
     if(l.cle)sous.append(creerEl("small",{textContent:l.nom}));sous.append(niveau(l.noeuds,[...liste,[i,l.cle]],genres));c.append(sous)}
@@ -112,6 +139,8 @@ function fenetreNoCode(titre,corps,enregistrer){
 function noCode(bloc,appel,enregistrer){let code=bloc.texte;const imports=new Set();
  fenetreNoCode(bloc.nom,arbreNoCode(bloc,appel,c=>code=c,imports),async()=>{if(code!=bloc.texte)await enregistrer(code,[...imports])})}
 function noCodeFichier(nom,blocs,appel,enregistrer){
+ // page HTML : un seul arbre de balises imbriquées, comme au bureau
+ if(/\.(html?|xhtml)$/i.test(nom))return noCode({nom,texte:blocs.map(b=>b.texte).join(""),type:"html_file",nc:true},appel,enregistrer);
  const imports=new Set(),liste=creerEl("div"),depart=blocs.map(b=>b.texte).join(""),items=blocs.map(b=>({...b}));
  const btn=(t,titre,f)=>{const b=creerEl("button",{type:"button",textContent:t,title:titre,onclick:f});b.style.cssText="width:auto;margin:.15em";return b};
  function carte(b){const c=creerEl("details"),s=creerEl("summary",{textContent:b.nom||T.fp_nc_bloc}),outils=creerEl("div");outils.style.cssText="display:flex;flex-wrap:wrap";
