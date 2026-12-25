@@ -138,6 +138,9 @@ class _Contenus:
                  'html,body{margin:0;height:100%}body{display:flex;flex-direction:column;font-family:system-ui,sans-serif}'
                  'header{display:flex;align-items:center;gap:.6em;padding:.4em .8em;border-bottom:1px solid #8886}'
                  'header img{width:2.4em;height:2.4em;object-fit:contain}header b{margin-right:auto;font-size:1.15em}header .p{border-radius:50%;object-fit:cover}'
+                 # logo et nom de Serena : halo bleu doux, toujours visible
+                 'header img.serena{filter:drop-shadow(0 0 3px rgba(47,128,237,.85)) drop-shadow(0 0 8px rgba(47,128,237,.5))}'
+                 'header b.serena{text-shadow:0 0 5px rgba(47,128,237,.85),0 0 12px rgba(47,128,237,.55)}'
                  'header a{padding:.45em .8em;border:1px solid #8886;border-radius:.6em;color:inherit;text-decoration:none;font-weight:bold}'
                  # fichiers rendus : un cadre à la largeur de la page, l'image tient dedans en entier
                  '#rendus{box-sizing:border-box;width:calc(100% - 1.6em);max-width:30em;margin:.5em auto;padding:.5em;max-height:45vh;overflow:auto;flex:none;border:1px solid #8886;border-radius:.6em}'
@@ -151,7 +154,7 @@ class _Contenus:
                  '#rendus button{position:sticky;top:0;z-index:1;margin:0 0 0 auto;background:linear-gradient(135deg,rgba(47,128,237,.30),rgba(47,128,237,.12)),Canvas}'
                  '#rendus img,#rendus video,#rendus audio{display:block;max-width:100%;margin:.4em auto}#rendus img,#rendus video{max-height:30vh;object-fit:contain}#rendus audio{width:100%}'
                  'iframe{flex:1;border:0;width:100%;background:#fff}</style></head><body>'
-                 f'<header><img src="/logo.png" alt=""><b>Serena</b><a href="/" onclick="document.cookie=\'serena_page_{self.server.depot.port}=; Path=/; Max-Age=0\'">&#8592; {html.escape(self.server.depot.textes["page_retour"])}</a>{photo}</header>'
+                 f'<header><img class="serena" src="/logo.png" alt=""><b class="serena">Serena</b><a href="/" onclick="document.cookie=\'serena_page_{self.server.depot.port}=; Path=/; Max-Age=0\'">&#8592; {html.escape(self.server.depot.textes["page_retour"])}</a>{photo}</header>'
                  f'<iframe sandbox="allow-scripts allow-forms allow-popups allow-modals" srcdoc="{html.escape(contenu)}"></iframe><div id="rendus"></div>{pont}</body></html>')
         if "data-serena-entete" in contenu:      # la page a son propre en-tête : pas de seconde barre
             debut = corps.index('<header>'); fin = corps.index('</header>') + len('</header>')

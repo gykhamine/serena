@@ -147,6 +147,8 @@ class FileServerMixin:
         set_margins(boite, 16)
         if LOGO.is_file():
             logo = Gtk.Image.new_from_file(str(LOGO)); logo.set_pixel_size(96); boite.append(logo)
+            logo.add_css_class("serena-logo")
+        nom = Gtk.Label(label="Serena"); nom.add_css_class("title-2"); nom.add_css_class("serena-nom"); boite.append(nom)
         ui = {}
         for cle, choix in _CHOIX.items():
             boite.append(Gtk.Label(label=_k(cle), xalign=0))

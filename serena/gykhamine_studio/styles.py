@@ -260,6 +260,13 @@ popover {
     background-color: #1a1c1f !important;
     margin: 0 !important;
 }
+/* logo et nom de Serena (fenêtre du serveur de fichiers) : halo bleu doux, permanent */
+image.serena-logo {
+    filter: drop-shadow(0 0 5px rgba(47,128,237,0.8)) drop-shadow(0 0 14px rgba(47,128,237,0.5));
+}
+label.serena-nom {
+    text-shadow: 0 0 6px rgba(47,128,237,0.85), 0 0 16px rgba(47,128,237,0.55);
+}
 popover contents,
 popover > contents {
     margin: 0 !important;

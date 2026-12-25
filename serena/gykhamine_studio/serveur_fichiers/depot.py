@@ -480,7 +480,7 @@ class ServeurDepot:
                                                     "installer_cours", "installer_ok", "installer_non_expose",
                                                     "creer_cours", "creer_ok", "creer_non_expose", "compte", "fermer", "liberer", "autres_adresses",
                                                     *(k for k in self.textes if k.startswith(("fp_", "ia_", "canal_", "bac_", "notif_", "inv_", "majg_"))))}}).replace("<", "\\u003c")
-        page = page.replace("__LOGO__", '<img src="/logo.png" alt="Serena">' if LOGO.is_file() else "")
+        page = page.replace("__LOGO__", '<img class="serena" src="/logo.png" alt="Serena">' if LOGO.is_file() else "")
         if not self.code.isdigit():
             page = page.replace(' inputmode="numeric" maxlength="__LONGUEUR__"', ' autocapitalize="none" spellcheck="false" maxlength="__LONGUEUR__"')
         page = page.replace("__LONGUEUR__", str(len(self.code)))

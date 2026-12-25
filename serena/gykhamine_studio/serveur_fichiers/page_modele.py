@@ -7,6 +7,7 @@ from __future__ import annotations
 _PAGE = """<!doctype html><html><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,minimum-scale=0.1,maximum-scale=10"><title>__TITRE__</title><link rel="icon" type="image/png" sizes="192x192" href="/icone.png"><link rel="apple-touch-icon" href="/icone.png"><style>
 img{display:block;width:96px;height:96px;object-fit:contain;margin:0 auto}.nom{text-align:center;font-size:1.6em;font-weight:bold;margin:.2em 0 0}h1{text-align:center}
+img.serena{filter:drop-shadow(0 0 5px rgba(47,128,237,.8)) drop-shadow(0 0 14px rgba(47,128,237,.5))}.nom.serena{text-shadow:0 0 6px rgba(47,128,237,.85),0 0 16px rgba(47,128,237,.55)}
 :root{background:Canvas;color-scheme:light dark;-webkit-text-size-adjust:none;text-size-adjust:none}body{overflow-wrap:anywhere;font:17px system-ui,sans-serif;max-width:30em;margin:0 auto;padding:1em}
 label,input,button{display:block;width:100%;box-sizing:border-box;margin:.4em 0}select{display:block;width:100%;box-sizing:border-box;margin:.4em 0}input,button,select{font:inherit;padding:.7em}
 .oeil{display:inline;width:auto;margin:0 0 0 .5em;padding:0 .25em;border:0;background:none;color:inherit;font-size:.8em;line-height:1;vertical-align:middle;cursor:pointer}#cv{position:fixed;inset:0;z-index:8;background:Canvas;overflow:auto;padding:.8em}#cv #ce{max-height:75vh}progress{width:100%}#a{margin:.6em 0}#a label,#a summary{overflow-wrap:anywhere;padding:.35em 0;margin:0}#a details>div{margin-left:1.1em}#a label{padding-left:1.1em}#a input{display:inline;width:auto;margin:0 .5em 0 0}li{overflow-wrap:anywhere}
@@ -56,7 +57,7 @@ __CSS_CHAMPS__#tete #c{margin:0;padding:.5em .7em;background:linear-gradient(135
 <button id="cc" type="button" data-masquer="__MASQUER_CODE__">__VOIR_CODE__</button>
 <div id="barre"><button id="sys" type="button" title="__SYS_TITRE__" aria-label="__SYS_TITRE__">__SYS_TITRE__</button><button id="om" type="button" aria-expanded="false" aria-controls="mo">☰ <b id="ot"></b></button><nav class="menu" id="mo" aria-label="__MENU__"><div id="o"></div></nav></div></header>
 __LOGO__
-<div class="nom">Serena</div>
+<div class="nom serena">Serena</div>
 <div id="n" role="alert" hidden></div>
 <div id="w" role="status" hidden><i></i><span id="wt"></span></div>
 <details class="carte" open data-onglet="__ENVOYER__"><summary>__ENVOYER__</summary><form id="f">
