@@ -50,7 +50,7 @@ function formulaireGTK(x,info,poser){const l=creerEl("div",{className:"nc-forme"
    v.append(p,bouton("Calculer",()=>calculatrice(c,info,t=>poser(c.nom,t))));l.append(v)}}
  return l}
 function arbreNoCode(bloc,appel,change,imports){
- const colorer=()=>{const ext={py:"py",js:"js",c:"c",sh:"sh",css:"css"}[famille]||"py",onglet=$("nbk")&&!$("nbk").hidden?$("nbp"):$("q");window.extCode=ext;
+ const colorer=()=>{const ext={py:"py",js:"js",c:"c",sh:"sh",css:"css",html:"html"}[famille]||"py",onglet=$("nbk")&&!$("nbk").hidden?$("nbp"):$("q");window.extCode=ext;
   zone.querySelectorAll("textarea").forEach(z=>editeurCode(z,"bloc."+ext,onglet?.value||""))};
  const racine=creerEl("div"),zone=creerEl("div"),err=creerEl("p",{className:"err"});
  let code=bloc.texte,occupe=false;
@@ -74,6 +74,12 @@ function arbreNoCode(bloc,appel,change,imports){
    const titre=creerEl("b",{textContent:(x.genre=="try"&&py?"ESSAYER":x.genre=="match"&&py?"SELON":form?"":T["fp_nc_"+x.genre]||x.genre)});
    c.append(titre);
    if(form)c.append(form);
+   else if(x.genre=="element"||x.genre=="decl"){// deux champs nommés, comme au bureau
+    const css=x.genre=="decl",k=x.valeur.indexOf(css?":":" "),saisies=(k<0?[x.valeur,""]:[x.valeur.slice(0,k),x.valeur.slice(k+1).trim()]).map((v,n)=>{
+     const z=creerEl("textarea",{value:v,rows:1,spellcheck:false,autocapitalize:"off",wrap:"off",className:"nc-ligne"});
+     z.style.cssText="width:100%;min-height:0;overflow-y:hidden";z.onkeydown=e=>{if(e.key=="Enter"){e.preventDefault();z.blur()}};
+     z.onchange=()=>agir("modifier",{valeur:saisies[0].value+(css?": ":" ")+saisies[1].value});
+     c.append(creerEl("small",{textContent:(css?["Propriété","Valeur"]:["Nom de la balise","Attributs"])[n],style:"display:block"}),z);return z})}
    else if(x.genre!="try"&&x.genre!="match"){const z=creerEl("textarea",{value:x.valeur,rows:x.valeur.split("\n").length+1,spellcheck:false});
     z.style.cssText="width:100%;box-sizing:border-box;overflow-y:hidden;font:calc(max(16px,var(--z,16px))*var(--zi,1)) monospace";z.onchange=()=>agir("modifier",{valeur:z.value});c.append(z)}
    const actions=creerEl("div");actions.style.cssText="display:flex;flex-wrap:wrap";actions.append(btn("▲",T.fp_nc_monter,()=>agir("deplacer",{sens:-1})),btn("▼",T.fp_nc_descendre,()=>agir("deplacer",{sens:1})),btn(T.fp_supprimer,T.fp_supprimer,()=>agir("supprimer")),...zoomCarte(c,JSON.stringify([bloc.nom,liste,i]),"--zn"));
@@ -85,7 +91,7 @@ function arbreNoCode(bloc,appel,change,imports){
   n.append(ajout(liste,noeuds.length,genres));return n}
  const apercu=async()=>{const d=boite(""),titre=creerEl("b"),p=creerEl("pre",{className:"bn"}),outils=creerEl("div",{className:"actions"});d.style.width="min(46em,96vw)";
   p.style.cssText="overflow:auto;max-height:60vh;font:var(--z,14px) monospace";
-  const ext={py:"py",js:"js",c:"c",sh:"sh",css:"css"}[famille]||"py";let html;
+  const ext={py:"py",js:"js",c:"c",sh:"sh",css:"css",html:"html"}[famille]||"py";let html;
   try{const r=await fetch("/colorer?nom=bloc."+ext,{method:"POST",headers:{"X-Code":$("c").value.trim()},body:code});if(!r.ok)throw 0;html=(await r.json()).html}
   catch(e){const x=creerEl("span",{textContent:code});html=x.innerHTML}      // sans coloration si le serveur ne répond pas
   numeroter(p,html,titre,T.fp_apercu);

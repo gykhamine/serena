@@ -59,9 +59,51 @@ _LANGAGES = {".py": "python", ".pyw": "python", ".js": "js", ".mjs": "js", ".cjs
              ".tsx": "ts", ".c": "c", ".h": "c", ".cpp": "cpp", ".cc": "cpp", ".hpp": "cpp"}
 
 
+# langages sans analyseur dans la palette du bureau : mêmes couleurs, règles simples
+_CH = r""""(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'"""
+_REGLES = {
+    "css": [("comment", r"/\*[\s\S]*?(?:\*/|\Z)"), ("string", _CH), ("keyword", r"@[\w-]+|!important"),
+            ("attribute", r"(?<![\w-])-{0,2}[A-Za-z][\w-]*(?=\s*:[^{}\n]*(?:;|\}|$))"),
+            ("number", r"#[0-9A-Fa-f]{3,8}\b|(?<![\w-])-?(?:\d*\.)?\d+(?:%|[a-z]+)?"),
+            ("type", r"[.#][A-Za-z_][\w-]*|::?[a-z-]+"), ("function", r"[A-Za-z-]+(?=\()")],
+    "html": [("comment", r"<!--[\s\S]*?(?:-->|\Z)|\{#[^\n]*?#\}"), ("decorator", r"\{%[\s\S]*?%\}|\{\{[\s\S]*?\}\}"),
+             ("keyword", r"</?[A-Za-z!][\w:-]*|/?>"), ("attribute", r"(?<=\s)[A-Za-z_:@][\w:.-]*(?==)"), ("string", r"(?<==)(?:" + _CH + ")")],
+    "sh": [("string", _CH), ("comment", r"(?<![\w$\\{])#[^\n]*"), ("attribute", r"\$\{[^}\n]*\}|\$[\w@*#?!-]+"),
+           ("keyword", r"(?<![\w.-])(?:if|then|else|elif|fi|for|in|do|done|while|until|case|esac|function|return|local|export|exit)(?![\w.-])"),
+           ("number", r"\b\d+\b")],
+    "json": [("attribute", r'"(?:\\.|[^"\\\n])*"(?=\s*:)'), ("string", _CH), ("constant", r"\b(?:true|false|null)\b"),
+             ("number", r"-?\b\d+(?:\.\d+)?\b")],
+}
+_AUTRES = {".css": "css", ".scss": "css", ".html": "html", ".htm": "html", ".xml": "html", ".svg": "html",
+           ".sh": "sh", ".bash": "sh", ".json": "json"}
+
+
+def _jetons_simples(texte: str, langage: str) -> list:
+    motif = re.compile("|".join(f"(?P<g{i}>{r})" for i, (_, r) in enumerate(_REGLES[langage])), re.M)
+    jetons, fin = [], 0
+    for m in motif.finditer(texte):
+        jetons += [("plain", texte[fin:m.start()]), (_REGLES[langage][int(m.lastgroup[1:])][0], m.group())]
+        fin = m.end()
+    return jetons + [("plain", texte[fin:])]
+
+
+def _jetons(texte: str, suffixe: str):
+    langage = _AUTRES.get(suffixe)
+    if langage is None:
+        return _PALETTE.tokenize(texte, _LANGAGES.get(suffixe))
+    if langage != "html":
+        return _jetons_simples(texte, langage)
+    jetons, fin = [], 0      # <script> et <style> gardent les couleurs de leur langage
+    for m in re.finditer(r"(<(script|style)\b[^>]*>)([\s\S]*?)(?=</\2\s*>|\Z)", texte, re.I):
+        jetons += _jetons_simples(texte[fin:m.end(1)], "html")
+        jetons += _PALETTE.tokenize(m[3], "js") if m[2].lower() == "script" else _jetons_simples(m[3], "css")
+        fin = m.end()
+    return jetons + _jetons_simples(texte[fin:], "html")
+
+
 def _colorer(texte: str, nom: str) -> str:
     """HTML échappé du code, coloré comme dans Serena ; texte simple si pas d'analyseur ou fichier trop gros."""
-    jetons = _PALETTE.tokenize(texte, _LANGAGES.get(Path(nom).suffix.lower())) if len(texte) < 120000 else None
+    jetons = _jetons(texte, Path(nom).suffix.lower()) if len(texte) < 120000 else None
     if jetons is None:
         return html.escape(texte)
     return "".join(f'<span class="gy-{g}">{html.escape(t)}</span>' if g in _PALETTE.PALETTE else html.escape(t)
