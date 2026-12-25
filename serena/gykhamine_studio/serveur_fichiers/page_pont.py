@@ -16,6 +16,7 @@ async function suivre(){try{const e=(await appel("/canal",{action:"liste"})).exe
  dire({etat:e.etat,journal:e.journal,demande:question,fichiers:e.fichiers.map(f=>f[0])});
  if(!fini){minuteur=setTimeout(suivre,700);return}
  occupe=false;id=null;
+ if(e.fichiers.length){const x=document.createElement("button");x.type="button";x.textContent=C.fermer;x.onclick=()=>zone.replaceChildren();zone.append(x)}
  for(const [nom,,url] of e.fichiers){
   const genre=/[.](png|jpe?g|gif|webp|bmp|svg)$/i.test(nom)?"img":/[.](mp3|wav|ogg|m4a|aac|flac|opus)$/i.test(nom)?"audio":/[.](mp4|webm|mkv|mov|m4v|ogv)$/i.test(nom)?"video":"";
   if(genre){const m=document.createElement(genre);m.src=url+"&voir=1";if(genre==="img")m.alt=nom;else{m.controls=true;m.preload="metadata";m.playsInline=true}zone.append(m)}if(nom.endsWith(".page.html")){location.href=url+"&page=1";return}
@@ -34,6 +35,6 @@ addEventListener("message",async ev=>{if(ev.source!==cadre.contentWindow)return;
 })()</script>"""
 
 
-def script_pont(code: str, projet: str, boite: str, scripts: list[str]) -> str:
-    conf = json.dumps({"code": code, "projet": projet, "boite": boite, "scripts": scripts})
+def script_pont(code: str, projet: str, boite: str, scripts: list[str], fermer: str) -> str:
+    conf = json.dumps({"code": code, "projet": projet, "boite": boite, "scripts": scripts, "fermer": fermer})
     return SCRIPT.replace("__CONF__", conf.replace("<", "\\u003c"))

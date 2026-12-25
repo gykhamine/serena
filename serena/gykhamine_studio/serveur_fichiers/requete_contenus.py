@@ -124,7 +124,7 @@ class _Contenus:
             return self._repondre(404)
         depot = self.server.depot      # cible : <exécution>/fichiers/<nom>
         droits = depot.canal.boutons(cible.parent.parent.name)
-        pont = script_pont(depot.code, *droits) if droits else ""
+        pont = script_pont(depot.code, *droits, depot.textes["fermer"]) if droits else ""
         photo = ""
         try:
             chemin = str((depot.utilisateur() or {}).get("photo") or "")
@@ -141,7 +141,14 @@ class _Contenus:
                  'header a{padding:.45em .8em;border:1px solid #8886;border-radius:.6em;color:inherit;text-decoration:none;font-weight:bold}'
                  # fichiers rendus : un cadre à la largeur de la page, l'image tient dedans en entier
                  '#rendus{box-sizing:border-box;width:calc(100% - 1.6em);max-width:30em;margin:.5em auto;padding:.5em;max-height:45vh;overflow:auto;flex:none;border:1px solid #8886;border-radius:.6em}'
-                 '#rendus:empty{display:none}#rendus a{display:block;padding:.4em;overflow-wrap:anywhere}'
+                 '#rendus:empty{display:none}'
+                 # bouton « Fermer » et liens de téléchargement : même dessin que les boutons des pages (style.css)
+                 '#rendus button,#rendus a{box-sizing:border-box;display:block;width:fit-content;max-width:100%;margin:.4em auto;padding:.3em .7em;font:inherit;font-size:.82em;'
+                 'color:inherit;text-decoration:none;text-align:center;overflow-wrap:anywhere;cursor:pointer;border:1.5px solid rgba(47,128,237,.75);border-radius:.5em;'
+                 'background:linear-gradient(135deg,rgba(47,128,237,.30),rgba(47,128,237,.12));box-shadow:0 2px 8px rgba(47,128,237,.22)}'
+                 '#rendus button:active,#rendus a:active{background:rgba(47,128,237,.45)}'
+                 # « Fermer » reste en haut à droite du cadre pendant qu'on le fait défiler
+                 '#rendus button{position:sticky;top:0;z-index:1;margin:0 0 0 auto;background:linear-gradient(135deg,rgba(47,128,237,.30),rgba(47,128,237,.12)),Canvas}'
                  '#rendus img,#rendus video,#rendus audio{display:block;max-width:100%;margin:.4em auto}#rendus img,#rendus video{max-height:30vh;object-fit:contain}#rendus audio{width:100%}'
                  'iframe{flex:1;border:0;width:100%;background:#fff}</style></head><body>'
                  f'<header><img src="/logo.png" alt=""><b>Serena</b><a href="/" onclick="document.cookie=\'serena_page_{self.server.depot.port}=; Path=/; Max-Age=0\'">&#8592; {html.escape(self.server.depot.textes["page_retour"])}</a>{photo}</header>'
