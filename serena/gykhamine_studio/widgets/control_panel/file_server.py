@@ -91,16 +91,6 @@ def _config_2fa() -> dict:
     return lire_etat(_fichier_2fa())
 
 
-def _exclus() -> list:
-    """Dossiers des projets retirés de la liste (gardés d'un démarrage à l'autre)."""
-    return list(lire_etat(_fichier_etat()).get("exclus", []))
-
-
-def _exclure(origine, oui: bool):
-    reste = [d for d in _exclus() if d != str(origine)]
-    ecrire_etat(_fichier_etat(), exclus=reste + [str(origine)] if oui else reste)
-
-
 def _source_serena(cfg):
     """(dépôt, branche, cible) si la mise à jour de Serena est réglée sur un dépôt Git, sinon None."""
     depot = (cfg.get("serena_update_repo") or "").strip()
@@ -296,8 +286,6 @@ class FileServerMixin:
             boite.append(Gtk.Label(label=_k("page_" + zone), xalign=0))
             ui["liste_" + zone] = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
             boite.append(ui["liste_" + zone])
-        ui["liste_exclus"] = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
-        boite.append(ui["liste_exclus"])
 
     def _depot_projets(self) -> list:
         """Projet actif en premier, puis les projets déjà ouverts."""
@@ -309,6 +297,9 @@ class FileServerMixin:
         ui = self._depot_ui
         if not ui:
             return False
+        if self._depot:
+            self._depot.exposer_projets(attente=5)
+        racine = work_subdir("projects").resolve()
         for zone, dossier in _dossiers_partage().items():
             cadre = ui["liste_" + zone]
             while (enfant := cadre.get_first_child()) is not None:
@@ -320,39 +311,17 @@ class FileServerMixin:
                 ligne = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
                 texte = Gtk.Label(label=f"{nom}  ({taille / 1048576:.1f} Mo)", xalign=0, hexpand=True, wrap=True)
                 ligne.append(texte)
-                retirer = Gtk.Button.new_from_icon_name("user-trash-symbolic")
-                retirer.set_tooltip_text(_k("retirer"))
-                retirer.connect("clicked", lambda _b, p=Path(dossier) / nom: self._depot_retirer(p))
-                ligne.append(retirer)
+                origine = _origine_zip(Path(dossier) / nom) if zone == "projets" and nom.endswith(".zip") else ""
+                if not origine or Path(origine).parent != racine:      # un projet du dossier des projets reste toujours visible
+                    retirer = Gtk.Button(label=_k("retirer"))
+                    retirer.connect("clicked", lambda _b, p=Path(dossier) / nom: self._depot_retirer(p))
+                    ligne.append(retirer)
                 cadre.append(ligne)
-        self._depot_lister_exclus()
         return False
-
-    def _depot_lister_exclus(self):
-        """Projets retirés, chacun avec son bouton pour le réexposer."""
-        cadre = self._depot_ui["liste_exclus"]
-        while (enfant := cadre.get_first_child()) is not None:
-            cadre.remove(enfant)
-        dossier = _dossiers_partage()["projets"]
-        exposes = {_origine_zip(Path(dossier) / n) for n, _t in lister(dossier) if n.endswith(".zip")}
-        retires = [d for d in _exclus() if d not in exposes and os.path.isdir(d)]
-        if retires:
-            cadre.append(Gtk.Label(label=_k("exclus"), xalign=0))
-        for origine in retires:
-            ligne = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
-            ligne.append(Gtk.Label(label=origine, xalign=0, hexpand=True, wrap=True))
-            remettre = Gtk.Button(label=_k("reexposer"))
-            remettre.connect("clicked", lambda _b, p=Path(origine): self._depot_exporter(p))
-            ligne.append(remettre)
-            cadre.append(ligne)
 
     def _depot_retirer(self, chemin):
         """Retire la copie mise à disposition (l'original et le projet ne sont pas touchés)."""
         try:
-            if chemin.parent == _dossiers_partage()["projets"] and chemin.suffix == ".zip":
-                origine = _origine_zip(chemin)
-                if os.path.isabs(origine):
-                    _exclure(origine, True)
             chemin.unlink(missing_ok=True)
         except OSError as exc:
             self.show_toast(tf("serveur_fichiers:erreur", exc))
@@ -388,7 +357,6 @@ class FileServerMixin:
         if self._depot_export:
             return
         self._depot_export = True
-        _exclure(projet.resolve(), False)
         if self._depot_ui:
             self._depot_ui["exporter"].set_sensitive(False)
         self.show_toast(tf("serveur_fichiers:export_en_cours", projet.name))
@@ -612,7 +580,6 @@ class FileServerMixin:
                 session_unique=True,
                 memoire=_fichier_etat().with_name("serveur_fichiers_memoire.json"),
                 tous_projets=True,
-                exclus=_exclus,
                 facteur=double_facteur.DoubleFacteur(_config_2fa),
                 canal=Canal(work_subdir("canal"), python=lambda racine: venv_projet.python_projet(racine, self.get_config()),
                             env=lambda: dict(zip(("SERENA_API_URL", "SERENA_API_TOKEN"), acces_interne(self.app_principale))),

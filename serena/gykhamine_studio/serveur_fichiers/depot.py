@@ -52,7 +52,7 @@ class ServeurDepot:
                  code: str = "", serena=None, serena_git=lambda: False, serena_depot=lambda: False,
                  projets=None, hub=None, ia=None, blackops=None, sur_installe=lambda p: None, sur_modifie=lambda racine, fichier: None,
                  langue=None, createur=None, comptes=None, gestion=None, types: dict | None = None, utilisateur=lambda: None, profil=None,
-                 sur_deplace=lambda racine, ecrits, supprimes: None, hotes=lambda: (), session_unique: bool = False, tous_projets: bool = False, cloner=None, memoire=None, exclus=lambda: (), facteur=None, canal=None):
+                 sur_deplace=lambda racine, ecrits, supprimes: None, hotes=lambda: (), session_unique: bool = False, tous_projets: bool = False, cloner=None, memoire=None, facteur=None, canal=None):
         self.hub, self.ia = hub, ia
         self.comptes, self.gestion = comptes, gestion
         self.canal = canal
@@ -72,7 +72,6 @@ class ServeurDepot:
             canal.fin = self._fin_script
         self.facteur = facteur
         self.onion = ""      # adresse .onion du serveur, donnée par le panneau quand Tor est prêt
-        self.exclus = exclus      # dossiers des projets retirés par l'utilisateur : jamais réexportés d'office
         self.fichier_memoire, self._memoire, self._verrou_memoire = memoire, {}, threading.Lock()
         self.hotes = hotes
         self.session_limitee, self.sessions, self.verrou_session = session_unique, set(), threading.Lock()
@@ -87,7 +86,7 @@ class ServeurDepot:
         self.sur_modifie, self.ecriture = sur_modifie, threading.Lock()
         self.comparaisons = {}
         self.projets, self.sur_installe = projets, sur_installe
-        self.tous_projets, self._exposition, self._sans_export = tous_projets, None, set()
+        self.tous_projets, self._exposition = tous_projets, None
         self._verrou_exposition = threading.Lock()
         self.projet, self.appliquer, self.git = projet, appliquer, git
         self.examiner, self.cloner = examiner, cloner
@@ -269,6 +268,7 @@ class ServeurDepot:
     def page(self, public: bool | None = None) -> str:
         self.rafraichir_textes()   # la langue a pu changer (page ou ordinateur)
         public = self.public if public is None else public
+        self.exposer_projets(attente=5)      # les listes de la page contiennent les projets ajoutés depuis
         page = _PAGE.replace("__CSS_CODE__", _css_code() + _css_types()).replace("__CSS_CHAMPS__", _CSS_CHAMPS)
         cibles = [] if public or not self.appliquer else list(self.cibles())
         x = {k: html.escape(self.textes["maj_" + k]) for k in ("case", "cible", "choisir_cible", "consigne")}
@@ -517,17 +517,15 @@ class ServeurDepot:
         fil.join(attente)
 
     def _exporter_manquants(self):
+        """Aucun projet n'est écarté : ni retrait passé, ni échec précédent (retenté à chaque demande)."""
         try:
-            dossier = self.partages["projets"]
+            dossier, base = self.partages["projets"], Path(self.projets).resolve()
             exportes = {_origine_zip(dossier / n) for n, _t in lister(dossier) if n.endswith(".zip")}
-            for projet in sorted(Path(self.projets).iterdir()):
-                racine = str(projet.resolve())
-                if projet.name.startswith(".") or not projet.is_dir() or racine in exportes | self._sans_export or racine in set(self.exclus()):
-                    continue
-                try:
-                    exporter_projet(racine, dossier)
-                except Exception as exc:      # un projet illisible n'empêche pas les autres
-                    self._sans_export.add(racine)
+            for projet in sorted(base.iterdir()):
+                try:      # un projet illisible n'empêche pas les autres
+                    if not projet.name.startswith(".") and projet.is_dir() and str(projet) not in exportes:
+                        exporter_projet(projet, dossier)
+                except Exception as exc:
                     self.sur_erreur(exc)
         except OSError as exc:
             self.sur_erreur(exc)

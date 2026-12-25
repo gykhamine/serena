@@ -27,7 +27,7 @@ def _origine_zip(chemin: Path) -> str:
     i = fin.rfind(b"PK\x05\x06")
     if i < 0 or len(fin) < i + 22:
         return ""
-    return fin[i + 22:i + 22 + int.from_bytes(fin[i + 20:i + 22], "little")].decode("utf-8", errors="replace")
+    return fin[i + 22:i + 22 + int.from_bytes(fin[i + 20:i + 22], "little")].decode("utf-8", errors="surrogateescape")
 
 
 def lire_exclusions(racine) -> set[str]:
@@ -77,7 +77,7 @@ def _copier_projet(racine: Path, copie: Path, interdits: set[Path]) -> None:
 def _zipper(copie: Path, sortie: str, origine: str) -> None:
     """Zippe tout le contenu de `copie`, dossiers vides et liens symboliques compris, sous le nom du projet."""
     with zipfile.ZipFile(sortie, "w", zipfile.ZIP_DEFLATED, strict_timestamps=False) as z:
-        z.comment = origine.encode("utf-8", errors="replace")
+        z.comment = origine.encode("utf-8", errors="surrogateescape")
         for courant, sous, fichiers in os.walk(copie):
             sous.sort()
             for n in [*sous, *sorted(fichiers)]:
@@ -95,7 +95,7 @@ def _zipper(copie: Path, sortie: str, origine: str) -> None:
 def exporter_projet(racine, dossier) -> Path:
     """Expose le projet : écrit dans `dossier` un <nom>.zip vide, qui ne porte que l'origine (le contenu est zippé au téléchargement).
     Réexporter un projet remplace son ancien fichier ; un autre projet de même nom reçoit « <nom> (2).zip »."""
-    racine, dossier = Path(racine).resolve(), preparer_partage(dossier).resolve()
+    racine, dossier = Path(os.path.abspath(racine)), preparer_partage(dossier).resolve()   # un projet lié garde son nom
     if not racine.is_dir():
         raise NotADirectoryError(str(racine))
     nom, origine = nom_sur(racine.name), str(racine)
@@ -103,7 +103,7 @@ def exporter_projet(racine, dossier) -> Path:
     os.close(fd)
     try:
         with zipfile.ZipFile(temp, "w") as z:
-            z.comment = origine.encode("utf-8", errors="replace")
+            z.comment = origine.encode("utf-8", errors="surrogateescape")
         n = 1
         while True:
             cible = dossier / (f"{nom}.zip" if n == 1 else f"{nom} ({n}).zip")
@@ -167,7 +167,7 @@ def _zip_en_cache(origine: str, dossier) -> Path:
             try:
                 with tempfile.TemporaryDirectory(prefix="serena-export-") as travail:
                     travail = Path(travail).resolve()
-                    copie = travail / (racine.name or "projet")
+                    copie = travail / (Path(origine).name or "projet")
                     _copier_projet(racine, copie, {travail, Path(dossier).resolve()})
                     _zipper(copie, temp, origine)
             except BaseException:
