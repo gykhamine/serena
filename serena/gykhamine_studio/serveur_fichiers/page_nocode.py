@@ -17,24 +17,26 @@ function formulairePy(x,poser){const v=x.valeur,g=x.genre,l=creerEl("div");l.sty
  else if(g=="leaf"&&(m=v.match(/^([A-Za-z_][\w.]*) = ([^\n]+)$/)))champs=["Affecter",m[1],"=",m[2]],modele=(a,b)=>a+" = "+b;
  else return null;
  const saisies=[];champs.forEach((c,i)=>{if(i%2==0){l.append(creerEl("b",{textContent:c}));return}
-  const z=creerEl("input",{value:c,spellcheck:false,autocapitalize:"off"});z.style.cssText="flex:1 1 7em;min-width:0;width:auto;font:max(16px,var(--z,16px)) monospace";
+  const z=creerEl("textarea",{value:c,rows:1,spellcheck:false,autocapitalize:"off",wrap:"off",className:"nc-ligne"});z.style.cssText="font:max(16px,var(--z,16px)) monospace";
+  z.onkeydown=e=>{if(e.key=="Enter"){e.preventDefault();z.blur()}};
   z.onchange=()=>poser(modele(...saisies.map(s=>s.value)));saisies.push(z);l.append(z)});
  return l}
 function arbreNoCode(bloc,appel,change,imports){
- const racine=creerEl("div"),zone=creerEl("div"),err=creerEl("p",{className:"err"}),pre=creerEl("pre");
- pre.style.cssText="white-space:pre-wrap;overflow-wrap:anywhere;font-size:max(16px,var(--z,16px))";
+ const colorer=()=>{const ext={py:"py",js:"js",c:"c",sh:"sh",css:"css"}[famille]||"py",onglet=$("nbk")&&!$("nbk").hidden?$("nbp"):$("q");
+  zone.querySelectorAll("textarea").forEach(z=>editeurCode(z,"bloc."+ext,onglet?.value||""))};
+ const racine=creerEl("div"),zone=creerEl("div"),err=creerEl("p",{className:"err"});
  let code=bloc.texte,occupe=false;
  const btn=(t,titre,f)=>{const b=creerEl("button",{type:"button",textContent:t,title:titre,onclick:f});b.style.cssText="width:auto;margin:.15em";return b};
  async function faire(op){if(occupe)return;occupe=true;err.textContent="";
-  try{const r=await appel(JSON.stringify({type:bloc.type,code,op}));code=r.code;famille=r.famille;change(code);pre.textContent=code;zone.replaceChildren(niveau(r.arbre,[],r.ajouts));
+  try{const r=await appel(JSON.stringify({type:bloc.type,code,op}));code=r.code;famille=r.famille;change(code);zone.replaceChildren(niveau(r.arbre,[],r.ajouts));colorer();
    if(["py","js","c","sh"].includes(r.famille))zone.prepend(btn("🔎 "+T.fp_nc_explorer,"",()=>explorateur(r.famille,appel,(valeur,ajoutes)=>{
      ajoutes.forEach(i=>imports.add(i));faire({action:"inserer",liste:[],i:r.arbre.length,genre:"leaf",valeur})})))}
   catch(e){err.textContent=typeof e=="string"?e:T.echec}finally{occupe=false}}
  let famille="";
- function ajout(liste,i,genres){if(famille=="py"){const s=creerEl("select");s.style.cssText="width:auto;margin:.15em 0";s.title=T.fp_nc_ajouter;
+ function ajout(liste,i,genres){if(famille=="py"){const s=creerEl("select",{className:"nc-plus",title:T.fp_nc_ajouter});s.setAttribute("aria-label",T.fp_nc_ajouter);
    s.append(new Option("+",""),...PY_AJOUTS.map((a,k)=>new Option(a[0],k)));
    s.onchange=()=>{faire({action:"inserer",liste,i,genre:PY_AJOUTS[s.value][1]})};return s}
-  const s=creerEl("select");s.style.cssText="width:auto;margin:.15em 0";s.title=T.fp_nc_ajouter;
+  const s=creerEl("select",{className:"nc-plus",title:T.fp_nc_ajouter});s.setAttribute("aria-label",T.fp_nc_ajouter);
   s.append(new Option("+",""),...genres.map(g=>new Option(T["fp_nc_"+g],g)));
   s.onchange=()=>faire({action:"inserer",liste,i,genre:s.value});return s}
  function niveau(noeuds,liste,genres){const n=creerEl("div");
@@ -53,10 +55,17 @@ function arbreNoCode(bloc,appel,change,imports){
    if(x.genre=="if"&&!x.listes.some(l=>l.cle=="else"||l.cle=="elif"))c.append(btn(T.fp_nc_sinon,T.fp_nc_sinon,()=>faire({action:"inserer",liste:[...liste,[i,"else"]],i:0,genre:"leaf"})));
    n.append(ajout(liste,i,genres),c)});
   n.append(ajout(liste,noeuds.length,genres));return n}
- const voir=creerEl("details");voir.append(creerEl("summary",{textContent:T.fp_apercu}),pre);
- voir.append(boutonCopie(()=>code));racine.append(zone,err,voir);
+ const apercu=async()=>{const d=boite(""),titre=creerEl("b"),p=creerEl("pre",{className:"bn"}),outils=creerEl("div",{className:"actions"});d.style.width="min(46em,96vw)";
+  p.style.cssText="overflow:auto;max-height:60vh;font:var(--z,14px) monospace";
+  const ext={py:"py",js:"js",c:"c",sh:"sh",css:"css"}[famille]||"py";let html;
+  try{const r=await fetch("/colorer?nom=bloc."+ext,{method:"POST",headers:{"X-Code":$("c").value.trim()},body:code});if(!r.ok)throw 0;html=(await r.json()).html}
+  catch(e){const x=creerEl("span",{textContent:code});html=x.innerHTML}      // sans coloration si le serveur ne répond pas
+  numeroter(p,html,titre,T.fp_apercu);
+  outils.append(bouton("A−",()=>zoomer(-2)),bouton("A+",()=>zoomer(2)),boutonCopie(()=>code),bouton(T.fermer,()=>d.close()));
+  d.replaceChildren(titre,p,outils);d.showModal()};
+ racine.append(zone,err,btn("👁 "+T.fp_apercu,"",apercu));
  if(bloc.nc)faire(null);else{const z=creerEl("textarea",{value:code,rows:Math.min(16,code.split("\n").length+1),spellcheck:false,wrap:"off"});
-  z.style.cssText="width:100%;box-sizing:border-box;font:max(16px,var(--z,16px)) monospace";z.oninput=()=>{code=z.value;change(code)};zone.append(z)}
+  z.style.cssText="width:100%;box-sizing:border-box;font:max(16px,var(--z,16px)) monospace";z.addEventListener("input",()=>{code=z.value;change(code)});zone.append(z);requestAnimationFrame(colorer)}
  return racine}
 function fenetreNoCode(titre,corps,enregistrer){
  const d=boite(T.fp_nocode+" : "+titre),err=creerEl("p",{className:"err"});d.style.width="min(46em,96vw)";

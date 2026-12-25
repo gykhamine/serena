@@ -65,6 +65,6 @@ function numeroterChamp(ta){const n=ta.value.split("\n").length,cs=getComputedSt
   for(let i=0;i<n;i++)svg+='<text x="'+(l-4)+'" y="'+(haut+i*h+h*.72)+'">'+(i+d)+'</text>';
   ta.style.backgroundImage='url("data:image/svg+xml,'+encodeURIComponent(svg+"</svg>")+'")';ta.style.backgroundRepeat="no-repeat"}
  ta.style.backgroundPosition="0 "+-ta.scrollTop+"px"}
-const numeroterTout=()=>document.querySelectorAll("textarea").forEach(t=>{if(!t.spellcheck&&t.offsetParent)numeroterChamp(t)});
+const numeroterTout=()=>document.querySelectorAll("textarea").forEach(t=>{if(!t.spellcheck&&t.offsetParent&&!t.classList.contains("nc-ligne"))numeroterChamp(t)});
 setInterval(numeroterTout,400);document.addEventListener("scroll",e=>{if(e.target._num)numeroterChamp(e.target)},true);document.addEventListener("input",e=>{if(e.target._num)numeroterChamp(e.target)},true);
 </script>"""

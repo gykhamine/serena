@@ -3,6 +3,8 @@ from __future__ import annotations
 
 import html
 
+from ..erreurs import signaler_erreur
+from .carnet import _html_md
 from .edition import _serena
 from .rendu import decoder
 
@@ -19,42 +21,51 @@ def formation(chemin: str) -> dict:
     cible = base / chemin
     if ".." in cible.parts or not permis(cible):
         raise ValueError(chemin)
-    return {"texte": decoder(cible.read_bytes())[0]}
+    texte = decoder(cible.read_bytes())[0]
+    if cible.suffix.lower() == ".md":
+        try:
+            return {"texte": texte, "html": _html_md(texte)}     # rendu puis nettoyé (html_sure)
+        except Exception:
+            signaler_erreur()     # pas de convertisseur : le texte brut reste lisible
+    return {"texte": texte}
 
 
 def onglet(textes: dict) -> str:
     titre, vide = (html.escape(textes[k]) for k in ("fp_formation", "fp_formation_vide"))
     return (f'<details class="carte" open id="cours" data-onglet="{titre}" data-vide="{vide}"><summary>{titre}</summary>'
-            '<div id="cours-zone"><nav id="cours-cote"></nav><article id="cours-texte"></article></div></details>' + _SCRIPT)
+            '<div id="cours-zone"><nav id="cours-cote"></nav></div></details>' + _SCRIPT)
 
 
 _SCRIPT = r"""<style>
-#cours-zone{display:flex;gap:1em;align-items:flex-start}
-#cours-cote{flex:0 0 15em;max-height:75vh;overflow:auto;overflow-wrap:anywhere}
-#cours-cote button{display:block;width:100%;text-align:left;margin:.15em 0}
-#cours-cote details{margin-left:.3em}#cours-cote details>:not(summary){margin-left:.8em}
-#cours-texte{flex:1;min-width:0;max-height:75vh;overflow:auto;overflow-wrap:anywhere;white-space:pre-wrap}
-#cours-texte pre{white-space:pre;overflow:auto;border:1px solid #8886;border-radius:.4em;padding:.5em}
-@media(max-width:700px){#cours-zone{display:block}#cours-cote{max-height:35vh;margin-bottom:.8em}}
+#cours-zone,#cours-cote{min-width:0;max-width:100%}#cours-cote{overflow-wrap:anywhere}
+#cours-cote button{display:block;box-sizing:border-box;width:100%;max-width:100%;min-width:0;text-align:left;margin:.25em 0;overflow-wrap:anywhere;white-space:normal}
+#cours-cote details{min-width:0;margin:.25em 0;padding-left:.6em}#cours-cote summary{overflow-wrap:anywhere}
+.cours-fenetre{width:min(46em,96vw)!important;max-height:90vh!important;overflow-x:hidden!important}
+.cours-tete{position:sticky;top:-1em;z-index:1;background:Canvas;display:flex;gap:.3em;align-items:center;padding:.5em 0}
+.cours-tete b{flex:1;min-width:0;overflow-wrap:anywhere}.cours-tete button{flex:none;width:auto}
+.cours-corps{font-size:var(--z,14px);overflow-wrap:anywhere;min-width:0}
+.cours-corps pre{white-space:pre;overflow:auto;max-width:100%;border:1px solid #8886;border-radius:.4em;padding:.5em;font-size:1em}
+.cours-corps>pre.brut{white-space:pre-wrap}
+.cours-corps table{display:block;overflow:auto;max-width:100%;border-collapse:collapse}.cours-corps td,.cours-corps th{border:1px solid #8886;padding:.2em .4em}
+.cours-corps img{max-width:100%;height:auto}
 </style><script>
-(()=>{const id=i=>document.getElementById(i),carte=id("cours"),cote=id("cours-cote"),zone=id("cours-texte");let charge=false,tour=0;
+(()=>{const id=i=>document.getElementById(i),carte=id("cours"),cote=id("cours-cote");let charge=false,tour=0;
  const creer=(n,p)=>Object.assign(document.createElement(n),p);
  const lire=async chemin=>{const r=await fetch("/lire?"+new URLSearchParams({formation:1,chemin}),{method:"POST",headers:{"X-Code":id("c").value.trim()}});
   if(!r.ok)throw new Error(await r.text()||r.status);return r.json()};
- // Markdown simple : titres et blocs de code ; tout passe par textContent, rien n'est interprété
- const afficher=(nom,texte)=>{zone.replaceChildren();if(!/\.md$/i.test(nom))return zone.append(creer("pre",{textContent:texte}));
-  texte.replace(/\r\n/g,"\n").split(/^```.*$\n?/m).forEach((bout,i)=>{if(i%2)return zone.append(creer("pre",{textContent:bout}));
-   for(const ligne of bout.split("\n")){const t=ligne.match(/^(#{1,4}) +(.*)/);
-    zone.append(t?creer("h"+(t[1].length+1),{textContent:t[2]}):document.createTextNode(ligne+"\n"))}})};
- const ouvrir=async chemin=>{const n=++tour;try{const r=await lire(chemin);if(n!=tour)return;afficher(chemin,r.texte);zone.scrollTop=0;
-   if(innerWidth<=700)zone.scrollIntoView()}catch(e){zone.textContent=e.message}};
+ // le cours s'ouvre dans une fenêtre ; le HTML vient du serveur, déjà nettoyé
+ const afficher=(chemin,r)=>{const d=boite(""),tete=creer("div",{className:"cours-tete"}),corps=creer("div",{className:"cours-corps"});d.className="cours-fenetre";
+  if(r.html)corps.innerHTML=r.html;else corps.append(creer("pre",{className:"brut",textContent:r.texte}));
+  tete.append(creer("b",{textContent:chemin}),bouton("A−",()=>zoomer(-2)),bouton("A+",()=>zoomer(2)),bouton("✕",()=>d.close()));
+  d.replaceChildren(tete,corps);d.showModal();d.scrollTop=0};
+ const ouvrir=async chemin=>{const n=++tour;try{const r=await lire(chemin);if(n==tour)afficher(chemin,r)}catch(e){noter(e.message,false)}};
  const charger=async()=>{if(carte.hidden||charge||!id("c").value.trim())return;charge=true;
-  try{const {fichiers}=await lire(""),dossiers={"":cote};zone.textContent="";
+  try{const {fichiers}=await lire(""),dossiers={"":cote};cote.textContent="";
    if(!fichiers.length)cote.textContent=carte.dataset.vide;
    for(const f of fichiers){const morceaux=f.split("/"),nom=morceaux.pop();let chemin="",parent=cote;
     for(const d of morceaux){chemin+=d+"/";if(!dossiers[chemin]){const x=creer("details",{});x.append(creer("summary",{textContent:"📁 "+d}));parent.append(x);dossiers[chemin]=x}parent=dossiers[chemin]}
     parent.append(creer("button",{type:"button",textContent:nom,onclick:()=>ouvrir(f)}))}
-  }catch(e){charge=false;zone.textContent=e.message}};
+  }catch(e){charge=false;cote.textContent=e.message}};
  // chargé à l'ouverture de l'onglet (ou dès la saisie du code)
  new MutationObserver(charger).observe(carte,{attributes:true,attributeFilter:["hidden"]});
  addEventListener("load",()=>{id("c").addEventListener("change",charger);charger()})})();

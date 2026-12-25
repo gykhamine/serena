@@ -682,7 +682,7 @@ if($("fp")){let dossier="",ouvert=null,vise=null,lien=null;
     if(!r.ok||r.status==202){etat.textContent=r.status==403?T.refus:t||T.echec;return null}etat.textContent="";return JSON.parse(t)}catch(e){etat.textContent=T.echec;return null}};
   const generer=bouton(T.ia_generer,async()=>{generer.disabled=true;resultat.hidden=garde.hidden=true;
    const j=await envoyer("/ia",JSON.stringify({projet,chemin,nouveau:false,instruction:consigne.value,...(bloc?{bloc:bloc.numero,empreinte:bloc.empreinte,vue:bloc.vue}:{})}));generer.disabled=false;
-   if(j){empreinte=j.empreinte;resultat.value=j.texte;resultat.hidden=garde.hidden=false}});
+   if(j){empreinte=j.empreinte;resultat.value=j.texte;resultat.hidden=garde.hidden=false;editeurCode(resultat,chemin,projet)}});
   const garde=bouton(T.ia_enregistrer,async()=>{if(!await demander(T.ia_enregistrer+" : "+chemin+" ?"))return;garde.disabled=true;
    const j=await envoyer("/ecrire?"+new URLSearchParams({projet,chemin,mode:"editer",empreinte,...(bloc?{manuel:1,bloc:bloc.numero}:{})}),resultat.value);garde.disabled=false;
    if(!j)return;d.close();dire(T.ia_ecrit+" : "+chemin);if(q.value==projet){if(ouvert&&ouvert.chemin==chemin)await(bloc?decouper(chemin):editer(chemin));await montrer(dossier)}});

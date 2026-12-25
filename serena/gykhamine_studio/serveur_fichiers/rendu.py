@@ -117,6 +117,8 @@ input[type=radio]:checked::before{content:"";width:.45em;height:.45em;border-rad
 input[type=file]{box-sizing:border-box;font:inherit;font-size:.85em;padding:.7em;border:1.5px dashed rgba(var(--t),.6);border-radius:.8em;background:rgba(var(--t),.06);cursor:pointer}
 input[type=file]:hover{background:rgba(var(--t),.14);border-color:rgb(var(--t))}
 label{font-weight:600;font-size:.92em}
+.cc-wrap:has(>.nc-ligne){flex:1 1 7em}textarea.nc-ligne{display:block;width:100%;min-height:0;margin:0;resize:none;overflow-y:hidden}
+select.nc-plus{display:block;width:2.2em!important;height:2.2em;margin:.2em 0;padding:0!important;text-align:center;text-align-last:center;font-size:.9em;border:1px dashed rgba(var(--t),.7);border-radius:50%;background:rgba(var(--t),.1);box-shadow:none}
 """
 
 
