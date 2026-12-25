@@ -11723,7 +11723,7 @@
   "serveur_fichiers:page_fp_outil_hub": "Prepare for Serena Hub",
   "serveur_fichiers:page_fp_outil_pycache": "Delete __pycache__ folders",
   "serveur_fichiers:page_fp_outil_bak": "Delete .bak files",
-  "serveur_fichiers:page_fp_serena": "serena module",
+  "serveur_fichiers:page_fp_serena": "serena module documentation",
   "serveur_fichiers:page_fp_serena_tout": "Full documentation (.md)",
   "serveur_fichiers:page_fp_manuel": "System manual",
   "serveur_fichiers:page_fp_manuel_suite": "Show more",

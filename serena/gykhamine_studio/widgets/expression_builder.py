@@ -33,6 +33,7 @@ simple » : ce widget vient uniquement en complément, sur les champs qui
 étaient jusqu'ici du texte libre pur.
 """
 from __future__ import annotations
+from collections.abc import Mapping
 from ..i18n import tf
 from ..i18n import t, t_const
 from ..popover_borne import borner_popover
@@ -76,13 +77,26 @@ _NO_OP = t("ui3.073")
 # "ET"/"OU" plutôt que "and"/"or"/"&&"/"||". Mêmes opérateurs pour les
 # 3 langages (seule la liste FERMÉE proposée dans le dropdown varie,
 # voir _ARITH_OPS), donc un seul dictionnaire de mots suffit. ─────────
-_OP_WORDS = {
-    "==": t("ui3.077"), "!=": t("ui3.078"),
-    "<": t("ui3.079"), ">": t("ui3.080"),
-    "<=": t("ui3.081"), ">=": t("ui3.082"),
-    "+": "plus", "-": "moins", "*": "fois", "/": t("ui3.083"),
-    "//": t("ui3.084"), "%": "modulo (reste de)", "**": "puissance",
-}
+class _MotsOperateurs(Mapping):
+    """Mots traduits À LA LECTURE : un t() évalué à l'import garde la langue du démarrage et mélange les langues
+    après un changement (« equal to » à côté de « fois »)."""
+    _CLES = {"==": "ui3.077", "!=": "ui3.078", "<": "ui3.079", ">": "ui3.080",
+             "<=": "ui3.081", ">=": "ui3.082", "/": "ui3.083", "//": "ui3.084"}
+    _FR = {"+": "plus", "-": "moins", "*": "fois", "%": "modulo (reste de)", "**": "puissance"}
+
+    def __getitem__(self, op):
+        if op in self._CLES:
+            return t(self._CLES[op])
+        return t_const(self._FR[op], "widgets/expression_builder.py")
+
+    def __iter__(self):
+        return iter([*self._CLES, *self._FR])
+
+    def __len__(self):
+        return len(self._CLES) + len(self._FR)
+
+
+_OP_WORDS = _MotsOperateurs()
 
 
 def _operator_choices(language: str) -> list[str]:

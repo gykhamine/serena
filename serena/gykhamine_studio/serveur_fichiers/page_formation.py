@@ -63,7 +63,7 @@ _SCRIPT = r"""<style>
   try{const {fichiers}=await lire(""),dossiers={"":cote};cote.textContent="";
    if(!fichiers.length)cote.textContent=carte.dataset.vide;
    for(const f of fichiers){const morceaux=f.split("/"),nom=morceaux.pop();let chemin="",parent=cote;
-    for(const d of morceaux){chemin+=d+"/";if(!dossiers[chemin]){const x=creer("details",{});x.append(creer("summary",{textContent:"📁 "+d}));parent.append(x);dossiers[chemin]=x}parent=dossiers[chemin]}
+    for(const d of morceaux){chemin+=d+"/";if(!dossiers[chemin]){const x=creer("details",{});x.append(creer("summary",{textContent:"▸ "+d}));parent.append(x);dossiers[chemin]=x}parent=dossiers[chemin]}
     parent.append(creer("button",{type:"button",textContent:nom,onclick:()=>ouvrir(f)}))}
   }catch(e){charge=false;cote.textContent=e.message}};
  // chargé à l'ouverture de l'onglet (ou dès la saisie du code)

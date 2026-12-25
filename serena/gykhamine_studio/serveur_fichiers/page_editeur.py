@@ -85,4 +85,15 @@ const numeroterTout=()=>document.querySelectorAll("textarea").forEach(t=>{if(t.s
  editeurCode(t,t.dataset.nom||"code."+(window.extCode||"py"),t.dataset.projet||"");t._zoomer();
  if(!t.classList.contains("nc-ligne"))numeroterChamp(t);t._geo()});
 setInterval(numeroterTout,400);document.addEventListener("scroll",e=>{if(e.target._num)numeroterChamp(e.target)},true);document.addEventListener("input",e=>{if(e.target._num)numeroterChamp(e.target)},true);
+// toucher à côté ferme : fenêtres, menus « ⋮ » et notification. Tout se décide à l'appui (le contenu peut changer avant le clic).
+(()=>{let appui=null;
+ const dehors=(d,e)=>{const r=d.getBoundingClientRect();return e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom};
+ addEventListener("pointerdown",e=>{const ouverts=[...document.querySelectorAll("dialog[open]")],modale=ouverts.filter(d=>d.matches(":modal")).pop(),n=document.getElementById("n");
+  if(n)n.hidden=true;
+  appui={cible:e.target,fermer:[],menus:[...document.querySelectorAll(".sm:not([hidden])")].filter(m=>!m.parentNode.contains(e.target))};
+  if(modale){if(e.target===modale&&dehors(modale,e))appui.fermer=[modale]}// fenêtre modale : seulement la plus haute, sur son fond
+  else if(!e.target.closest("dialog,[popover],#n"))appui.fermer=ouverts},true);
+ addEventListener("click",e=>{const a=appui;appui=null;if(!a||!e.isTrusted||e.target!==a.cible)return;// glissement ou défilement : rien
+  a.fermer.forEach(d=>d.open&&d.close());
+  a.menus.forEach(m=>{m.hidden=true;m.parentNode.querySelector("[aria-expanded]")?.setAttribute("aria-expanded",false)})},true)})();
 </script>"""

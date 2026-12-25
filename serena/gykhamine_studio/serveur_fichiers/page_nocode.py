@@ -5,7 +5,6 @@ function boutonCopie(texte,libelle){const b=creerEl("button",{type:"button",text
  b.onclick=async()=>{b.textContent=await copier(texte())?T.fp_copie:T.echec;setTimeout(()=>b.textContent=libelle||T.fp_copier,1500)};return b}
 // jumeau de widgets/logic_editor_widget.py : mêmes entrées de menu, mêmes formulaires
 const PY_AJOUTS=[["Si / Sinon si / Sinon", "if"], ["Boucle Pour", "for"], ["Boucle Tant que", "while"], ["Essayer / Sauf / Finalement", "try"], ["Selon / Cas", "match"], ["Définir une fonction", "def"], ["Définir une fonction asynchrone", "async_def"], ["Définir une classe", "class"], ["Avec contexte (with open(...) as f)", "with"], ["Avec contexte asynchrone (async with)", "async_with"], ["Affecter (nom = valeur)", "assign"], ["Affecter avec annotation (nom: type = valeur)", "ann_assign"], ["Affecter en combinant (+=, -=, ...)", "aug_assign"], ["Retourner (return)", "return"], ["Lever une exception (raise)", "raise"], ["Vérifier une condition (assert)", "assert"], ["Supprimer (del)", "delete"], ["Rendre une variable globale", "global"], ["Rendre une variable non locale", "nonlocal"], ["Produire une valeur (yield)", "yield"], ["Produire depuis un itérable (yield from)", "yield_from"], ["Sortir de la boucle (break)", "break_stmt"], ["Passer à l'itération suivante (continue)", "continue_stmt"], ["Ne rien faire (pass)", "pass_stmt"], ["Instruction Python simple (appel, autre...)", "leaf"]];
-const PY_ICONES={if:"🔀",for:"🔁",while:"🔁",try:"🧯",match:"🎯",leaf:"▫️",def:"⚡",class:"🏛",with:"📂"};
 // rangée de champs propre au genre ; null : le champ libre reste
 function formulairePy(x,poser){const v=x.valeur,g=x.genre,l=creerEl("div");l.style.cssText="display:flex;flex-wrap:wrap;gap:.3em;align-items:center";let m,champs,modele;
  if(v.includes("\n"))return null;   // plusieurs lignes : montrées telles quelles
@@ -24,7 +23,7 @@ function formulairePy(x,poser){const v=x.valeur,g=x.genre,l=creerEl("div");l.sty
  return l}
 // pastilles et calculatrice : la forme de NoCodeExpressionField (GTK)
 function calculatrice(champ,info,utiliser){
- const d=boite("🧮 "+(champ.libelle||"")),rangs=creerEl("div"),termes=[],joins=[...champ.joins];d.style.width="min(40em,96vw)";d.className="nc-forme";d.append(...zoomCarte(d,"calculatrice"));
+ const d=boite(champ.libelle||"Calculer"),rangs=creerEl("div"),termes=[],joins=[...champ.joins];d.style.width="min(40em,96vw)";d.className="nc-forme";d.append(...zoomCarte(d,"calculatrice"));
  const liste=(paires,v)=>{const s=creerEl("select");s.append(...paires.map(([a,b])=>new Option(b,a)));if(v!=null)s.value=v;return s};
  const operande=([genre,v]=["lit",""])=>{const c=creerEl("div"),noms=Object.entries(info.variables),sorte=liste([["lit","Valeur"],...(noms.length?[["var","Variable"]]:[])],genre),
    lit=creerEl("textarea",{value:genre=="lit"?v:"",rows:genre=="lit"?v.split("\n").length:1,spellcheck:false,wrap:"off"}),vari=liste(noms,genre=="var"?v:null);
@@ -48,7 +47,7 @@ function formulaireGTK(x,info,poser){const l=creerEl("div",{className:"nc-forme"
   else{const v=creerEl("div"),p=creerEl("div");v.style.cssText="max-width:100%;min-width:0";p.style.cssText="display:flex;flex-wrap:wrap;gap:.25em";
    for(const [texte,genre] of c.puces){const s=creerEl("span",{textContent:texte});
     s.style.cssText="padding:.2em .6em;border-radius:1em;max-width:100%;overflow:auto;white-space:pre;background:"+({variable:"#2a7de140",operator:"#d9822b40",connector:"#8a4fd040",modifier:"#d3333340"}[genre]||"#8883");p.append(s)}
-   v.append(p,bouton("🧮",()=>calculatrice(c,info,t=>poser(c.nom,t))));l.append(v)}}
+   v.append(p,bouton("Calculer",()=>calculatrice(c,info,t=>poser(c.nom,t))));l.append(v)}}
  return l}
 function arbreNoCode(bloc,appel,change,imports){
  const colorer=()=>{const ext={py:"py",js:"js",c:"c",sh:"sh",css:"css"}[famille]||"py",onglet=$("nbk")&&!$("nbk").hidden?$("nbp"):$("q");window.extCode=ext;
@@ -58,7 +57,7 @@ function arbreNoCode(bloc,appel,change,imports){
  const btn=(t,titre,f)=>{const b=creerEl("button",{type:"button",textContent:t,title:titre,onclick:f});b.style.cssText="width:auto;margin:.15em";return b};
  async function faire(op){if(occupe)return;occupe=true;err.textContent="";
   try{const r=await appel(JSON.stringify({type:bloc.type,code,op}));code=r.code;famille=r.famille;info=r;change(code);zone.replaceChildren(niveau(r.arbre,[],r.ajouts));colorer();
-   if(["py","js","c","sh"].includes(r.famille))zone.prepend(btn("🔎 "+T.fp_nc_explorer,"",()=>explorateur(r.famille,appel,(valeur,ajoutes)=>{
+   if(["py","js","c","sh"].includes(r.famille))zone.prepend(btn(T.fp_nc_explorer,"",()=>explorateur(r.famille,appel,(valeur,ajoutes)=>{
      ajoutes.forEach(i=>imports.add(i));faire({action:"inserer",liste:[],i:r.arbre.length,genre:"leaf",valeur})})))}
   catch(e){err.textContent=typeof e=="string"?e:T.echec}finally{occupe=false}}
  let famille="",info={};
@@ -72,12 +71,12 @@ function arbreNoCode(bloc,appel,change,imports){
   noeuds.forEach((x,i)=>{const c=creerEl("div"),py=famille=="py",agir=(action,plus)=>faire({action,liste,i,...plus});
    c.style.cssText="border-left:3px solid #2a7de1;padding:.2em .5em;margin:.2em 0;min-width:0";
    const form=py&&(x.champs?formulaireGTK(x,info,(champ,valeur)=>agir("champ",{champ,valeur})):formulairePy(x,valeur=>agir("modifier",{valeur})));
-   const titre=creerEl("b",{textContent:(py?(PY_ICONES[x.genre]||"▫️")+" ":"")+(x.genre=="try"&&py?"ESSAYER":x.genre=="match"&&py?"SELON":form?"":T["fp_nc_"+x.genre]||x.genre)});
+   const titre=creerEl("b",{textContent:(x.genre=="try"&&py?"ESSAYER":x.genre=="match"&&py?"SELON":form?"":T["fp_nc_"+x.genre]||x.genre)});
    c.append(titre);
    if(form)c.append(form);
    else if(x.genre!="try"&&x.genre!="match"){const z=creerEl("textarea",{value:x.valeur,rows:x.valeur.split("\n").length+1,spellcheck:false});
     z.style.cssText="width:100%;box-sizing:border-box;overflow-y:hidden;font:calc(max(16px,var(--z,16px))*var(--zi,1)) monospace";z.onchange=()=>agir("modifier",{valeur:z.value});c.append(z)}
-   const actions=creerEl("div");actions.style.cssText="display:flex;flex-wrap:wrap";actions.append(btn("▲",T.fp_nc_monter,()=>agir("deplacer",{sens:-1})),btn("▼",T.fp_nc_descendre,()=>agir("deplacer",{sens:1})),btn("🗑",T.fp_supprimer,()=>agir("supprimer")),...zoomCarte(c,JSON.stringify([bloc.nom,liste,i]),"--zn"));
+   const actions=creerEl("div");actions.style.cssText="display:flex;flex-wrap:wrap";actions.append(btn("▲",T.fp_nc_monter,()=>agir("deplacer",{sens:-1})),btn("▼",T.fp_nc_descendre,()=>agir("deplacer",{sens:1})),btn(T.fp_supprimer,T.fp_supprimer,()=>agir("supprimer")),...zoomCarte(c,JSON.stringify([bloc.nom,liste,i]),"--zn"));
    c.append(actions);    // en ligne, sous l'élément
    for(const l of x.listes){const sous=creerEl("div");sous.style.marginLeft=".6em";
     if(l.cle)sous.append(creerEl("small",{textContent:l.nom}));sous.append(niveau(l.noeuds,[...liste,[i,l.cle]],genres));c.append(sous)}
@@ -92,7 +91,7 @@ function arbreNoCode(bloc,appel,change,imports){
   numeroter(p,html,titre,T.fp_apercu);
   outils.append(bouton("A−",()=>zoomer(-2)),bouton("A+",()=>zoomer(2)),boutonCopie(()=>code),bouton(T.fermer,()=>d.close()));
   d.replaceChildren(titre,p,outils);d.showModal()};
- racine.append(zone,err,btn("👁 "+T.fp_apercu,"",apercu));
+ racine.append(zone,err,btn(T.fp_apercu,"",apercu));
  // un seul défilement vertical, celui de la fenêtre : un champ qui défile lui-même retient le doigt
  racine.addEventListener("input",e=>{const z=e.target;if(z.tagName=="TEXTAREA"&&!z.classList.contains("nc-ligne"))z.rows=z.value.split("\n").length+1});
  if(bloc.nc)faire(null);else{const z=creerEl("textarea",{value:code,rows:code.split("\n").length+1,spellcheck:false,wrap:"off"});
@@ -128,7 +127,7 @@ function explorateur(famille,appel,inserer){
  const btn=(t,f)=>{const b=creerEl("button",{type:"button",textContent:t,onclick:f});b.style.cssText="display:block;width:100%;text-align:left;margin:.15em 0;overflow-wrap:anywhere";return b};
  const lab=(t,w)=>{const l=creerEl("label",{textContent:t});l.append(w);return l};
  const env=async x=>{err.textContent=T.attente;try{const r=await appel(JSON.stringify({famille,explorer:x}));err.textContent="";return r}catch(e){err.textContent=typeof e=="string"?e:T.echec}};
- function filtrer(){const q=cherche.value.toLowerCase();liste.replaceChildren(...ops.filter(o=>o.nom.toLowerCase().includes(q)).slice(0,200).map(o=>btn((o.explorer?"📂 ":"• ")+o.nom,()=>voir(o))))}
+ function filtrer(){const q=cherche.value.toLowerCase();liste.replaceChildren(...ops.filter(o=>o.nom.toLowerCase().includes(q)).slice(0,200).map(o=>btn((o.explorer?"▸ ":"• ")+o.nom,()=>voir(o))))}
  function montrer(n){ops=n;cherche.value="";detail.replaceChildren();filtrer()}
  async function charger(){pile=[];const r=await env({action:"liste",source:source.value,importes:importes.checked});if(r)montrer(r.ops)}
  async function voir(o){
@@ -188,14 +187,16 @@ async function manuelSerena(appel){
  d.style.width="min(52em,96vw)";d.style.overflowWrap="anywhere";
  const pre=t=>{const p=creerEl("pre",{textContent:t});p.style.cssText="white-space:pre-wrap";return p};
  const env=async serena=>{try{const r=await appel({serena});etat.textContent="";return r}catch(e){etat.textContent=typeof e=="string"?e:T.echec}};
- const tout=creerEl("button",{type:"button",textContent:"⬇ "+T.fp_serena_tout,onclick:async()=>{const r=await env("tout");if(!r)return;
+ const tout=creerEl("button",{type:"button",textContent:"↓ "+T.fp_serena_tout,onclick:async()=>{const r=await env("tout");if(!r)return;
   const a=creerEl("a",{href:URL.createObjectURL(new Blob([r.texte],{type:"text/markdown"})),download:"DOC_SERENA.md"});a.click();URL.revokeObjectURL(a.href)}});
- d.append(etat,tout,zone,creerEl("button",{type:"button",textContent:T.fermer,onclick:()=>d.close()}));d.showModal();
+ const copieTout=creerEl("button",{type:"button",textContent:T.fp_copier_tout,onclick:async()=>{const r=await env("tout");if(!r)return;
+  copieTout.textContent=await copier(r.texte)?T.fp_copie:T.echec;setTimeout(()=>copieTout.textContent=T.fp_copier_tout,1500)}});
+ d.append(etat,tout,copieTout,zone,creerEl("button",{type:"button",textContent:T.fermer,onclick:()=>d.close()}));d.showModal();
  const r=await env("accueil");if(!r)return;
  const liste=r.modules.map(m=>{const x=creerEl("details"),corps=creerEl("div");x.append(creerEl("summary",{textContent:"serena."+m}),corps);
-  x.ontoggle=async()=>{if(!x.open||corps.firstChild)return;const f=await env(m);if(f&&!corps.firstChild)corps.append(pre(f.texte))};return x});
+  x.ontoggle=async()=>{if(!x.open||corps.firstChild)return;const f=await env(m);if(f&&!corps.firstChild)corps.append(boutonCopie(()=>f.texte),pre(f.texte))};return x});
  cherche.oninput=()=>liste.forEach((x,i)=>x.hidden=!r.modules[i].toLowerCase().includes(cherche.value.toLowerCase()));
- zone.append(pre(r.texte),cherche,...liste)}
+ zone.append(boutonCopie(()=>r.texte),pre(r.texte),cherche,...liste)}
 async function manuelSysteme(appel){
  const d=boite(T.fp_manuel),onglets=creerEl("div"),outils=creerEl("div"),etat=creerEl("p"),liste=creerEl("div"),lecture=creerEl("div");
  d.style.width="min(46em,96vw)";d.style.overflowWrap="anywhere";liste.style.cssText="max-height:35vh;overflow:auto";let tour=0;
@@ -211,7 +212,7 @@ async function manuelSysteme(appel){
  async function lire(o,doc){const n=++tour,r=await env("lire",{id:o.id,...(doc?{doc}:{})});if(!r||n!=tour)return;
   const t=creerEl("div");lecture.replaceChildren(creerEl("h3",{textContent:o.nom}),...(r.docs||[]).map(x=>btn((x==r.doc?"● ":"")+x,()=>lire(o,x))),t);
   if(r.blocs.length){pages(t,r.blocs,([a,b])=>carte(a,b));lecture.insertBefore(boutonCopie(()=>[o.nom,...r.blocs.map(x=>x.filter(Boolean).join("\n"))].join("\n\n"),T.fp_copier_tout),t)}else t.textContent=T.fp_manuel_vide}
- function element(o){return btn((o.explorer?"📂 ":"• ")+o.nom,async()=>{
+ function element(o){return btn((o.explorer?"▸ ":"• ")+o.nom,async()=>{
   if(!o.explorer)return lire(o);lire(o);const r=await env("ouvrir",{id:o.id});if(r){outils.replaceChildren();filtrable(r.ops,x=>x.nom,element)}})}
  async function source(s){vider();const n=tour,r=await env("liste",{source:s});if(r&&n==tour)filtrable(r.ops,x=>x.nom,element)}
  async function paquets(){vider();const n=tour,r=await env("paquets");if(!r||n!=tour)return;
@@ -257,7 +258,7 @@ SCRIPT = SCRIPT[:-len("</script>")] + r"""
  function api(c){if(!c.canal)return;const voir=async()=>{window.attendrePage?.(c.canal);await window.suivreCanal?.()};
   const page=(c.fichiers||[]).find(f=>f[0].endsWith(".page.html"));
   c.sortie.append(...(page?[btn(T.fp_nb_page,()=>{garder();location.assign(page[1]+"&page=1")})]:[]),
-   ...(c.fichiers||[]).filter(f=>f!=page).map(([n,u])=>creerEl("a",{href:u,download:n,textContent:"⬇ "+n,style:"display:block"})),
+   ...(c.fichiers||[]).filter(f=>f!=page).map(([n,u])=>creerEl("a",{href:u,download:n,textContent:"↓ "+n,style:"display:block"})),
    btn(T.fp_nb_canal,()=>{window.suivreCanal?.();onglet(cartes.findIndex(x=>x.id=="exe"))}),btn(T.fp_nb_journal,voir))}
  async function lancer(c){if(c.type=="markdown"&&c.code.trim()&&c.apercu.hidden)await apercu(c);if(c.type!="code"||!c.code.trim())return true;if(actif)return false;actif=c;c.canal=null;
   try{await sauver();let r=await requete("/nb",{},JSON.stringify({action:"executer",code:c.code,fichier:nomf.value}));
@@ -284,7 +285,7 @@ SCRIPT = SCRIPT[:-len("</script>")] + r"""
   v.append(creerEl("small",{textContent:{code:"Python",markdown:"Markdown",raw:"Raw"}[c.type]}),z,c.apercu,outils,c.sortie);
   outils.append(...(c.type=="markdown"?[c.bascule]:[]),...(c.type=="code"?[btn("▶ "+T.fp_nb_executer,()=>lancer(c)),btn("■",()=>requete("/nb",{},JSON.stringify({action:"interrompre"})).catch(()=>{}),T.fp_nb_arreter),btn(T.fp_nocode,nocode)]:[]),
    btn("▲",()=>bouger(-1),T.fp_nc_monter),btn("▼",()=>bouger(1),T.fp_nc_descendre),btn("+",()=>{ajouter({},cellules.indexOf(c)+1).focus()},T.fp_nc_ajouter),boutonCopie(()=>c.code),
-   btn("🗑",()=>{cellules.splice(cellules.indexOf(c),1);dessiner();garder()},T.fp_supprimer),...zoomCarte(v));
+   btn(T.fp_supprimer,()=>{cellules.splice(cellules.indexOf(c),1);dessiner();garder()},T.fp_supprimer),...zoomCarte(v));
   cellules.splice(rang,0,c);dessiner();taille();retours(c);return z}
  const exporter=async format=>{const w=attente(T.attente);try{const r=await requete("/nb",{},JSON.stringify({action:"exporter",format,cellules:donnees(),garde}));
    const octets=Uint8Array.from(atob(r.donnees),x=>x.charCodeAt(0));
@@ -299,9 +300,9 @@ SCRIPT = SCRIPT[:-len("</script>")] + r"""
  $("nbmenu").addEventListener("click",e=>{if(e.target.closest("button"))$("nbmenu").hidePopover()});
  $("nba").onclick=()=>ajouter().focus();
  $("nbr").onclick=()=>requete("/nb",{},JSON.stringify({action:"redemarrer"})).then(()=>noter(T.fp_nb_redemarrer),e=>noter(String(e),false));
- $("nbe").textContent="⬇ .ipynb";$("nbe").onclick=()=>exporter("ipynb");
+ $("nbe").textContent="↓ .ipynb";$("nbe").onclick=()=>exporter("ipynb");
  $("nbe").after(btn("+ Markdown",()=>ajouter({type:"markdown"}).focus()),btn("▶▶ "+T.fp_nb_tout,async()=>{for(const c of [...cellules])if(!await lancer(c))break}),
-  btn(T.fp_nb_effacer,()=>{cellules.forEach(c=>{c.brut=[];c.numero=0;retours(c)});garder()}),btn("⬇ PDF",()=>exporter("pdf")),btn("⬇ Word",()=>exporter("docx")),btn("⬇ "+T.fp_nb_script,()=>exporter("py")),
+  btn(T.fp_nb_effacer,()=>{cellules.forEach(c=>{c.brut=[];c.numero=0;retours(c)});garder()}),btn("↓ PDF",()=>exporter("pdf")),btn("↓ Word",()=>exporter("docx")),btn("↓ "+T.fp_nb_script,()=>exporter("py")),
   btn(T.fp_nb_script_projet,()=>sauver(true)),btn(T.fp_nb_carnet_projet,()=>sauver(true)),
   btn(T.fp_nb_nouveau,()=>{cellules=[];nomf.value="";empreinte="";garde=null;montrerGarde();ajouter();garder()}));
  let gardees=[];try{gardees=JSON.parse(sessionStorage.getItem("carnet2"))||[]}catch(e){}
@@ -331,7 +332,7 @@ SCRIPT = SCRIPT[:-len("</script>")] + r"""
   d.append(creerEl("label",{textContent:L.f_logo}),etatLogo,fichier,btn(L.logo_clear,()=>{logo=nomLogo="";fichier.value="";voirLogo()}));
   section(L.sec_authors);const auteurs=creerEl("div"),rangs=[];d.append(auteurs);
   const auteur=(a={})=>{const c=creerEl("div"),z=["first","last","id"].map((k,i)=>creerEl("input",{value:a[k]||"",placeholder:L[["a_first","a_last","a_id"][i]]}));
-   c.style.cssText="border:1px solid #8886;border-radius:.6em;padding:.3em .5em;margin:.3em 0";const rang={z};rangs.push(rang);c.append(...z,btn("🗑 "+L.a_remove,()=>{c.remove();rangs.splice(rangs.indexOf(rang),1)}));auteurs.append(c)};
+   c.style.cssText="border:1px solid #8886;border-radius:.6em;padding:.3em .5em;margin:.3em 0";const rang={z};rangs.push(rang);c.append(...z,btn(L.a_remove,()=>{c.remove();rangs.splice(rangs.indexOf(rang),1)}));auteurs.append(c)};
   (g.authors?.length?g.authors:[{}]).forEach(auteur);d.append(btn("+ "+L.a_add,()=>auteur()));
   section(L.sec_more);champ("supervisor",L.f_supervisor);champ("client",L.f_client);champ("place",L.f_place);champ("date",L.f_date,L.ph_date);champ("version",L.f_version,L.ph_version);
   section(L.sec_options);coche("toc",L.o_toc);coche("break_h1",L.o_break);

@@ -19,7 +19,7 @@ async function suivre(){try{const e=(await appel("/canal",{action:"liste"})).exe
  for(const [nom,,url] of e.fichiers){
   const genre=/[.](png|jpe?g|gif|webp|bmp|svg)$/i.test(nom)?"img":/[.](mp3|wav|ogg|m4a|aac|flac|opus)$/i.test(nom)?"audio":/[.](mp4|webm|mkv|mov|m4v|ogv)$/i.test(nom)?"video":"";
   if(genre){const m=document.createElement(genre);m.src=url+"&voir=1";if(genre==="img")m.alt=nom;else{m.controls=true;m.preload="metadata";m.playsInline=true}zone.append(m)}if(nom.endsWith(".page.html")){location.href=url+"&page=1";return}
-  const a=document.createElement("a");const page=/[.]html?$/i.test(nom);a.href=page?url+"&page=1&onglet=1":url;if(page){a.target="_blank";a.rel="noopener"}a.textContent=(page?"↗ ":"⬇ ")+nom;zone.append(a)}
+  const a=document.createElement("a");const page=/[.]html?$/i.test(nom);a.href=page?url+"&page=1&onglet=1":url;if(page){a.target="_blank";a.rel="noopener"}a.textContent=(page?"↗ ":"↓ ")+nom;zone.append(a)}
 }catch(e){echec(e)}}
 addEventListener("message",async ev=>{if(ev.source!==cadre.contentWindow)return;const m=ev.data||{};
  try{

@@ -596,7 +596,7 @@ if($("fp")){let dossier="",ouvert=null,vise=null,lien=null;
   const revoir=change=>essayer(async()=>{if($("fg").querySelector("textarea:not([hidden])")&&!await demander(T.fp_autres_saisies))return;change();await decouper(chemin)});$("fe").hidden=$("fs").hidden=$("fed").hidden=true;$("fg").hidden=false;$("fdb").textContent=T.fp_entier;
   let suivante=1;
   $("fg").replaceChildren(...c.blocs.map((b,i)=>{const debut=suivante;suivante+=b.texte.split("\\n").length-1;const d=document.createElement("div"),titre=document.createElement("b"),pre=document.createElement("pre"),code=document.createElement("code"),z=document.createElement("textarea");
-   d.className="carte";titre.textContent=b.nom;const info=document.createElement("small");info.textContent=" · "+(b.type||"other").toUpperCase()+" · "+b.lignes+" l."+(b.lignes>200?" 🔴":"");code.innerHTML=b.html;const nums=document.createElement("span");nums.className="nl";nums.setAttribute("aria-hidden","true");nums.textContent=Array.from({length:code.textContent.replace(/\\r?\\n$/,"").split("\\n").length},(_,k)=>debut+k).join("\\n");pre.append(nums,code);pre.className="bn";pre.style.cssText="overflow:auto;font:calc(var(--z,14px)*var(--zi,1)) monospace";code.style.font="inherit";z.dataset.debut=debut;
+   d.className="carte";titre.textContent=b.nom;const info=document.createElement("small");info.textContent=" · "+(b.type||"other").toUpperCase()+" · "+b.lignes+" l."+(b.lignes>200?" (long)":"");code.innerHTML=b.html;const nums=document.createElement("span");nums.className="nl";nums.setAttribute("aria-hidden","true");nums.textContent=Array.from({length:code.textContent.replace(/\\r?\\n$/,"").split("\\n").length},(_,k)=>debut+k).join("\\n");pre.append(nums,code);pre.className="bn";pre.style.cssText="overflow:auto;font:calc(var(--z,14px)*var(--zi,1)) monospace";code.style.font="inherit";z.dataset.debut=debut;
    z.hidden=true;z.rows=Math.min(20,b.texte.split("\\n").length+1);z.wrap="off";z.spellcheck=false;z.autocapitalize="off";z.setAttribute("autocorrect","off");
    const e=bouton(T.fp_editer,()=>essayer(async()=>{
     if(z.hidden){saisir(z,b.texte);z.hidden=false;editeurCode(z,chemin,q.value);pre.hidden=true;e.textContent=T.fp_apercu;return}
@@ -614,12 +614,12 @@ if($("fp")){let dossier="",ouvert=null,vise=null,lien=null;
    return d}));
   if(!c.blocs.length)$("fg").textContent=T.fp_vide;
   const barre=document.createElement("div");barre.className="actions";
-  barre.append(bouton(vueB.c?"Découpage normal":"Découpage compact",()=>revoir(()=>vueB={c:vueB.c?0:1,e:[]})),bouton("📊 "+T.fp_statistiques,()=>statistiques(chemin,c.blocs)));$("fg").prepend(barre)};
+  barre.append(bouton(vueB.c?"Découpage normal":"Découpage compact",()=>revoir(()=>vueB={c:vueB.c?0:1,e:[]})),bouton(T.fp_statistiques,()=>statistiques(chemin,c.blocs)));$("fg").prepend(barre)};
  // statistiques du fichier, comme sur le bureau : blocs, lignes, répartition par type
- const statistiques=(chemin,blocs)=>{const d=boite("📊 "+T.fp_statistiques),el=(n,css,texte)=>{const x=document.createElement(n);x.style.cssText=css;if(texte!==undefined)x.textContent=texte;return x};
+ const statistiques=(chemin,blocs)=>{const d=boite(T.fp_statistiques),el=(n,css,texte)=>{const x=document.createElement(n);x.style.cssText=css;if(texte!==undefined)x.textContent=texte;return x};
   const total=blocs.reduce((n,b)=>n+b.lignes,0),types={};for(const b of blocs){const t=types[b.type||"other"]||={n:0,l:0};t.n++;t.l+=b.lignes}
   const tuiles=el("div","display:grid;grid-template-columns:1fr 1fr;gap:.6em;margin:.8em 0");
-  for(const [valeur,nom] of [[blocs.length,T.fp_stats_blocs],[total+(total>1000?" 🔴":""),T.fp_lignes]]){const t=el("div","border:1px solid #8886;border-radius:.8em;padding:.7em;text-align:center;background:#2a7de11a");
+  for(const [valeur,nom] of [[blocs.length,T.fp_stats_blocs],[total+(total>1000?" (élevé)":""),T.fp_lignes]]){const t=el("div","border:1px solid #8886;border-radius:.8em;padding:.7em;text-align:center;background:#2a7de11a");
    t.append(el("div","font-size:1.8em;font-weight:bold",valeur),el("small","opacity:.7",nom));tuiles.append(t)}
   d.append(el("p","margin:.4em 0;opacity:.7;overflow-wrap:anywhere",chemin),tuiles);
   for(const [type,t] of Object.entries(types).sort((x,y)=>y[1].l-x[1].l)){const rang=el("div","margin:.6em 0"),tete=el("div","display:flex;justify-content:space-between;gap:.6em"),fond=el("div","height:.55em;border-radius:1em;background:#8883;overflow:hidden;margin-top:.25em");
@@ -643,13 +643,13 @@ if($("fp")){let dossier="",ouvert=null,vise=null,lien=null;
     const k=c.blocs.findIndex(x=>(fin+=x.texte.split("\\n").length-1)>=ligne);$("fg").children[k+1]?.scrollIntoView({block:"start"})}
    else{const pre=$("fe"),h=parseFloat(getComputedStyle(pre).lineHeight)||17;pre.scrollTop=(ligne-1)*h;pre.scrollIntoView({block:"start"})}})));
   b.id="flv";$("ftb").after(b)}
- if(!$("fsd")){const b=bouton("📘 "+T.fp_serena,()=>manuelSerena(p=>appel("/lire",p)));b.id="fsd";$("flv").after(b)}
+ if(!$("fsd")){const b=bouton(T.fp_serena,()=>manuelSerena(p=>appel("/lire",p)));b.id="fsd";$("flv").after(b)}
  if(!$("fms")){const b=bouton(T.fp_manuel,()=>manuelSysteme(p=>appel("/lire",p)));b.id="fms";$("flv").after(b)}
  if(!$("fou")){const menu=creerEl("div",{popover:"auto",id:"foum"});menu.style.cssText="margin:4em auto auto;max-height:75vh;overflow:auto;width:min(22em,92vw);background:Canvas;color:CanvasText;border-radius:.8em";
   for(const [nom,texte,confirmer] of [["arbre",T.fp_outil_arbre],["hub",T.fp_outil_hub],["pycache",T.fp_outil_pycache,1],["bak",T.fp_outil_bak,1]])
    menu.append(bouton(texte,()=>essayer(async()=>{menu.hidePopover();if(confirmer&&!await demander(texte+" ?"))return;
     const r=await appel("/ecrire",{outil:nom});dire(texte+" : "+(r.faits.length?r.faits.length+" ✔":"0"));await montrer(dossier)})));
-  const b=bouton("🧰 "+T.fp_outils,()=>menu.showPopover());b.id="fou";$("fsd").after(b,menu)}
+  const b=bouton(T.fp_outils,()=>menu.showPopover());b.id="fou";$("fsd").after(b,menu)}
  if(!$("fnc")){const b=bouton(T.fp_nocode,()=>essayer(async()=>{const {chemin}=ouvert,c=await appel("/lire",{chemin,blocs:1});
   noCodeFichier(chemin,c.blocs,corps=>appel("/nocode",{chemin},corps),async texte=>{
    await garderSaisie(chemin,c.empreinte,texte,{});dire(T.ia_ecrit+" : "+chemin);await montrer(dossier);await editer(chemin)})}));
@@ -899,22 +899,22 @@ if($("bc")){
  // accueil : une carte par dossier racine (2 colonnes jusqu'à 4 cartes, 3 au-delà), la page défile
  const cartesBoites=d=>{const g=document.createElement("div");g.className="apps";g.style.setProperty("--c",d.boites.length>4?3:2);
   for(const x of d.boites){const c=bouton("",()=>agir({action:"boite",nom:x})),i=document.createElement("span"),t=document.createElement("span"),k=document.createElement("small");
-   c.className="app tuile";i.className="dossier";i.textContent=x[0]=="@"?"🧰":"📦";t.className="nom";t.textContent=x;k.textContent=d.comptes[x];c.append(i,t,k);g.append(c)}
+   c.className="app tuile";i.className="dossier";i.textContent=x[0]=="@"?"▤":"▣";t.className="nom";t.textContent=x;k.textContent=d.comptes[x];c.append(i,t,k);g.append(c)}
   return g};
  const nouvelleBoite=async()=>{const n=(await demander(T.bac_nouvelle_boite,"")||"").trim();if(!n||n.includes("/"))return;
   essayer(async()=>{await appel("/competences",{action:"creer_dossier",nom:n});maj(await appel("/competences",{action:"boite",nom:n}))})};
  // gestion de la boîte repliée par défaut, comme les cartes Git ; reste ouverte d'un rafraîchissement à l'autre
  let gestionOuverte=false;
- const montrer=d=>{boite=d.boite;if(vue!=boite){vue=boite;page=0;filtre=""}const tete=document.createElement("details"),titre=document.createElement("summary"),duProjet=boite[0]=="@",regler=bouton("⚙ "+(config?T.bac_fini:T.bac_config),()=>{config=!config;montrer(d)});
+ const montrer=d=>{boite=d.boite;if(vue!=boite){vue=boite;page=0;filtre=""}const tete=document.createElement("details"),titre=document.createElement("summary"),duProjet=boite[0]=="@",regler=bouton((config?T.bac_fini:T.bac_config),()=>{config=!config;montrer(d)});
   $("ba").hidden=!boite||duProjet||!config;
   tete.className="carte";titre.textContent=T.bac_gestion;tete.append(titre);tete.open=gestionOuverte;tete.ontoggle=()=>gestionOuverte=tete.open;
-  if(!boite){tete.append(bouton("＋ "+T.bac_nouvelle_boite,nouvelleBoite),bouton("🧰 "+T.bac_lier,()=>{const q=$("fq");if(!q?.value)return noter(T.bac_sans_projet,false);agir({action:"lier",nom:q.value})}));
+  if(!boite){tete.append(bouton("＋ "+T.bac_nouvelle_boite,nouvelleBoite),bouton(T.bac_lier,()=>{const q=$("fq");if(!q?.value)return noter(T.bac_sans_projet,false);agir({action:"lier",nom:q.value})}));
    $("bl").replaceChildren(tete,...recherche(T.bac_chercher_boite,()=>{const boites=d.boites.filter(trouve),libres=trouvees(d.competences,"");
     return [...(boites.length?[cartesBoites({...d,boites})]:[]),...(libres.length?[Object.assign(document.createElement("h3"),{textContent:T.bac_a_ranger}),...libres.map(x=>fiche(x,d))]:[])]}));return}
-  tete.append(bouton("‹ "+T.bac_cartes,()=>agir({action:"boite",nom:""})),regler,...(duProjet?[]:[bouton("⬇ "+T.bac_importer,()=>{const q=$("fq");if(!q?.value)return noter(T.bac_sans_projet,false);prendre(q.value,"")})]));
+  tete.append(bouton("‹ "+T.bac_cartes,()=>agir({action:"boite",nom:""})),regler,...(duProjet?[]:[bouton("↓ "+T.bac_importer,()=>{const q=$("fq");if(!q?.value)return noter(T.bac_sans_projet,false);prendre(q.value,"")})]));
   if(d.lies.includes(boite))tete.append(bouton("✕ "+T.bac_delier,()=>agir({action:"delier",nom:boite})));
-  if(config&&!duProjet)tete.append(bouton("📁 "+T.bac_dossier,()=>nouveauDossier(boite)),versProjet(boite),bouton(T.bac_deplacer,()=>deplacement(tete,boite,d.dossiers)),retirer(boite));
-  $("bl").replaceChildren(tete,Object.assign(document.createElement("h3"),{textContent:"📦 "+boite}),
+  if(config&&!duProjet)tete.append(bouton(T.bac_dossier,()=>nouveauDossier(boite)),versProjet(boite),bouton(T.bac_deplacer,()=>deplacement(tete,boite,d.dossiers)),retirer(boite));
+  $("bl").replaceChildren(tete,Object.assign(document.createElement("h3"),{textContent:boite}),
    ...(!d.competences.length&&!d.dossiers.some(x=>x.startsWith(boite+"/"))?[T.bac_vide]:recherche(T.bac_chercher,()=>{const liste=trouvees(d.competences,boite);
     return !config?grille(d,liste):!duProjet&&!filtre.trim()?branche(boite,d):liste.map(x=>fiche(x,d))})))};
  const maj=d=>{montrer(d);window.majArbre?.()};
@@ -956,7 +956,7 @@ if($("bc")){
   liste.style.cssText="max-height:35vh;overflow:auto";let dossier="";
   const parcourir=()=>essayer(async()=>{liste.replaceChildren();ici.textContent="/"+dossier;if(!s.value)return;
    const j=await appel("/fichiers",{projet:s.value,chemin:dossier});
-   if(dossier)liste.append(bouton("⬆ ..",()=>{dossier=parentBac(dossier);parcourir()}));
+   if(dossier)liste.append(bouton("↑ ..",()=>{dossier=parentBac(dossier);parcourir()}));
    for(const x of j.dossiers)liste.append(bouton(""+x,()=>{dossier=(dossier?dossier+"/":"")+x;parcourir()}))});
   s.onchange=()=>{dossier="";parcourir()};
   const faire=async(deplacer,remplacer)=>{if(!s.value)return noter(T.bac_sans_projet,false);

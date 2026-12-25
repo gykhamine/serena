@@ -230,7 +230,7 @@ class _Admin:
         if autres:
             session["action"] = {"libelle": t["sys_sessions_fermer"], "confirmer": t["sys_sessions_confirmer"],
                                  "params": {"action": "fermer_sessions"}}
-        return [{"titre": "👥 " + t["sys_sessions"], "lignes": [session]}, {"titre": "🔌 " + t["sys_ports"], "lignes": lignes}]
+        return [{"titre": t["sys_sessions"], "lignes": [session]}, {"titre": t["sys_ports"], "lignes": lignes}]
 
     def _systeme(self, batterie_seule: bool):
         """Batterie, durée de fonctionnement, volumes, débits (etat_systeme.py). Jamais en accès public."""
