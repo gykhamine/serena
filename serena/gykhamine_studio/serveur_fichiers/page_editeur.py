@@ -6,6 +6,25 @@ SCRIPT = r"""<style>.cc-wrap{position:relative;min-width:0}.cc-calque{position:a
 .cc-ta{color:transparent!important;white-space:pre!important;line-height:1.5!important;font-variant-ligatures:none}.cc-ta::selection{color:transparent;background:#3e5c7a80}
 .cc-sug{max-height:11em;overflow:auto}.cc-sug button{display:block;width:100%;text-align:left;margin:.1em 0;overflow-wrap:anywhere}</style>
 <script>
+// fermeture automatique des paires, comme autoclose.py sur le bureau. Sur « input » : les claviers de téléphone n'envoient pas les touches.
+function fermerPaires(ta){const O={"(":")","[":"]","{":"}"},F=")]}",Q="\"'`";let avant=ta.value,sel="";
+ ta.addEventListener("focus",()=>avant=ta.value);
+ ta.addEventListener("beforeinput",e=>{avant=ta.value;sel=avant.slice(ta.selectionStart,ta.selectionEnd)});
+ ta.addEventListener("input",e=>{if(!e.inputType)return;const v=ta.value,p=ta.selectionStart,c=v[p-1],n=v[p]||"",entoure=sel;sel="";
+  const g=v.slice(v.lastIndexOf("\n",p-2)+1,p-1),nb=(t,x)=>t.split(x).length-1;
+  const ecrire=(texte,debut,fin,a,b)=>{ta.setRangeText(texte,debut,fin);ta.setSelectionRange(a,b??a);avant=ta.value;ta.dispatchEvent(new Event("input"))};
+  if(e.inputType=="deleteContentBackward"){const o=avant[p];if(v.length==avant.length-1&&(O[o]&&O[o]==n||Q.includes(o)&&o==n))ecrire("",p,p+1,p)}
+  else if(e.inputType=="insertLineBreak"||e.inputType=="insertParagraph"){const o=v[p-2];if(c=="\n"&&O[o]&&O[o]==n){const l=v.slice(v.lastIndexOf("\n",p-2)+1,p-1),i=l.match(/^[ \t]*/)[0],m=i+"    ";ecrire(m+"\n"+i,p,p,p+m.length)}}
+  else if(e.inputType.startsWith("insert")&&entoure&&(O[c]||Q.includes(c))&&v.length==avant.length-entoure.length+1)ecrire(entoure+(O[c]||c),p,p,p,p+entoure.length);
+  else if(e.inputType.startsWith("insert")&&v.length==avant.length+1){
+   if(F.includes(c)){if(n==c&&nb(v,c)>nb(v,Object.keys(O)[F.indexOf(c)]))ecrire("",p-1,p,p)}
+   else if(O[c]){if(/^[\s)\]}:;,.]?$/.test(n))ecrire(O[c],p,p,p)}
+   else if(Q.includes(c)){const impair=nb(g.replace(/\\./g,""),c)%2;
+    if(g.endsWith("\\"))return;
+    if(g.endsWith(c+c)&&!g.endsWith(c+c+c)&&n!=c)ecrire(c+c+c,p,p,p);
+    else if(n==c&&impair)ecrire("",p-1,p,p);
+    else if(!impair&&!/\w/.test(n)&&(!/\w$/.test(g)||/(^|\W)(f|r|b|u|rb|br|fr|rf)$/i.test(g)))ecrire(c,p,p,p)}}
+  avant=ta.value})}
 function editeurCode(ta,nom,projet){
  ta.dataset.nom=nom;ta.dataset.projet=projet;
  if(ta._cc||!ta.parentNode)return;
@@ -31,6 +50,7 @@ function editeurCode(ta,nom,projet){
    try{const r=await envoyer("/completer",ta.dataset,JSON.stringify({avant,texte:fil+ta.value}));
     if(n!=demande||pos!=ta.selectionStart)return;if(r.items.length)choix=()=>poser(r.items[0],r.pre);
     sug.replaceChildren(...r.items.map(it=>{const b=creerEl("button",{type:"button",textContent:it[0]+(it[4]?"  —  "+it[4]:"")});b.onpointerdown=e=>e.preventDefault();b.onclick=()=>poser(it,r.pre);return b}))}catch(e){}},250)}
+ fermerPaires(ta);
  const desc=Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,"value");
  Object.defineProperty(ta,"value",{configurable:true,get(){return desc.get.call(this)},set(v){desc.set.call(this,v);rendre()}});
  ta.addEventListener("input",()=>{rendre();proposer()});ta.addEventListener("scroll",geometrie,{passive:true});ta.addEventListener("click",fermer);
