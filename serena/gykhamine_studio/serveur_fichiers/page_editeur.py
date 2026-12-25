@@ -4,7 +4,7 @@ Les couleurs viennent de Serena (/colorer), les suggestions de son autocompléti
 SCRIPT = r"""<style>.cc-wrap{position:relative;min-width:0}.cc-calque{position:absolute;overflow:hidden;pointer-events:none}
 .cc-pre{margin:0;border:0;background:none;white-space:pre;min-width:100%;box-sizing:border-box;font-variant-ligatures:none}
 .cc-ta{color:transparent!important;white-space:pre!important;line-height:1.5!important;font-variant-ligatures:none}.cc-ta::selection{color:transparent;background:#3e5c7a80}
-.cc-sug{max-height:11em;overflow:auto}.cc-sug button{display:block;width:100%;text-align:left;margin:.1em 0;overflow-wrap:anywhere}</style>
+.cc-sug{max-height:11em;overflow:auto}dialog .cc-sug{position:sticky;bottom:0;background:Canvas}.cc-sug button{display:block;width:100%;text-align:left;margin:.1em 0;overflow-wrap:anywhere}</style>
 <script>
 // fermeture automatique des paires, comme autoclose.py sur le bureau. Sur « input » : les claviers de téléphone n'envoient pas les touches.
 function fermerPaires(ta){const O={"(":")","[":"]","{":"}"},F=")]}",Q="\"'`";let avant=ta.value,sel="";

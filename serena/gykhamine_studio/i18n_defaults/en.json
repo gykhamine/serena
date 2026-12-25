@@ -11757,6 +11757,7 @@
   "serveur_fichiers:page_fp_nc_enregistrer": "Save",
   "serveur_fichiers:page_fp_nc_sinon": "+ Else",
   "serveur_fichiers:page_fp_nc_leaf": "Statement",
+  "serveur_fichiers:page_fp_nc_comment": "Comment",
   "serveur_fichiers:page_fp_nc_if": "If",
   "serveur_fichiers:page_fp_nc_for": "For",
   "serveur_fichiers:page_fp_nc_while": "While",

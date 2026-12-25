@@ -8,6 +8,7 @@ const PY_AJOUTS=[["Si / Sinon si / Sinon", "if"], ["Boucle Pour", "for"], ["Bouc
 const PY_ICONES={if:"🔀",for:"🔁",while:"🔁",try:"🧯",match:"🎯",leaf:"▫️",def:"⚡",class:"🏛",with:"📂"};
 // rangée de champs propre au genre ; null : le champ libre reste
 function formulairePy(x,poser){const v=x.valeur,g=x.genre,l=creerEl("div");l.style.cssText="display:flex;flex-wrap:wrap;gap:.3em;align-items:center";let m,champs,modele;
+ if(v.includes("\n"))return null;   // plusieurs lignes : montrées telles quelles
  if(g=="if"||g=="while")champs=[g=="if"?"SI":"TANT QUE",v],modele=a=>a;
  else if(g=="for"&&(m=v.match(/^(.*?) in ([\s\S]*)$/)))champs=["POUR",m[1],"DANS",m[2]],modele=(a,b)=>a+" in "+b;
  else if(g=="def"&&(m=v.match(/^([\w]+)\s*\(([\s\S]*)\)\s*(?:->\s*([\s\S]*?))?:?$/)))champs=["def",m[1],"(",m[2],") →",m[3]||""],modele=(n,p,r)=>n+"("+p+")"+(r?" -> "+r:"");
@@ -46,8 +47,8 @@ function arbreNoCode(bloc,appel,change,imports){
    const titre=creerEl("b",{textContent:(py?(PY_ICONES[x.genre]||"▫️")+" ":"")+(x.genre=="try"&&py?"ESSAYER":x.genre=="match"&&py?"SELON":form?"":T["fp_nc_"+x.genre]||x.genre)});
    c.append(titre);
    if(form)c.append(form);
-   else if(x.genre!="try"&&x.genre!="match"){const z=creerEl("textarea",{value:x.valeur,rows:x.valeur.split("\n").length,spellcheck:false});
-    z.style.cssText="width:100%;box-sizing:border-box;font:max(16px,var(--z,16px)) monospace";z.onchange=()=>agir("modifier",{valeur:z.value});c.append(z)}
+   else if(x.genre!="try"&&x.genre!="match"){const z=creerEl("textarea",{value:x.valeur,rows:x.valeur.split("\n").length+1,spellcheck:false});
+    z.style.cssText="width:100%;box-sizing:border-box;overflow-y:hidden;font:max(16px,var(--z,16px)) monospace";z.onchange=()=>agir("modifier",{valeur:z.value});c.append(z)}
    const actions=creerEl("div");actions.style.cssText="display:flex;flex-wrap:wrap";actions.append(btn("▲",T.fp_nc_monter,()=>agir("deplacer",{sens:-1})),btn("▼",T.fp_nc_descendre,()=>agir("deplacer",{sens:1})),btn("🗑",T.fp_supprimer,()=>agir("supprimer")));
    c.append(actions);    // en ligne, sous l'élément
    for(const l of x.listes){const sous=creerEl("div");sous.style.marginLeft=".6em";
@@ -64,8 +65,10 @@ function arbreNoCode(bloc,appel,change,imports){
   outils.append(bouton("A−",()=>zoomer(-2)),bouton("A+",()=>zoomer(2)),boutonCopie(()=>code),bouton(T.fermer,()=>d.close()));
   d.replaceChildren(titre,p,outils);d.showModal()};
  racine.append(zone,err,btn("👁 "+T.fp_apercu,"",apercu));
- if(bloc.nc)faire(null);else{const z=creerEl("textarea",{value:code,rows:Math.min(16,code.split("\n").length+1),spellcheck:false,wrap:"off"});
-  z.style.cssText="width:100%;box-sizing:border-box;font:max(16px,var(--z,16px)) monospace";z.addEventListener("input",()=>{code=z.value;change(code)});zone.append(z);requestAnimationFrame(colorer)}
+ // un seul défilement vertical, celui de la fenêtre : un champ qui défile lui-même retient le doigt
+ racine.addEventListener("input",e=>{const z=e.target;if(z.tagName=="TEXTAREA"&&!z.classList.contains("nc-ligne"))z.rows=z.value.split("\n").length+1});
+ if(bloc.nc)faire(null);else{const z=creerEl("textarea",{value:code,rows:code.split("\n").length+1,spellcheck:false,wrap:"off"});
+  z.style.cssText="width:100%;box-sizing:border-box;overflow-y:hidden;font:max(16px,var(--z,16px)) monospace";z.addEventListener("input",()=>{code=z.value;change(code)});zone.append(z);requestAnimationFrame(colorer)}
  return racine}
 function fenetreNoCode(titre,corps,enregistrer){
  const d=boite(T.fp_nocode+" : "+titre),err=creerEl("p",{className:"err"});d.style.width="min(46em,96vw)";

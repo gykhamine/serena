@@ -5,6 +5,7 @@ import ast
 from pathlib import Path
 
 from .edition import _serena
+from .nocode_py import Source
 
 # menu Python : les genres du bureau (logic_editor_widget._FACTORY), chacun créé par sa fabrique de logic_ir
 _PY = tuple("if for while try match def async_def class with async_with assign ann_assign aug_assign return raise assert delete global nonlocal yield yield_from break_stmt continue_stmt pass_stmt leaf".split())
@@ -166,10 +167,29 @@ def _arbre(noeuds) -> list:
     return res
 
 
+def _traiter_py(d, code: str, op: dict | None) -> dict:
+    """Python : travail sur le texte d'origine (commentaires, mise en page et retraits gardés)."""
+    ir = _serena("logic_ir")
+    fonction = d.split_kind == "py_function"
+    source = Source(ir, code, fonction)
+    if op:
+        if op["action"] == "inserer" and op["genre"] not in _AJOUTS["py"]:
+            raise ValueError(op["genre"])
+
+        def fabriquer(g):
+            return ir.build_body(ast.parse("pass").body)[0] if g == "leaf" else getattr(ir, _FABRIQUES.get(g, "new_" + g))()
+        neuf = source.appliquer(op, fabriquer).rstrip() + code[len(code.rstrip()):]
+        ast.parse(neuf)                 # jamais de code cassé : sinon SyntaxError, rien ne change
+        code, source = neuf, Source(ir, neuf, fonction)
+    return {"code": code, "arbre": source.arbre(), "ajouts": _AJOUTS["py"], "famille": "py"}
+
+
 def traiter(nom: str, genre: str, code: str, op: dict | None = None) -> dict:
     """Applique `op` au bloc et rend {code, arbre, ajouts}. ValueError ou SyntaxError si c'est impossible.
     `op.liste` : suite de [indice, clé] menant à la liste visée ; `op.i` : position dans cette liste."""
     d = _descripteur(genre, nom)
+    if d and d.family == "py":
+        return _traiter_py(d, code, op)
     ouvert = d and _ouvrir(d, code)
     if not ouvert:
         raise ValueError("no code indisponible pour ce bloc")
