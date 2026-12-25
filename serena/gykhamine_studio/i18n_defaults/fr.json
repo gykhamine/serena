@@ -11715,6 +11715,7 @@
   "serveur_fichiers:page_fp_livre": "Livre de docstrings",
   "serveur_fichiers:page_fp_formation": "Formation",
   "serveur_fichiers:page_fp_formation_vide": "Aucun cours dans legal/formation/",
+  "serveur_fichiers:page_fp_stats": "Blocs : {0} · Lignes : {1}",
   "serveur_fichiers:page_fp_serena": "Module serena",
   "serveur_fichiers:page_fp_serena_tout": "Toute la documentation (.md)",
   "serveur_fichiers:page_fp_manuel": "Manuel système",

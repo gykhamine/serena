@@ -17,12 +17,12 @@ function formulairePy(x,poser){const v=x.valeur,g=x.genre,l=creerEl("div");l.sty
  else if(g=="leaf"&&(m=v.match(/^([A-Za-z_][\w.]*) = ([^\n]+)$/)))champs=["Affecter",m[1],"=",m[2]],modele=(a,b)=>a+" = "+b;
  else return null;
  const saisies=[];champs.forEach((c,i)=>{if(i%2==0){l.append(creerEl("b",{textContent:c}));return}
-  const z=creerEl("input",{value:c,spellcheck:false,autocapitalize:"off"});z.style.cssText="flex:1 1 7em;min-width:0;width:auto;font:var(--z,14px) monospace";
+  const z=creerEl("input",{value:c,spellcheck:false,autocapitalize:"off"});z.style.cssText="flex:1 1 7em;min-width:0;width:auto;font:max(16px,var(--z,16px)) monospace";
   z.onchange=()=>poser(modele(...saisies.map(s=>s.value)));saisies.push(z);l.append(z)});
  return l}
 function arbreNoCode(bloc,appel,change,imports){
  const racine=creerEl("div"),zone=creerEl("div"),err=creerEl("p",{className:"err"}),pre=creerEl("pre");
- pre.style.cssText="white-space:pre-wrap;overflow-wrap:anywhere;font-size:var(--z,14px)";
+ pre.style.cssText="white-space:pre-wrap;overflow-wrap:anywhere;font-size:max(16px,var(--z,16px))";
  let code=bloc.texte,occupe=false;
  const btn=(t,titre,f)=>{const b=creerEl("button",{type:"button",textContent:t,title:titre,onclick:f});b.style.cssText="width:auto;margin:.15em";return b};
  async function faire(op){if(occupe)return;occupe=true;err.textContent="";
@@ -45,9 +45,9 @@ function arbreNoCode(bloc,appel,change,imports){
    c.append(titre);
    if(form)c.append(form);
    else if(x.genre!="try"&&x.genre!="match"){const z=creerEl("textarea",{value:x.valeur,rows:x.valeur.split("\n").length,spellcheck:false});
-    z.style.cssText="width:100%;box-sizing:border-box;font:var(--z,14px) monospace";z.onchange=()=>agir("modifier",{valeur:z.value});c.append(z)}
-   const actions=creerEl("div");actions.append(btn("▲",T.fp_nc_monter,()=>agir("deplacer",{sens:-1})),btn("▼",T.fp_nc_descendre,()=>agir("deplacer",{sens:1})),btn("🗑",T.fp_supprimer,()=>agir("supprimer")));
-   c.append(actions);    // comme sur le bureau : les boutons sous l'élément
+    z.style.cssText="width:100%;box-sizing:border-box;font:max(16px,var(--z,16px)) monospace";z.onchange=()=>agir("modifier",{valeur:z.value});c.append(z)}
+   const actions=creerEl("div");actions.style.cssText="display:flex;flex-wrap:wrap";actions.append(btn("▲",T.fp_nc_monter,()=>agir("deplacer",{sens:-1})),btn("▼",T.fp_nc_descendre,()=>agir("deplacer",{sens:1})),btn("🗑",T.fp_supprimer,()=>agir("supprimer")));
+   c.append(actions);    // en ligne, sous l'élément
    for(const l of x.listes){const sous=creerEl("div");sous.style.marginLeft=".6em";
     if(l.cle)sous.append(creerEl("small",{textContent:l.nom}));sous.append(niveau(l.noeuds,[...liste,[i,l.cle]],genres));c.append(sous)}
    if(x.genre=="if"&&!x.listes.some(l=>l.cle=="else"||l.cle=="elif"))c.append(btn(T.fp_nc_sinon,T.fp_nc_sinon,()=>faire({action:"inserer",liste:[...liste,[i,"else"]],i:0,genre:"leaf"})));
@@ -56,7 +56,7 @@ function arbreNoCode(bloc,appel,change,imports){
  const voir=creerEl("details");voir.append(creerEl("summary",{textContent:T.fp_apercu}),pre);
  voir.append(boutonCopie(()=>code));racine.append(zone,err,voir);
  if(bloc.nc)faire(null);else{const z=creerEl("textarea",{value:code,rows:Math.min(16,code.split("\n").length+1),spellcheck:false,wrap:"off"});
-  z.style.cssText="width:100%;box-sizing:border-box;font:var(--z,14px) monospace";z.oninput=()=>{code=z.value;change(code)};zone.append(z)}
+  z.style.cssText="width:100%;box-sizing:border-box;font:max(16px,var(--z,16px)) monospace";z.oninput=()=>{code=z.value;change(code)};zone.append(z)}
  return racine}
 function fenetreNoCode(titre,corps,enregistrer){
  const d=boite(T.fp_nocode+" : "+titre),err=creerEl("p",{className:"err"});d.style.width="min(46em,96vw)";
@@ -69,7 +69,7 @@ function noCode(bloc,appel,enregistrer){let code=bloc.texte;const imports=new Se
 function noCodeFichier(nom,blocs,appel,enregistrer){
  const imports=new Set(),liste=creerEl("div"),depart=blocs.map(b=>b.texte).join(""),items=blocs.map(b=>({...b}));
  const btn=(t,titre,f)=>{const b=creerEl("button",{type:"button",textContent:t,title:titre,onclick:f});b.style.cssText="width:auto;margin:.15em";return b};
- function carte(b){const c=creerEl("details"),s=creerEl("summary",{textContent:b.nom||T.fp_nc_bloc}),outils=creerEl("div");
+ function carte(b){const c=creerEl("details"),s=creerEl("summary",{textContent:b.nom||T.fp_nc_bloc}),outils=creerEl("div");outils.style.cssText="display:flex;flex-wrap:wrap";
   c.style.cssText="border:1px solid #8886;border-radius:.6em;padding:.3em .6em;margin:.3em 0;min-width:0;overflow-wrap:anywhere";b.vue=c;
   const bouger=sens=>{const i=items.indexOf(b),j=i+sens;if(j<0||j>=items.length)return;[items[i],items[j]]=[items[j],items[i]];dessiner()};
   outils.append(btn("↑",T.fp_nc_monter,()=>bouger(-1)),btn("↓",T.fp_nc_descendre,()=>bouger(1)),
@@ -208,7 +208,7 @@ SCRIPT = SCRIPT[:-len("</script>")] + r"""
    if(d["image/jpeg"])return creerEl("img",{src:"data:image/jpeg;base64,"+texte(d["image/jpeg"]),style:"width:auto;height:auto;max-width:100%;display:block"});
    if(d["image/png"])return creerEl("img",{src:"data:image/png;base64,"+texte(d["image/png"]),style:"width:auto;height:auto;max-width:100%;display:block"});
    const err=o.output_type=="error",p=creerEl("pre",{textContent:propre(texte(o.text)||(o.traceback||[]).join("\n")||texte(d["text/plain"])),className:err?"err":""});
-   p.style.cssText="white-space:pre;overflow:auto;max-height:50vh;border-left:3px solid "+(err?"#d33":"#2a7de1")+";padding:.3em .6em;font:var(--z,14px) monospace";return p}));
+   p.style.cssText="white-space:pre;overflow:auto;max-height:50vh;border-left:3px solid "+(err?"#d33":"#2a7de1")+";padding:.3em .6em;font:max(16px,var(--z,16px)) monospace";return p}));
   if(c.brut.length)c.sortie.append(boutonCopie(()=>[...c.sortie.querySelectorAll("pre,table")].map(p=>p.textContent).join("\n")));api(c)}
  async function sauver(dire){try{const r=await requete("/nb",{},JSON.stringify({action:"sauver",fichier:nomf.value,empreinte,cellules:donnees()}));
    nomf.value=r.fichier;empreinte=r.empreinte;garder();if(dire)noter(T.fp_enregistre+" : "+r.fichier+" · notebook_script/");window.majArbre?.()}
@@ -231,7 +231,7 @@ SCRIPT = SCRIPT[:-len("</script>")] + r"""
  const dessiner=()=>{zone.replaceChildren(...cellules.map(c=>c.vue));cellules.forEach(c=>c.monter())};
  function ajouter(d={},rang=cellules.length){const c={type:d.type||"code",code:d.code||"",brut:d.sorties||[],numero:d.numero||0,meta:d.meta,canal:d.canal,fichiers:d.fichiers},
    v=c.vue=creerEl("div"),z=creerEl("textarea",{value:c.code,spellcheck:false,autocapitalize:"off",wrap:"off"});c.sortie=creerEl("div");
-  v.style.cssText="border:1px solid #8886;border-radius:.6em;padding:.4em;margin:.5em 0;min-width:0";z.style.cssText="width:100%;box-sizing:border-box;font:var(--z,14px) monospace";
+  v.style.cssText="border:1px solid #8886;border-radius:.6em;padding:.4em;margin:.5em 0;min-width:0";z.style.cssText="width:100%;box-sizing:border-box;font:max(16px,var(--z,16px)) monospace";
   const taille=()=>z.rows=Math.max(3,z.value.split("\n").length+1),poser=x=>{c.code=z.value=x;taille();garder()};z.oninput=()=>{c.code=z.value;taille();garder()};
   c.monter=()=>{if(c.type=="code"){editeurCode(z,"cellule.py",projet.value);
    z._avant=()=>cellules.slice(0,cellules.indexOf(c)).filter(x=>x.type=="code").map(x=>x.code.split("\n").filter(l=>!/^\s*[%!]/.test(l)).join("\n")+"\n").join("")}};
@@ -240,9 +240,11 @@ SCRIPT = SCRIPT[:-len("</script>")] + r"""
   function nocode(){const bloc={nom:"Python",type:"logic_block",texte:c.code,nc:true},imports=new Set(),appel=corps=>requete("/nocode",{chemin:"cellule.py"},corps);let code=c.code;
    fenetreNoCode("Notebook",arbreNoCode(bloc,appel,x=>code=x,imports),async()=>{if(imports.size)code=(await appel(JSON.stringify({imports:[...imports],code}))).code;poser(code)})}
   c.champ=z;c.apercu=creerEl("div",{hidden:true});c.bascule=btn(T.fp_apercu,()=>apercu(c));
-  v.append(creerEl("small",{textContent:{code:"Python",markdown:"Markdown",raw:"Raw"}[c.type]}),z,c.apercu,...(c.type=="markdown"?[c.bascule]:[]),...(c.type=="code"?[btn("▶ "+T.fp_nb_executer,()=>lancer(c)),btn("■",()=>requete("/nb",{},JSON.stringify({action:"interrompre"})).catch(()=>{}),T.fp_nb_arreter),btn(T.fp_nocode,nocode)]:[]),
+  const outils=creerEl("div");outils.style.cssText="display:flex;flex-wrap:wrap;align-items:center";
+  v.append(creerEl("small",{textContent:{code:"Python",markdown:"Markdown",raw:"Raw"}[c.type]}),z,c.apercu,outils,c.sortie);
+  outils.append(...(c.type=="markdown"?[c.bascule]:[]),...(c.type=="code"?[btn("▶ "+T.fp_nb_executer,()=>lancer(c)),btn("■",()=>requete("/nb",{},JSON.stringify({action:"interrompre"})).catch(()=>{}),T.fp_nb_arreter),btn(T.fp_nocode,nocode)]:[]),
    btn("▲",()=>bouger(-1),T.fp_nc_monter),btn("▼",()=>bouger(1),T.fp_nc_descendre),btn("+",()=>{ajouter({},cellules.indexOf(c)+1).focus()},T.fp_nc_ajouter),boutonCopie(()=>c.code),
-   btn("🗑",()=>{cellules.splice(cellules.indexOf(c),1);dessiner();garder()},T.fp_supprimer),c.sortie);
+   btn("🗑",()=>{cellules.splice(cellules.indexOf(c),1);dessiner();garder()},T.fp_supprimer));
   cellules.splice(rang,0,c);dessiner();taille();retours(c);return z}
  const exporter=async format=>{const w=attente(T.attente);try{const r=await requete("/nb",{},JSON.stringify({action:"exporter",format,cellules:donnees()}));
    const octets=Uint8Array.from(atob(r.donnees),x=>x.charCodeAt(0));
@@ -254,6 +256,7 @@ SCRIPT = SCRIPT[:-len("</script>")] + r"""
  window.ouvrirNotebook=async(nom,chemin)=>{if(actif)return noter(T.occupe,false);try{projet.value=nom;const r=await requete("/nb",{},JSON.stringify({action:"ouvrir",fichier:chemin}));
    cellules=[];nomf.value=r.fichier;empreinte=r.empreinte;r.cellules.forEach(d=>ajouter(d));if(!cellules.length)ajouter();garder();
    onglet(cartes.findIndex(x=>x.id=="nbk"));dessiner()}catch(e){noter(typeof e=="string"?e:T.echec,false,12000)}};
+ $("nbmenu").addEventListener("click",e=>{if(e.target.closest("button"))$("nbmenu").hidePopover()});
  $("nba").onclick=()=>ajouter().focus();
  $("nbr").onclick=()=>requete("/nb",{},JSON.stringify({action:"redemarrer"})).then(()=>noter(T.fp_nb_redemarrer),e=>noter(String(e),false));
  $("nbe").textContent="⬇ .ipynb";$("nbe").onclick=()=>exporter("ipynb");

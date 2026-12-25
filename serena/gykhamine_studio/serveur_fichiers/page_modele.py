@@ -591,23 +591,27 @@ if($("fp")){let dossier="",ouvert=null,vise=null,lien=null;
   // découpage changé : on relit, sans perdre une saisie en cours sans le demander
   const revoir=change=>essayer(async()=>{if($("fg").querySelector("textarea:not([hidden])")&&!await demander(T.fp_autres_saisies))return;change();await decouper(chemin)});$("fe").hidden=$("fs").hidden=$("fed").hidden=true;$("fg").hidden=false;$("fdb").textContent=T.fp_entier;
   $("fg").replaceChildren(...c.blocs.map((b,i)=>{const d=document.createElement("div"),titre=document.createElement("b"),pre=document.createElement("pre"),code=document.createElement("code"),z=document.createElement("textarea");
-   d.className="carte";titre.textContent=b.nom;code.innerHTML=b.html;pre.append(code);pre.style.cssText="overflow:auto;font:var(--z,14px) monospace";
+   d.className="carte";titre.textContent=b.nom;const info=document.createElement("small");info.textContent=" · "+(b.type||"other").toUpperCase()+" · "+b.lignes+" l."+(b.lignes>200?" 🔴":"");code.innerHTML=b.html;pre.append(code);pre.style.cssText="overflow:auto;font:var(--z,14px) monospace";
    z.hidden=true;z.rows=Math.min(20,b.texte.split("\\n").length+1);z.wrap="off";z.spellcheck=false;z.autocapitalize="off";z.setAttribute("autocorrect","off");
    const e=bouton(T.fp_editer,()=>essayer(async()=>{
     if(z.hidden){saisir(z,b.texte);z.hidden=false;editeurCode(z,chemin,q.value);pre.hidden=true;e.textContent=T.fp_apercu;return}
     if(z.value==b.texte){z.hidden=true;pre.hidden=false;e.textContent=T.fp_editer;return}
     if([...$("fg").querySelectorAll("textarea:not([hidden])")].length>1&&!await demander(T.fp_autres_saisies))return;
     await garderSaisie(chemin,c.empreinte,z.value,{bloc:i,vue:vue()});dire(T.ia_ecrit+" : "+chemin);await montrer(dossier);await decouper(chemin)}));
-   d.append(titre,pre,z,e,bouton(T.fp_fiche,()=>voirFiche(chemin,i,b.nom,vue())));
+   d.append(titre,info,pre,z,e,bouton(T.fp_fiche,()=>voirFiche(chemin,i,b.nom,vue())));
    if(b.nc)d.append(bouton(T.fp_nocode,()=>noCode(b,corps=>appel("/nocode",{chemin},corps),async(code,imports)=>{
     await garderSaisie(chemin,c.empreinte,code,{bloc:i,vue:vue()});
     if(imports.length){const f=await appel("/lire",{chemin}),r=await appel("/nocode",{chemin},JSON.stringify({imports,code:f.texte.replace(/\\r\\n/g,"\\n")}));await garderSaisie(chemin,f.empreinte,r.code,{})}dire(T.ia_ecrit+" : "+chemin);await montrer(dossier);await decouper(chemin)})));
    if($("ia")){const r=bouton(T.fp_regenerer,()=>modifierIA(chemin,{numero:i,nom:b.nom,empreinte:c.empreinte,vue:vue()}));r.className="dep-ia";d.append(r)}
    if(b.etendre)d.append(bouton("⤵ Étendre",()=>revoir(()=>vueB.e.push(b.etendre))));
    for(const [cle,nom] of b.replis)d.append(bouton("⤴ Replier "+nom,()=>revoir(()=>vueB.e=vueB.e.filter(x=>x!=cle))));
+   const rang=document.createElement("div");rang.style.cssText="display:flex;flex-wrap:wrap;gap:.3em;align-items:center";rang.append(...d.querySelectorAll(":scope>button"));d.append(rang);
    return d}));
   if(!c.blocs.length)$("fg").textContent=T.fp_vide;
-  $("fg").prepend(bouton(vueB.c?"Découpage normal":"Découpage compact",()=>revoir(()=>vueB={c:vueB.c?0:1,e:[]})))};
+  $("fg").prepend(bouton(vueB.c?"Découpage normal":"Découpage compact",()=>revoir(()=>vueB={c:vueB.c?0:1,e:[]})));
+  // statistiques du fichier, comme sur le bureau : blocs, lignes, répartition par type
+  const total=c.blocs.reduce((n,b)=>n+b.lignes,0),types={};for(const b of c.blocs)types[b.type||"other"]=(types[b.type||"other"]||0)+1;
+  const stats=document.createElement("p");stats.textContent=T.fp_stats.replace("{0}",c.blocs.length).replace("{1}",total)+(total>1000?" 🔴":"")+Object.entries(types).sort((x,y)=>y[1]-x[1]).map(([k,n])=>" · "+k+" "+n).join("");$("fg").prepend(stats)};
  // fiche du fichier ou d'un bloc (celle de Serena) : lire, copier, télécharger
  const lireTexte=(titre,c,fichier)=>{const d=boite(titre),pre=document.createElement("pre");
   d.style.width="min(46em,94vw)";pre.textContent=c.texte;pre.style.cssText="white-space:pre-wrap;overflow-wrap:anywhere;max-height:60vh;overflow:auto;font-size:var(--z,14px)";

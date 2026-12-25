@@ -60,7 +60,7 @@ def blocs(texte: str, nom: str, vue: str = "") -> list[dict]:
     """Blocs du fichier, dans l'ordre : mis bout à bout, ils redonnent exactement le texte."""
     from .nocode import disponible
     return [{"nom": str(b.get("name") or b.get("type") or ""), "texte": b["code"], "html": _colorer(b["code"], nom),
-             "type": b.get("type", ""), "nc": disponible(b.get("type", ""), nom),
+             "type": b.get("type", ""), "lignes": len(b["code"].splitlines()), "nc": disponible(b.get("type", ""), nom),
              "etendre": b["_etendre"], "replis": b["_replis"]}
             for b in decouper(texte, nom, vue)]
 

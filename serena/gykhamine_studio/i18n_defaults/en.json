@@ -11715,6 +11715,7 @@
   "serveur_fichiers:page_fp_livre": "Docstring book",
   "serveur_fichiers:page_fp_formation": "Training",
   "serveur_fichiers:page_fp_formation_vide": "No course in legal/formation/",
+  "serveur_fichiers:page_fp_stats": "Blocks: {0} · Lines: {1}",
   "serveur_fichiers:page_fp_serena": "serena module",
   "serveur_fichiers:page_fp_serena_tout": "Full documentation (.md)",
   "serveur_fichiers:page_fp_manuel": "System manual",
