@@ -14,7 +14,7 @@ class Fiches(unittest.TestCase):
         base = Path(tmp.name).resolve()
         projet = base / "p"
         (projet / "skill").mkdir(parents=True)
-        (projet / "go.py").write_text("")
+        (projet / "go.py").write_text("# go.py — COMPÉTENCE\n", encoding="utf-8")
         k = canal.Canal(base / "canal")
         k.projets = lambda: {"p": projet}
         k.ranger("d/a.py", b"")

@@ -193,6 +193,13 @@ class PipPackageInfo:
     top_level_modules: list = field(default_factory=list)  # noms importables
 
 
+# Le module « serena » (pont vers Serena) n'est pas installé par pip, mais on sait où il est : il est déclaré ici, à la
+# source, pour que la recherche, le manuel et l'explorateur (GTK et web) le trouvent comme tout module installé.
+DOSSIER_PONT = str(Path(__file__).resolve().parent / "pont")
+if DOSSIER_PONT not in sys.path:
+    sys.path.insert(0, DOSSIER_PONT)
+
+
 def list_pip_packages() -> list[PipPackageInfo]:
     """Énumère les distributions réellement installées — §10.
 
@@ -204,8 +211,8 @@ def list_pip_packages() -> list[PipPackageInfo]:
     if _importlib_metadata is None:
         return []
 
-    packages: list[PipPackageInfo] = []
-    seen_names: set[str] = set()
+    packages = [PipPackageInfo(distribution_name="serena", version="", location=DOSSIER_PONT, top_level_modules=["serena"])]
+    seen_names = {"serena"}
     for dist in _importlib_metadata.distributions():
         try:
             name = dist.metadata["Name"] or dist.metadata.get("Summary", "") or ""

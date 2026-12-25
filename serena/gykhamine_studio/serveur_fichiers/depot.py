@@ -8,6 +8,7 @@ import html
 import json
 import os
 import secrets
+import time
 import threading
 from pathlib import Path
 from urllib.parse import quote
@@ -27,14 +28,17 @@ try:
     from ..types_projets import type_carte
 except ImportError:
     from types_projets import type_carte
-from .reglages import (ESSAIS_MAX, ESSAIS_TOTAL, LOGO, PORT, TEXTES, ZONES)
+from .reglages import (ESSAIS_MAX, ESSAIS_TOTAL, FENETRE_RELAIS, LOGO, PORT, TEXTES, ZONES)
 from .connexion import (_CONNEXION)
 from .rendu import (_CSS_CHAMPS, _css_code, _css_types, _libelle_projet)
 from .page_modele import (_PAGE)
+from .carnet import carte as carte_carnet
+from .page_blackops import CARTE as CARTE_BLACKOPS
 from .requete import (_Requete)
 from .serveur import (_Serveur)
 from .session import (_cle_durable)
 from .projets import (_origine_zip, exporter_projet)
+from .installee import RACINE as RACINE_SERENA
 from .reseau import (adresse_locale)
 from .fichiers import (code_valide, ecrire_etat, lire_etat, lister, nouveau_code)
 
@@ -46,7 +50,7 @@ class ServeurDepot:
                  projet=lambda: None, appliquer=None, examiner=None, git=None,
                  serena_etat=lambda: "", code_admin: str = "",
                  code: str = "", serena=None, serena_git=lambda: False, serena_depot=lambda: False,
-                 projets=None, hub=None, ia=None, sur_installe=lambda p: None, sur_modifie=lambda racine, fichier: None,
+                 projets=None, hub=None, ia=None, blackops=None, sur_installe=lambda p: None, sur_modifie=lambda racine, fichier: None,
                  langue=None, createur=None, comptes=None, gestion=None, types: dict | None = None, utilisateur=lambda: None, profil=None,
                  sur_deplace=lambda racine, ecrits, supprimes: None, hotes=lambda: (), session_unique: bool = False, tous_projets: bool = False, cloner=None, memoire=None, exclus=lambda: (), facteur=None, canal=None):
         self.hub, self.ia = hub, ia
@@ -75,6 +79,7 @@ class ServeurDepot:
         self.rendues = set()      # places rendues volontairement
         self.sur_deplace = sur_deplace
         self.photo = ""
+        self.blackops = blackops
         self.createur, self.utilisateur = createur, utilisateur
         self.profil = profil
         self.langue = langue      # None (sans Serena) ou (lire() -> (choix, codes), changer(code), textes())
@@ -87,6 +92,7 @@ class ServeurDepot:
         self.projet, self.appliquer, self.git = projet, appliquer, git
         self.examiner, self.cloner = examiner, cloner
         self.serena_depot = serena_depot
+        self.serena_racine = RACINE_SERENA
         self.serena_etat, self.code_admin, self.essais_admin = serena_etat, code_admin, 0
         self.serena, self.serena_git, self.serena_verrou = serena, serena_git, threading.Lock()
         self.maj_verrou = threading.Lock()
@@ -101,6 +107,7 @@ class ServeurDepot:
         self._cle_connexion = _cle_durable(memoire) if memoire else self._secret
         self.code = code if code_valide(code) else nouveau_code()
         self.essais: dict[str, int] = {}
+        self.essais_relais: list[float] = []   # heures des codes faux arrivés par Tor ou un proxy local
         try:
             self._http = _Serveur(("0.0.0.0", port), _Requete)
         except OSError as exc:
@@ -120,6 +127,11 @@ class ServeurDepot:
 
     def bloque(self, ip: str, public: bool | None = None) -> bool:
         return self.essais.get(ip, 0) >= ESSAIS_MAX or ((self.public if public is None else public) and sum(self.essais.values()) >= ESSAIS_TOTAL)
+
+    def relais_bloque(self) -> bool:
+        limite = time.monotonic() - FENETRE_RELAIS
+        self.essais_relais[:] = [h for h in list(self.essais_relais) if h > limite]
+        return len(self.essais_relais) >= ESSAIS_MAX
 
     def lire_memoire(self, cle: str) -> dict:
         """Depuis le fichier s'il y en a un (survit au redémarrage), sinon depuis la mémoire du serveur."""
@@ -166,6 +178,16 @@ class ServeurDepot:
             if os.path.isabs(origine) and os.path.isdir(origine):
                 trouves[nom[:-4]] = Path(origine)
         return trouves
+
+    def versions_serena(self) -> dict[str, Path]:
+        """Projets exposés qui contiennent Serena (à la racine ou un à deux niveaux plus bas), sauf l'installation en cours :
+        sources possibles de la mise à jour."""
+        installe = Path(__file__).resolve().parents[1]
+        def contient(d):
+            return any((c.parents[1] / "config.py").is_file() and (c.parents[1] / "__init__.py").is_file()
+                       and c.parents[1].resolve() != installe
+                       for motif in ("app/core.py", "*/app/core.py", "*/*/app/core.py") for c in d.glob(motif))
+        return {n: d for n, d in self.cibles().items() if contient(d)}
 
     def emplacements(self) -> dict[str, Path]:
         """Dossiers existants où un projet Django peut être créé : projet ouvert et projets exposés, sans manage.py."""
@@ -316,15 +338,25 @@ class ServeurDepot:
         onglet = comptes_bloc = ""
         if self.serena and not public:
             git = self.serena_git()
-            actif = "" if git else " disabled"
-            x = {k: html.escape(self.textes["serena_" + k]) for k in ("verifier", "maj", "sans_git", "basculer")}
+            x = {k: html.escape(self.textes["serena_" + k]) for k in (
+                "verifier", "maj", "basculer", "ouvrir", "source", "src_reglee", "src_projet", "projet", "src_git", "src_zip", "src_dossier", "url", "branche", "zip", "chemin")}
             bascule = "" if git or not self.serena_depot() else f'<button id="sg" type="button">{x["basculer"]}</button>'
             a = {k: html.escape(self.textes["serena_" + k]) for k in ("dispo", "admin")}
             veilleuse = f'<button id="sl" type="button" hidden><i></i><b>{a["dispo"]}</b></button><p id="sd" role="status" hidden></p>'
             admin = f'<label for="sad">{a["admin"]}</label><input id="sad" type="password" autocomplete="off">' if self.code_admin else ""
-            onglet = (f'<details class="carte" open id="s" data-onglet="Serena"><summary>Serena</summary>{veilleuse}{admin}{bascule}'
-                      f'<button id="sv" type="button"{actif}>{x["verifier"]}</button><button id="sm" type="button"{actif}>{x["maj"]}</button>'
-                      f'{"" if git else "<p>" + x["sans_git"] + "</p>"}</details>')
+            reglee = f'<option value="">{x["src_reglee"]}</option>' if git else ""
+            brut = 'autocapitalize="none" autocorrect="off" spellcheck="false"'
+            versions = "".join(f'<option value="{html.escape(n)}">{html.escape(n)}</option>' for n in self.versions_serena())
+            projet = f'<option value="projet">{x["src_projet"]}</option>' if versions else ""
+            choix = (f'<label for="ss">{x["source"]}</label><select id="ss">{reglee}{projet}<option value="git">{x["src_git"]}</option>'
+                     f'<option value="zip">{x["src_zip"]}</option><option value="dossier">{x["src_dossier"]}</option></select>'
+                     f'<div data-src="projet" hidden><label for="sp">{x["projet"]}</label><select id="sp">{versions}</select></div>'
+                     f'<div data-src="git" hidden><label for="su">{x["url"]}</label><input id="su" type="url" inputmode="url" {brut}>'
+                     f'<label for="smb">{x["branche"]}</label><input id="smb" {brut}></div>'
+                     f'<div data-src="zip" hidden><label for="sz">{x["zip"]}</label><input id="sz" type="file" accept=".zip,application/zip"></div>'
+                     f'<div data-src="dossier" hidden><label for="smd">{x["chemin"]}</label><input id="smd" {brut}></div>')
+            onglet = (f'<details class="carte" open id="s" data-onglet="Serena"><summary>Serena</summary>{veilleuse}{admin}{bascule}{choix}'
+                      f'<button id="sv" type="button">{x["verifier"]}</button><button id="sm" type="button">{x["maj"]}</button><button id="so" type="button">{x["ouvrir"]}</button></details>')
         if self.comptes and not public:
             x = {k[3:]: html.escape(v) for k, v in self.textes.items() if k.startswith("cp_")}
             def champ(nom, type_="text", valeur=""):
@@ -342,6 +374,9 @@ class ServeurDepot:
                        + champ("code_admin", "password") + valider("admin") + '</details>')
         if public or not self.profil:
             onglet += comptes_bloc
+        if not public:
+            from .page_formation import onglet as onglet_formation
+            onglet += onglet_formation(self.textes)
         page = page.replace("__SERENA__", onglet)
         if self.hub and not public:
             try:
@@ -355,7 +390,11 @@ class ServeurDepot:
                 from ..page_ia import onglet as onglet_ia
             except ImportError:
                 from page_ia import onglet as onglet_ia
-            bloc_ia = onglet_ia(self.textes, projets_ia)
+            try:
+                from ..page_modeles import ONGLET as onglet_modeles
+            except ImportError:
+                from page_modeles import ONGLET as onglet_modeles
+            bloc_ia = onglet_ia(self.textes, projets_ia) + onglet_modeles
         page = page.replace("__IA__", bloc_ia)
         k = {"titre": html.escape(self.textes["canal_titre"])}
         champs = "".join(f'<label for="pr_{c}">{html.escape(self.textes["profil_" + c])}</label>'
@@ -385,7 +424,7 @@ class ServeurDepot:
             + "".join(f'<button type="button" data-c="{c}" aria-pressed="{str(c == "commandes").lower()}">{html.escape(self.textes["inv_cat_" + c])}</button>'
                       for c in ("commandes", "modules", "paquets")) + '</div>'
             f'<input id="invq" type="search" placeholder="{html.escape(self.textes["inv_chercher"])}" aria-label="{html.escape(self.textes["inv_chercher"])}">'
-            f'<div id="invr" aria-live="polite"></div></details>')))
+            f'<div id="invr" aria-live="polite"></div></details>' + carte_carnet(self.textes, self.cibles()) + (CARTE_BLACKOPS if self.blackops else ""))))
         d = {c: html.escape(self.textes["api_" + c]) for c in ("titre", "tout", "copier", "pour")}
         buts = "".join(f'<button type="button" class="dc" style="width:auto" data-s="#intro,{",".join(f"#th{n},#doc{n}" for n in numeros)}">{html.escape(self.textes["api_but_" + but])}</button>'
                        for but, numeros in BUTS_API.items())
@@ -408,16 +447,16 @@ class ServeurDepot:
             admin = f'<label for="pja">{p["admin"]}</label><input id="pja" type="password" autocomplete="off">' if self.code_admin else ""
             gestion = (f'<div id="pj" hidden data-confirmer="{p["confirmer"]}"><p id="pje" hidden>{p["actif"]}</p><button id="pjo" type="button">{p["ouvrir"]}</button>'
                        f'<div id="pjg">{admin}<button id="pjs" type="button">{p["supprimer"]}</button></div></div>')
-        page = page.replace("__FP__", "" if not noms else (
+        page = page.replace("__FP__", "" if not noms and (public or not self.serena) else (
             f'<details class="carte" open id="fp" data-onglet="{x["titre"]}"><summary>{x["titre"]}</summary>'
             f'<button id="fo" type="button">{y["arborescence"]}</button>'
             + ("" if not self.canal else f'<button id="bo" type="button">{html.escape(self.textes["bac_titre"])}</button>') +
-            f'<button id="fu" type="button" hidden>{x["mettre_a_jour"]}</button><div id="vo" hidden></div>'
+            f'<button id="fu" type="button" hidden>{x["mettre_a_jour"]}</button><div id="fur"></div><div id="vo" hidden></div>'
             f'<aside id="sb" aria-label="{y["arborescence"]}"><button id="sx" type="button">✕ {y["fermer"]}</button>'
             f'<label for="fq">{x["projet"]}</label><select id="fq">{"" if len(noms) == 1 else f"<option value={chr(34) * 2}>{choix}</option>"}{options}</select>'
             f'{gestion}'
             f'<div id="fn" hidden><p><b id="fd"></b></p>'
-            f'<button id="fb" type="button">{x["importer"]}</button><div id="fl"></div></div></aside>'
+            f'<button id="fb" type="button">{x["importer"]}</button><div id="fl"></div><button id="ftb" type="button">{x["tableau"]}</button></div></aside>'
             + ("" if not self.canal else
                f'<dialog id="bd" aria-label="{html.escape(self.textes["bac_titre"])}"><button id="bx" type="button">✕ {y["fermer"]}</button>'
                f'<select aria-label="{x["projet"]}"></select>'
@@ -427,7 +466,9 @@ class ServeurDepot:
             f'<button id="fa" type="button" aria-expanded="false" aria-controls="fm" aria-label="{y["actions"]}" title="{y["actions"]}">⋮</button><div class="menu" id="fm"><div>'
             f'<button id="fex" type="button" hidden>{html.escape(self.textes["canal_executer"])}</button><button id="fbc" type="button" hidden>{html.escape(self.textes["bac_ranger"])}</button><button id="fia" type="button" hidden>{x["ia"]}</button><button id="fcp" type="button">{x["copier"]}</button>'
             f'<button id="fdl" type="button">{x["telecharger"]}</button><button id="frp" type="button">{x["remplacer"]}</button><button id="frn" type="button">{x["renommer"]}</button><button id="fsu" type="button">{x["supprimer"]}</button><button id="fx" type="button">{y["fermer"]}</button></div></div></div></div>'
-            '<div class="actions"><button type="button" class="zm" data-d="-2">A−</button><button type="button" class="zm" data-d="2">A+</button></div><pre id="fe" tabindex="0"></pre></div>'
+            '<div class="actions"><button type="button" class="zm" data-d="-2">A−</button><button type="button" class="zm" data-d="2">A+</button>'
+            f'<button id="fed" type="button">{x["editer"]}</button><button id="fdb" type="button">{x["blocs"]}</button><button id="ffi" type="button">{x["fiche"]}</button></div>'
+            '<pre id="fe" tabindex="0"></pre><textarea id="fs" rows="20" wrap="off" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" hidden></textarea><div id="fg" hidden></div></div>'
             '<input id="fi" type="file" multiple hidden><input id="fr" type="file" hidden></details>'
         ))
         for cle in ("log", "log_vider", "titre", "code", "choisir", "envoyer", "telecharger", "afficher", "menu", "voir_code", "masquer_code"):

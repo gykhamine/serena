@@ -162,7 +162,7 @@ class _Routes:
                 except Exception as exc:
                     depot.sur_erreur(exc)
             return self._repondre(200, json.dumps(contenu).encode(), "application/json")
-        if url.path not in ("/push", "/inventaire", "/envoi", "/maj", "/comparer", "/git", "/serena", "/hub", "/ia", "/installer", "/creer", "/cloner", "/colorer", "/fichiers", "/lire", "/ecrire", "/memoire", "/otp", "/executer", "/canal", "/competences", "/langue", "/profil", "/systeme", "/comptes", "/gestion", "/liberer"):
+        if url.path not in ("/push", "/inventaire", "/envoi", "/maj", "/comparer", "/git", "/serena", "/hub", "/ia", "/installer", "/creer", "/cloner", "/colorer", "/completer", "/fichiers", "/lire", "/ecrire", "/nocode", "/nb", "/memoire", "/otp", "/executer", "/canal", "/competences", "/langue", "/profil", "/systeme", "/comptes", "/gestion", "/liberer", "/blackops"):
             return self._repondre(404)
         try:
             taille = int(self.headers.get("Content-Length", ""))
@@ -189,7 +189,10 @@ class _Routes:
             return self._repondre(423, depot.textes["occupe"].encode())
         if url.path == "/systeme":
             self._vider(taille)
-            return self._systeme(parse_qs(url.query).get("action", [""])[0] == "batterie")
+            q = {k: v[0] for k, v in parse_qs(url.query).items()}
+            if q.get("action", "").startswith("fermer_"):
+                return self._agir_systeme(q)
+            return self._systeme(q.get("action") == "batterie")
         if url.path == "/langue":
             return self._langue(taille, parse_qs(url.query).get("code", [""])[0])
         if url.path == "/profil":
@@ -207,6 +210,10 @@ class _Routes:
             return self._comptes(taille, parse_qs(url.query).get("action", [""])[0])
         if url.path in ("/executer", "/canal", "/competences"):
             return self._canal(url.path, taille, {k: v[0] for k, v in parse_qs(url.query).items()})
+        if url.path == "/nb":
+            return self._carnet(taille, {k: v[0] for k, v in parse_qs(url.query).items()})
+        if url.path == "/nocode":
+            return self._nocode(taille, {k: v[0] for k, v in parse_qs(url.query).items()})
         if url.path in ("/fichiers", "/lire", "/ecrire"):
             return self._fichier_projet(url.path, taille, {k: v[0] for k, v in parse_qs(url.query).items()})
         if url.path == "/git":
@@ -215,12 +222,16 @@ class _Routes:
         if url.path == "/cloner":
             return self._cloner(taille)
         if url.path == "/serena":
-            self._vider(taille)
-            return self._serena(parse_qs(url.query).get("action", [""])[0])
+            q = parse_qs(url.query)
+            return self._serena(q.get("action", [""])[0], q.get("source", [""])[0], taille)
         if url.path == "/hub":
             return self._hub(taille, parse_qs(url.query).get("action", [""])[0])
+        if url.path == "/blackops":
+            return self._blackops(taille)
         if url.path == "/ia":
             return self._ia(taille)
+        if url.path == "/completer":
+            return self._completer(taille, {k: v[0] for k, v in parse_qs(url.query).items()})
         if url.path == "/colorer":
             return self._apercu(taille, parse_qs(url.query).get("nom", [""])[0])
         if url.path == "/creer":
@@ -228,7 +239,8 @@ class _Routes:
             return self._creer({k: v[0].strip() for k, v in parse_qs(url.query).items()})
         if url.path == "/installer":
             q = parse_qs(url.query)
-            return self._installer(taille, q.get("nom", [""])[0], q.get("impose", [""])[0] == "1")
+            return self._installer(taille, q.get("nom", [""])[0], q.get("impose", [""])[0] == "1",
+                                   q.get("projet", [""])[0], q.get("dans", [""])[0])
         if url.path == "/comparer":
             return self._comparer(taille, parse_qs(url.query).get("projet", [""])[0])
         if url.path == "/maj":

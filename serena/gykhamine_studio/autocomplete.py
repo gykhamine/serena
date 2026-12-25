@@ -1099,6 +1099,17 @@ def _propose_css(avant):
     return m.group(1), r
 
 
+def filtrer(pre, items):
+    """Suggestions à montrer : préfixe saisi, chaque nom une seule fois (structure > définition > import > mot)."""
+    p = pre.lower()
+    vus, uniques = set(), []
+    for i in items:
+        if i[0] not in vus and i[0].lower().startswith(p) and not (i[0] == pre and i[1] == i[0]) and (p or not i[0].startswith("_")):
+            vus.add(i[0])
+            uniques.append(i)
+    return uniques[:_MAX]
+
+
 def propose(lg, avant, texte, racine, contexte=""):
     """(préfixe, éléments) pour le texte avant le curseur — appelé en arrière-plan."""
     zone = avant
@@ -1670,15 +1681,7 @@ def installer(view, lang=None, ext=None, root_cb=None, prefix_cb=None):
     def _montrer(ident, pre, items, diag=()):
         if ident != st["id"] or not view.get_realized():
             return False
-        p = pre.lower()
-        items = [i for i in items if i[0].lower().startswith(p) and not (i[0] == pre and i[1] == i[0])
-                 and (p or not i[0].startswith("_"))]
-        vus, uniques = set(), []
-        for i in items:                      # un nom n'est proposé qu'une fois (structure > définition > import > mot)
-            if i[0] not in vus:
-                vus.add(i[0])
-                uniques.append(i)
-        items = uniques[:_MAX]
+        items = filtrer(pre, items)
         if not items and not diag:
             _fermer()
             return False

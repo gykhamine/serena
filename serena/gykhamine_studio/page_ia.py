@@ -65,8 +65,9 @@ class PageIA:
         except (OSError, ValueError):
             return False
 
-    def generer(self, nom: str, contenu: str | None, instruction: str, textes: dict) -> str:
-        """Texte complet du fichier `nom` ; contenu=None : nouveau fichier. ValueError (message pour la page) sinon."""
+    def generer(self, nom: str, contenu: str | None, instruction: str, textes: dict, bloc: int | None = None, vue: str = "") -> str:
+        """Texte complet du fichier `nom` ; contenu=None : nouveau fichier. ValueError (message pour la page) sinon.
+        bloc : seul ce bloc du découpage est régénéré (même consigne que l'IA par bloc de Serena), et lui seul est rendu."""
         from . import authors
         from .database import prompt_systeme
         from .i18n import t_prompt
@@ -83,6 +84,17 @@ class PageIA:
             {"role": "user", "content": t_prompt("ai_engine/file_generator.py:prompt:instruction", avant, instruction.strip())}],
             "temperature": 0.2, "repeat_penalty": 1.15, "frequency_penalty": 0.3, "presence_penalty": 0.2, "top_p": 0.9,
             "max_tokens": 8192, "stream": False}
+        if bloc is not None:
+            from .ai_engine.block_engine import BlockAIEngine
+            from .parser import parse_blocks
+            from .serveur_fichiers.edition import decouper
+            blocs = decouper(contenu.replace("\r\n", "\n"), nom, vue)
+            if not 0 <= bloc < len(blocs):
+                raise ValueError(textes["fp_conflit"])
+            contenu = blocs[bloc]["code"]
+            moteur = BlockAIEngine(lambda: self.app.config, lambda _m: None)
+            payload["messages"] = [{"role": "system", "content": prompt_systeme("Système: génération de code")},
+                                   {"role": "user", "content": moteur._build_prompt(blocs[bloc]["type"], contenu, instruction.strip())}]
         if not self.verrou.acquire(blocking=False):
             raise ValueError(textes["serena_occupe"])
         try:

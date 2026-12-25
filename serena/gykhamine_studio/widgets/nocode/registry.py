@@ -114,9 +114,8 @@ def _split_toplevel_block_py(code: str):
     trailer, et indenté à la colonne 0."""
     from ... import logic_ir
     tree = ast.parse(code)
-    if not tree.body:
-        return None
-    return "", logic_ir.build_body(tree.body), "", ""
+    entete = "" if tree.body or not code.strip() else code.rstrip() + "\n"     # commentaires seuls : gardés
+    return entete, logic_ir.build_body(tree.body), "", ""
 
 
 def _split_function_block_braces(code: str, ir_module, indent: str):

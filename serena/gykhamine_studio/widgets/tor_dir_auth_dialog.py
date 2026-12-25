@@ -51,7 +51,7 @@ from gi.repository import Gtk, Adw, GLib
 
 from ..config import global_log, set_margins, enable_window_controls
 from ..async_utils import run_async
-from .tor_hidden_service_dialog import _read_torrc_sync, _write_torrc_sync, _run_privileged, _has
+from .tor_hidden_service_dialog import _read_torrc_sync, _lire_torrc, avec_verrou_torrc, _write_torrc_sync, _run_privileged, _has
 
 # ── Constantes ────────────────────────────────────────────────────────
 TORRC_PATH = Path("/etc/tor/torrc")
@@ -746,9 +746,10 @@ class TorDirAuthDialog(Gtk.Window):
         # potentiellement lent) sur un thread d'arrière-plan (run_async).
         # `_work` renvoie un statut ("ok"/"no_torrc"/"write_fail"/"restart_fail"/
         # "exception") plutôt que de toucher des widgets directement.
+        @avec_verrou_torrc
         def _work():
-            torrc = _read_torrc_sync(self._append_log)
-            if not torrc:
+            torrc = _lire_torrc(self._append_log)
+            if torrc is None:
                 return "no_torrc"
             new_text = _remove_da_block(torrc).rstrip("\n") + "\n\n" + block + "\n"
             if not _write_torrc_sync(new_text, self._append_log):
@@ -788,9 +789,10 @@ class TorDirAuthDialog(Gtk.Window):
     def _remove_da(self):
         self._append_log(t("widgets/tor_dir_auth_dialog.py:remove:start"))
 
+        @avec_verrou_torrc
         def _work():
-            torrc = _read_torrc_sync(self._append_log)
-            if not torrc:
+            torrc = _lire_torrc(self._append_log)
+            if torrc is None:
                 return False
             new_text = _remove_da_block(torrc)
             if not _write_torrc_sync(new_text, self._append_log):

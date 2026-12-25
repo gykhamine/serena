@@ -28,6 +28,7 @@ from __future__ import annotations
 from ..erreurs import signaler_erreur
 from ..i18n import t, tf
 
+import functools
 import re
 import shlex
 import shutil
@@ -103,7 +104,20 @@ def _run_privileged(argv: list[str], input_text: str | None = None,
     return proc
 
 
-def _read_torrc_sync(log_cb=None) -> str:
+# Une seule modification du torrc à la fois (lecture, écriture, redémarrage), dans ce processus.
+VERROU_TORRC = threading.RLock()
+
+
+def avec_verrou_torrc(f):
+    @functools.wraps(f)
+    def _f(*a, **k):
+        with VERROU_TORRC:
+            return f(*a, **k)
+    return _f
+
+
+def _lire_torrc(log_cb=None) -> str | None:
+    """Contenu du torrc ("" s'il est vide) ; None si la lecture échoue : ne jamais réécrire dans ce cas."""
     try:
         proc = _run_privileged(["cat", str(TORRC_PATH)], log_cb=log_cb, timeout=10)
         if proc.returncode == 0:
@@ -111,14 +125,51 @@ def _read_torrc_sync(log_cb=None) -> str:
         if log_cb: log_cb(tf("widgets/tor_hidden_service_dialog.py:77:19", TORRC_PATH, proc.stderr.strip()))
     except Exception as e:
         if log_cb: log_cb(tf("widgets/tor_hidden_service_dialog.py:79:19", TORRC_PATH, e))
-    return ""
+    return None
+
+
+def _read_torrc_sync(log_cb=None) -> str:
+    return _lire_torrc(log_cb) or ""
+
+
+# Candidat validé avant d'être installé. Si le torrc actuel est déjà refusé, on écrit quand même (pour pouvoir le réparer).
+_SCRIPT_ECRITURE = r"""
+set -e
+dest="$1"
+tmp=$(mktemp)
+trap 'rm -f "$tmp"' EXIT
+cat > "$tmp"
+chmod 644 "$tmp"
+if command -v tor >/dev/null; then
+  compte=""
+  for u in toranon debian-tor tor _tor; do id "$u" >/dev/null 2>&1 && { compte=$u; break; }; done
+  verifier() {
+    if [ -n "$compte" ] && [ "$(id -u)" = 0 ] && command -v runuser >/dev/null; then
+      runuser -u "$compte" -- tor --verify-config -f "$1" 2>&1
+    else
+      tor --verify-config -f "$1" 2>&1
+    fi
+  }
+  if ! sortie=$(verifier "$tmp"); then
+    if [ ! -f "$dest" ] || verifier "$dest" >/dev/null; then
+      printf '%s\n' "$sortie" | tail -n 8 >&2
+      exit 3
+    fi
+  fi
+fi
+cat "$tmp" > "$dest"
+"""
 
 
 def _write_torrc_sync(content: str, log_cb=None) -> bool:
     try:
-        proc = _run_privileged(["tee", str(TORRC_PATH)], input_text=content, log_cb=log_cb, timeout=10)
+        with VERROU_TORRC:
+            proc = _run_privileged(["bash", "-c", _SCRIPT_ECRITURE, "torrc", str(TORRC_PATH)],
+                                   input_text=content, log_cb=log_cb, timeout=30)
         if proc.returncode != 0:
-            if log_cb: log_cb(tf("widgets/tor_hidden_service_dialog.py:88:19", TORRC_PATH, proc.stderr.strip()))
+            cle = "torrc_invalide" if proc.returncode == 3 else "88:19"
+            args = (proc.stderr.strip(),) if proc.returncode == 3 else (TORRC_PATH, proc.stderr.strip())
+            if log_cb: log_cb(tf("widgets/tor_hidden_service_dialog.py:" + cle, *args))
             return False
         return True
     except Exception as e:
@@ -172,6 +223,7 @@ def get_onion_port_for_service(raw_name: str, log_cb=None) -> str:
     return "80"
 
 
+@avec_verrou_torrc
 def expose_service_on_tor(raw_name: str, local_port, onion_port=80, log_cb=None, extra_lines=None) -> tuple[bool, str, str]:
     """Configure (ou met à jour) un service caché Tor pointant vers
     127.0.0.1:local_port, de façon totalement autonome (bloquant — à
@@ -193,8 +245,8 @@ def expose_service_on_tor(raw_name: str, local_port, onion_port=80, log_cb=None,
         log_cb(f"❌ Dossier de travail introuvable : {_ENV_WORK_DIR}. Service .onion non exposé, pour ne pas changer d'adresse.")
         return False, slug, hs_dir
 
-    torrc_text = _read_torrc_sync(log_cb)
-    if not torrc_text:
+    torrc_text = _lire_torrc(log_cb)
+    if torrc_text is None:
         log_cb(t("widgets/tor_hidden_service_dialog.py:122:16"))
         return False, slug, hs_dir
 
@@ -334,6 +386,7 @@ def hidden_service_status(raw_name: str, log_cb=None) -> bool:
         return False
 
 
+@avec_verrou_torrc
 def remove_hidden_service(raw_name: str, log_cb=None) -> bool:
     """Retire uniquement le bloc torrc du service (raw_name slugifié) et
     redémarre Tor — contrairement à la suppression complète du dialogue de
@@ -891,8 +944,11 @@ class TorHiddenServiceDialog(Gtk.Window):
     def _delete_service(self, name: str, hs_dir: str):
         self._append_log(tf("widgets/tor_hidden_service_dialog.py:419:29", name))
 
+        @avec_verrou_torrc
         def thread():
             torrc_text = self._read_torrc()
+            if not torrc_text:
+                return
             new_text = self._remove_block(torrc_text, name)
             if not self._write_torrc(new_text):
                 return

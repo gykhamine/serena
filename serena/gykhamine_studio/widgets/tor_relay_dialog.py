@@ -44,7 +44,7 @@ gi.require_version("Adw", "1")
 from gi.repository import Gtk, Adw, GLib
 
 from ..config import global_log, set_margins, enable_window_controls
-from .tor_hidden_service_dialog import _read_torrc_sync, _write_torrc_sync, _has, _run_privileged
+from .tor_hidden_service_dialog import _read_torrc_sync, _lire_torrc, avec_verrou_torrc, _write_torrc_sync, _has, _run_privileged
 
 RELAY_BEGIN = "### GSCODE_RELAY_BEGIN ###"
 RELAY_END = "### GSCODE_RELAY_END ###"
@@ -111,6 +111,7 @@ def _generate_default_nickname() -> str:
     return "GscodeRelay" + str(random.randint(1000, 9999))
 
 
+@avec_verrou_torrc
 def start_default_relay(log_cb=None) -> tuple[bool, str]:
     """Démarrage direct (sans dialogue) d'un relais Tor non-sortie.
 
@@ -128,8 +129,8 @@ def start_default_relay(log_cb=None) -> tuple[bool, str]:
         log(t("widgets/tor_relay_dialog.py:r:127:12"))
         return False, t("widgets/tor_relay_dialog.py:r:128:22")
 
-    torrc_text = _read_torrc_sync(log)
-    if not torrc_text:
+    torrc_text = _lire_torrc(log)
+    if torrc_text is None:
         log(t("widgets/tor_relay_dialog.py:r:132:12"))
         return False, t("widgets/tor_relay_dialog.py:r:133:22")
 
@@ -186,6 +187,7 @@ def relay_status(log_cb=None) -> bool:
         return False
 
 
+@avec_verrou_torrc
 def stop_default_relay(log_cb=None) -> tuple[bool, str]:
     """Arrêt direct (sans dialogue) du relais Tor : retire le bloc torrc
     (le démon Tor continue de tourner normalement, seule la fonction de
@@ -197,8 +199,8 @@ def stop_default_relay(log_cb=None) -> tuple[bool, str]:
         log(t("widgets/tor_relay_dialog.py:r:196:12"))
         return False, t("widgets/tor_relay_dialog.py:r:197:22")
 
-    torrc_text = _read_torrc_sync(log)
-    if not torrc_text:
+    torrc_text = _lire_torrc(log)
+    if torrc_text is None:
         log(t("widgets/tor_relay_dialog.py:r:201:12"))
         return False, t("widgets/tor_relay_dialog.py:r:202:22")
 
@@ -517,9 +519,10 @@ class TorRelayDialog(Gtk.Window):
             return
         self._append_log(t("widgets/tor_relay_dialog.py:37:1"))
 
+        @avec_verrou_torrc
         def thread():
-            torrc_text = _read_torrc_sync(self._append_log)
-            if not torrc_text:
+            torrc_text = _lire_torrc(self._append_log)
+            if torrc_text is None:
                 GLib.idle_add(lambda: self.show_toast(t("widgets/tor_relay_dialog.py:38:1")))
                 return
             without_old = _remove_relay_block(torrc_text)
@@ -549,8 +552,11 @@ class TorRelayDialog(Gtk.Window):
     def _delete_relay(self):
         self._append_log(t("widgets/tor_relay_dialog.py:43:1"))
 
+        @avec_verrou_torrc
         def thread():
-            torrc_text = _read_torrc_sync(self._append_log)
+            torrc_text = _lire_torrc(self._append_log)
+            if torrc_text is None:
+                return
             new_text = _remove_relay_block(torrc_text)
             if not _write_torrc_sync(new_text, self._append_log):
                 return

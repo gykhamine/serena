@@ -77,7 +77,7 @@ $("cc").dataset.voir=$("cc").textContent;$("cc").onclick=()=>voirCode($("c").typ
 document.addEventListener("visibilitychange",()=>{if(document.hidden)voirCode(false)});
 let minuterie;
 let journal=[];try{journal=JSON.parse(sessionStorage.getItem("log"))||[]}catch(e){}
-async function copier(t){try{await navigator.clipboard.writeText(t);return true}catch(e){const z=document.createElement("textarea");z.value=t;document.body.append(z);z.select();const ok=document.execCommand("copy");z.remove();return ok}}
+async function copier(t){try{await navigator.clipboard.writeText(t);return true}catch(e){const z=document.createElement("textarea");z.value=t;([...document.querySelectorAll("dialog[open]")].filter(d=>d.matches(":modal")).pop()||document.body).append(z);z.select();const ok=document.execCommand("copy");z.remove();return ok}}
 const creerEl=(n,p={})=>Object.assign(document.createElement(n),p);
 function boite(titre){const d=creerEl("dialog");d.style.cssText="width:min(26em,92vw);max-height:85vh;box-sizing:border-box;overflow:auto;border:1px solid #8886;border-radius:.8em;background:Canvas;color:CanvasText";
  d.append(creerEl("b",{textContent:titre}));document.body.append(d);d.addEventListener("close",()=>d.remove());return d}
@@ -522,16 +522,25 @@ async function veiller(oui){if(oui!==undefined)veille=oui;if(!veille||!$("s")||d
   if(!r.ok){veille=false;return}signaler((await r.json()).maj)}catch(e){}}
 setInterval(veiller,60000);document.addEventListener("visibilitychange",()=>veiller());
 if($("sl"))$("sl").onclick=()=>{$("sd").hidden=false;const a=$("sad");
- if(a&&!a.value){noter(T.serena_admin_seul,true,8000);a.focus()}else serena("maj")};
-async function serena(action){if(action=="maj"&&!await demander(T.serena_maj+" ?"))return;const b=[$("sv"),$("sm"),$("sl")];b.forEach(x=>x.disabled=true);const w=attente(T.git_cours);
- try{const r=await fetch("/serena?action="+action,{method:"POST",headers:{"X-Code":$("c").value.trim(),"X-Admin":$("sad")?encodeURIComponent($("sad").value.trim()):""}});
+ if(a&&!a.value){noter(T.serena_admin_seul,true,8000);a.focus()}else serena("maj","")};
+async function serena(action,source=$("ss")?$("ss").value:""){
+ let corps,q="/serena?action="+action;
+ if(source){const zip=source=="zip"?$("sz").files[0]:null,v=source=="zip"?zip:$({git:"su",projet:"sp",dossier:"smd"}[source]).value.trim();
+  if(!v){noter(T.serena_source_vide,false);return}
+  corps=zip||JSON.stringify({valeur:v,branche:source=="git"?$("smb").value.trim():""});q+="&source="+source}
+ if(action=="maj"&&!await demander(T.serena_maj+" ?"))return;const b=[$("sv"),$("sm"),$("sl")];b.forEach(x=>x.disabled=true);const w=attente(T.git_cours);
+ try{const r=await fetch(q,{method:"POST",body:corps,headers:{"X-Code":$("c").value.trim(),"X-Admin":$("sad")?encodeURIComponent($("sad").value.trim()):""}});
   if(r.status==403)throw T.refus;const d=await r.json();if(r.status==202)consigner(d.texte);else noter(d.texte,r.ok,12000);
-  if(r.ok)memoire($("c").value.trim());
+  if(r.ok){memoire($("c").value.trim());
+   if(source=="git"&&!$("su").value.includes("@"))try{localStorage.setItem("serena_maj_url",$("su").value.trim())}catch(e){}}
   if(d.redemarre){noter(T.serena_redemarre,true);attente(T.serena_redemarre);w.fin();await new Promise(ok=>setTimeout(ok,6000));
    for(;;){try{if((await fetch("/",{cache:"no-store"})).ok)break}catch(e){}await new Promise(ok=>setTimeout(ok,3000))}location.reload();return}
  }catch(e){noter(typeof e=="string"?e:T.echec,false)}w.fin();b.forEach(x=>x.disabled=false);veiller()}
-if($("sg"))$("sg").onclick=async()=>{await serena("basculer");setTimeout(()=>location.reload(),2000)};
-if($("s")){$("sv").onclick=()=>serena("verifier");$("sm").onclick=()=>serena("maj")}
+if($("sg"))$("sg").onclick=async()=>{await serena("basculer","");setTimeout(()=>location.reload(),2000)};
+if($("s")){$("sv").onclick=()=>serena("verifier");$("sm").onclick=()=>serena("maj");
+ const montrer=()=>{for(const d of $("s").querySelectorAll("[data-src]"))d.hidden=d.dataset.src!=$("ss").value};
+ try{$("su").value=localStorage.getItem("serena_maj_url")||""}catch(e){}
+ $("ss").onchange=montrer;montrer()}
 $("v").onclick=liste;if($("c").value)liste();
 $("c").oninput=()=>{if($("c").value.length==$("c").maxLength)liste();else qui()};
 // grille selon le nom le plus long : 5×5, 3×3, 2×2, sinon liste
@@ -540,7 +549,9 @@ if($("fp")){let dossier="",ouvert=null,vise=null,lien=null;
  const q=$("fq"),dire=(t,ok=true)=>noter(t,ok,ok?4000:12000),joindre=n=>dossier?dossier+"/"+n:n;
  async function appel(route,params,corps){
   const w=attente(T.attente+" "+(params.chemin||q.value));
-  try{const r=await fetch(route+"?"+new URLSearchParams({projet:q.value,...params}),{method:"POST",headers:{"X-Code":$("c").value.trim()},body:corps});
+  const entetes={"X-Code":$("c").value.trim()};
+  if(q.value=="@serena"&&$("sad"))entetes["X-Admin"]=encodeURIComponent($("sad").value.trim());
+  try{const r=await fetch(route+"?"+new URLSearchParams({projet:q.value,...params}),{method:"POST",headers:entetes,body:corps});
    if(!r.ok)throw r.status==403?T.refus:await r.text()||T.echec;memoire($("c").value.trim());return await r.json()}finally{w.fin()}}
  $("fo").onclick=()=>lateral(true);$("sx").onclick=$("vo").onclick=()=>lateral(false);menu($("fa"),$("fm"));
  addEventListener("keydown",e=>{if(e.key=="Escape")lateral(false)});
@@ -559,15 +570,69 @@ if($("fp")){let dossier="",ouvert=null,vise=null,lien=null;
     $("fd").textContent="/"+dossier;b.textContent=b.textContent.replace(/^./,ouverts.has(chemin)?"▾":"▸");garder()}),
     [...(window.rangerCompetence?[[T.bac_ranger,()=>window.rangerCompetence(q.value,chemin)]]:[]),[T.fp_renommer,()=>renommer(chemin)],[T.fp_supprimer,()=>supprimer(chemin,true)]]);
    boite.append(sous);if(ouverts.has(chemin)){b.textContent=b.textContent.replace("▸","▾");await niveau(chemin,sous,prof+1)}}
-  const ouvrir=(n,url)=>{fermer();vise=pre+n;lien=[url,n];editer(pre+n)};
-  const actions=(n,url)=>[...($("exe")&&n.endsWith(".py")?[[T.canal_executer,()=>executer(pre+n)]]:[]),...($("ia")?[[T.fp_ia,()=>modifierIA(pre+n)]]:[]),...(window.rangerCompetence?[[T.bac_ranger,()=>window.rangerCompetence(q.value,pre+n)]]:[]),[T.fp_renommer,()=>renommer(pre+n)],[T.fp_remplacer,()=>{fermer();vise=pre+n;$("fr").value="";$("fr").click()}],
+  const ouvrir=(n,url)=>{if(n.endsWith(".ipynb")&&window.ouvrirNotebook)return window.ouvrirNotebook(q.value,pre+n);fermer();vise=pre+n;lien=[url,n];editer(pre+n)};
+  const actions=(n,url)=>[...(n.endsWith(".py")?[[T.bac_signer,()=>essayer(async()=>{await appel("/competences",{action:"signer",projet:q.value,nom:pre+n});noter(T.bac_signe+" : "+pre+n);await niveau(d,boite,prof)})]]:[]),...($("exe")&&n.endsWith(".py")?[[T.canal_executer,()=>executer(pre+n)]]:[]),...($("ia")?[[T.fp_ia,()=>modifierIA(pre+n)]]:[]),...(window.rangerCompetence?[[T.bac_ranger,()=>window.rangerCompetence(q.value,pre+n)]]:[]),[T.fp_renommer,()=>renommer(pre+n)],[T.fp_remplacer,()=>{fermer();vise=pre+n;$("fr").value="";$("fr").click()}],
     [T.fp_telecharger,()=>{const a=document.createElement("a");a.href=url;a.download=n;a.click()}],[T.fp_supprimer,()=>supprimer(pre+n)]];
   for(const [n,,url] of c.fichiers){
    ligne(""+n,m.has(n)?"M":"",()=>ouvrir(n,url),actions(n,url)).dataset.chemin=pre+n}
   if(!boite.children.length)boite.textContent=T.fp_vide};
  const montrer=(d="")=>essayer(async()=>{if(!q.value){$("fn").hidden=true;return}dossier=d;await niveau("",$("fl"),0);$("fn").hidden=false;$("fd").textContent="/"+d;garder()});
  window.majArbre=()=>montrer(dossier);
- const editer=chemin=>essayer(async()=>{const c=await appel("/lire",{chemin});$("fe").scrollTo(0,0);
+ // édition à la main : le fichier entier, ou un seul bloc découpé par Serena. « Aperçu » enregistre et revient à la coloration
+ const saisir=(z,texte)=>{z.value=texte;z.style.cssText="width:100%;box-sizing:border-box;white-space:pre;overflow:auto;font:var(--z,14px) monospace"};
+ const garderSaisie=(chemin,empreinte,texte,plus)=>appel("/ecrire",{chemin,mode:"editer",manuel:1,empreinte,...plus},texte);
+ const vueEntiere=()=>{$("fs").hidden=$("fg").hidden=true;$("fg").replaceChildren();$("fe").hidden=false;$("fed").hidden=false;$("fed").textContent=T.fp_editer;$("fdb").textContent=T.fp_blocs};
+ $("fed").onclick=()=>essayer(async()=>{const s=$("fs"),{chemin}=ouvert;
+  if(s.hidden){const c=await appel("/lire",{chemin});ouvert.texte=c.texte;ouvert.empreinte=c.empreinte;saisir(s,c.texte);s.hidden=false;editeurCode(s,chemin,q.value);s.value=c.texte;$("fe").hidden=true;$("fed").textContent=T.fp_apercu;return}
+  if(s.value!=ouvert.texte.replace(/\\r\\n/g,"\\n")){await garderSaisie(chemin,ouvert.empreinte,s.value);dire(T.ia_ecrit+" : "+chemin);await montrer(dossier)}
+  await editer(chemin)});
+ let vueB={c:0,e:[]},vueDe="";const vue=()=>JSON.stringify(vueB);
+ const decouper=async chemin=>{if(chemin!=vueDe){vueDe=chemin;vueB={c:0,e:[]}}const c=await appel("/lire",{chemin,blocs:1,vue:vue()});
+  // découpage changé : on relit, sans perdre une saisie en cours sans le demander
+  const revoir=change=>essayer(async()=>{if($("fg").querySelector("textarea:not([hidden])")&&!await demander(T.fp_autres_saisies))return;change();await decouper(chemin)});$("fe").hidden=$("fs").hidden=$("fed").hidden=true;$("fg").hidden=false;$("fdb").textContent=T.fp_entier;
+  $("fg").replaceChildren(...c.blocs.map((b,i)=>{const d=document.createElement("div"),titre=document.createElement("b"),pre=document.createElement("pre"),code=document.createElement("code"),z=document.createElement("textarea");
+   d.className="carte";titre.textContent=b.nom;code.innerHTML=b.html;pre.append(code);pre.style.cssText="overflow:auto;font:var(--z,14px) monospace";
+   z.hidden=true;z.rows=Math.min(20,b.texte.split("\\n").length+1);z.wrap="off";z.spellcheck=false;z.autocapitalize="off";z.setAttribute("autocorrect","off");
+   const e=bouton(T.fp_editer,()=>essayer(async()=>{
+    if(z.hidden){saisir(z,b.texte);z.hidden=false;editeurCode(z,chemin,q.value);pre.hidden=true;e.textContent=T.fp_apercu;return}
+    if(z.value==b.texte){z.hidden=true;pre.hidden=false;e.textContent=T.fp_editer;return}
+    if([...$("fg").querySelectorAll("textarea:not([hidden])")].length>1&&!await demander(T.fp_autres_saisies))return;
+    await garderSaisie(chemin,c.empreinte,z.value,{bloc:i,vue:vue()});dire(T.ia_ecrit+" : "+chemin);await montrer(dossier);await decouper(chemin)}));
+   d.append(titre,pre,z,e,bouton(T.fp_fiche,()=>voirFiche(chemin,i,b.nom,vue())));
+   if(b.nc)d.append(bouton(T.fp_nocode,()=>noCode(b,corps=>appel("/nocode",{chemin},corps),async(code,imports)=>{
+    await garderSaisie(chemin,c.empreinte,code,{bloc:i,vue:vue()});
+    if(imports.length){const f=await appel("/lire",{chemin}),r=await appel("/nocode",{chemin},JSON.stringify({imports,code:f.texte.replace(/\\r\\n/g,"\\n")}));await garderSaisie(chemin,f.empreinte,r.code,{})}dire(T.ia_ecrit+" : "+chemin);await montrer(dossier);await decouper(chemin)})));
+   if($("ia")){const r=bouton(T.fp_regenerer,()=>modifierIA(chemin,{numero:i,nom:b.nom,empreinte:c.empreinte,vue:vue()}));r.className="dep-ia";d.append(r)}
+   if(b.etendre)d.append(bouton("⤵ Étendre",()=>revoir(()=>vueB.e.push(b.etendre))));
+   for(const [cle,nom] of b.replis)d.append(bouton("⤴ Replier "+nom,()=>revoir(()=>vueB.e=vueB.e.filter(x=>x!=cle))));
+   return d}));
+  if(!c.blocs.length)$("fg").textContent=T.fp_vide;
+  $("fg").prepend(bouton(vueB.c?"Découpage normal":"Découpage compact",()=>revoir(()=>vueB={c:vueB.c?0:1,e:[]})))};
+ // fiche du fichier ou d'un bloc (celle de Serena) : lire, copier, télécharger
+ const lireTexte=(titre,c,fichier)=>{const d=boite(titre),pre=document.createElement("pre");
+  d.style.width="min(46em,94vw)";pre.textContent=c.texte;pre.style.cssText="white-space:pre-wrap;overflow-wrap:anywhere;max-height:60vh;overflow:auto;font-size:var(--z,14px)";
+  d.append(pre,bouton(T.fp_copier_fiche,async()=>{try{await navigator.clipboard.writeText(c.texte)}catch(e){getSelection().selectAllChildren(pre);if(!document.execCommand("copy"))return dire(T.echec,false)}dire(T.fp_copie)}),
+   bouton(T.fp_telecharger,()=>{const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([c.texte],{type:"text/markdown"}));a.download=fichier;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}),
+   bouton(T.fermer,()=>d.close()));d.showModal()};
+ const voirFiche=(chemin,bloc,nom,v)=>essayer(async()=>{const c=await appel("/lire",{chemin,fiche:1,...(bloc===undefined?{}:{bloc,vue:v||""})});
+  lireTexte(T.fp_fiche+" : "+(nom?nom+" — ":"")+chemin,c,chemin.split("/").pop()+(bloc===undefined?"":"_bloc"+(bloc+1))+"_fiche.md")});
+ $("ftb").onclick=()=>essayer(async()=>{const projet=q.value,c=await appel("/lire",{tableau:1});
+  lireTexte(T.fp_tableau+" : "+projet,c,projet+"_tableau_de_bord.md")});
+ $("ffi").onclick=()=>voirFiche(ouvert.chemin);
+ if(!$("flv")){const b=bouton(T.fp_livre,()=>livreDocstrings(p=>appel("/lire",{livre:1,...p}),(chemin,ligne,parBloc)=>essayer(async()=>{
+   vise=chemin;await editer(chemin);
+   if(parBloc){vueDe="";await decouper(chemin);const c=await appel("/lire",{chemin,blocs:1});let fin=0;
+    const k=c.blocs.findIndex(x=>(fin+=x.texte.split("\\n").length-1)>=ligne);$("fg").children[k]?.scrollIntoView({block:"start"})}
+   else{const pre=$("fe"),h=parseFloat(getComputedStyle(pre).lineHeight)||17;pre.scrollTop=(ligne-1)*h;pre.scrollIntoView({block:"start"})}})));
+  b.id="flv";$("ftb").after(b)}
+ if(!$("fsd")){const b=bouton("📘 "+T.fp_serena,()=>manuelSerena(p=>appel("/lire",p)));b.id="fsd";$("flv").after(b)}
+ if(!$("fms")){const b=bouton(T.fp_manuel,()=>manuelSysteme(p=>appel("/lire",p)));b.id="fms";$("flv").after(b)}
+ if(!$("fnc")){const b=bouton(T.fp_nocode,()=>essayer(async()=>{const {chemin}=ouvert,c=await appel("/lire",{chemin,blocs:1});
+  noCodeFichier(chemin,c.blocs,corps=>appel("/nocode",{chemin},corps),async texte=>{
+   await garderSaisie(chemin,c.empreinte,texte,{});dire(T.ia_ecrit+" : "+chemin);await montrer(dossier);await editer(chemin)})}));
+  b.id="fnc";$("fdb").after(b)}
+ $("fdb").onclick=()=>essayer(async()=>{if($("fg").hidden)await decouper(ouvert.chemin);else await editer(ouvert.chemin)});
+ const editer=chemin=>essayer(async()=>{const c=await appel("/lire",{chemin});vueEntiere();$("fe").scrollTo(0,0);
   ouvert={chemin,texte:c.texte};$("fex").hidden=!($("exe")&&chemin.endsWith(".py"));$("fia").hidden=!$("ia");if($("fbc")){$("fbc").hidden=false;$("fbc").dataset.c=chemin}numeroter($("fe"),c.html,$("ft"),chemin);$("fz").hidden=false;lateral(false);$("fz").scrollIntoView();garder()});
   $("fx").onclick=fermer;
  $("fdl").onclick=()=>{const a=document.createElement("a");a.href=lien[0];a.download=lien[1];a.click()};
@@ -590,18 +655,18 @@ if($("fp")){let dossier="",ouvert=null,vise=null,lien=null;
   async r=>{window.attendrePage?.(r.id);sortie(r.id,T.canal_cours+" : "+q.value+" / "+chemin);montrerLog(r.id);await window.suivreCanal()}).catch(x=>{noter(String(x),false);viser(lignes.get(journal.at(-1)))}));
  $("fex").onclick=()=>executer(ouvert.chemin);
  // modifier un fichier par l'IA, dans un pop-up : proposition relue et corrigeable, enregistrée seulement sur confirmation
- const modifierIA=chemin=>{const projet=q.value,d=boite(T.fp_ia+" : "+chemin),champ=(n,p)=>Object.assign(document.createElement(n),p),
+ const modifierIA=(chemin,bloc)=>{const projet=q.value,d=boite((bloc?T.fp_regenerer+" : "+bloc.nom+" — ":T.fp_ia+" : ")+chemin),champ=(n,p)=>Object.assign(document.createElement(n),p),
    large="width:100%;box-sizing:border-box;font:inherit",consigne=champ("textarea",{rows:4}),resultat=champ("textarea",{rows:16,spellcheck:false,hidden:true}),etat=champ("p",{role:"status"});
   d.style.width="min(46em,94vw)";consigne.style.cssText=large;resultat.style.cssText=large+";font-family:monospace;white-space:pre";etat.style.whiteSpace="pre-wrap";let empreinte="";
   const envoyer=async(url,corps)=>{etat.textContent=T.ia_cours;
    try{const r=await fetch(url,{method:"POST",headers:{"X-Code":$("c").value.trim()},body:corps}),t=await r.text();
     if(!r.ok||r.status==202){etat.textContent=r.status==403?T.refus:t||T.echec;return null}etat.textContent="";return JSON.parse(t)}catch(e){etat.textContent=T.echec;return null}};
   const generer=bouton(T.ia_generer,async()=>{generer.disabled=true;resultat.hidden=garde.hidden=true;
-   const j=await envoyer("/ia",JSON.stringify({projet,chemin,nouveau:false,instruction:consigne.value}));generer.disabled=false;
+   const j=await envoyer("/ia",JSON.stringify({projet,chemin,nouveau:false,instruction:consigne.value,...(bloc?{bloc:bloc.numero,empreinte:bloc.empreinte,vue:bloc.vue}:{})}));generer.disabled=false;
    if(j){empreinte=j.empreinte;resultat.value=j.texte;resultat.hidden=garde.hidden=false}});
   const garde=bouton(T.ia_enregistrer,async()=>{if(!await demander(T.ia_enregistrer+" : "+chemin+" ?"))return;garde.disabled=true;
-   const j=await envoyer("/ecrire?"+new URLSearchParams({projet,chemin,mode:"editer",empreinte}),resultat.value);garde.disabled=false;
-   if(!j)return;d.close();dire(T.ia_ecrit+" : "+chemin);if(q.value==projet){if(ouvert&&ouvert.chemin==chemin)await editer(chemin);await montrer(dossier)}});
+   const j=await envoyer("/ecrire?"+new URLSearchParams({projet,chemin,mode:"editer",empreinte,...(bloc?{manuel:1,bloc:bloc.numero}:{})}),resultat.value);garde.disabled=false;
+   if(!j)return;d.close();dire(T.ia_ecrit+" : "+chemin);if(q.value==projet){if(ouvert&&ouvert.chemin==chemin)await(bloc?decouper(chemin):editer(chemin));await montrer(dossier)}});
   garde.hidden=true;generer.className="dep-ia";
   d.append(champ("label",{textContent:T.fp_ia_consigne}),consigne,generer,etat,resultat,garde,bouton(T.fermer,()=>d.close()));d.showModal();consigne.focus()};
  $("fia").onclick=()=>modifierIA(ouvert.chemin);
@@ -610,12 +675,26 @@ if($("fp")){let dossier="",ouvert=null,vise=null,lien=null;
  $("fi").onchange=()=>essayer(async()=>{const noms=[];
   try{for(const f of [...$("fi").files]){const ext=await extension(f.name);if(ext===null)continue;const c=await appel("/ecrire",{chemin:joindre(f.name),mode:"importer",ext},f);noms.push(c.nom)}}
   finally{await montrer(dossier)}dire(T.fp_importe+" : "+noms.join(", "))});
+ // un projet (.zip) extrait dans le dossier ouvert, jamais par-dessus : « nom (2) »
+ if(!$("fbz")){const b=bouton("Importer un projet (.zip) ici",()=>{const i=document.createElement("input");i.type="file";i.accept=".zip";
+  i.onchange=()=>essayer(async()=>{const f=i.files[0],projet=q.value,dans=dossier;if(!f)return;const w=attente(f.name);
+   try{const r=await fetch("/installer?"+new URLSearchParams({projet,dans,nom:f.name.replace(/\\.zip$/i,"")}),{method:"POST",headers:{"X-Code":$("c").value.trim()},body:f});
+    if(!r.ok)return dire(await r.text()||T.echec,false);const d=await r.json();dire(T.fp_importe+" : "+(dans?dans+"/":"")+d.nom);if(q.value==projet)await montrer(dossier)}finally{w.fin()}});i.click()});
+  b.id="fbz";$("fb").after(b)}
  const publiable=()=>{$("fu").hidden=!q.selectedOptions[0]?.dataset.git;const t=q.selectedOptions[0]?.dataset.t||"";$("sb").dataset.t=t;$("fp").dataset.t=t};publiable();
- $("fu").onclick=async()=>{const projet=q.value,titre=projet+" — "+$("fu").textContent+" : ",w=attente(titre);$("fu").disabled=q.disabled=true;
-  try{const r=await fetch("/git?action=commit&projet="+encodeURIComponent(projet),{method:"POST",headers:{"X-Code":$("c").value.trim()},body:T.fp_maj_message});
+ $("fu").onclick=async()=>{const projet=q.value,titre=projet+" — "+$("fu").textContent+" : ";let w;$("fu").disabled=q.disabled=true;
+  try{const {plan}=await appel("/fichiers",{chemin:"",plan:1});
+   // rien à valider : on pousse quand même (commit resté local, hors ligne par exemple)
+   if(plan.nouveaux.length+plan.modifies.length+plan.supprimes.length&&!await valider($("fur"),plan)){$("fu").disabled=q.disabled=false;return}
+   w=attente(titre);
+   const r=await fetch("/git?action=commit&projet="+encodeURIComponent(projet),{method:"POST",headers:{"X-Code":$("c").value.trim()},body:T.fp_maj_message});
    const t=await r.text();if(r.status==202)consigner(titre+T.hors_ligne+"\\n"+t);else noter(titre+(r.status==403?T.refus:(r.ok?T.git_ok:T.echec)+"\\n"+t),r.ok,r.ok?5000:12000);if(r.ok)await montrer(dossier)
-  }catch(e){noter(titre+T.echec,false,12000)}w.fin();$("fu").disabled=q.disabled=false};
- q.onchange=()=>{fermer();ouverts.clear();publiable();montrer();choisi()};
+  }catch(e){noter(titre+(typeof e=="string"?e:T.echec),false,12000)}w?.fin();$("fu").disabled=q.disabled=false};
+ q.onchange=()=>{$("fur").textContent="";fermer();ouverts.clear();publiable();if($("fbz"))$("fbz").hidden=q.value=="@serena";montrer();choisi()};
+ // bouton de l'onglet Serena : la Serena qui tourne, ouverte dans « Fichiers du projet »
+ if($("so"))$("so").onclick=()=>{const a=$("sad");if(a&&!a.value){noter(T.serena_admin_requis,false,8000);a.focus();return}
+  if(![...q.options].some(o=>o.value=="@serena"))q.add(new Option(T.serena_installee,"@serena"));
+  q.value="@serena";dossier="";onglet(cartes.indexOf($("fp")));q.onchange();lateral(true)};
  // ouvrir ou supprimer le projet du sélecteur
  let connus=[];const courant=()=>connus.find(p=>p.cle==q.value);
  function choisi(){if(!$("pj"))return;const p=courant();$("pj").hidden=!p;if(p){$("pje").hidden=!p.actif;$("pjg").hidden=p.actif}}
@@ -806,10 +885,11 @@ if($("bc")){
  const montrer=d=>{boite=d.boite;if(vue!=boite){vue=boite;page=0;filtre=""}const tete=document.createElement("details"),titre=document.createElement("summary"),duProjet=boite[0]=="@",regler=bouton("⚙ "+(config?T.bac_fini:T.bac_config),()=>{config=!config;montrer(d)});
   $("ba").hidden=!boite||duProjet||!config;
   tete.className="carte";titre.textContent=T.bac_gestion;tete.append(titre);tete.open=gestionOuverte;tete.ontoggle=()=>gestionOuverte=tete.open;
-  if(!boite){tete.append(bouton("＋ "+T.bac_nouvelle_boite,nouvelleBoite));
+  if(!boite){tete.append(bouton("＋ "+T.bac_nouvelle_boite,nouvelleBoite),bouton("🧰 "+T.bac_lier,()=>{const q=$("fq");if(!q?.value)return noter(T.bac_sans_projet,false);agir({action:"lier",nom:q.value})}));
    $("bl").replaceChildren(tete,...recherche(T.bac_chercher_boite,()=>{const boites=d.boites.filter(trouve),libres=trouvees(d.competences,"");
     return [...(boites.length?[cartesBoites({...d,boites})]:[]),...(libres.length?[Object.assign(document.createElement("h3"),{textContent:T.bac_a_ranger}),...libres.map(x=>fiche(x,d))]:[])]}));return}
   tete.append(bouton("‹ "+T.bac_cartes,()=>agir({action:"boite",nom:""})),regler,...(duProjet?[]:[bouton("⬇ "+T.bac_importer,()=>{const q=$("fq");if(!q?.value)return noter(T.bac_sans_projet,false);prendre(q.value,"")})]));
+  if(d.lies.includes(boite))tete.append(bouton("✕ "+T.bac_delier,()=>agir({action:"delier",nom:boite})));
   if(config&&!duProjet)tete.append(bouton("📁 "+T.bac_dossier,()=>nouveauDossier(boite)),versProjet(boite),bouton(T.bac_deplacer,()=>deplacement(tete,boite,d.dossiers)),retirer(boite));
   $("bl").replaceChildren(tete,Object.assign(document.createElement("h3"),{textContent:"📦 "+boite}),
    ...(!d.competences.length&&!d.dossiers.some(x=>x.startsWith(boite+"/"))?[T.bac_vide]:recherche(T.bac_chercher,()=>{const liste=trouvees(d.competences,boite);
@@ -925,10 +1005,13 @@ const relever=async()=>libelle(await lire("batterie"));
 c.addEventListener("input",relever);setTimeout(relever,500);setInterval(relever,15000);
 b.onclick=async()=>{const p=document.createElement("dialog"),h=document.createElement("h3"),t=document.createElement("p"),f=document.createElement("button");
  p.className="pop";h.textContent=b.title;t.textContent="…";t.textContent="…";p.id="etat";f.type="button";f.textContent="✕";f.onclick=()=>p.close();
- p.onclose=()=>p.remove();p.append(h,t,f);document.body.append(p);p.showModal();
+ p.onclose=()=>p.remove();const adm=document.createElement("input"),lad=document.createElement("label"),msg=document.createElement("p");adm.type="password";adm.autocomplete="off";msg.className="err";lad.hidden=true;p.append(h,lad,msg,t,f);document.body.append(p);p.showModal();
+ if(window.panneauIA){const ia=document.createElement("div");p.insertBefore(ia,f);panneauIA(ia)}
  const n=(q,x)=>{const e=document.createElement(q);if(x!==undefined)e.textContent=x;return e};
- const carte=c=>{const s=n("section");s.append(n("h4",c.titre),...c.lignes.map(l=>{const d=n("div");d.append(n("b",l.nom),n("small",l.detail));if(l.plein!==null){const m=n("progress");m.max=100;m.value=l.plein;d.append(m)}return d}));return s};
- while(p.open){const j=await lire("tout");if(j){libelle(j);t.replaceChildren(...j.cartes.map(carte))}await new Promise(ok=>setTimeout(ok,j?2000:5000))}}})();
+ const carte=c=>{const s=n("section");s.append(n("h4",c.titre),...c.lignes.map(l=>{const d=n("div");d.append(n("b",l.nom),n("small",l.detail));if(l.action){const x=n("button",l.action.libelle);x.type="button";x.onclick=()=>agir(l.action);d.append(x)}if(l.plein!==null){const m=n("progress");m.max=100;m.value=l.plein;d.append(m)}return d}));return s};
+ const agir=async a=>{if(!await demander(a.confirmer+(a.params.port?" "+a.params.port+"/"+a.params.proto:"")))return;
+  const r=await fetch("/systeme?"+new URLSearchParams(a.params),{method:"POST",headers:{"X-Code":c.value.trim(),"X-Admin":encodeURIComponent(adm.value.trim())}});msg.textContent=r.ok?"":await r.text()};
+ while(p.open){const j=await lire("tout");if(j){libelle(j);if(j.admin){lad.hidden=false;if(!lad.firstChild)lad.append(j.admin,adm)}t.replaceChildren(...j.cartes.map(carte))}await new Promise(ok=>setTimeout(ok,j?2000:5000))}}})();
 // Toute URL affichée devient un lien : logs, retours, descriptions, code. Le texte lui-même ne change pas.
 (()=>{const URL_=/(?:https?:\\/\\/|www\\.)[^\\s<>"'`]+/gi,HORS="a,button,textarea,input,select,option,script,style,[contenteditable]",LOCAL=["127.0.0.1","0.0.0.0","localhost","[::1]","[::]"];
 const couper=u=>{for(;;){const f=u.slice(-1),o={")":"(","]":"[","}":"{"}[f];if(".,;:!?…»".includes(f)||o&&u.split(o).length<u.split(f).length)u=u.slice(0,-1);else return u}};
@@ -947,3 +1030,9 @@ const parcourir=n=>{if(n.nodeType==3)return lier(n);if(n.nodeType!=1||n.matches(
 new MutationObserver(ms=>{for(const m of ms)m.type=="characterData"?lier(m.target):m.addedNodes.forEach(parcourir)}).observe(document.body,{childList:true,subtree:true,characterData:true});
 parcourir(document.body)})()
 </script></body></html>"""
+
+
+from .page_editeur import SCRIPT as _EDITEUR
+from .page_nocode import SCRIPT as _NOCODE
+from .page_blackops import SCRIPT as _BLACKOPS
+_PAGE = _PAGE.replace("</script></body></html>", "</script>" + _EDITEUR + _NOCODE + _BLACKOPS + "</body></html>")

@@ -1,3 +1,4 @@
+# infos.py — COMPÉTENCE
 """Bouton « infos » : API interne et module serena."""
 import serena
 from commun import api, etape

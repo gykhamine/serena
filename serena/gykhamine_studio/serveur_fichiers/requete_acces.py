@@ -4,6 +4,7 @@ from __future__ import annotations
 import gzip
 import ipaddress
 import secrets
+import time
 from urllib.parse import urlsplit
 from .reglages import (SESSIONS_MAX)
 from .rendu import (_AJUSTE_TEXTE)
@@ -57,7 +58,7 @@ class _Acces:
     def _du_serveur(self) -> bool:
         """La requête vient de cette machine, d'un compte de Serena (pas de Tor ni d'un autre service) :
         la limite d'appareils, réservée aux externes, ne la concerne pas."""
-        if self._par_tor():
+        if self._hote_onion():
             return False
         return _uid_client(self.client_address[:2], self.connection.getsockname()[:2]) in _uids_serveur()
 
@@ -98,10 +99,21 @@ class _Acces:
                                    + ("; Secure" if depot.https else ""))
             return True
 
-    def _par_tor(self) -> bool:
-        """Requête relayée par le service .onion : Tor, sur cette machine, avec l'adresse .onion demandée."""
+    def _hote_onion(self) -> bool:
+        """En-tête Host en .onion depuis cette machine. Falsifiable : sert à retirer des privilèges, jamais à en donner."""
         hote = self.headers.get("Host", "").strip().lower().split(":")[0]
-        return hote.endswith(".onion") and ipaddress.ip_address(self.client_address[0].split("%")[0]).is_loopback
+        return hote.endswith(".onion") and self._boucle()
+
+    def _boucle(self) -> bool:
+        return ipaddress.ip_address(self.client_address[0].split("%")[0]).is_loopback
+
+    def _par_tor(self) -> bool:
+        """Requête relayée par NOTRE service .onion : adresse exacte du serveur, sans trace d'un proxy (Nginx...)."""
+        attendu = urlsplit(self.server.depot.onion).hostname
+        hote = self.headers.get("Host", "").strip().lower().split(":")[0]
+        if not attendu or hote != attendu or not self._boucle():
+            return False
+        return not any(self.headers.get(n) for n in ("X-Forwarded-For", "X-Forwarded-Host", "X-Real-IP", "Forwarded"))
 
     def _autres_adresses(self) -> str:
         """Après une connexion réussie : les autres points d'accès (réseau local, .onion). Accès public restreint : aucun."""
@@ -131,8 +143,15 @@ class _Acces:
     def _code_bon(self) -> bool:
         """Vérifie le code de la requête ; un échec est compté pour l'appareil."""
         depot, ip = self.server.depot, self.client_address[0]
-        code = self.headers.get("X-Code", "")
-        if depot.bloque(ip, self._restreint()) or not secrets.compare_digest(code.encode(), depot.code.encode()):
+        bon = secrets.compare_digest(self.headers.get("X-Code", "").encode(), depot.code.encode())
+        # Boucle locale mais pas un compte de Serena : Tor ou un proxy. Compteur à part, qui expire.
+        if self._boucle() and _uid_client(self.client_address[:2], self.connection.getsockname()[:2]) not in _uids_serveur():
+            if depot.relais_bloque() and not self._a_une_place():   # un appareil déjà admis n'est pas puni pour les autres
+                return False
+            if not bon:
+                depot.essais_relais.append(time.monotonic())
+            return bon
+        if depot.bloque(ip, self._restreint()) or not bon:
             depot.essais[ip] = depot.essais.get(ip, 0) + 1
             return False
         return True

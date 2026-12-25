@@ -33,5 +33,5 @@ def test_memoire(tmp_path, avec_fichier):
         s.arreter()
     if avec_fichier:
         autre = ServeurDepot(tmp_path, port=0, memoire=fichier)
-        assert autre.lire_memoire("prive") == {"onglet": "Git"}
+        assert autre.lire_memoire("serveur") == {"onglet": "Git"}
         autre.fermer()

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import os
 import re
+import socket
 import time
 from pathlib import Path
 
@@ -15,6 +16,8 @@ CLES_SYSTEME = ("sys_titre", "sys_batterie", "sys_sans_batterie", "sys_charge", 
                 "sys_systeme", "sys_support", "sys_disque", "sys_wifi", "sys_cable",
                 "sys_cpu", "sys_cpu_usage", "sys_cpu_modele", "sys_cpu_coeurs", "sys_cpu_physiques", "sys_cpu_logiques",
                 "sys_cpu_arch", "sys_cpu_frequence", "sys_cpu_max", "sys_cpu_temperature", "sys_cpu_charge",
+                "sys_temperatures", "sys_ports", "sys_port_fermer", "sys_port_confirmer", "sys_port_inaccessible", "sys_proto_inconnu",
+                "sys_sessions", "sys_sessions_actives", "sys_sessions_fermer", "sys_sessions_confirmer", "sys_admin", "sys_refus",
                 "sys_ram", "sys_ram_utilisee", "sys_ram_disponible", "sys_ram_cache", "sys_ram_swap", "sys_ram_sans_swap")
 
 
@@ -77,6 +80,44 @@ def temperature_cpu() -> float | None:
                           if _lire(d / "type") in ("x86_pkg_temp", "cpu-thermal", "cpu_thermal")]
     degres = [int(x) / 1000 for x in mesures if x.isdigit()]
     return max(degres) if degres else None
+
+
+def temperatures() -> list[tuple[str, float]]:
+    """[(capteur, degrés)] de tous les capteurs lisibles de la machine."""
+    trouvees = []
+    for d in sorted((SYS / "class/hwmon").glob("*")):
+        for f in sorted(d.glob("temp*_input")):
+            trouvees.append((f"{_lire(d / 'name')} {_lire(d / f.name.replace('_input', '_label'))}".strip(), _lire(f)))
+    if not trouvees:
+        trouvees = [(_lire(d / "type"), _lire(d / "temp")) for d in sorted((SYS / "class/thermal").glob("thermal_zone*"))]
+    return [(nom, int(v) / 1000) for nom, v in trouvees if v.lstrip("-").isdigit()]
+
+
+def ports_ouverts() -> list[dict]:
+    """[{port, proto, service, processus: [(pid, nom)]}] : TCP en écoute et UDP liés, lus dans /proc."""
+    prises = {}
+    for table, proto, etat in (("tcp", "tcp", "0A"), ("tcp6", "tcp", "0A"), ("udp", "udp", "07"), ("udp6", "udp", "07")):
+        for ligne in _lire(PROC / "net" / table).splitlines()[1:]:
+            c = ligne.split()
+            if len(c) > 9 and c[3] == etat:
+                prises[c[9]] = (int(c[1].rsplit(":", 1)[1], 16), proto)
+    ports = {cle: {} for cle in prises.values()}
+    for d in PROC.glob("[0-9]*"):
+        try:
+            for fd in os.scandir(d / "fd"):
+                lien = os.readlink(fd.path)
+                if lien.startswith("socket:[") and lien[8:-1] in prises:
+                    ports[prises[lien[8:-1]]][int(d.name)] = _lire(d / "comm")
+        except OSError:      # processus d'un autre utilisateur
+            pass
+    resultat = []
+    for (port, proto), procs in sorted(ports.items()):
+        try:
+            service = socket.getservbyport(port, proto)
+        except OSError:
+            service = ""
+        resultat.append({"port": port, "proto": proto, "service": service, "processus": sorted(procs.items())})
+    return resultat
 
 
 def memoire() -> dict[str, int]:
@@ -218,7 +259,8 @@ def rapport(t: dict, delai: float = 1.0) -> dict:
     cartes = [{"titre": titre, "lignes": lignes} for titre, lignes in (
         ("🔋 " + t["sys_batterie"], energie), ("⏱ " + t["sys_uptime"], marche),
         ("⚙️ " + t["sys_cpu"], cpu), ("🧠 " + t["sys_ram"], ram),
-        ("💾 " + t["sys_volumes"], disques), ("🌐 " + t["sys_reseau"], reseau))]
+        ("🌡 " + t["sys_temperatures"], [ligne(nom, f"{d:.0f} °C") for nom, d in temperatures()]),
+        ("💾 " + t["sys_volumes"], disques), ("🌐 " + t["sys_reseau"], reseau)) if lignes]
     texte = "\n\n".join("\n".join([c["titre"]] + [f"{l['nom']} : {l['detail']}" if l["detail"] else l["nom"] for l in c["lignes"]])
                         for c in cartes)
     return {"batterie": pourcent, "cartes": cartes, "texte": texte}

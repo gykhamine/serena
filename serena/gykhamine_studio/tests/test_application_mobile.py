@@ -14,7 +14,7 @@ class Mobile(unittest.TestCase):
     def test_creation(self):
         with tempfile.TemporaryDirectory() as t:
             d = cp.creer("mobile", Path(t), "Mon appli", description='Un "essai"')
-            self.assertEqual(canal.scripts_projet(d), ["actions/bonjour.py", "actions/infos.py", "actions/page.py", "actions/recuperer.py"])
+            self.assertEqual(canal.scripts_projet(d), ["actions/bonjour.py", "actions/demo_serena.py", "actions/infos.py", "actions/page.py", "actions/recuperer.py"])
             self.assertEqual(types_.type_carte(d), "mobile")
             for f in d.rglob("*.py"):
                 compile(f.read_text(encoding="utf-8"), str(f), "exec")

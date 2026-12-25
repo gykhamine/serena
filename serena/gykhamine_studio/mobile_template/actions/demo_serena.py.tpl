@@ -1,3 +1,4 @@
+# demo_serena.py — COMPÉTENCE
 """Bouton « demo_serena » : exploiter le module serena (lecture seule, rien n'est modifié).
 
 Chaque appel s'exécute DANS Serena. Une valeur simple revient telle quelle ; le reste revient comme un pont

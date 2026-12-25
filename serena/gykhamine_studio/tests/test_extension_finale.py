@@ -29,8 +29,8 @@ class ExtensionFinale(unittest.TestCase):
 
         appel("envoi", nom="main.py.txt", ext="py")
         appel("ecrire", projet="site", chemin="page.txt", mode="importer", ext="html")
-        appel("competences", action="ajouter", nom="outil.txt", ext="py")
-        for f in (h / "recu" / "main.py", h / "site" / "page.html", k.bac / "outil.py"):
+        appel("competences", action="ajouter", nom="boite/outil.txt", ext="py")
+        for f in (h / "recu" / "main.py", h / "site" / "page.html", k.bac / "boite" / "outil.py"):
             self.assertEqual(f.read_bytes(), CODE, f)
         self.assertEqual([sf.avec_extension(*x) for x in (("Dockerfile.txt", "-"), ("a.txt", ""), ("a.png", "py"))],
                          ["Dockerfile", "a.txt", "a.png"])

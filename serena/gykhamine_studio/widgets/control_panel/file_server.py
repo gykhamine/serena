@@ -20,6 +20,7 @@ from ...canal import Canal
 from ... import annonce
 from ...page_hub import PageHub
 from ...page_ia import PageIA
+from ...serveur_fichiers.page_blackops import PageBlackOps
 from ...plugin_api_server import acces_interne
 from ... import certificat_ssl
 from ...serveur_fichiers import suppression_permise, code_valide, ServeurDepot, _origine_zip, TEXTES, PORT, LOGO, chemins_certificat, contexte_tls, dossier_personnel, telechargements, ZONES, lister, preparer_partage, ajouter_au_bac, exporter_projet, lire_etat, ecrire_etat, nouveau_code, synchroniser_git, HORS_LIGNE, _png_qr
@@ -486,6 +487,7 @@ class FileServerMixin:
         if self._depot:
             self._depot.code = code
             self._depot.essais.clear()
+            self._depot.essais_relais.clear()
             self._depot.sessions.clear()  # les appareils connectés doivent saisir le nouveau code
         champ.set_text("")
         self.show_toast(_k("code_ok"))
@@ -512,6 +514,7 @@ class FileServerMixin:
             self._depot.code = code
             self._depot.code_admin, self._depot.essais_admin = admin, 0
             self._depot.essais.clear()
+            self._depot.essais_relais.clear()
             self._depot.sessions.clear()  # toutes les places sont libérées
         self.show_toast(_k("code_reinitialise"))
         self._depot_afficher()
@@ -552,18 +555,23 @@ class FileServerMixin:
         r = veille.etat() if veille else None
         return tf("serena_veille.py:disponible", r["nouveaux"], r["modifies"], r["supprimes"]) if r else ""
 
-    def _depot_serena(self, action):
+    def _depot_serena(self, action, source="", valeur="", branche=""):
         """Vérifier / mettre à jour Serena depuis la page (fil du serveur). Aucun fichier absent de la source n'est supprimé."""
         cfg = self.app_principale.config
         if action == "basculer":   # dépôt déjà réglé : seule la source change, branche et cible sont gardées
             cfg["serena_update_source"] = "git"
             save_config(cfg)
             return {"texte": _k("page_serena_bascule")}
-        depot, branche, cible = _source_serena(cfg)
-        copie = synchroniser_git(depot, branche, work_subdir("cache", "serveur_fichiers") / "serena", git_support.clone_env(shutil.which("git") or "git"))
-        plan = serena_update.analyser("dossier", str(copie), "", cible, list(cfg.get("serena_update_conserves") or []), maj_choix.omis_de(cfg, cible))
+        if source:      # choisie sur la page : « git », « zip » ou « dossier »
+            genre, cible = source, (cfg.get("serena_update_cible") or "").strip() or serena_update.INSTALL_DIR
+        else:
+            depot, ref, cible = _source_serena(cfg)
+            copie = synchroniser_git(depot, ref, work_subdir("cache", "serveur_fichiers") / "serena", git_support.clone_env(shutil.which("git") or "git"))
+            genre, valeur, branche = "dossier", str(copie), ""
+        plan = serena_update.analyser(genre, valeur, branche, cible, list(cfg.get("serena_update_conserves") or []), maj_choix.omis_de(cfg, cible))
         try:
-            if veille := getattr(self.app_principale, "_veille_serena", None):
+            # la veilleuse ne suit que la source réglée
+            if not source and (veille := getattr(self.app_principale, "_veille_serena", None)):
                 veille.noter(None if plan.vide else {"nouveaux": len(plan.nouveaux), "modifies": len(plan.modifies), "supprimes": len(plan.supprimes)})
             if plan.vide:
                 return {"texte": _k("serena_a_jour")}
@@ -614,6 +622,7 @@ class FileServerMixin:
                 code=str(etat.get("code") or ""),
                 serena=self._depot_serena,
                 ia=PageIA(self.app_principale),
+                blackops=PageBlackOps(self.app_principale),
                 hub=PageHub(self.app_principale, work_subdir("conf") / "hub_sources.json", apres_maj=lambda d: GLib.idle_add(self._depot_hub_maj, d)),
                 serena_etat=self._depot_serena_etat,
                 code_admin=str(etat.get("code_admin") or nouveau_code()),

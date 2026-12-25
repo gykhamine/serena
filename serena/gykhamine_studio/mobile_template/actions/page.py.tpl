@@ -1,3 +1,4 @@
+# page.py — COMPÉTENCE
 """Bouton « page » : ouvre une page de l'application, avec le bouton de retour vers Serena."""
 from pathlib import Path
 

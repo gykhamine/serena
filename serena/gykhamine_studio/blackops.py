@@ -158,6 +158,23 @@ def redemarrer(cfg):
     return lancer(cfg)
 
 
+def regler(cfg, numero, auto: bool, ia: bool):
+    """Port, démarrage automatique et « l'IA de Serena suit Black Ops » : mêmes règles que la fenêtre Configurer. L'appelant enregistre."""
+    try:
+        p = int(str(numero).strip())
+        if not 1 <= p <= 65535:
+            raise ValueError
+    except ValueError:
+        return False, P + "port_invalide", ()
+    ancienne = url_api(port(cfg))
+    cfg[CLE_PORT], cfg[CLE_AUTO], cfg[CLE_IA] = p, auto, ia
+    if ia:
+        cfg["llama_url_externe"] = url_api(p)
+    elif (cfg.get("llama_url_externe") or "").rstrip("/") == ancienne:   # désactivé : seulement l'URL posée par Black Ops
+        cfg["llama_url_externe"] = ""
+    return True, P + "enregistre", ()
+
+
 def demarrage_auto(cfg):
     """Au démarrage de Serena : lance le serveur si le réglage est actif et si un projet est présent (sinon silencieux)."""
     if (cfg or {}).get(CLE_AUTO, True) and trouver_manage(dossier(cfg)) is not None:

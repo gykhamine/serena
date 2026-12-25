@@ -24,6 +24,7 @@ class Tor(unittest.TestCase):
             sf.exporter_projet(h / "site", h / "projets")
             depot = sf.ServeurDepot(h, 0, public=True, partages={"projets": h / "projets"}, session_unique=True)
             depot.demarrer()
+            depot.onion = "http://abc.onion"      # donnée par le panneau quand Tor est prêt
             self.addCleanup(depot.arreter)
 
             def appel(chemin, hote, **entetes):

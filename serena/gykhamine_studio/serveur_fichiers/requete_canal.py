@@ -14,6 +14,10 @@ except ImportError:
     from parametres_script import construire
 from .fichiers import (avec_extension)
 from .projets import (dans_projet)
+try:
+    from ..canal import signer
+except ImportError:
+    from canal import signer
 
 
 class _Canal:
@@ -44,6 +48,18 @@ class _Canal:
                     depot.canal.definir_fiche(nom, action, brut)
                 elif action == "boite":
                     depot.canal.choisir_boite(nom)
+                elif action == "lier":
+                    racine = depot.cibles().get(nom)
+                    if racine is None:
+                        return refuser()
+                    depot.canal.lier(nom, racine)
+                elif action == "delier":
+                    depot.canal.delier(nom)
+                elif action == "signer":
+                    racine = depot.cibles().get(q.get("projet", ""))
+                    if racine is None:
+                        return refuser()
+                    signer(dans_projet(racine, nom))     # mêmes exclusions que l'éditeur de la page
                 elif action == "creer_dossier":
                     depot.canal.creer_dossier(nom)
                 elif action == "deplacer":
@@ -84,7 +100,8 @@ class _Canal:
                         return self._repondre(409, f'{depot.textes["bac_existe"]}\n{exc}'.encode())
                 donnees = {"competences": depot.canal.chargees(), "dossiers": depot.canal.dossiers_bac(),
                            "boite": depot.canal.boite(), "boites": depot.canal.boites(),
-                           "comptes": depot.canal.comptes()}
+                           "comptes": depot.canal.comptes(),
+                           "lies": ["@" + n for n in depot.canal.lies()]}
                 donnees["fiches"] = {}
                 for n in donnees["competences"]:
                     f = depot.canal.fiche(n)

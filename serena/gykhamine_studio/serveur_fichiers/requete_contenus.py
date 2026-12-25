@@ -21,6 +21,7 @@ from .projets import (_origine_zip, _zip_en_cache, dans_projet)
 from .fichiers import (lister)
 from .page_pont import script_pont
 
+from .installee import CLE
 
 class _Contenus:
     def _telecharger(self):
@@ -51,7 +52,8 @@ class _Contenus:
         projet, chemin = q.get("projet", ""), q.get("chemin", "")
         if self._restreint() or not secrets.compare_digest(q.get("j", "").encode(), depot.jeton("p:" + projet, chemin).encode()):
             return self._repondre(403)
-        racine = depot.cibles().get(projet)
+        # Serena installée : le jeton n'a été donné qu'au propriétaire, par la liste des fichiers
+        racine = depot.serena_racine if projet == CLE and depot.serena is not None else depot.cibles().get(projet)
         try:
             cible = dans_projet(racine, chemin) if racine else None
         except (OSError, ValueError):
@@ -144,7 +146,8 @@ class _Contenus:
                  f'<iframe sandbox="allow-scripts allow-forms allow-popups allow-modals" srcdoc="{html.escape(contenu)}"></iframe><div id="rendus"></div>{pont}</body></html>')
         if "data-serena-entete" in contenu:      # la page a son propre en-tête : pas de seconde barre
             debut = corps.index('<header>'); fin = corps.index('</header>') + len('</header>')
-            corps = corps[:debut] + corps[fin:].replace("</body>", self._entete_page() + "</body>")
+            # à la place de la barre, avant l'iframe : son écouteur doit exister quand la page demande son en-tête
+            corps = corps[:debut] + self._entete_page() + corps[fin:]
         self._repondre(200, corps.encode(errors="replace"), "text/html; charset=utf-8")
 
     def _entete_page(self) -> str:

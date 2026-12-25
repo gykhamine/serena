@@ -279,8 +279,8 @@ def contenu_dossier(racine, relatif: str) -> dict:
     return {"dossiers": sorted(dossiers, key=str.lower), "fichiers": sorted(fichiers, key=lambda x: x[0].lower())}
 
 
-def modifies_git(racine, base: str) -> list[str]:
-    """Chemins (relatifs à « base ») modifiés ou nouveaux d'après git ; liste vide hors dépôt git."""
+def _etat_git(racine, base: str) -> list[tuple[str, str]]:
+    """[(état git, chemin relatif à « base »)] ; liste vide hors dépôt git."""
     def git(*args):
         return subprocess.run(["git", "-C", str(racine), *args], capture_output=True, check=True, timeout=20).stdout.decode(errors="surrogateescape")
     try:
@@ -290,11 +290,24 @@ def modifies_git(racine, base: str) -> list[str]:
         return []
     chemins = []
     for champ in champs:
-        if champ[3:].startswith(prefixe):
-            chemins.append(champ[3 + len(prefixe):])
+        if champ and champ[3:].startswith(prefixe):
+            chemins.append((champ[:2], champ[3 + len(prefixe):]))
         if champ[:1] in ("R", "C"):
             next(champs, None)      # ancien nom d'un renommage
     return chemins
+
+
+def modifies_git(racine, base: str) -> list[str]:
+    """Chemins (relatifs à « base ») modifiés ou nouveaux d'après git."""
+    return [chemin for _etat, chemin in _etat_git(racine, base)]
+
+
+def plan_git(racine) -> dict[str, list[str]]:
+    """Ce que le prochain commit enverra, rangé comme le plan de l'onglet « Envoyer »."""
+    plan = {"nouveaux": [], "modifies": [], "supprimes": []}
+    for etat, chemin in _etat_git(racine, ""):
+        plan["supprimes" if "D" in etat else "nouveaux" if etat == "??" or "A" in etat else "modifies"].append(chemin)
+    return plan
 
 
 def empreinte(donnees: bytes) -> str:

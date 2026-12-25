@@ -6,7 +6,7 @@ git@github.com:<qui>/<dépôt>.git, github.com/<qui>/<dépôt> et le raccourci <
 Deux façons de récupérer, toujours tentées dans cet ordre (avec ET sans git) :
   1. git présent  -> `git clone --depth 1` (dépôts privés compris : mêmes identifiants que le dialogue « Cloner ») ;
   2. git absent ou en échec -> archive ZIP du dépôt (GitHub : codeload, GitLab : /-/archive/), sans aucune dépendance système.
-Avec Tor : git passe par le SOCKS Tor système s'il répond, sinon l'archive est téléchargée par torpy (remote_fetch.py).
+Avec Tor : git passe par le SOCKS Tor système s'il répond, sinon l'archive est téléchargée par curl (remote_fetch.py).
 Tous les dossiers manquants (dossier de destination, parents, dossier temporaire) sont créés automatiquement.
 """
 from __future__ import annotations
@@ -126,11 +126,13 @@ def _git_clone(spec: Spec, dest: Path, via_tor: bool, ask: bool, timeout: int = 
     if not git:
         raise RuntimeError(t(K + "sans_git"))
     cmd = [git]
+    env = _git_env(git, ask)
     if via_tor:
-        cmd += remote_fetch.git_tor_proxy_args()   # RuntimeError claire si le SOCKS Tor système ne répond pas
+        args, env = remote_fetch.git_tor(git, spec.clone_url, env)   # RuntimeError claire, jamais de repli hors Tor
+        cmd += args
     cmd += ["clone", "--depth", "1"] + (["--branch", spec.ref] if spec.ref else []) + [spec.clone_url, str(dest)]
     try:
-        r = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout, env=_git_env(git, ask))
+        r = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout, env=env)
     except subprocess.TimeoutExpired as e:
         raise RuntimeError(t(K + "delai")) from e
     if r.returncode != 0:

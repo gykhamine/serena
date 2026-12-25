@@ -56,6 +56,15 @@ class Installer(unittest.TestCase):
     def test_sans_dossier_enveloppe(self):
         self.assertEqual(self.envoyer(zip_de({"a.txt": "1", "b.txt": "2"}), "outil")[1]["nom"], "outil")
 
+    def test_dans_un_dossier_du_projet(self):
+        self.envoyer(zip_de({"site/docs/a.txt": "1"}))
+        data = zip_de({"mod/b.txt": "2"})
+        self.assertEqual(self.envoyer(data, "mod&projet=site&dans=docs"), (200, {"nom": "mod"}))
+        self.assertTrue((self.projets / "site" / "docs" / "mod" / "b.txt").is_file())
+        self.assertEqual(self.envoyer(data, "mod&projet=site&dans=docs")[1]["nom"], "mod (2)")
+        self.assertEqual(self.envoyer(data, "mod&projet=site&dans=..")[0], 409)
+        self.assertEqual(self.envoyer(data, "mod&projet=autre")[0], 409)
+
     def test_refus(self):
         self.assertEqual(self.envoyer(zip_de({"../fuite": "1"}))[0], 400)
         self.assertEqual(self.envoyer(b"pas un zip")[0], 400)

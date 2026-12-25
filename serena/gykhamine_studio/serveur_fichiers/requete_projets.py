@@ -10,6 +10,7 @@ import tempfile
 import zipfile
 from pathlib import Path
 from urllib.parse import quote
+from .edition import _serena
 try:
     from .. import serveurs_projet
 except ImportError:
@@ -17,10 +18,18 @@ except ImportError:
 from .reglages import (BLOC, MARGE_DISQUE, MEMOIRE_MAJ, MEMOIRE_MAX)
 from .depot_git import (HORS_LIGNE, hors_ligne)
 from .rendu import (_colorer, decoder)
+from .edition import (assembler, blocs, erreur, fiche, livre, tableau)
+from .nocode import traiter
+from .explorateur import explorer, importer
+from .manuel import manuel
+from .page_formation import formation
+from .carnet import carnet
+from .completion import completer
 from .fichiers import (_reserver, avec_extension, nom_sur, preparer_partage, rendre_au_proprietaire)
 from .projets import (completer_zip, contenu_dossier, contient_protege, dans_projet, empreinte,
-    exporter_projet, fichiers_identiques, installer_projet, modifies_git)
+    exporter_projet, fichiers_identiques, installer_projet, modifies_git, plan_git)
 
+from .installee import CLE, ecrire as ecrire_installee
 
 class _Projets:
     def _memoriser(self, taille: int):
@@ -48,10 +57,69 @@ class _Projets:
             depot.sur_erreur(exc)
             self._repondre(500)
 
+    def _carnet(self, taille: int, q: dict):
+        """Exécute du code : mêmes droits que le canal d'exécution, jamais en accès public."""
+        depot = self.server.depot
+        racine = depot.cibles().get(q.get("projet", ""))
+        if self._restreint() or not depot.canal or racine is None or taille > 1_000_000:
+            self._vider(taille)
+            return self._repondre(409, depot.textes["fp_refuse"].encode())
+        try:
+            res = carnet(q["projet"], str(racine), json.loads(self.rfile.read(taille)), depot.textes["fp_nb_interprete"], depot.canal, depot.textes)
+            if ident := res.get("canal"):      # la cellule s'est servie de l'API : ses fichiers, avec leurs liens
+                dossier = depot.canal.dossier / ident / "fichiers"
+                res["fichiers"] = [(f.name, f"/c?id={ident}&nom={quote(f.name, safe='')}&j={depot.jeton('c:' + ident, f.name)}")
+                                   for f in sorted(dossier.iterdir()) if f.is_file() and not f.name.startswith(".")]
+        except (ValueError, KeyError, TypeError) as exc:
+            return self._repondre(422, str(exc).encode())
+        except Exception as exc:
+            depot.sur_erreur(exc)
+            return self._repondre(500, str(exc).encode())
+        self._repondre(200, json.dumps(res).encode(), "application/json")
+
+    def _completer(self, taille: int, q: dict):
+        """Suggestions de Serena pour la saisie en cours. Jamais en accès public."""
+        depot = self.server.depot
+        racine = depot.cibles().get(q.get("projet", ""))
+        if self._restreint() or racine is None or taille > 2_000_000:
+            self._vider(taille)
+            return self._repondre(409, depot.textes["fp_refuse"].encode())
+        try:
+            res = completer(q.get("nom", ""), str(racine), json.loads(self.rfile.read(taille)))
+        except (ValueError, KeyError, TypeError) as exc:
+            return self._repondre(422, str(exc).encode())
+        except Exception as exc:
+            depot.sur_erreur(exc)
+            return self._repondre(500, str(exc).encode())
+        self._repondre(200, json.dumps(res).encode(), "application/json")
+
+    def _nocode(self, taille: int, q: dict):
+        """Transforme le code d'un bloc, sans rien écrire : l'enregistrement passe par /ecrire."""
+        depot = self.server.depot
+        if self._restreint() or depot.cibles().get(q.get("projet", "")) is None or taille > 1_000_000:
+            self._vider(taille)
+            return self._repondre(409, depot.textes["fp_refuse"].encode())
+        try:
+            d = json.loads(self.rfile.read(taille))
+            racine = depot.cibles()[q.get("projet", "")]
+            if "explorer" in d:
+                res = explorer(q.get("projet", ""), racine, d["famille"], d["explorer"])
+            elif "imports" in d:
+                res = {"code": importer(d["code"], Path(q.get("chemin", "")).suffix, d["imports"])}
+            else:
+                res = traiter(q.get("chemin", ""), d["type"], d["code"], d.get("op"))
+        except (ValueError, SyntaxError, KeyError, IndexError, TypeError) as exc:
+            return self._repondre(422, f'{depot.textes["fp_syntaxe"]} : {exc}'.encode())
+        except Exception as exc:
+            depot.sur_erreur(exc)
+            return self._repondre(500, str(exc).encode())
+        self._repondre(200, json.dumps(res).encode(), "application/json")
+
     def _fichier_projet(self, route: str, taille: int, q: dict):
         """Liste, lit ou écrit un fichier d'un projet exposé. Jamais en accès public."""
         depot = self.server.depot
-        racine = depot.cibles().get(q.get("projet", ""))
+        installee = q.get("projet", "") == CLE and depot.serena is not None
+        racine = depot.serena_racine if installee else depot.cibles().get(q.get("projet", ""))
         chemin, mode, temp = q.get("chemin", ""), q.get("mode", ""), None
 
         def refuser(statut, motif):
@@ -62,8 +130,14 @@ class _Projets:
             self._repondre(200, json.dumps(donnees, ensure_ascii=False).encode(errors="replace"), "application/json")
 
         try:
+            if route == "/lire" and q.get("formation") and not self._restreint():    # cours livrés : aucun projet requis
+                self._vider(taille)
+                return json_(formation(chemin))
             if self._restreint() or racine is None:
                 return refuser(409, "refuse")
+            if installee and not self._proprietaire():      # le code qui tourne : la machine elle-même ou l'administrateur
+                self._vider(taille)
+                return self._repondre(401, depot.textes["serena_admin_requis"].encode())
             if route == "/fichiers":
                 self._vider(taille)
                 contenu = contenu_dossier(racine, chemin)
@@ -72,7 +146,25 @@ class _Projets:
                     (n, t, f"/p?projet={quote(projet, safe='')}&chemin={quote(base + n, safe='', errors='surrogateescape')}"
                            f"&j={depot.jeton('p:' + projet, base + n)}") for n, t in contenu["fichiers"]]
                 contenu["modifies"] = modifies_git(racine, base)
+                if q.get("plan"):
+                    contenu["plan"] = plan_git(racine)
                 return self._repondre(200, json.dumps(contenu).encode(), "application/json")
+            if route == "/lire" and q.get("manuel"):
+                self._vider(taille)
+                return json_(manuel(q.get("projet", ""), racine, q["manuel"], q))
+            if route == "/lire" and q.get("serena"):
+                self._vider(taille)
+                doc, langue = _serena("doc_serena"), _serena("i18n").current_language()
+                nom = q["serena"]
+                if nom == "accueil":
+                    return json_({"texte": doc.guide(langue), "modules": doc.modules()})
+                return json_({"texte": doc.complet(langue) if nom == "tout" else doc.fiche(nom)})
+            if route == "/lire" and q.get("livre"):
+                self._vider(taille)
+                return json_(livre(racine, q.get("filtre", ""), int(q.get("page", 0)), bool(q.get("relire"))))
+            if route == "/lire" and q.get("tableau"):
+                self._vider(taille)
+                return json_({"texte": tableau(racine)})
             cible = dans_projet(racine, chemin)
             if route == "/lire":
                 self._vider(taille)
@@ -83,6 +175,15 @@ class _Projets:
                     texte = decoder(donnees)[0]
                 except ValueError:
                     return refuser(415, "non_texte")
+                if q.get("fiche"):
+                    try:
+                        numero = int(q["bloc"]) if "bloc" in q else None
+                        resume = fiche(racine, cible.relative_to(racine.resolve()).as_posix(), texte.replace("\r\n", "\n"), numero, q.get("vue", ""))
+                    except (IndexError, ValueError):
+                        return refuser(409, "conflit")
+                    return json_({"texte": resume})
+                if q.get("blocs"):
+                    return json_({"blocs": blocs(texte.replace("\r\n", "\n"), cible.name, q.get("vue", "")), "empreinte": empreinte(donnees)})
                 return json_({"texte": texte, "html": _colorer(texte, cible.name), "empreinte": empreinte(donnees)})
             if mode in ("renommer", "supprimer"):      # fichier ou dossier, jamais le projet lui-même
                 self._vider(taille)
@@ -101,6 +202,20 @@ class _Projets:
                     if nom != nom_sur(nom):
                         return refuser(400, "nom_invalide")
                     nouveau = dans_projet(racine, f"{chemin.rstrip('/').rpartition('/')[0]}/{nom}")
+                if installee:      # renommer = copier sous le nouveau nom puis supprimer ; supprimer = vers la corbeille
+                    if mode == "renommer" and os.path.lexists(nouveau):
+                        return refuser(409, "existe")
+                    fichiers = [f for f in (cible.rglob("*") if dossier else [cible])
+                                if f.is_file() and not f.is_symlink() and "__pycache__" not in f.parts]
+                    if not fichiers:
+                        return refuser(409, "refuse")
+                    anciens = [f.relative_to(base).as_posix() for f in fichiers]
+                    copies = {(nouveau / f.relative_to(cible)).relative_to(base).as_posix(): f.read_bytes()
+                              for f in fichiers} if mode == "renommer" else {}
+                    with depot.ecriture:
+                        ecrire_installee(base, copies, anciens)
+                    return json_({"nom": nom})
+                if mode == "renommer":
                     with depot.ecriture:
                         # samefile : changer seulement la casse sur une clé FAT
                         if os.path.lexists(nouveau) and not (nom.lower() == cible.name.lower() and nouveau.samefile(cible)):
@@ -129,10 +244,11 @@ class _Projets:
                 dossier, nom = cible.parent, cible.name
             else:
                 return refuser(409, "refuse")
-            if shutil.disk_usage(dossier).free < taille + MARGE_DISQUE:
+            tampon = Path(tempfile.gettempdir()) if installee else dossier      # Serena installée : peut être en lecture seule
+            if shutil.disk_usage(tampon).free < taille + MARGE_DISQUE:
                 self._vider(taille)
                 return self._repondre(507)
-            fd, temp = tempfile.mkstemp(prefix=".envoi-", suffix=".part", dir=dossier)
+            fd, temp = tempfile.mkstemp(prefix=".envoi-", suffix=".part", dir=tampon)
             with os.fdopen(fd, "wb") as sortie:
                 reste = taille
                 while reste:
@@ -152,6 +268,16 @@ class _Projets:
                     except ValueError:
                         return refuser(415, "non_texte")
                     texte = Path(temp).read_bytes().decode("utf-8").replace("\r\n", "\n")
+                    unix = ancien_texte.replace("\r\n", "\n")
+                    if q.get("manuel"):       # saisie à la main : fichier entier ou un seul bloc
+                        try:
+                            numero = int(q["bloc"]) if "bloc" in q else None
+                            texte = assembler(cible, unix, texte, numero, q.get("vue", ""))
+                        except (IndexError, ValueError):
+                            return refuser(409, "conflit")
+                        ligne = erreur(cible, unix, texte)
+                        if ligne:
+                            return self._repondre(422, f'{depot.textes["fp_syntaxe"]} (ligne {ligne})'.encode())
                     if "\r\n" in ancien_texte:      # le navigateur rend des fins de ligne Unix
                         texte = texte.replace("\n", "\r\n")
                     try:
@@ -165,6 +291,20 @@ class _Projets:
                             detail = f" (ligne {exc.lineno})" if getattr(exc, "lineno", None) else ""
                             return self._repondre(422, (depot.textes["fp_python"] + detail).encode())
                     Path(temp).write_bytes(donnees)
+                if installee:
+                    if mode == "importer":      # jamais d'écrasement : « nom (2) »
+                        libre, n = dossier / nom, 2
+                        while os.path.lexists(libre):
+                            libre, n = dossier / f"{Path(nom).stem} ({n}){Path(nom).suffix}", n + 1
+                        cible = libre
+                    donnees = Path(temp).read_bytes()
+                    if cible.suffix == ".py":      # un .py cassé empêcherait Serena de redémarrer
+                        try:
+                            compile(donnees, cible.name, "exec")
+                        except (SyntaxError, ValueError):
+                            return self._repondre(422, depot.textes["fp_python"].encode())
+                    ecrire_installee(racine, {cible.relative_to(racine.resolve()).as_posix(): donnees})
+                    return json_({"nom": cible.name, "empreinte": empreinte(donnees) if mode == "editer" else ""})
                 if mode == "importer":
                     cible = _reserver(dossier, nom)
                     os.chmod(temp, 0o644)
@@ -273,15 +413,26 @@ class _Projets:
         depot.sur_installe(cible)
         self._repondre(200, json.dumps({"nom": cible.name, "expose": expose}).encode(), "application/json")
 
-    def _installer(self, taille: int, nom: str, impose: bool):
-        """Nouveau projet dans le dossier des projets, exposé aussitôt. Jamais en accès public."""
+    def _installer(self, taille: int, nom: str, impose: bool, projet: str = "", dans: str = ""):
+        """Nouveau projet dans le dossier des projets, exposé aussitôt ; avec `projet`, zip extrait dans le dossier `dans` de ce
+        projet. Jamais en accès public."""
         depot = self.server.depot
         refus = depot.textes["installer_refuse"].encode()
         if self._restreint() or depot.projets is None:
             self._vider(taille)
             return self._repondre(409, refus)
+        racine = depot.cibles().get(projet) if projet else None
         try:
-            projets = preparer_partage(depot.projets)
+            if projet:
+                try:
+                    projets = dans_projet(racine, dans) if racine else None   # mêmes exclusions que l'éditeur
+                except ValueError:
+                    projets = None
+                if projets is None or not projets.is_dir():
+                    self._vider(taille)      # refus : l'envoi est lu pour que la page reçoive la réponse
+                    return self._repondre(409, refus)
+            else:
+                projets = preparer_partage(depot.projets)
             if shutil.disk_usage(projets).free < taille + MARGE_DISQUE:
                 self._vider(taille)
                 return self._repondre(507)
@@ -302,6 +453,10 @@ class _Projets:
         except Exception as exc:
             depot.sur_erreur(exc)
             return self._repondre(500, str(exc).encode())
+        if projet:
+            for chemin in (cible, *cible.rglob("*")):
+                rendre_au_proprietaire(chemin, projets)
+            return self._repondre(200, json.dumps({"nom": cible.name}).encode(), "application/json")
         self._exposer(cible)
 
     def _comparer(self, taille: int, nom: str):

@@ -28,7 +28,7 @@ def _stubs():
         sys.modules[nom] = m
         return m
     glib = types.SimpleNamespace(idle_add=lambda f, *a: f(*a), timeout_add_seconds=lambda *a: 0)
-    mod("gi"); mod("gi.repository", GLib=glib, Gtk=mock.MagicMock())
+    mod("gi"); mod("gi.repository", GLib=glib, Gtk=mock.MagicMock(), Pango=mock.MagicMock())
     sys.modules["gi"].repository = sys.modules["gi.repository"]
     mod(P + ".erreurs", signaler_erreur=lambda *a, **k: None, journaliser_erreur=lambda *a, **k: None)
     mod(P + ".config", global_log=lambda *a, **k: None)

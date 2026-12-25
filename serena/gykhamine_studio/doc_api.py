@@ -150,10 +150,10 @@ Règles :
 
 [routes]""",
     'api_t7': r"""Boîte à compétences d'un projet""",
-    'api_p7': r"""Un projet avec un dossier « skill » à sa racine est une boîte à compétences, listée sous @projet.
-Ses scripts se comportent comme toute compétence : ils agissent sur le projet choisi, avec progression et contrôle des processus.
-Le fichier facultatif skill/skill.json limite les fichiers retenus (motifs relatifs à la racine) : {"scripts": ["tools/*.py"]}
-Sans lui, chaque fichier .py du projet est une compétence. La boîte est en lecture seule depuis l'onglet des compétences : modifie les fichiers dans le projet.""",
+    'api_p7': r"""Un projet est une boîte à compétences, listée sous @projet, s'il a un dossier « skill » à sa racine ou s'il est ajouté aux boîtes à outils depuis cette page (rien n'est copié, et la boîte reste quand on change de projet).
+Sont des compétences : les scripts dont la première ligne est « # nom_du_fichier.py — COMPÉTENCE », et ceux qui se servent de l'API Serena. Les autres scripts ne sont pas listés.
+Le fichier facultatif skill/skill.json restreint encore la liste : {"scripts": ["tools/*.py"]}
+La boîte est en lecture seule depuis l'onglet des compétences : modifie les fichiers dans le projet.""",
     'api_t8': r"""7. Structure attendue d'un script""",
     'api_p8': r"""1. Fonctions de base (section 2).
 2. Ouvrir et vérifier le projet (section 3).
@@ -161,7 +161,7 @@ Sans lui, chaque fichier .py du projet est une compétence. La boîte est en lec
 4. S'arrêter au premier échec avec sys.exit("message clair").
 5. Rendre journaux ou sauvegardes avec envoyer_au_canal(chemin).
 6. Le script doit pouvoir être lancé deux fois (vérifier avant de démarrer un service).
-Rends un seul fichier .py complet et dis quelles étapes ne peuvent pas être vérifiées.""",
+Rends un seul fichier .py complet et dis quelles étapes ne peuvent pas être vérifiées. Première ligne d'une compétence : « # nom_du_fichier.py — COMPÉTENCE ».""",
     'api_t9': r"""8. Module Serena : le pont (import serena)""",
     'api_p9': r"""Le module Serena (import serena) est un pont vers Serena en marche : au lieu de réécrire une fonction de Serena, ton script l'appelle. L'appel s'exécute dans Serena, sur la boucle principale GTK, et le résultat revient au script.
 

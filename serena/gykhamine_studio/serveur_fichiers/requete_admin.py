@@ -1,12 +1,17 @@
 """Requêtes HTTP : méthodes _admin à _vider."""
 from __future__ import annotations
 
+import contextlib
+import signal
 import json
 import os
+import re
 import secrets
+import tempfile
+import zipfile
 from pathlib import Path
 from urllib.parse import unquote
-from .reglages import (BLOC, ESSAIS_MAX)
+from .reglages import (BLOC, ESSAIS_MAX, SOURCE_ZIP_MAX)
 from .fichiers import (code_valide, nom_sur)
 from .projets import (dans_projet, empreinte)
 from .rendu import (decoder)
@@ -77,21 +82,38 @@ class _Admin:
             depot.sur_erreur(exc)
             self._repondre(500, str(exc).encode())
 
-    def _serena(self, action: str):
-        """Vérifie ou met à jour Serena. Jamais en accès public ; une seule opération à la fois."""
+    def _serena(self, action: str, source: str = "", taille: int = 0):
+        """Vérifie ou met à jour Serena. Jamais en accès public ; une seule opération à la fois.
+        `source` vide : dépôt réglé dans Serena ; "git", "zip" ou "dossier" : choisie sur la page. Elle apporte le code que
+        Serena exécutera : depuis la machine elle-même, ou code administrateur obligatoire."""
         depot = self.server.depot
         statut, reponse = 409, {"texte": depot.textes["serena_occupe"]}
-        if self._restreint() or not depot.serena or action not in ("etat", "verifier", "maj", "basculer"):
+        if (self._restreint() or not depot.serena or action not in ("etat", "verifier", "maj", "basculer")
+                or source not in ("", "projet", "git", "zip", "dossier") or (source and action not in ("verifier", "maj"))):
             reponse = {"texte": depot.textes["git_refuse"]}
         elif action == "etat":      # lecture seule : sans verrou
             statut, reponse = 200, {"maj": depot.serena_etat()}
-        elif action != "verifier" and not self._admin():
+        elif source and not self._proprietaire():
+            statut, reponse = 401, {"texte": depot.textes["serena_admin_requis"]}
+        elif not source and action != "verifier" and not self._admin():
             statut, reponse = 401, {"texte": depot.textes["serena_admin_refus"]}
-        elif not (depot.serena_depot() if action == "basculer" else depot.serena_git()):
+        elif not source and not (depot.serena_depot() if action == "basculer" else depot.serena_git()):
             reponse = {"texte": depot.textes["serena_sans_git"]}
+        elif taille > (SOURCE_ZIP_MAX if source == "zip" else 8192 if source else 0):
+            statut, reponse = 413, {"texte": depot.textes["serena_trop_gros"]}
         elif depot.serena_verrou.acquire(blocking=False):
             try:
-                statut, reponse = 200, depot.serena(action)
+                if source:
+                    envoi, taille = taille, 0      # le corps est lu par _source_recue, même s'il est refusé ensuite
+                    with self._source_recue(source, envoi) as (valeur, branche):
+                        # un projet est un dossier pour le moteur de mise à jour
+                        statut, reponse = 200, depot.serena(action, "dossier" if source == "projet" else source, valeur, branche)
+                else:
+                    statut, reponse = 200, depot.serena(action)
+            except ValueError as exc:      # source refusée : adresse, archive ou contenu
+                statut, reponse = 422, {"texte": str(exc)}
+            except zipfile.BadZipFile:
+                statut, reponse = 422, {"texte": depot.textes["serena_zip_invalide"]}
             except Exception as exc:
                 if hors_ligne(exc):
                     statut, reponse = 202, {"texte": depot.textes["hors_ligne"]}
@@ -100,7 +122,41 @@ class _Admin:
                     statut, reponse = 500, {"texte": str(exc)}
             finally:
                 depot.serena_verrou.release()
+        self._vider(taille)      # envoi refusé : lu quand même, pour que la page reçoive la réponse
         self._repondre(statut, json.dumps(reponse).encode(), "application/json")
+
+    @contextlib.contextmanager
+    def _source_recue(self, source: str, taille: int):
+        """(valeur, branche) pour serena_update.analyser. Le zip reçu est effacé à la sortie."""
+        depot = self.server.depot
+        if source == "zip":
+            with tempfile.NamedTemporaryFile(prefix="serena-envoi-", suffix=".zip") as recu:
+                reste = taille
+                while reste:
+                    bloc = self.rfile.read(min(BLOC, reste))
+                    if not bloc:
+                        raise ConnectionError("envoi interrompu")
+                    recu.write(bloc)
+                    reste -= len(bloc)
+                recu.flush()
+                yield recu.name, ""
+            return
+        brut = self.rfile.read(taille)
+        try:
+            d = json.loads(brut)
+            valeur, branche = str(d.get("valeur", "")).strip(), str(d.get("branche", "")).strip()
+        except (ValueError, AttributeError):
+            valeur = branche = ""
+        if source == "projet":      # la page envoie un nom : le chemin reste côté serveur
+            racine = depot.versions_serena().get(valeur)
+            if racine is None:
+                raise ValueError(depot.textes["serena_projet_invalide"])
+            valeur, branche = str(racine), ""
+        if source == "git" and not re.fullmatch(r"(https?://|ssh://|git@)[^\s]+", valeur):
+            raise ValueError(depot.textes["serena_url_invalide"])
+        if source == "dossier" and not Path(valeur).expanduser().is_absolute():
+            raise ValueError(depot.textes["serena_dossier_invalide"])
+        yield valeur, branche
 
     def _hub(self, taille: int, action: str):
         """Onglet Serena Hub (page_hub.py). Jamais en accès public."""
@@ -124,6 +180,58 @@ class _Admin:
                 statut, reponse = 500, {"texte": str(exc)}
         self._repondre(statut, json.dumps(reponse).encode(), "application/json")
 
+    def _proprietaire(self) -> bool:
+        """Fermer un port ou des sessions : depuis la machine elle-même, ou avec le code administrateur."""
+        if self._du_serveur():
+            return True
+        return bool(self.server.depot.code_admin and self.headers.get("X-Admin")) and self._admin()
+
+    def _agir_systeme(self, q: dict):
+        depot = self.server.depot
+        if self._restreint() or not self._proprietaire():
+            return self._repondre(403, depot.textes["sys_refus"].encode())
+        if q.get("action") == "fermer_sessions":
+            with depot.verrou_session:
+                autres = depot.sessions - set(self._jetons_session())
+                depot.sessions -= autres
+                depot.rendues |= autres
+            return self._repondre(200)
+        try:
+            from ..etat_systeme import ports_ouverts
+            from ..suivi import signaler
+        except ImportError:      # importé hors du paquet (tests)
+            from etat_systeme import ports_ouverts
+            from suivi import signaler
+        cible = (q.get("port"), q.get("proto"))
+        procs = [{"pid": pid} for p in ports_ouverts() if (str(p["port"]), p["proto"]) == cible
+                 for pid, _nom in p["processus"] if pid not in (1, os.getpid())]
+        if not procs or cible == (str(depot.port), "tcp"):
+            return self._repondre(409, depot.textes["sys_port_inaccessible"].encode())
+        signaler(procs, signal.SIGTERM)
+        self._repondre(200)
+
+    def _cartes_acces(self) -> list[dict]:
+        """Ports ouverts et sessions actives, ajoutés à l'état du serveur."""
+        try:
+            from ..etat_systeme import ports_ouverts
+        except ImportError:
+            from etat_systeme import ports_ouverts
+        depot, t = self.server.depot, self.server.depot.textes
+        lignes = []
+        for p in ports_ouverts():
+            procs = ", ".join(f"{nom} ({pid})" for pid, nom in p["processus"])
+            fermable = any(pid not in (1, os.getpid()) for pid, _ in p["processus"]) and (p["port"], p["proto"]) != (depot.port, "tcp")
+            lignes.append({"nom": f"{p['port']}/{p['proto']} — {p['service'] or t['sys_proto_inconnu']}",
+                           "detail": procs or t["sys_port_inaccessible"], "plein": None,
+                           **({"action": {"libelle": t["sys_port_fermer"], "confirmer": t["sys_port_confirmer"],
+                                          "params": {"action": "fermer_port", "port": p["port"], "proto": p["proto"]}}} if fermable else {})})
+        autres = len(depot.sessions - set(self._jetons_session()))
+        session = {"nom": t["sys_sessions_actives"], "detail": str(len(depot.sessions)), "plein": None}
+        if autres:
+            session["action"] = {"libelle": t["sys_sessions_fermer"], "confirmer": t["sys_sessions_confirmer"],
+                                 "params": {"action": "fermer_sessions"}}
+        return [{"titre": "👥 " + t["sys_sessions"], "lignes": [session]}, {"titre": "🔌 " + t["sys_ports"], "lignes": lignes}]
+
     def _systeme(self, batterie_seule: bool):
         """Batterie, durée de fonctionnement, volumes, débits (etat_systeme.py). Jamais en accès public."""
         depot = self.server.depot
@@ -138,12 +246,30 @@ class _Admin:
             t, ia = depot.textes, depot.ia.etat() if depot.ia else {"serveur": False, "jeton": False}
             donnees["ia"] = ia
             if not batterie_seule:
+                donnees["cartes"] += self._cartes_acces()
+                donnees["admin"] = t["sys_admin"] if depot.code_admin and not self._du_serveur() else ""
+            if not batterie_seule:
                 donnees["cartes"].insert(0, {"titre": t["sys_ia"], "lignes": [
                     {"nom": t["sys_ia_" + k], "detail": t["sys_actif" if v else "sys_inactif"], "plein": None} for k, v in ia.items()]})
         except Exception as exc:
             depot.sur_erreur(exc)
             return self._repondre(500, str(exc).encode(errors="replace"))
         self._repondre(200, json.dumps(donnees).encode(errors="replace"), "application/json")
+
+    def _blackops(self, taille: int):
+        """Lancer, régler, redémarrer, arrêter le serveur Black Ops (page_blackops.py). Jamais en accès public."""
+        depot = self.server.depot
+        if self._restreint() or not depot.blackops or taille > 10_000:
+            self._vider(taille)
+            return self._repondre(409, depot.textes["fp_refuse"].encode())
+        try:
+            res = depot.blackops.agir(json.loads(self.rfile.read(taille)))
+        except (ValueError, TypeError, AttributeError) as exc:
+            return self._repondre(422, str(exc).encode())
+        except Exception as exc:
+            depot.sur_erreur(exc)
+            return self._repondre(500, str(exc).encode(errors="replace"))
+        self._repondre(200, json.dumps(res).encode(), "application/json")
 
     def _ia(self, taille: int):
         """Propose le texte d'un fichier d'un projet exposé (page_ia.py), sans rien écrire. Jamais en accès public."""
@@ -153,6 +279,14 @@ class _Admin:
             return self._repondre(409, depot.textes["fp_refuse"].encode())
         try:
             d = json.loads(self.rfile.read(taille))
+            if "serveur" in d:      # démarrer / arrêter un serveur de modèle : code administrateur exigé
+                if d["serveur"] != "etat" and not self._admin():
+                    return self._repondre(401, depot.textes["serena_admin_refus"].encode())
+                try:
+                    from ..page_modeles import traiter
+                except ImportError:
+                    from page_modeles import traiter
+                return self._repondre(200, json.dumps(traiter(depot.ia.app, d)).encode(), "application/json")
             racine = depot.cibles().get(str(d.get("projet")))
             if racine is None:
                 return self._repondre(409, depot.textes["fp_refuse"].encode())
@@ -176,7 +310,11 @@ class _Admin:
                     contenu, marque = decoder(donnees)[0], empreinte(donnees)
                 except ValueError:
                     return self._repondre(415, depot.textes["fp_non_texte"].encode())
-            texte = depot.ia.generer(cible.name, contenu, str(d.get("instruction", "")), depot.textes)
+            bloc = d.get("bloc")
+            if bloc is not None and (contenu is None or d.get("empreinte") != marque):
+                return self._repondre(409, depot.textes["fp_conflit"].encode())
+            texte = depot.ia.generer(cible.name, contenu, str(d.get("instruction", "")), depot.textes,
+                                     **({} if bloc is None else {"bloc": int(bloc), "vue": str(d.get("vue", ""))}))
         except ValueError as exc:
             return self._repondre(400, str(exc).encode(errors="replace"))
         except Exception as exc:

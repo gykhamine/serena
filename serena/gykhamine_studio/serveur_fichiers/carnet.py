@@ -1,0 +1,237 @@
+"""Onglet Notebook de la page : un noyau Python par projet (KernelSession de Serena). Sans ipykernel, un
+interpréteur persistant de la bibliothèque standard prend le relais."""
+from __future__ import annotations
+
+import atexit
+import base64
+import tempfile
+from pathlib import Path
+import json
+import re
+import subprocess
+import sys
+import threading
+
+from . import carnet_projet
+from .edition import _serena
+
+_BOUCLE = r'''
+import ast, contextlib, io, json, os, sys, tempfile, traceback
+# canal privé : input() lit une entrée vide, ce qu'écrivent les sous-processus est recueilli à part
+entree, canal = os.fdopen(os.dup(0), encoding="utf-8"), os.fdopen(os.dup(1), "w", encoding="utf-8")
+brut = tempfile.TemporaryFile()
+os.dup2(os.open(os.devnull, os.O_RDONLY), 0); os.dup2(brut.fileno(), 1); os.dup2(brut.fileno(), 2)
+sys.stdin = open(os.devnull)
+espace = {"__name__": "__main__"}
+for ligne in entree:
+    sortie, erreur = io.StringIO(), ""
+    with contextlib.redirect_stdout(sortie), contextlib.redirect_stderr(sortie):
+        try:
+            arbre = ast.parse(json.loads(ligne))
+            fin = arbre.body.pop() if arbre.body and isinstance(arbre.body[-1], ast.Expr) else None
+            exec(compile(arbre, "<cellule>", "exec"), espace)
+            if fin:
+                v = eval(compile(ast.Expression(fin.value), "<cellule>", "eval"), espace)
+                if v is not None:
+                    print(repr(v))
+        except BaseException:
+            erreur = traceback.format_exc()
+    sys.__stdout__.flush()
+    brut.seek(0)
+    sortie.write(brut.read().decode("utf-8", "replace"))
+    brut.seek(0); brut.truncate()
+    canal.write(json.dumps([sortie.getvalue()[-100000:], erreur]) + "\n")
+    canal.flush()
+'''
+
+
+class _Simple:
+    def __init__(self, cwd):
+        self.p = subprocess.Popen([sys.executable, "-u", "-c", _BOUCLE], cwd=cwd, text=True, encoding="utf-8",
+                                  stdin=subprocess.PIPE, stdout=subprocess.PIPE)
+        self.arrete, self.message = False, "Python"
+
+    def execute(self, code, sur):
+        try:
+            self.p.stdin.write(json.dumps(code) + "\n")
+            self.p.stdin.flush()
+            texte, erreur = json.loads(self.p.stdout.readline())
+        except (OSError, ValueError):
+            texte, erreur = "", "" if self.arrete else self.message
+        if texte:
+            sur("output", {"output_type": "stream", "name": "stdout", "text": texte})
+        if erreur:
+            sur("output", {"output_type": "error", "ename": "Error", "evalue": erreur.strip().rsplit("\n", 1)[-1], "traceback": erreur.splitlines()})
+
+    def vivant(self):
+        return self.p.poll() is None
+
+    def interrompre(self):      # sans noyau : on arrête, les variables sont perdues
+        self.arreter()
+
+    def arreter(self):
+        self.arrete = True
+        self.p.kill()
+
+
+class _Noyau:
+    def __init__(self, nbc, cwd):
+        self.k = nbc.KernelSession(cwd=cwd)
+        self.k.start()
+
+    def execute(self, code, sur):
+        self.k.execute(code, sur)
+
+    def vivant(self):
+        return self.k.alive
+
+    def interrompre(self):
+        self.k.interrupt()
+
+    def arreter(self):
+        self.k.shutdown()
+
+
+class _Session:
+    def __init__(self):
+        self.noyau, self.sorties, self.cours, self.numero, self.message = None, [], False, 0, "Python"
+        self.id_canal = None
+
+    def travail(self, code, cwd, canal=None, projet="", fichier=""):
+        def sur(genre, v):
+            if genre == "output" and len(self.sorties) < 500:
+                self.sorties.append(v)
+            elif genre == "clear":
+                self.sorties.clear()
+        retour = None
+        try:
+            if not (self.noyau and self.noyau.vivant()):
+                nbc = _serena("notebook_core")
+                self.noyau = _Noyau(nbc, cwd) if nbc.kernel_available() else _Simple(cwd)
+            self.noyau.message = self.message
+            if canal:
+                retour, avant = carnet_projet.preparer(canal, projet, cwd, fichier)
+                self.noyau.execute(avant, lambda genre, v: sur(genre, v) if genre == "output" and v.get("output_type") == "error" else None)
+            self.noyau.execute(code, sur)
+        except Exception as exc:
+            sur("output", {"output_type": "error", "ename": type(exc).__name__, "evalue": str(exc), "traceback": [str(exc)]})
+        finally:
+            if retour:
+                try:
+                    self.id_canal = carnet_projet.terminer(canal, retour, projet, fichier, self.sorties)
+                except OSError as exc:
+                    sur("output", {"output_type": "error", "ename": "OSError", "evalue": str(exc), "traceback": [str(exc)]})
+            self.cours = False
+
+
+_SESSIONS: dict = {}
+_VERROU = threading.Lock()
+
+
+def _html_md(texte: str) -> str:
+    """Markdown rendu par le convertisseur du bureau, puis nettoyé (html_sure)."""
+    try:
+        html = _serena("widgets.markdown_preview").md_to_html(texte)
+    except (ImportError, ValueError):     # sans GTK : paquet markdown
+        import markdown
+        html = markdown.markdown(texte, extensions=["tables", "fenced_code"])
+    return _html_sur(html)
+
+
+def _html_sur(html: str) -> str:
+    html = re.sub(r"(?is)<(style|script)\b.*?</\1\s*>", "", html)     # les DataFrame portent un <style>
+    return _serena("html_sure").nettoyer_html(html)
+
+
+def _rendre(sorties: list) -> list:
+    """Comme le bureau : flux consécutifs réunis, tableaux HTML et Markdown rendus."""
+    res: list = []
+    for o in sorties:
+        o = dict(o)
+        if o.get("output_type") == "stream":
+            o["text"] = "".join(o.get("text", ""))
+            if res and res[-1].get("output_type") == "stream" and res[-1].get("name") == o.get("name"):
+                res[-1]["text"] = (res[-1]["text"] + o["text"])[-100000:]
+                continue
+        data = o.get("data") or {}
+        if not ("image/png" in data or "image/jpeg" in data):
+            if "text/markdown" in data:
+                o["rendu"] = _html_md("".join(data["text/markdown"]))
+            elif "text/html" in data:
+                o["rendu"] = _html_sur("".join(data["text/html"]))
+        res.append(o)
+    return res
+
+
+def carnet(projet: str, cwd: str, d: dict, message: str = "Python", canal=None, textes=None) -> dict:
+    action = d["action"]
+    if action == "exporter":
+        return exporter(cwd, d)
+    if action == "markdown":
+        return {"html": _html_md(str(d["code"]))}
+    if action == "ouvrir":
+        return carnet_projet.ouvrir(cwd, str(d["fichier"]), _rendre)
+    if action == "sauver":
+        return carnet_projet.sauver(cwd, d, textes)
+    with _VERROU:
+        s = _SESSIONS.setdefault(projet, _Session())
+        s.message = message
+        if action == "executer" and not s.cours:
+            s.cours, s.sorties, s.numero, s.id_canal = True, [], s.numero + 1, None
+            threading.Thread(target=s.travail, args=(str(d["code"]), cwd, canal, projet, str(d.get("fichier") or "")), daemon=True).start()
+        elif action == "executer":
+            raise ValueError("occupé")
+        elif action == "interrompre" and s.noyau:
+            s.noyau.interrompre()
+        elif action == "redemarrer" and s.noyau:
+            s.noyau.arreter()
+            s.noyau = None
+    nettoyer = _serena("notebook_core").strip_ansi
+    sorties = []
+    for o in list(s.sorties):
+        data = o.get("data", {})
+        texte = o.get("text") or "\n".join(o.get("traceback", [])) or data.get("text/plain", "")
+        texte = "".join(texte) if isinstance(texte, list) else texte
+        sorties.append({"texte": nettoyer(texte)[-100000:], "erreur": o.get("output_type") == "error", "image": data.get("image/png")})
+    return {"cours": s.cours, "numero": s.numero, "sorties": sorties, "brut": _rendre(list(s.sorties)), "canal": None if s.cours else s.id_canal}
+
+
+def exporter(cwd: str, d: dict) -> dict:
+    """PDF, Word, script ou .ipynb des cellules de la page, par les exports du notebook du bureau (notebook_core)."""
+    nbc, fmt = _serena("notebook_core"), d["format"]
+    if fmt not in ("pdf", "docx", "py", "ipynb"):
+        raise ValueError(str(fmt))
+    nb = nbc.new_notebook()
+    nb["cells"] = []
+    for c in d["cellules"][:1000]:
+        cellule = nbc.new_cell(c.get("type") if c.get("type") in ("markdown", "raw") else "code", str(c.get("code", "")))
+        if cellule["cell_type"] == "code":
+            cellule["outputs"] = [{k: v for k, v in o.items() if k != "rendu"} for o in c.get("sorties") or []]
+            cellule["execution_count"] = c.get("numero") or None
+        nb["cells"].append(cellule)
+    with tempfile.TemporaryDirectory() as tmp:
+        sortie = Path(tmp) / f"notebook.{fmt}"
+        if fmt == "py":
+            sortie.write_text(nbc.export_script(nb), encoding="utf-8")
+        elif fmt == "ipynb":
+            nbc.save_notebook(nb, sortie)
+        else:
+            (nbc.export_pdf if fmt == "pdf" else nbc.export_docx)(nb, str(sortie), "Notebook", Path(cwd))
+        return {"nom": sortie.name, "donnees": base64.b64encode(sortie.read_bytes()).decode()}
+
+
+@atexit.register
+def _fermer():
+    for s in _SESSIONS.values():
+        if s.noyau:
+            s.noyau.arreter()
+
+
+def carte(textes: dict, projets) -> str:
+    """Carte de l'onglet, rendue avec la page."""
+    from html import escape
+    t = lambda c: escape(textes[c])
+    return (f'<details class="carte" open id="nbk" data-onglet="Notebook"><summary>Notebook</summary>'
+            f'<select id="nbp">' + "".join(f"<option>{escape(p)}</option>" for p in projets) + '</select>'
+            f'<input id="nbf" placeholder="{t("fp_nb_nom")}" aria-label="{t("fp_nb_nom")}"><div id="nbc"></div><button type="button" id="nba">+ {t("fp_nb_cellule")}</button>'
+            f'<button type="button" id="nbr">{t("fp_nb_redemarrer")}</button><button type="button" id="nbe">{t("fp_telecharger")}</button></details>')

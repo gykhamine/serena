@@ -10,22 +10,10 @@ Façons de récupérer les octets, du plus simple au plus contraint :
   1. Fichier/archive en clair → wget (si présent sur le système), sinon
                                   urllib.request en pur Python (aucune
                                   dépendance externe).
-  2. Fichier/archive via Tor  → torpy, un client Tor 100% Python : AUCUN
-                                  démon `tor` système requis. C'est le seul
-                                  chemin qui fonctionne pour un .onion si la
-                                  machine n'a pas Tor installé. Marche aussi
-                                  bien pour un simple fichier .py isolé que
-                                  pour une archive ZIP.
-  3. Dépôt git via Tor         → le protocole git n'est pas du simple HTTP
-                                  qu'on peut router à travers la session
-                                  "requests" de torpy ; il lui faut un vrai
-                                  proxy SOCKS. On s'appuie donc sur le SOCKS
-                                  local du démon `tor` système (127.0.0.1:9050
-                                  par défaut — le même que celui déjà utilisé
-                                  ailleurs dans l'app pour les services cachés).
-                                  Si `tor` n'est pas installé/démarré, c'est
-                                  signalé clairement plutôt que de bricoler un
-                                  proxy maison fragile pour un protocole binaire.
+  2. Fichier/archive via Tor  → curl à travers le SOCKS du service tor
+                                  système (127.0.0.1:9050).
+  3. Dépôt git via Tor         → git à travers le même SOCKS, en http(s)
+                                  seulement.
 """
 
 import shutil
@@ -98,26 +86,24 @@ def download_file_plain(url: str, dest_path: Path, timeout: int = 180) -> None:
 
 
 def download_file_via_torpy(url: str, dest_path: Path, timeout: int = 180) -> None:
-    """Télécharge `url` (clearnet ou .onion) à travers un circuit Tor géré
-    en pur Python par torpy — aucun démon `tor` système requis. C'est le
-    chemin à privilégier pour une source .onion sur une machine qui n'a
-    pas Tor installé. Convient aussi bien à un fichier .py isolé qu'à une
-    archive ZIP."""
-    try:
-        from torpy.http.requests import tor_requests_session
-    except ImportError as exc:
-        raise RuntimeError(
-            t("remote_fetch.py:r:108:12")
-        ) from exc
-
-    Path(dest_path).parent.mkdir(parents=True, exist_ok=True)   # dossier de destination manquant : créé automatiquement
-    with tor_requests_session() as session:
-        resp = session.get(url, timeout=timeout, stream=True)
-        resp.raise_for_status()
-        with open(dest_path, "wb") as f:
-            for chunk in resp.iter_content(chunk_size=65536):
-                if chunk:
-                    f.write(chunk)
+    """Télécharge `url` (clearnet ou .onion v3) par le SOCKS du service tor système, avec curl.
+    Le nom « via_torpy » est gardé pour les appelants : torpy ne gère pas les adresses .onion v3."""
+    host, port = DEFAULT_TOR_SOCKS
+    if not system_tor_socks_available():
+        raise RuntimeError(tf("remote_fetch.py:r:199:12", host, port))
+    curl = shutil.which("curl")
+    if not curl:
+        raise RuntimeError(t("remote_fetch.py:r:108:12"))
+    dest_path = Path(dest_path)
+    dest_path.parent.mkdir(parents=True, exist_ok=True)
+    # -q : ignore ~/.curlrc ; --noproxy "" : NO_PROXY ne peut pas contourner Tor ; socks5h : DNS résolu par Tor
+    r = subprocess.run([curl, "-q", "--silent", "--show-error", "--fail", "--location", "--proto", "=http,https",
+                        "--noproxy", "", "--proxy", f"socks5h://{host}:{port}", "--connect-timeout", "60",
+                        "--max-time", str(timeout), "--output", str(dest_path), "--url", url],
+                       capture_output=True, text=True, timeout=timeout + 10)
+    if r.returncode != 0 or not dest_path.exists():
+        dest_path.unlink(missing_ok=True)
+        raise RuntimeError(r.stderr.strip() or t("remote_fetch.py:r:91:79"))
 
 
 # Alias historiques (utilisés par le dialogue « Cloner un projet ») — mêmes
@@ -189,18 +175,23 @@ def find_py_files(root: Path) -> list:
 
 # ── Dépôts git via Tor ────────────────────────────────────────────────────
 
-def git_tor_proxy_args() -> list:
-    """Renvoie les arguments `-c` à passer à `git` pour router le clone via
-    le SOCKS Tor système. Lève une RuntimeError explicite si ce SOCKS n'est
-    pas joignable (torpy seul ne suffit pas pour le protocole git, qui n'est
-    pas du simple HTTP)."""
-    if not system_tor_socks_available():
-        host, port = DEFAULT_TOR_SOCKS
-        raise RuntimeError(
-            tf("remote_fetch.py:r:199:12", host, port)
-        )
+def git_tor(git: str, url: str, env: dict) -> tuple:
+    """(arguments `-c`, environnement) pour cloner `url` par Tor. RuntimeError plutôt que de sortir hors Tor :
+    seuls http et https passent par le proxy (ssh, git:// et git@hôte: sont refusés, même après url.insteadOf)."""
     host, port = DEFAULT_TOR_SOCKS
-    return ["-c", f"http.proxy=socks5h://{host}:{port}"]
+    if not system_tor_socks_available():
+        raise RuntimeError(tf("remote_fetch.py:r:199:12", host, port))
+    if not url.lower().startswith(("http://", "https://")):
+        raise RuntimeError(t("remote_fetch.py:tor_http"))
+    proxy = f"socks5h://{host}:{port}"
+    args = ["-c", f"http.proxy={proxy}"]
+    env = {**env, "GIT_ALLOW_PROTOCOL": "http:https", "no_proxy": "", "NO_PROXY": ""}
+    # un réglage http.<url>.proxy de l'utilisateur l'emporterait sur http.proxy
+    r = subprocess.run([git, *args, "config", "--get-urlmatch", "http.proxy", url],
+                       capture_output=True, text=True, timeout=10, env=env)
+    if r.stdout.strip() != proxy:
+        raise RuntimeError(t("remote_fetch.py:tor_proxy_perso"))
+    return args, env
 
 
 # ─────────────────────────────────────────────────────────────────────────

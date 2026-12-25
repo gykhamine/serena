@@ -4,7 +4,7 @@ La source (genre, serveur, compte) est choisie par l'utilisateur ; la source OFF
   github  : github.com est lu par sa page web (aucune API, donc aucune limite de requêtes) ; GitHub Enterprise par son API
   gitlab  : API /api/v4 (utilisateur, sinon groupe)        gitea : API /api/v1 (Gitea, Forgejo, Codeberg)
   git     : le « compte » est la liste des adresses de dépôts (séparées par des espaces) ; chaque dépôt est cloné (--depth 1) pour être lu
-Avec Tor, tout passe par torpy (remote_fetch.py).
+Avec Tor, tout passe par le service tor système (remote_fetch.py).
 
 Dossier `deploy/` de chaque dépôt — OPTIONNEL (sans lui, la carte montre le nom du dépôt, type « projet ») :
   hub.json         {"nom", "version", "date", "type", "developpeur", "compte", "logo": "logo.png", "captures": ["a.png", "b.png", …]}

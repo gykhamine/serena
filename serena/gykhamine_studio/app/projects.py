@@ -894,16 +894,14 @@ class ProjectsMixin:
                 if not git:
                     GLib.idle_add(_on_error, t("app.py:1572:37")); return
                 cmd = [git]
-                if via_tor:
-                    try:
-                        cmd += remote_fetch.git_tor_proxy_args()
-                    except RuntimeError as e:
-                        GLib.idle_add(_on_error, str(e)); return
-                cmd += ["clone", "--branch", branch, "--depth", "1", url, str(clone_dir)]
                 try:
                     from .. import git_support  # même environnement que le Control Panel : fenêtre d'identifiants au lieu d'un terminal absent
-                    result = subprocess.run(cmd, capture_output=True, text=True, timeout=300,
-                                            env=git_support.clone_env(git, self.config.get("git_clone_ask_credentials", True)))
+                    env = git_support.clone_env(git, self.config.get("git_clone_ask_credentials", True))
+                    if via_tor:
+                        args, env = remote_fetch.git_tor(git, url, env)
+                        cmd += args
+                    cmd += ["clone", "--branch", branch, "--depth", "1", url, str(clone_dir)]
+                    result = subprocess.run(cmd, capture_output=True, text=True, timeout=300, env=env)
                     if result.returncode != 0:
                         err = (result.stderr or result.stdout or t("ui2.038")).strip()
                         GLib.idle_add(_on_error, err)

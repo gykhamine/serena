@@ -10,6 +10,7 @@ import ast
 import fnmatch
 import json
 import os
+import re
 import shlex
 import shutil
 import signal
@@ -126,10 +127,57 @@ LOGOS = (".png", ".jpg", ".webp")
 _IGNORES = {"__pycache__", "node_modules", "venv", "env"}
 
 
-def scripts_projet(racine) -> list[str]:
-    """Chemins relatifs des compétences d'un projet ; [] s'il n'a pas de dossier « skill »."""
+# Compétence = signature en première ligne (« # nom.py — COMPÉTENCE ») ; à défaut, un script qui se sert de l'API Serena.
+_USAGE_API = re.compile(r"""\bSERENA_(API_URL|API_TOKEN|CANAL|PROJET|ETAPES|DEMANDE)\b|^\s*(import serena\b|from serena\b|from commun import)"""
+                        r"""|\b(envoyer_au_canal|envoyer_page|projet_ouvert)\s*\(|\bapi\(\s*f?["']/""", re.M)
+
+
+def _signe(texte: str, nom: str) -> bool:
+    lignes = texte.lower().split("\n", 2)
+    ligne = lignes[1] if len(lignes) > 1 and lignes[0].startswith("#!") else lignes[0]     # le « #! » reste en tête
+    return ligne.startswith("#") and nom.lower() in ligne and ("compétence" in ligne or "skill" in ligne)
+
+
+def signer(chemin):
+    """Ajoute la signature en tête d'un script (sans effet s'il l'a déjà) ; BOM, « #! » et fins de ligne gardés."""
+    chemin = Path(chemin)
+    if chemin.suffix != ".py" or not chemin.is_file():
+        raise ValueError(chemin.name)
+    brut = chemin.read_bytes()
+    bom = brut[:3] if brut.startswith(b"\xef\xbb\xbf") else b""
+    reste = brut[len(bom):]
+    if _signe(reste.decode("utf-8", "replace"), chemin.name):
+        return
+    fin = b"\r\n" if b"\r\n" in reste else b"\n"
+    tete = b""
+    if reste.startswith(b"#!"):
+        tete, _, reste = reste.partition(b"\n")
+        tete += b"\n"
+    chemin.write_bytes(bom + tete + f"# {chemin.name} — COMPÉTENCE".encode() + fin + reste)
+
+
+def est_competence(chemin) -> bool:
+    chemin = Path(chemin)
+    try:
+        texte = chemin.read_text(encoding="utf-8-sig")
+    except (OSError, ValueError):
+        return False
+    if _signe(texte, chemin.name):
+        return True
+    if not _USAGE_API.search(texte):
+        return False
+    try:                # un module d'aide (imports, définitions, constantes) n'est pas une compétence
+        corps = ast.parse(texte).body
+    except (SyntaxError, ValueError):
+        return False
+    return any(not isinstance(n, (ast.Import, ast.ImportFrom, ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef))
+               and not (isinstance(n, (ast.Assign, ast.AnnAssign, ast.Expr)) and isinstance(n.value, ast.Constant)) for n in corps)
+
+
+def scripts_projet(racine, lie: bool = False) -> list[str]:
+    """Chemins relatifs des compétences d'un projet ; [] s'il n'a ni dossier « skill » ni rattachement (`lie`)."""
     racine = Path(racine)
-    if not (racine / DOSSIER_SKILL).is_dir():
+    if not (lie or (racine / DOSSIER_SKILL).is_dir()):
         return []
     motifs = None
     try:
@@ -150,7 +198,8 @@ def scripts_projet(racine) -> list[str]:
             chemin = Path(courant) / nom
             relatif = chemin.relative_to(racine).as_posix()
             if (nom.endswith(".py") and not nom.startswith(".") and chemin.resolve().is_relative_to(reelle)
-                    and (motifs is None or any(fnmatch.fnmatchcase(relatif, m) for m in motifs))):
+                    and (motifs is None or any(fnmatch.fnmatchcase(relatif, m) for m in motifs))
+                    and est_competence(chemin)):
                 trouves.append(relatif)
     return sorted(trouves)
 
@@ -270,10 +319,41 @@ class Canal:
     def dossiers_bac(self) -> list[str]:
         return sorted(r for f, r in self._contenu() if f.is_dir() and not f.is_symlink())
 
+    # Projets rattachés aux boîtes à outils : seul leur chemin est gardé (rien n'est copié, les mises à jour sont
+    # immédiates), et la boîte reste quand on change de projet.
+    def lies(self) -> dict[str, Path]:
+        try:
+            liste = json.loads((self.bac / ".projets.json").read_text(encoding="utf-8"))
+            return {n: Path(r) for n, r in liste.items() if os.path.isdir(r)}
+        except (OSError, ValueError, TypeError, AttributeError):
+            return {}
+
+    def _ecrire_lies(self, liste: dict):
+        self.bac.mkdir(parents=True, exist_ok=True)
+        (self.bac / ".projets.json").write_text(json.dumps({n: str(r) for n, r in liste.items()}, ensure_ascii=False), encoding="utf-8")
+
+    def lier(self, nom: str, racine):
+        self._ecrire_lies({**self.lies(), nom: Path(racine).resolve()})
+        self.choisir_boite("@" + nom)
+
+    def delier(self, nom: str):
+        liste = self.lies()
+        if liste.pop(nom.removeprefix("@"), None) is None:
+            raise ValueError(nom)
+        self._ecrire_lies(liste)
+
+    def projets_boites(self) -> dict:
+        """Projets vus comme boîtes : ceux exposés qui ont un dossier « skill », et les rattachés."""
+        return {**{n: r for n, r in self.projets().items() if (Path(r) / DOSSIER_SKILL).is_dir()}, **self.lies()}
+
+    def scripts_boite(self, nom: str) -> list[str]:
+        racine = self.projets_boites().get(nom)
+        return [] if racine is None else scripts_projet(racine, nom in self.lies())
+
     # Boîtes : chaque dossier à la racine du bac. Une seule est chargée à la fois ; "" = les scripts posés à la racine.
     def boites(self) -> list[str]:
         rangees = sorted(f.name for f in self.bac.iterdir() if f.is_dir() and not f.is_symlink() and not f.name.startswith((".", "@"))) if self.bac.is_dir() else []
-        return rangees + sorted("@" + n for n, r in self.projets().items() if (Path(r) / DOSSIER_SKILL).is_dir())
+        return rangees + sorted("@" + n for n in self.projets_boites())
 
     def boite(self) -> str:
         try:
@@ -291,14 +371,14 @@ class Canal:
     def comptes(self) -> dict:
         """Nombre de compétences de chaque boîte, sans la charger."""
         tous = self.competences()
-        return {b: len(scripts_projet(self.projets()[b[1:]])) if b.startswith("@")
+        return {b: len(self.scripts_boite(b[1:])) if b.startswith("@")
                 else sum(r.startswith(b + "/") for r in tous) for b in self.boites()}
 
     def chargees(self) -> list[str]:
         """Compétences de la boîte chargée : les autres boîtes ne sont pas parcourues."""
         boite = self.boite()
         if boite.startswith("@"):
-            return [f"{boite}/{r}" for r in scripts_projet(self.projets()[boite[1:]])]
+            return [f"{boite}/{r}" for r in self.scripts_boite(boite[1:])]
         dossier = self.bac / boite
         if not dossier.is_dir():
             return []
@@ -310,8 +390,8 @@ class Canal:
     def competence(self, nom: str) -> Path:
         if nom.startswith("@"):
             projet, _, relatif = nom[1:].partition("/")
-            racine = self.projets().get(projet)
-            if racine is None or relatif not in scripts_projet(racine):
+            racine = self.projets_boites().get(projet)
+            if racine is None or relatif not in self.scripts_boite(projet):
                 raise ValueError(nom)
             return (Path(racine) / relatif).resolve()
         chemin = self._dans_bac(nom)
@@ -475,7 +555,7 @@ class Canal:
                     if annexe.is_file():
                         lot[source.stem + ext] = annexe
                         partis.append(annexe)
-                base = Path(self.projets()[nom[1:].partition("/")[0]]).resolve() if du_projet else self.bac.resolve()
+                base = Path(self.projets_boites()[nom[1:].partition("/")[0]]).resolve() if du_projet else self.bac.resolve()
                 for module in dependances(base, source):
                     relatif = Path(os.path.relpath(base / module, source.parent)).as_posix()
                     if not relatif.startswith(".."):
@@ -512,7 +592,7 @@ class Canal:
         script = self.competence(nom)
         if nom.startswith("@"):
             projet, _, relatif = nom[1:].partition("/")
-            racine = Path(self.projets()[projet]).resolve()
+            racine = Path(self.projets_boites()[projet]).resolve()
             script = racine / DOSSIER_SKILL / relatif
         else:
             racine = self.bac.resolve()
@@ -596,8 +676,8 @@ class Canal:
             dossier = self.dossier / ident
             (dossier / "fichiers").mkdir(parents=True)
         # La boîte d'où vient le script, s'il est une compétence d'un projet : (nom, racine, chemin relatif).
-        origine = next(((n, Path(r).resolve(), script.relative_to(Path(r).resolve()).as_posix()) for n, r in self.projets().items()
-                        if script.is_relative_to(Path(r).resolve()) and script.relative_to(Path(r).resolve()).as_posix() in scripts_projet(r)), None)
+        origine = next(((n, Path(r).resolve(), script.relative_to(Path(r).resolve()).as_posix()) for n, r in self.projets_boites().items()
+                        if script.is_relative_to(Path(r).resolve()) and script.relative_to(Path(r).resolve()).as_posix() in self.scripts_boite(n)), None)
         paquets = [str(d) for d in self._paquets(script)] if script.is_relative_to(self.bac.resolve()) else []
         env = dict(os.environ, SERENA_CANAL=str((dossier / "fichiers").resolve()), SERENA_PROJET=str(racine),
                    SERENA_ETAPES=str((dossier / "etapes.jsonl").resolve()),
@@ -668,7 +748,7 @@ class Canal:
         try:
             etat = json.loads((self._exec(ident) / "etat.json").read_text(encoding="utf-8"))
             boite = etat["boite"]
-            scripts = scripts_projet(self.projets()[boite])
+            scripts = self.scripts_boite(boite)
         except (OSError, ValueError, KeyError, TypeError):
             return None
         return (etat["projet"], boite, scripts) if scripts else None
