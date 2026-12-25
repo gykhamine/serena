@@ -242,7 +242,8 @@ def carte(textes: dict, projets) -> str:
     return (f'<details class="carte" open id="nbk" data-onglet="Notebook"><summary>Notebook</summary>'
             f'<select id="nbp">' + "".join(f"<option>{escape(p)}</option>" for p in projets) + '</select>'
             f'<input id="nbf" placeholder="{t("fp_nb_nom")}" aria-label="{t("fp_nb_nom")}">'
+            f'<button type="button" popovertarget="nbmenu">☰ Actions</button><div id="nbmenu" popover style="margin:4em auto auto;max-height:75vh;overflow:auto;width:min(22em,92vw);background:Canvas;color:CanvasText;border-radius:.8em">'
             '<div class="actions"><button type="button" class="zm" data-d="-2">A−</button><button type="button" class="zm" data-d="2">A+</button></div>'
-            f'<button type="button" id="nbg">{escape(_serena("i18n").t("widgets/notebook_cover.py:title"))}</button><div id="nbgc"></div>'
-            f'<button type="button" popovertarget="nbmenu">☰ Actions</button><div id="nbmenu" popover style="margin:4em auto auto;max-height:75vh;overflow:auto;width:min(22em,92vw);background:Canvas;color:CanvasText;border-radius:.8em"><button type="button" id="nba">+ {t("fp_nb_cellule")}</button>'
-            f'<button type="button" id="nbr">{t("fp_nb_redemarrer")}</button><button type="button" id="nbe">{t("fp_telecharger")}</button></div><div id="nbc"></div></details>')
+            f'<button type="button" id="nbg">{escape(_serena("i18n").t("widgets/notebook_cover.py:title"))}</button>'
+            f'<button type="button" id="nba">+ {t("fp_nb_cellule")}</button>'
+            f'<button type="button" id="nbr">{t("fp_nb_redemarrer")}</button><button type="button" id="nbe">{t("fp_telecharger")}</button></div><div id="nbgc"></div><div id="nbc"></div></details>')

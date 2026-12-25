@@ -332,7 +332,7 @@ SCRIPT = SCRIPT[:-len("</script>")] + r"""
  window.ouvrirNotebook=async(nom,chemin)=>{if(actif)return noter(T.occupe,false);try{projet.value=nom;const r=await requete("/nb",{},JSON.stringify({action:"ouvrir",fichier:chemin}));
    cellules=[];nomf.value=r.fichier;empreinte=r.empreinte;garde=r.garde;montrerGarde();r.cellules.forEach(d=>ajouter(d));if(!cellules.length)ajouter();garder();
    onglet(cartes.findIndex(x=>x.id=="nbk"));dessiner()}catch(e){noter(typeof e=="string"?e:T.echec,false,12000)}};
- $("nbmenu").addEventListener("click",e=>{if(e.target.closest("button"))$("nbmenu").hidePopover()});
+ $("nbmenu").addEventListener("click",e=>{if(e.target.closest("button:not(.zm)"))$("nbmenu").hidePopover()});
  $("nba").onclick=()=>ajouter().focus();
  $("nbr").onclick=()=>requete("/nb",{},JSON.stringify({action:"redemarrer"})).then(()=>noter(T.fp_nb_redemarrer),e=>noter(String(e),false));
  $("nbe").textContent="↓ .ipynb";$("nbe").onclick=()=>exporter("ipynb");

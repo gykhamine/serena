@@ -1057,6 +1057,7 @@ parcourir(document.body)})()
 
 
 from .page_editeur import SCRIPT as _EDITEUR
+from .page_menus import SCRIPT as _MENUS
 from .page_nocode import SCRIPT as _NOCODE
 from .page_blackops import SCRIPT as _BLACKOPS
-_PAGE = _PAGE.replace("</script></body></html>", "</script>" + _EDITEUR + _NOCODE + _BLACKOPS + "</body></html>")
+_PAGE = _PAGE.replace("</script></body></html>", "</script>" + _EDITEUR + _NOCODE + _BLACKOPS + _MENUS + "</body></html>")
