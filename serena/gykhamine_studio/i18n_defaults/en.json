@@ -11715,6 +11715,8 @@
   "serveur_fichiers:page_fp_livre": "Docstring book",
   "serveur_fichiers:page_fp_formation": "Training",
   "serveur_fichiers:page_fp_formation_vide": "No course in legal/formation/",
+  "serveur_fichiers:page_fp_statistiques": "Statistics",
+  "serveur_fichiers:page_fp_stats_blocs": "Blocks",
   "serveur_fichiers:page_fp_stats": "Blocks: {0} · Lines: {1}",
   "serveur_fichiers:page_fp_outils": "Project tools",
   "serveur_fichiers:page_fp_outil_arbre": "Export file tree",

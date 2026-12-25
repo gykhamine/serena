@@ -208,7 +208,7 @@ SCRIPT = SCRIPT[:-len("</script>")] + r"""
    if(d["image/jpeg"])return creerEl("img",{src:"data:image/jpeg;base64,"+texte(d["image/jpeg"]),style:"width:auto;height:auto;max-width:100%;display:block"});
    if(d["image/png"])return creerEl("img",{src:"data:image/png;base64,"+texte(d["image/png"]),style:"width:auto;height:auto;max-width:100%;display:block"});
    const err=o.output_type=="error",p=creerEl("pre",{textContent:propre(texte(o.text)||(o.traceback||[]).join("\n")||texte(d["text/plain"])),className:err?"err":""});
-   p.style.cssText="white-space:pre;overflow:auto;max-height:50vh;border-left:3px solid "+(err?"#d33":"#2a7de1")+";padding:.3em .6em;font:max(16px,var(--z,16px)) monospace";return p}));
+   p.style.cssText="white-space:pre;overflow:auto;max-height:50vh;border-left:3px solid "+(err?"#d33":"#2a7de1")+";padding:.3em .6em;font:var(--z,14px) monospace";return p}));
   if(c.brut.length)c.sortie.append(boutonCopie(()=>[...c.sortie.querySelectorAll("pre,table")].map(p=>p.textContent).join("\n")));api(c)}
  async function sauver(dire){try{const r=await requete("/nb",{},JSON.stringify({action:"sauver",fichier:nomf.value,empreinte,cellules:donnees()}));
    nomf.value=r.fichier;empreinte=r.empreinte;garder();if(dire)noter(T.fp_enregistre+" : "+r.fichier+" · notebook_script/");window.majArbre?.()}
@@ -231,7 +231,7 @@ SCRIPT = SCRIPT[:-len("</script>")] + r"""
  const dessiner=()=>{zone.replaceChildren(...cellules.map(c=>c.vue));cellules.forEach(c=>c.monter())};
  function ajouter(d={},rang=cellules.length){const c={type:d.type||"code",code:d.code||"",brut:d.sorties||[],numero:d.numero||0,meta:d.meta,canal:d.canal,fichiers:d.fichiers},
    v=c.vue=creerEl("div"),z=creerEl("textarea",{value:c.code,spellcheck:false,autocapitalize:"off",wrap:"off"});c.sortie=creerEl("div");
-  v.style.cssText="border:1px solid #8886;border-radius:.6em;padding:.4em;margin:.5em 0;min-width:0";z.style.cssText="width:100%;box-sizing:border-box;font:max(16px,var(--z,16px)) monospace";
+  v.style.cssText="border:1px solid #8886;border-radius:.6em;padding:.4em;margin:.5em 0;min-width:0";z.style.cssText="width:100%;box-sizing:border-box;font:var(--z,14px) monospace";
   const taille=()=>z.rows=Math.max(3,z.value.split("\n").length+1),poser=x=>{c.code=z.value=x;taille();garder()};z.oninput=()=>{c.code=z.value;taille();garder()};
   c.monter=()=>{if(c.type=="code"){editeurCode(z,"cellule.py",projet.value);
    z._avant=()=>cellules.slice(0,cellules.indexOf(c)).filter(x=>x.type=="code").map(x=>x.code.split("\n").filter(l=>!/^\s*[%!]/.test(l)).join("\n")+"\n").join("")}};

@@ -58,11 +58,11 @@ function editeurCode(ta,nom,projet){
  ta.addEventListener("keydown",e=>{if(!choix)return;if(e.key=="Tab"){e.preventDefault();choix()}else if(e.key=="Escape"){e.preventDefault();fermer()}});
  new ResizeObserver(geometrie).observe(ta);rendre()}
 // numéros de ligne sur tous les champs de code, sans déplacer le champ : une image de fond qui suit le défilement
-function numeroterChamp(ta){const n=ta.value.split("\n").length,cs=getComputedStyle(ta),coul=ta.classList.contains("cc-ta")?ta.style.caretColor:cs.color,cle=n+cs.fontSize+coul;
- if(ta._num!=cle){ta._num=cle;const t=parseFloat(cs.fontSize),h=t*1.5,l=String(n).length*t*.62+10;
+function numeroterChamp(ta){const n=ta.value.split("\n").length,cs=getComputedStyle(ta),coul=ta.classList.contains("cc-ta")?ta.style.caretColor:cs.color,d=+ta.dataset.debut||1,cle=n+cs.fontSize+coul+d;
+ if(ta._num!=cle){ta._num=cle;const t=parseFloat(cs.fontSize),h=t*1.5,l=String(n+d-1).length*t*.62+10;
   ta.style.lineHeight=h+"px";ta.style.paddingLeft=l+6+"px";ta.wrap="off";const haut=parseFloat(cs.paddingTop);
   let svg='<svg xmlns="http://www.w3.org/2000/svg" width="'+l+'" height="'+(haut+n*h)+'" font-family="monospace" font-size="'+t+'" fill="'+coul+'" opacity=".45" text-anchor="end">';
-  for(let i=0;i<n;i++)svg+='<text x="'+(l-4)+'" y="'+(haut+i*h+h*.72)+'">'+(i+1)+'</text>';
+  for(let i=0;i<n;i++)svg+='<text x="'+(l-4)+'" y="'+(haut+i*h+h*.72)+'">'+(i+d)+'</text>';
   ta.style.backgroundImage='url("data:image/svg+xml,'+encodeURIComponent(svg+"</svg>")+'")';ta.style.backgroundRepeat="no-repeat"}
  ta.style.backgroundPosition="0 "+-ta.scrollTop+"px"}
 const numeroterTout=()=>document.querySelectorAll("textarea").forEach(t=>{if(!t.spellcheck&&t.offsetParent)numeroterChamp(t)});

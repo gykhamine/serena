@@ -590,8 +590,9 @@ if($("fp")){let dossier="",ouvert=null,vise=null,lien=null;
  const decouper=async chemin=>{if(chemin!=vueDe){vueDe=chemin;vueB={c:0,e:[]}}const c=await appel("/lire",{chemin,blocs:1,vue:vue()});
   // découpage changé : on relit, sans perdre une saisie en cours sans le demander
   const revoir=change=>essayer(async()=>{if($("fg").querySelector("textarea:not([hidden])")&&!await demander(T.fp_autres_saisies))return;change();await decouper(chemin)});$("fe").hidden=$("fs").hidden=$("fed").hidden=true;$("fg").hidden=false;$("fdb").textContent=T.fp_entier;
-  $("fg").replaceChildren(...c.blocs.map((b,i)=>{const d=document.createElement("div"),titre=document.createElement("b"),pre=document.createElement("pre"),code=document.createElement("code"),z=document.createElement("textarea");
-   d.className="carte";titre.textContent=b.nom;const info=document.createElement("small");info.textContent=" · "+(b.type||"other").toUpperCase()+" · "+b.lignes+" l."+(b.lignes>200?" 🔴":"");code.innerHTML=b.html;pre.append(code);pre.style.cssText="overflow:auto;font:var(--z,14px) monospace";
+  let suivante=1;
+  $("fg").replaceChildren(...c.blocs.map((b,i)=>{const debut=suivante;suivante+=b.texte.split("\\n").length-1;const d=document.createElement("div"),titre=document.createElement("b"),pre=document.createElement("pre"),code=document.createElement("code"),z=document.createElement("textarea");
+   d.className="carte";titre.textContent=b.nom;const info=document.createElement("small");info.textContent=" · "+(b.type||"other").toUpperCase()+" · "+b.lignes+" l."+(b.lignes>200?" 🔴":"");code.innerHTML=b.html;const nums=document.createElement("span");nums.className="nl";nums.setAttribute("aria-hidden","true");nums.textContent=Array.from({length:code.textContent.replace(/\\r?\\n$/,"").split("\\n").length},(_,k)=>debut+k).join("\\n");pre.append(nums,code);pre.className="bn";pre.style.cssText="overflow:auto;font:var(--z,14px) monospace";code.style.font="inherit";z.dataset.debut=debut;
    z.hidden=true;z.rows=Math.min(20,b.texte.split("\\n").length+1);z.wrap="off";z.spellcheck=false;z.autocapitalize="off";z.setAttribute("autocorrect","off");
    const e=bouton(T.fp_editer,()=>essayer(async()=>{
     if(z.hidden){saisir(z,b.texte);z.hidden=false;editeurCode(z,chemin,q.value);pre.hidden=true;e.textContent=T.fp_apercu;return}
@@ -608,10 +609,19 @@ if($("fp")){let dossier="",ouvert=null,vise=null,lien=null;
    const rang=document.createElement("div");rang.style.cssText="display:flex;flex-wrap:wrap;gap:.3em;align-items:center";rang.append(...d.querySelectorAll(":scope>button"));d.append(rang);
    return d}));
   if(!c.blocs.length)$("fg").textContent=T.fp_vide;
-  $("fg").prepend(bouton(vueB.c?"Découpage normal":"Découpage compact",()=>revoir(()=>vueB={c:vueB.c?0:1,e:[]})));
-  // statistiques du fichier, comme sur le bureau : blocs, lignes, répartition par type
-  const total=c.blocs.reduce((n,b)=>n+b.lignes,0),types={};for(const b of c.blocs)types[b.type||"other"]=(types[b.type||"other"]||0)+1;
-  const stats=document.createElement("p");stats.textContent=T.fp_stats.replace("{0}",c.blocs.length).replace("{1}",total)+(total>1000?" 🔴":"")+Object.entries(types).sort((x,y)=>y[1]-x[1]).map(([k,n])=>" · "+k+" "+n).join("");$("fg").prepend(stats)};
+  const barre=document.createElement("div");barre.className="actions";
+  barre.append(bouton(vueB.c?"Découpage normal":"Découpage compact",()=>revoir(()=>vueB={c:vueB.c?0:1,e:[]})),bouton("📊 "+T.fp_statistiques,()=>statistiques(chemin,c.blocs)));$("fg").prepend(barre)};
+ // statistiques du fichier, comme sur le bureau : blocs, lignes, répartition par type
+ const statistiques=(chemin,blocs)=>{const d=boite("📊 "+T.fp_statistiques),el=(n,css,texte)=>{const x=document.createElement(n);x.style.cssText=css;if(texte!==undefined)x.textContent=texte;return x};
+  const total=blocs.reduce((n,b)=>n+b.lignes,0),types={};for(const b of blocs){const t=types[b.type||"other"]||={n:0,l:0};t.n++;t.l+=b.lignes}
+  const tuiles=el("div","display:grid;grid-template-columns:1fr 1fr;gap:.6em;margin:.8em 0");
+  for(const [valeur,nom] of [[blocs.length,T.fp_stats_blocs],[total+(total>1000?" 🔴":""),T.fp_lignes]]){const t=el("div","border:1px solid #8886;border-radius:.8em;padding:.7em;text-align:center;background:#2a7de11a");
+   t.append(el("div","font-size:1.8em;font-weight:bold",valeur),el("small","opacity:.7",nom));tuiles.append(t)}
+  d.append(el("p","margin:.4em 0;opacity:.7;overflow-wrap:anywhere",chemin),tuiles);
+  for(const [type,t] of Object.entries(types).sort((x,y)=>y[1].l-x[1].l)){const rang=el("div","margin:.6em 0"),tete=el("div","display:flex;justify-content:space-between;gap:.6em"),fond=el("div","height:.55em;border-radius:1em;background:#8883;overflow:hidden;margin-top:.25em");
+   tete.append(el("b","min-width:0;overflow-wrap:anywhere",type.toUpperCase()),el("small","opacity:.7;white-space:nowrap",T.fp_stats.replace("{0}",t.n).replace("{1}",t.l)));
+   fond.append(el("div","height:100%;background:#2a7de1;width:"+(total?100*t.l/total:0)+"%"));rang.append(tete,fond);d.append(rang)}
+  d.append(bouton(T.fermer,()=>d.close()));d.showModal()};
  // fiche du fichier ou d'un bloc (celle de Serena) : lire, copier, télécharger
  const lireTexte=(titre,c,fichier)=>{const d=boite(titre),pre=document.createElement("pre");
   d.style.width="min(46em,94vw)";pre.textContent=c.texte;pre.style.cssText="white-space:pre-wrap;overflow-wrap:anywhere;max-height:60vh;overflow:auto;font-size:var(--z,14px)";
@@ -626,7 +636,7 @@ if($("fp")){let dossier="",ouvert=null,vise=null,lien=null;
  if(!$("flv")){const b=bouton(T.fp_livre,()=>livreDocstrings(p=>appel("/lire",{livre:1,...p}),(chemin,ligne,parBloc)=>essayer(async()=>{
    vise=chemin;await editer(chemin);
    if(parBloc){vueDe="";await decouper(chemin);const c=await appel("/lire",{chemin,blocs:1});let fin=0;
-    const k=c.blocs.findIndex(x=>(fin+=x.texte.split("\\n").length-1)>=ligne);$("fg").children[k]?.scrollIntoView({block:"start"})}
+    const k=c.blocs.findIndex(x=>(fin+=x.texte.split("\\n").length-1)>=ligne);$("fg").children[k+1]?.scrollIntoView({block:"start"})}
    else{const pre=$("fe"),h=parseFloat(getComputedStyle(pre).lineHeight)||17;pre.scrollTop=(ligne-1)*h;pre.scrollIntoView({block:"start"})}})));
   b.id="flv";$("ftb").after(b)}
  if(!$("fsd")){const b=bouton("📘 "+T.fp_serena,()=>manuelSerena(p=>appel("/lire",p)));b.id="fsd";$("flv").after(b)}

@@ -11715,6 +11715,8 @@
   "serveur_fichiers:page_fp_livre": "Livre de docstrings",
   "serveur_fichiers:page_fp_formation": "Formation",
   "serveur_fichiers:page_fp_formation_vide": "Aucun cours dans legal/formation/",
+  "serveur_fichiers:page_fp_statistiques": "Statistiques",
+  "serveur_fichiers:page_fp_stats_blocs": "Blocs",
   "serveur_fichiers:page_fp_stats": "Blocs : {0} · Lignes : {1}",
   "serveur_fichiers:page_fp_outils": "Outils du projet",
   "serveur_fichiers:page_fp_outil_arbre": "Exporter l’arborescence",
