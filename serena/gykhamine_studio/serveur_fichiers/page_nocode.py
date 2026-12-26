@@ -382,6 +382,34 @@ SCRIPT = SCRIPT[:-len("</script>")] + r"""
  // sous la dernière cellule : en ajouter une sans remonter au menu
  {const bas=creerEl("div");bas.id="nbbas";bas.append(btn("+ "+T.fp_nb_cellule,()=>ajouter().focus()),btn("+ Markdown",()=>ajouter({type:"markdown"}).focus()),btn(T.fp_enregistrer,()=>sauver(true)),btn("↓ PDF",()=>exporter("pdf")),btn("↓ Word",()=>exporter("docx")));zone.after(bas)}
  (gardees.length?gardees:[{}]).forEach(d=>ajouter(d));montrerGarde();$("nbg").onclick=editerGarde;
+ // recherche d'une cellule par son contenu (code et retours), comme dans les cours : ◀ ▶ ou Entrée
+ {const barre=creerEl("div",{id:"nbrch"}),q=creerEl("input",{type:"search",placeholder:T.fp_chercher,autocomplete:"off",autocapitalize:"none"}),etat=creerEl("span",{role:"status"});
+  barre.style.cssText="display:flex;gap:.3em;align-items:center;position:sticky;top:0;z-index:5;background:Canvas;padding:.3em 0";q.setAttribute("aria-label",T.fp_chercher);q.style.cssText="flex:1;min-width:0;margin:0";
+  let ici=0,delai,marques=[];
+  const effacer=()=>{marques.forEach(f=>f());marques=[];etat.textContent=""};
+  // recalculés à chaque déplacement : les cellules ont pu changer entre-temps
+  const trouver=mot=>cellules.flatMap(c=>[
+   ...c.code.split("\n").flatMap((l,n)=>normer(l).includes(mot)?[{c,ligne:n,col:normer(l).indexOf(mot)}]:[]),
+   ...[...c.sortie.querySelectorAll(":scope>pre,:scope>div")].filter(e=>normer(e.textContent).includes(mot)).map(e=>({c,retour:e}))]);
+  const entourer=e=>{const avant=e.style.outline;e.style.outline="3px solid #f80";marques.push(()=>e.style.outline=avant)};
+  const aller=pas=>{clearTimeout(delai);effacer();const mot=normer(q.value.trim());if(!mot)return;
+   const t=trouver(mot);if(!t.length){etat.textContent="0";return}
+   ici=((ici+pas)%t.length+t.length)%t.length;etat.textContent=(ici+1)+"/"+t.length;
+   const {c,ligne,col,retour}=t[ici];entourer(c.vue);
+   if(retour){entourer(retour);retour.scrollIntoView({block:"center"});return}
+   if(c.champ.hidden){c.apercu.scrollIntoView({block:"center"});return}   // Markdown affiché en aperçu
+   // bande posée sur la ligne trouvée, sans prendre le focus (le clavier reste sur la recherche)
+   const z=c.champ,cs=getComputedStyle(z),h=parseFloat(cs.lineHeight)||parseFloat(cs.fontSize)*1.2,bande=creerEl("div");
+   c.vue.style.position="relative";const r=z.getBoundingClientRect(),v=c.vue.getBoundingClientRect();
+   bande.style.cssText="position:absolute;pointer-events:none;background:#fd06;z-index:3";
+   Object.assign(bande.style,{left:r.left-v.left-c.vue.clientLeft+"px",width:r.width+"px",height:h+"px",top:r.top-v.top-c.vue.clientTop+z.clientTop+parseFloat(cs.paddingTop)+ligne*h-z.scrollTop+"px"});
+   c.vue.append(bande);marques.push(()=>bande.remove());
+   z.scrollLeft=Math.max(0,(col-10)*parseFloat(cs.fontSize)*.6);z.dispatchEvent(new Event("scroll"));bande.scrollIntoView({block:"center"})};
+  const relancer=()=>{ici=0;aller(0)};
+  q.oninput=()=>{clearTimeout(delai);effacer();delai=setTimeout(relancer,300)};
+  q.onkeydown=e=>{if(e.key=="Enter"){e.preventDefault();marques.length?aller(e.shiftKey?-1:1):relancer()}else if(e.key=="Escape"){e.stopPropagation();q.value="";effacer()}};
+  zone.addEventListener("input",effacer);
+  barre.append(q,etat,btn("◀",()=>aller(-1)),btn("▶",()=>aller(1)));zone.before(barre)}
  // en-tête du notebook (page de garde) : résumé au-dessus des cellules, éditeur dans une fenêtre
  function montrerGarde(){const g=garde,z=$("nbgc"),auteurs=(g?.authors||[]).map(a=>[a.first,a.last].filter(Boolean).join(" ")).filter(Boolean).join(", ");
   const lignes=g&&g.enabled?[g.institution,g.department,g.formation,g.course,g.title,g.subtitle,auteurs,g.supervisor,[g.place,g.date].filter(Boolean).join(", ")].filter(Boolean):[];
