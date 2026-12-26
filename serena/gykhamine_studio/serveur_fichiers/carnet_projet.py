@@ -85,6 +85,8 @@ def preparer(canal, projet: str, racine: str, fichier: str):
     env.update(SERENA_SAISIE=str((retour / "demande.json").resolve()), SERENA_ANALYSE=str(paquet / "pont_saisie" / "sitecustomize.py"))
     code = (f"import os as _os, sys as _sys\n_os.environ.update({env!r})\n_os.chdir({str(travail)!r})\n"
             f"_sys.path[:0] = [p for p in {chemins!r} if p not in _sys.path]\n"
+            # le noyau est lancé avec « -f connexion.json » : un script qui lit sys.argv le prendrait pour ses arguments
+            f"if 'ipykernel' in _sys.argv[0] and _sys.argv[1:2] == ['-f']:\n    del _sys.argv[1:]\n"
             f"if '_serena_pret' not in globals():\n    exec({fonctions!r}, globals())\n    _serena_pret = True\n")
     return retour, code
 
