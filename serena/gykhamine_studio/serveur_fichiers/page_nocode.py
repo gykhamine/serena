@@ -315,12 +315,12 @@ SCRIPT = SCRIPT[:-len("</script>")] + r"""
   c.sortie.append(...(c.liens||[]).map(f=>fichierRendu(c,f)));
   // les boutons du retour sur une rangée, comme ceux de la cellule
   const actions=creerEl("div",{className:"nb-actions"});actions.style.cssText="display:flex;flex-wrap:wrap;align-items:center";
-  if(c.brut.length&&c.brut.some(o=>/NameError/.test(o.ename||texte(o.text)||(o.traceback||[]).join(""))||/NameError/.test(o.rendu||"")))
+  if(c!=cellules[cellules.length-1]&&c.brut.length&&c.brut.some(o=>/NameError/.test(o.ename||texte(o.text)||(o.traceback||[]).join(""))||/NameError/.test(o.rendu||"")))
    actions.append(btn("▶▶ "+T.fp_nb_jusquici,async()=>{for(const x of cellules.slice(0,cellules.indexOf(c)+1))if(!await lancer(x))break}));
   if(c.brut.length||(c.liens||[]).length)actions.append(btn("✕ "+T.fp_nb_effacer_un,()=>{if(actif==c)return noter(T.occupe,false);c.brut=[];c.liens=[];c.fichiers=null;c.canal=null;c.numero=0;retours(c);garder()}));
   if(c.brut.length)actions.append(boutonCopie(()=>[...c.sortie.querySelectorAll("pre,table")].map(p=>p.textContent).join("\n")));
   if(c.brut.length){const pas=f=>{zoomer(c,(c.meta?.gs_zoom_retour||1)*f);garder()};
-   const t=btn("100 %",()=>{zoomer(c,1);garder()});t.dataset.zoom=1;actions.append(btn("A −",()=>pas(.8)),t,btn("A +",()=>pas(1.25)))}
+   const t=btn("100 %",()=>{zoomer(c,1);garder()});t.dataset.zoom=1;const g=creerEl("div");g.append(btn("A−",()=>pas(.8)),t,btn("A+",()=>pas(1.25)));actions.append(g)}
   api(c,actions);if(actions.children.length)c.sortie.append(actions);pincement(c);appliquerZoom(c)}
  let refuse="";      // nom que l'utilisateur n'a pas voulu remplacer : plus de question à chaque exécution
  async function sauver(dire){try{const r=await requete("/nb",{},JSON.stringify({action:"sauver",fichier:nomf.value,empreinte,cellules:donnees(),garde,script}));
@@ -365,7 +365,7 @@ SCRIPT = SCRIPT[:-len("</script>")] + r"""
    else if(c.canal)window.suivreCanal?.();
    return !r.sorties.some(o=>o.erreur)}
   catch(e){c.sortie.textContent=typeof e=="string"?e:T.echec+" : "+(e?.message||e);return false}finally{actif=null;c.question?.d.close();c.question=null}}
- const dessiner=()=>{zone.replaceChildren(...cellules.map(c=>c.vue));cellules.forEach(c=>c.entete());cellules.forEach(c=>c.monter())};
+ const dessiner=()=>{zone.replaceChildren(...cellules.map(c=>c.vue));cellules.forEach(c=>c.entete());cellules.forEach(c=>c.monter());cellules.forEach((c,i)=>c.debut.style.display=i==cellules.length-1?"inline-block":"none")};
  function ajouter(d={},rang=cellules.length){const c={type:d.type||"code",code:d.code||"",brut:d.sorties||[],numero:d.numero||0,meta:d.meta,canal:d.canal,fichiers:d.fichiers,liens:d.liens},
    v=c.vue=creerEl("div"),z=creerEl("textarea",{value:c.code,spellcheck:false,autocapitalize:"off",wrap:"off"});c.sortie=creerEl("div");
   v.style.cssText="border:1px solid #8886;border-radius:.6em;padding:.4em;margin:.5em 0;min-width:0";z.style.cssText="width:100%;box-sizing:border-box;font:calc(var(--z,14px)*var(--zi,1)) monospace";
@@ -389,6 +389,7 @@ SCRIPT = SCRIPT[:-len("</script>")] + r"""
    btn("▲",()=>bouger(-1),T.fp_nc_monter),btn("▼",()=>bouger(1),T.fp_nc_descendre),btn("+",()=>{ajouter({},cellules.indexOf(c)+1).focus()},T.fp_nc_ajouter),boutonCopie(()=>c.code),
    btn(T.fp_supprimer,()=>{cellules.splice(cellules.indexOf(c),1);dessiner();garder()},T.fp_supprimer),...zoomCarte(v));
   if(c.type=="code"&&document.getElementById("ia"))outils.prepend(btn("✨ "+T.ia_generer,()=>iaCellule(c,z,poser,outils)));
+  c.debut=btn("▶▶ "+T.fp_nb_jusquici,async()=>{for(const x of cellules.slice(0,cellules.indexOf(c)+1))if(!await lancer(x))break});outils.append(c.debut);
   cellules.splice(rang,0,c);dessiner();taille();retours(c);return z}
  // génération par l'IA : les cellules précédentes (commandes comprises) partent en contexte
  function iaCellule(c,z,poser,outils){const d=boite(T.ia_generer),q=creerEl("textarea",{rows:4}),etat=creerEl("p",{role:"status"});
