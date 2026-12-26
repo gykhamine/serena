@@ -17,6 +17,10 @@ import shutil
 import socket
 import re
 import subprocess
+try:
+    from . import arret
+except ImportError:
+    import arret
 import sys
 from pathlib import Path
 
@@ -542,7 +546,7 @@ def cloner_depuis_url(git, url, projets, nom="", env_=None):
         return "existe", "", ""
     tmp = tempfile.mkdtemp(prefix=".clone-", dir=str(projets))
     try:
-        r = subprocess.run([git, "clone", "--", url, os.path.join(tmp, "d")], capture_output=True, text=True, errors="replace",
+        r = arret.run([git, "clone", "--", url, os.path.join(tmp, "d")], capture_output=True, text=True, errors="replace",
                            env=env_ or clone_env(git, ask=False), stdin=subprocess.DEVNULL, timeout=600)
         if r.returncode or os.path.lexists(cible):
             return "echec", "", r.stderr.strip()[-600:]
@@ -731,7 +735,7 @@ def run(git, cwd, args, timeout=120, ok=(0,), quiet=False):
             for k in ("GIT_ASKPASS", "SSH_ASKPASS", "SSH_ASKPASS_REQUIRE"):
                 e.pop(k, None)
             e["GIT_TERMINAL_PROMPT"] = "0"
-        r = subprocess.run([git, *args], cwd=cwd, capture_output=True, timeout=timeout, env=e)
+        r = arret.run([git, *args], cwd=cwd, capture_output=True, timeout=timeout, env=e)
         return r.returncode, (r.stdout + (b"" if r.returncode in ok else r.stderr)).decode("utf-8", "replace")
     except (OSError, subprocess.SubprocessError) as e:
         return -1, str(e)

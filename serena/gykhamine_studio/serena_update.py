@@ -14,7 +14,7 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
 
-from . import maj_appliquer
+from . import arret, maj_appliquer
 from .i18n import tf
 from .maj_choix import EXT_CODE, EXT_SENSIBLES, Entree, couvert, regrouper
 
@@ -193,7 +193,7 @@ def _cloner(url: str, branche: str, dest: Path) -> None:
     if not git:
         raise RuntimeError(t("ui2.001"))
     cmd = [git, "clone", "--depth", "1", *(["--branch", branche] if branche else []), "--", url, str(dest)]
-    r = subprocess.run(cmd, capture_output=True, text=True, timeout=600, env=git_support.clone_env(git))
+    r = arret.run(cmd, capture_output=True, text=True, timeout=600, env=git_support.clone_env(git))
     if r.returncode != 0:
         raise RuntimeError((r.stderr or r.stdout).strip()[-400:])
 
@@ -280,6 +280,7 @@ def est_installation_courante(cible) -> bool:
 
 def appliquer(plan: Plan, cible: Path = None) -> None:
     global APPLIQUEES
+    arret.verifier()      # dernier moment pour s'arrêter : la copie, elle, ne s'interrompt pas
     _appliquer(plan, cible)
     APPLIQUEES += 1
     from . import etat_session

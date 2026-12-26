@@ -7,6 +7,11 @@ import shutil
 import subprocess
 from pathlib import Path
 
+try:
+    from .. import arret
+except ImportError:
+    import arret
+
 
 HORS_LIGNE = -2        # code rendu par depot.git : opération en ligne impossible, réponse 202, simplement notée au log
 _SANS_RESEAU = re.compile(r"could not resolve host|timed out|operation too slow|failed to connect|network is unreachable|connection (refused|reset)", re.I)
@@ -25,7 +30,7 @@ def synchroniser_git(url: str, branche: str, dossier: Path, env=None) -> Path:
 
     def lancer(*args):
         try:
-            r = subprocess.run([git, *args], capture_output=True, text=True, errors="replace", timeout=600, env=env)
+            r = arret.run([git, *args], capture_output=True, text=True, errors="replace", timeout=600, env=env)
         except subprocess.TimeoutExpired:     # son message contiendrait l'adresse du dépôt (jeton possible)
             raise RuntimeError("timed out") from None
         if r.returncode:

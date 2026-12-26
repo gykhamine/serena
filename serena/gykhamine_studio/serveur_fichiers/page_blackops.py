@@ -8,7 +8,7 @@ import time
 from .edition import _serena
 
 SCRIPT = r"""<script>
-(()=>{const zone=$("bo");if(!zone)return;const corps=$("boc");let minuteur=0,saisie=false;
+(()=>{const zone=$("bkops");if(!zone)return;const corps=$("boc");let minuteur=0,saisie=false;
  const appel=async d=>{const r=await fetch("/blackops",{method:"POST",headers:{"X-Code":$("c").value.trim()},body:JSON.stringify(d)});if(!r.ok)throw await r.text()||T.echec;return r.json()};
  const etatp=creerEl("p"),url=creerEl("small"),actions=creerEl("div"),port=creerEl("input",{type:"number",min:1,max:65535}),auto=creerEl("input",{type:"checkbox"}),ia=creerEl("input",{type:"checkbox"}),
   lp=creerEl("label"),la=creerEl("label"),li=creerEl("label"),ok=creerEl("button",{type:"button"}),titre=creerEl("b"),journal=creerEl("div",{id:"boj"}),boutons={};
@@ -58,7 +58,7 @@ SCRIPT = r"""<script>
  if(!zone.hidden)agir({action:"etat"});$("c").addEventListener("input",()=>agir({action:"etat"}))})();
 </script>"""
 
-CARTE = '<details class="carte" open id="bo" data-onglet="Black Ops"><summary>Black Ops</summary><div id="boc"></div></details>'
+CARTE = '<details class="carte" open id="bkops" data-onglet="Black Ops"><summary>Black Ops</summary><div id="boc"></div></details>'
 CLES = ("lancer", "redemarrer", "arreter", "port", "auto", "ia", "enregistrer", "tip_marche", "tip_arrete", "journal", "maj", "copier_journal", "etat_demarrage", "ia_active", "derniere_maj", "vider_journal")
 
 

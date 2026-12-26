@@ -190,7 +190,8 @@ class _Routes:
             return self._repondre(423, depot.textes["occupe"].encode())
         if url.path == "/tache":
             self._vider(taille)
-            return self._resultat(parse_qs(url.query).get("id", [""])[0])
+            q = parse_qs(url.query)
+            return (self._annuler if q.get("annuler") else self._resultat)(q.get("id", [""])[0])
         if url.path in FOND and self.headers.get("X-Fond"):
             self._en_fond(taille)
         if url.path == "/systeme":

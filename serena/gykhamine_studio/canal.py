@@ -117,6 +117,7 @@ def projet_ouvert():
 '''
 
 _PROCESSUS: dict[str, subprocess.Popen] = {}     # au niveau du module : survit à l'arrêt / redémarrage du serveur
+_LANCEMENTS: dict = {}      # {identifiant: (projet, racine, script, arguments)} pour « Relancer »
 _VERROU = threading.Lock()
 
 
@@ -699,6 +700,7 @@ class Canal:
             shutil.rmtree(dossier, ignore_errors=True)
             raise
         _PROCESSUS[ident] = p
+        _LANCEMENTS[ident] = (projet, Path(racine), script, arguments)      # en mémoire seulement : les arguments peuvent être secrets
 
         def attendre():
             code = p.wait()
@@ -717,6 +719,26 @@ class Canal:
                     pass
         threading.Thread(target=attendre, daemon=True).start()
         return ident
+
+    def lancement(self, ident: str) -> tuple | None:
+        """(projet, racine, script, arguments) d'une exécution lancée depuis le démarrage de Serena."""
+        self._exec(ident)
+        return _LANCEMENTS.get(ident)
+
+    def relancer(self, ident: str, racine: Path) -> str:
+        """Tue l'exécution si elle tourne encore, puis relance le même script avec les mêmes arguments."""
+        lancement = self.lancement(ident)
+        if lancement is None or not lancement[2].is_file():
+            raise ValueError(ident)
+        projet, _, script, arguments = lancement
+        p = _PROCESSUS.get(ident)
+        try:
+            self.arreter(ident)
+        except (ValueError, KeyError, ProcessLookupError):      # déjà terminée
+            pass
+        if p:
+            p.wait(timeout=5)       # ports et fichiers libérés avant de repartir
+        return self.lancer(projet, racine, script, arguments)
 
     def liste(self, limite: int = 30) -> list[dict]:
         trouves = []
@@ -738,6 +760,7 @@ class Canal:
                     etat["demande"] = json.loads((dossier / "demande.json").read_text(encoding="utf-8"))
                 except (OSError, ValueError):
                     pass
+            etat["relancable"] = dossier.name in _LANCEMENTS
             trouves.append(etat)
         self._suivre(trouves)
         return trouves

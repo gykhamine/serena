@@ -42,9 +42,10 @@ button:active,a.dl:active,#fm button:hover{background:rgba(var(--t),.45)!importa
 #bd{position:fixed;inset:5vh 0 auto;margin:auto;width:min(34em,94vw);max-height:88vh;box-sizing:border-box;overflow:auto;z-index:6;background:Canvas;color:CanvasText;border:1px solid #8886;border-radius:1em;padding:.8em;box-shadow:0 0 0 100vmax #000a}#bc>summary{list-style:none;pointer-events:none;font-weight:700;margin:.4em 0}
 /* compétences seules : le choix et la gestion restent masqués tant que ⋯ n'est pas touché */
 #bd:not(.gestion)>:is(#bx,select),#bd:not(.gestion) #bc>summary,#bd:not(.gestion) #bl>details,#bd:not(.gestion) #ba,#bd:not(.gestion) .app>div>button:not(.plus){display:none!important}
-#bd>#bgx{display:block;width:auto;margin:0 0 0 auto;padding:.1em .6em;border:0!important;background:none!important;box-shadow:none!important;opacity:.45}
-#bd .app .logo{width:fit-content;max-width:100%;padding:.25em;margin:0}
-#bd .app .logo img{width:auto;height:auto;max-width:min(22vw,110px);max-height:110px;aspect-ratio:auto}
+#bd>#bgx{display:block;width:auto;min-width:2.8em;margin:0 0 0 auto}
+#bd .apps{gap:10px}
+#bd .app .logo{width:100%;max-width:120px;box-sizing:border-box;padding:.25em;margin:0}
+#bd .app .logo img{width:100%;height:auto;max-width:100%;aspect-ratio:1;object-fit:contain}
 /* actions d'un fichier : une seule teinte, de plus en plus sombre jusqu'au noir de « Fermer » */
 #fm>div{background:#000}#fm button{color:#fff!important;border:1px solid #fff3!important;box-shadow:none}#fm button:hover,#fm button:active{box-shadow:inset 0 0 0 2px #fff9}
 #fm #fex{background:rgba(255,255,255,.45)!important}#fm #fbc{background:rgba(255,255,255,.39)!important}#fm #fcp{background:rgba(255,255,255,.33)!important}#fm #fdl{background:rgba(255,255,255,.27)!important}#fm #frp{background:rgba(255,255,255,.21)!important}#fm #frn{background:rgba(255,255,255,.15)!important}#fm #fsu{background:rgba(255,255,255,.09)!important}#fm #fx{background:rgba(255,255,255,0)!important}
@@ -165,7 +166,7 @@ async function parametres(appel,q,titre,parti){
   viser(b||extra,b?b.querySelector("button")||b.querySelector("input,select"):extra)};
  d.onclose=()=>d.remove();d.append(f);document.body.append(d);d.classList.add("saisie");integrer(d);cibler()}
 const lignes=new WeakMap();
-const TONS={vert:["#b","#ba","#fb","#fdl","#nb","#kb","#gc","#commit","#mga","a[download]","fp_telecharger","maj_valider","otp_valider"],violet:["#fex","canal_executer","param_lancer"],
+const TONS={vert:["#b","#ba","#fb","#fdl","#nb","#kb","#gc","#commit","#mga","a[download]","fp_telecharger","maj_valider","otp_valider"],violet:["#fex","canal_executer","canal_relancer","param_lancer"],
  ambre:["#fu","#push","#fm_git","#mgm","#sm","#sg","#frp","#frn","fp_renommer","fp_remplacer"],rouge:["#fsu","#lv","#exs","#lsu","#bosu","fp_supprimer","canal_supprimer","canal_arreter"],gris:["#cx","#sx","#fx","#mx","maj_annuler","param_fermer"]};
 function teindre(){for(const b of document.querySelectorAll("button,a.dl")){const texte=b.textContent.trim();
  const ton=Object.keys(TONS).find(n=>TONS[n].some(c=>c[0]=="#"||c[0]=="a"&&c[1]=="["?b.matches(c):T[c]===texte));if(ton&&b.dataset.ton!=ton)b.dataset.ton=ton;else if(!ton&&b.dataset.ton)delete b.dataset.ton}}
@@ -287,7 +288,20 @@ $("lj").addEventListener("click",async e=>{const a=e.target.closest("a[href]");i
 {const i=cartes.findIndex(c=>c.id=="pr"),a=$("av");if(i>=0){$("o").children[i].style.display="none";a.style.cursor="pointer";a.tabIndex=0;a.setAttribute("role","button");
  a.title=a.ariaLabel=cartes[i].dataset.onglet;a.onclick=()=>onglet(i);a.onkeydown=e=>{if(e.key=="Enter"||e.key==" "){e.preventDefault();onglet(i)}}}}
 let depart=0;try{depart=+sessionStorage.getItem("onglet")||0}catch(e){}onglet(cartes[depart]?depart:0);
-const taches=new Set();let tictac=0;
+const taches=new Set();let tictac=0,executions=[];
+// pop-up des processus : ce qui tourne, avec Arrêter, Tuer et Relancer
+const bproc=creerEl("button",{type:"button",onclick:()=>processus()});bproc.style.cssText="flex:none;width:auto;margin:0 0 0 auto";bproc.setAttribute("aria-label",T.canal_processus);$("w").append(bproc);
+function processus(){const d=boite(T.canal_processus),zone=creerEl("div"),vus=new Set();let signature="";d.append(zone,bouton(T.fermer,()=>d.close()));
+ const agir=async(action,id)=>{try{await canalAppel({action,id});if(action=="relancer")vus.delete(id);await window.suivreCanal?.()}catch(x){noter(String(x),false)}tracer()};
+ const tracer=()=>{const exe=executions.filter(e=>e.etat=="cours"||e.ressources||vus.has(e.id)),autres=[...taches].filter(t=>!t.exe);
+  const s=JSON.stringify([exe.map(e=>[e.id,e.etat,!!e.ressources,e.pause,e.relancable]),autres.map(t=>[t.texte,t.debut,!!t.stop])]);if(s==signature)return;signature=s;zone.replaceChildren();
+  for(const e of exe){vus.add(e.id);const c=creerEl("p"),actif=e.etat=="cours"||!!e.ressources;c.append(creerEl("b",{textContent:e.projet+" / "+e.script}),creerEl("br"),creerEl("small",{textContent:T["canal_"+(e.pause?"en_pause":e.etat)]+" · "+e.debut}),creerEl("br"));
+   if(actif)c.append(bouton(T.canal_arreter,()=>agir("terminer",e.id)),bouton(T.canal_tuer,()=>agir("arreter",e.id)));
+   if(e.relancable)c.append(bouton(T.canal_relancer,()=>agir("relancer",e.id)));zone.append(c)}
+  for(const t of autres){const c=creerEl("p");c.append(creerEl("b",{textContent:t.texte}),creerEl("br"));
+   c.append(t.stop?bouton(T.canal_arreter,async()=>{await t.stop();tracer()}):creerEl("small",{textContent:T.canal_non_interruptible}));zone.append(c)}
+  if(!zone.childNodes.length)zone.append(creerEl("p",{textContent:T.canal_aucun_processus}))};
+ const h=setInterval(tracer,500);d.addEventListener("close",()=>clearInterval(h));tracer();d.showModal()}
 function peindre(){const t=[...taches].pop();$("w").hidden=!t;if(!t){clearInterval(tictac);tictac=0;return}
  const s=Math.floor((Date.now()-t.debut)/1000),p=t.part;let x=t.texte;
  if(p!==null&&p<1){x+=" — "+Math.floor(p*100)+" %";if(s>=2&&p>0)x+=" — "+T.reste+" "+Math.ceil(s*(1-p)/p)+" s"}
@@ -296,11 +310,11 @@ function peindre(){const t=[...taches].pop();$("w").hidden=!t;if(!t){clearInterv
  const mesure=p!==null&&p<1,v=mesure?p:Math.min(.95,1-Math.exp(-2*(Date.now()-t.debut)/1000/duree(t.texte))),b=document.createElement("progress");
  b.max=1;b.value=v;b.style.cssText="display:block;width:100%";
  if(!mesure)x+=" — ≈ "+Math.floor(v*100)+" %";
- if(taches.size>1)x+=" (+"+(taches.size-1)+")";
+ bproc.textContent=taches.size>1?"+"+(taches.size-1):"☰";
  $("wt").textContent=x;$("wt").append(b)}
 function duree(texte){try{return +localStorage.getItem("duree:"+texte)||10}catch(e){return 10}}
 function attente(texte){const t={texte,debut:Date.now(),part:null};taches.add(t);tictac||=setInterval(peindre,500);peindre();
- return {avance(p){t.part=p;peindre()},fin(){if(taches.delete(t))try{localStorage.setItem("duree:"+texte,Math.max(.5,(Date.now()-t.debut)/1000))}catch(e){}peindre()}}}
+ return t.poignee={executer(){t.exe=true},arretable(f){t.stop=f},avance(p){t.part=p;peindre()},fin(){if(taches.delete(t))try{localStorage.setItem("duree:"+texte,Math.max(.5,(Date.now()-t.debut)/1000))}catch(e){}peindre()}}}
 // un .txt reçoit son extension finale ; null : annulé
 async function extension(nom){if(!/\\.txt$/i.test(nom))return "";const dans=nom.slice(0,-4).match(/\\.([A-Za-z0-9]{1,8})$/);
  const e=await demander(T.fp_ext_finale.replace("{0}",nom),dans?dans[1]:"");if(e===null)return null;const x=e.trim().replace(/^\\./,"");
@@ -313,6 +327,7 @@ async function un(file){const ext=await extension(file.name);if(ext===null)retur
  r.upload.onprogress=e=>{if(e.lengthComputable){p.value=e.loaded/e.total;w.avance(p.value)}};
  r.onload=()=>{w.fin();li.remove();noter(file.name+" : "+(r.status==200?T.recu:r.status==403?T.refus:T.echec),r.status==200);fin(r.status!=403)};
  r.onerror=()=>{w.fin();li.remove();noter(file.name+" : "+T.echec,false);fin(true)};
+ r.onabort=()=>{w.fin();li.remove();noter(file.name+" : "+T.canal_arrete,false);fin(true)};w.arretable(()=>r.abort());
  r.send(file)})}
 let zip,entrees,fin,tour=0;
 function arbre(noms){
@@ -786,8 +801,8 @@ if($("pr")){const champs=["prenom","nom","profession","raison","biographie"],opt
  charger()}
 if($("exe")){let minuteur=0,dernier="";
  const tournent=new Map();      // spinner tant qu'un script tourne : une attente par exécution en cours
- const spinner=liste=>{const cours=liste.filter(e=>e.etat=="cours");
-  for(const e of cours)if(!tournent.has(e.id))tournent.set(e.id,attente(T.canal_cours+" : "+e.projet+" / "+e.script));
+ const spinner=liste=>{executions=liste;const cours=liste.filter(e=>e.etat=="cours");
+  for(const e of cours)if(!tournent.has(e.id)){const w=attente(T.canal_cours+" : "+e.projet+" / "+e.script);w.executer();tournent.set(e.id,w)}
   for(const[id,w]of tournent)if(!cours.some(e=>e.id==id)){w.fin();tournent.delete(id)}};
  const titre=e=>T["canal_"+e.etat]+" : "+e.projet+" / "+e.script+" ("+e.debut+(e.code?", code "+e.code:"")+")";
  const versLog=e=>sortie(e.id,titre(e)+(e.journal?"\\n"+e.journal:""),!["echec","arrete"].includes(e.etat),e.fichiers);

@@ -148,6 +148,13 @@ class _Canal:
                 if action == "repondre":
                     depot.canal.repondre(q.get("id", ""), q.get("n", ""), corps)
                     action = "liste"
+                if action == "relancer":
+                    lancement = depot.canal.lancement(q.get("id", ""))
+                    racine = depot.cibles().get(lancement[0]) if lancement else None
+                    if racine is None:      # projet retiré des projets exposés, ou Serena redémarré
+                        return refuser()
+                    depot.canal.relancer(q.get("id", ""), racine.resolve())
+                    action = "liste"
                 if action == "supprimer_plusieurs":
                     depot.canal.supprimer_plusieurs(q.get("id", ""))
                 if action in ("terminer", "pause", "reprendre", "arreter", "supprimer"):

@@ -6,7 +6,13 @@ from __future__ import annotations
 
 import secrets
 import tempfile
+import json
 from .reglages import BLOC
+
+try:
+    from .. import arret
+except ImportError:
+    import arret
 
 FOND = ("/serena", "/maj", "/git", "/installer", "/cloner", "/ia")
 GARDEES = 50                    # résultats terminés conservés
@@ -20,12 +26,27 @@ class _Taches:
         self._tache = None
         try:
             super().do_POST()
+        except arret.Arretee:
+            if self._tache:
+                texte = self.server.depot.textes["canal_arrete"]
+                json_ = "action=maj_" in self.path      # cette page-là attend du JSON
+                self._finir(409, (json.dumps({"texte": texte}) if json_ else texte).encode(),
+                            "application/json" if json_ else "text/plain; charset=utf-8")
         finally:
+            arret.lier(None)
+            self._jetons().pop(getattr(self, "_ident", None), None)
             if self._tache:                 # sortie sans réponse : la page ne doit pas attendre sans fin
                 self._finir(500, b"", "text/plain; charset=utf-8")
 
     def _taches(self) -> dict:
         return self.server.depot.__dict__.setdefault("taches", {})
+
+    def _jetons(self) -> dict:
+        return self.server.depot.__dict__.setdefault("jetons_arret", {})
+
+    def _annuler(self, ident: str):
+        jeton = self._jetons().get(ident)
+        return self._repondre(200 if jeton and jeton.annuler() else 409)
 
     def _en_fond(self, taille: int) -> None:
         if taille > ENVOI_MAX:
@@ -47,7 +68,9 @@ class _Taches:
             taches.pop(vieux, None)
         taches[ident] = None
         self._annoncer(ident)
-        self.rfile, self._tache = tampon, ident
+        self.rfile, self._tache, self._ident = tampon, ident, ident
+        self._jetons()[ident] = jeton = arret.Jeton()
+        arret.lier(jeton)
 
     def _annoncer(self, ident: str) -> None:
         try:
