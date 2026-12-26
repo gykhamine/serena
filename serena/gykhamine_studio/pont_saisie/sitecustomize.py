@@ -15,7 +15,10 @@ def analyser_invite(invite):
     chemin = re.search(r"\b(chemin|fichier|file|path)\b", invite, re.I) or (      # « Nom du dossier » reste un texte
         re.search(r"\b(dossier|répertoire|folder|directory|emplacement)\b", invite, re.I)
         and not re.search(r"\b(nom|name)\b", invite, re.I))
-    return {"genre": "chemin" if chemin else "texte"}
+    # « Votre image : » demande aussi un fichier ; « Largeur de l'image » reste un texte
+    media = re.search(r"\b(image|photo|logo|vid[ée]o|audio|pdf|csv|excel|zip|document)s?\b", invite, re.I) and not re.search(
+        r"\b(nom|name|titre|title|largeur|hauteur|width|height|taille|size|nombre|number|combien|format|qualit[ée]|quality)\b", invite, re.I)
+    return {"genre": "chemin" if chemin or media else "texte"}
 
 
 def _demander(invite, secret=False):
