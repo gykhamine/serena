@@ -266,7 +266,7 @@ async function manuelSysteme(appel){
 SCRIPT = SCRIPT[:-len("</script>")] + r"""
 (()=>{const zone=$("nbc");if(!zone)return;const projet=$("nbp"),nomf=$("nbf");let cellules=[],actif=null,empreinte="",garde=null;
  const requete=async(route,params,corps)=>{const r=await fetch(route+"?"+new URLSearchParams({projet:projet.value,...params}),{method:"POST",headers:{"X-Code":$("c").value.trim()},body:corps});
-  if(!r.ok)throw await r.text()||T.echec;return r.json()};
+  if(!r.ok)throw await r.text()||T.echec+" (HTTP "+r.status+")";return r.json()};
  const btn=(t,f,titre)=>{const b=creerEl("button",{type:"button",textContent:t,title:titre||t,onclick:f});b.style.cssText="width:auto;display:inline-block;margin:.15em";return b};
  const donnees=()=>cellules.map(c=>({type:c.type,code:c.code,sorties:c.brut,numero:c.numero,meta:c.meta,canal:c.canal,fichiers:c.fichiers,liens:c.liens}));
  // cellules ET retours gardés : ils reviennent au rechargement
@@ -340,7 +340,7 @@ SCRIPT = SCRIPT[:-len("</script>")] + r"""
    if((c.fichiers||[]).some(f=>f[0].endsWith(".page.html"))){window.attendrePage?.(c.canal);await window.suivreCanal?.()}
    else if(c.canal)window.suivreCanal?.();
    return !r.sorties.some(o=>o.erreur)}
-  catch(e){c.sortie.textContent=typeof e=="string"?e:T.echec;return false}finally{actif=null;c.question?.d.close();c.question=null}}
+  catch(e){c.sortie.textContent=typeof e=="string"?e:T.echec+" : "+(e?.message||e);return false}finally{actif=null;c.question?.d.close();c.question=null}}
  const dessiner=()=>{zone.replaceChildren(...cellules.map(c=>c.vue));cellules.forEach(c=>c.monter())};
  function ajouter(d={},rang=cellules.length){const c={type:d.type||"code",code:d.code||"",brut:d.sorties||[],numero:d.numero||0,meta:d.meta,canal:d.canal,fichiers:d.fichiers,liens:d.liens},
    v=c.vue=creerEl("div"),z=creerEl("textarea",{value:c.code,spellcheck:false,autocapitalize:"off",wrap:"off"});c.sortie=creerEl("div");
