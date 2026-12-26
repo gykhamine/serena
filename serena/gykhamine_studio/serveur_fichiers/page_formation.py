@@ -39,7 +39,9 @@ def onglet(textes: dict) -> str:
 _SCRIPT = r"""<style>
 #cours-zone,#cours-cote{min-width:0;max-width:100%}#cours-cote{overflow-wrap:anywhere}
 #cours-cote button{display:block;box-sizing:border-box;width:100%;max-width:100%;min-width:0;text-align:left;margin:.25em 0;overflow-wrap:anywhere;white-space:normal}
-#cours-cote details{min-width:0;margin:.25em 0;padding-left:.6em}#cours-cote summary{overflow-wrap:anywhere}
+#cours-cote details{min-width:0;margin:.25em 0}#cours-cote details>:not(summary){margin-left:.8em;width:calc(100% - .8em)}
+#cours-cote summary{--t:88,128,184;display:flex;gap:.5em;align-items:baseline;list-style:none;cursor:pointer;box-sizing:border-box;margin:.25em 0;font-size:.82em;padding:.45em .7em;border:1px solid rgba(var(--t),.45);border-radius:.55em;background:linear-gradient(135deg,rgba(var(--t),.16),rgba(var(--t),.07));font-weight:600;overflow-wrap:anywhere}
+#cours-cote summary::-webkit-details-marker{display:none}#cours-cote summary::before{content:"▸";flex:none}#cours-cote details[open]>summary::before{content:"▾"}
 .cours-fenetre{width:min(46em,96vw)!important;max-height:90vh!important;overflow-x:hidden!important}
 .cours-rch{display:flex;gap:.3em;align-items:center;flex-basis:100%}.cours-rch input{flex:1;min-width:0;margin:0}.cours-rch button{margin:0}
 mark.rch-m{background:#fd0a;color:inherit}mark.rch-m.ici{background:#f80;color:#000}
@@ -92,7 +94,7 @@ mark.rch-m{background:#fd0a;color:inherit}mark.rch-m.ici{background:#f80;color:#
   try{const {fichiers}=await lire(""),dossiers={"":cote};cote.textContent="";
    if(!fichiers.length)cote.textContent=carte.dataset.vide;
    for(const f of fichiers){const morceaux=f.split("/"),nom=morceaux.pop();let chemin="",parent=cote;
-    for(const d of morceaux){chemin+=d+"/";if(!dossiers[chemin]){const x=creer("details",{});x.append(creer("summary",{textContent:"▸ "+d}));parent.append(x);dossiers[chemin]=x}parent=dossiers[chemin]}
+    for(const d of morceaux){chemin+=d+"/";if(!dossiers[chemin]){const x=creer("details",{});x.append(creer("summary",{textContent:d}));parent.append(x);dossiers[chemin]=x}parent=dossiers[chemin]}
     parent.append(creer("button",{type:"button",textContent:nom,onclick:()=>ouvrir(f)}))}
   }catch(e){charge=false;cote.textContent=e.message}};
  // chargé à l'ouverture de l'onglet (ou dès la saisie du code)
