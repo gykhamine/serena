@@ -320,7 +320,7 @@ SCRIPT = SCRIPT[:-len("</script>")] + r"""
   if(c.brut.length||(c.liens||[]).length)actions.append(btn("✕ "+T.fp_nb_effacer_un,()=>{if(actif==c)return noter(T.occupe,false);c.brut=[];c.liens=[];c.fichiers=null;c.canal=null;c.numero=0;retours(c);garder()}));
   if(c.brut.length)actions.append(boutonCopie(()=>[...c.sortie.querySelectorAll("pre,table")].map(p=>p.textContent).join("\n")));
   if(c.brut.length){const pas=f=>{zoomer(c,(c.meta?.gs_zoom_retour||1)*f);garder()};
-   const t=btn("100 %",()=>{zoomer(c,1);garder()});t.dataset.zoom=1;const g=creerEl("div");g.append(btn("A−",()=>pas(.8)),t,btn("A+",()=>pas(1.25)));actions.append(g)}
+   const t=btn("100 %",()=>{zoomer(c,1);garder()});t.dataset.zoom=1;actions.append(btn("A−",()=>pas(.8)),t,btn("A+",()=>pas(1.25)))}
   api(c,actions);if(actions.children.length)c.sortie.append(actions);pincement(c);appliquerZoom(c)}
  let refuse="";      // nom que l'utilisateur n'a pas voulu remplacer : plus de question à chaque exécution
  async function sauver(dire){try{const r=await requete("/nb",{},JSON.stringify({action:"sauver",fichier:nomf.value,empreinte,cellules:donnees(),garde,script}));
