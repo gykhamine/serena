@@ -709,7 +709,7 @@ if($("fp")){let dossier="",ouvert=null,vise=null,lien=null;
   const barre=document.createElement("div");barre.className="actions";
   barre.append(filtreBlocs($("fg")),bouton(vueB.c?"Découpage normal":"Découpage compact",()=>revoir(()=>vueB={c:vueB.c?0:1,e:[]})),bouton(T.fp_statistiques,()=>statistiques(chemin,c.blocs)));$("fg").prepend(barre)};
  // statistiques du fichier, comme sur le bureau : blocs, lignes, répartition par type
- const statistiques=window.statistiques=(chemin,blocs,cellules)=>{const d=boite(T.fp_statistiques),el=(n,css,texte)=>{const x=document.createElement(n);x.style.cssText=css;if(texte!==undefined)x.textContent=texte;return x};
+ const statistiques=window.statistiques=(chemin,blocs,cellules,detail,aller)=>{const d=boite(T.fp_statistiques),el=(n,css,texte)=>{const x=document.createElement(n);x.style.cssText=css;if(texte!==undefined)x.textContent=texte;return x};
   const total=blocs.reduce((n,b)=>n+b.lignes,0),types={};for(const b of blocs){const t=types[b.type||"other"]||={n:0,l:0};t.n++;t.l+=b.lignes}
   const tuiles=el("div","display:grid;grid-template-columns:1fr 1fr;gap:.6em;margin:.8em 0");
   for(const [valeur,nom] of [[blocs.length,cellules?T.fp_nb_cellules:T.fp_stats_blocs],[total+(total>1000?" (élevé)":""),T.fp_lignes]]){const t=el("div","border:1px solid #8886;border-radius:.8em;padding:.7em;text-align:center;background:#2a7de11a");
@@ -718,8 +718,10 @@ if($("fp")){let dossier="",ouvert=null,vise=null,lien=null;
   for(const [type,t] of Object.entries(types).sort((x,y)=>y[1].l-x[1].l)){const rang=el("div","margin:.6em 0"),tete=el("div","display:flex;justify-content:space-between;gap:.6em"),fond=el("div","height:.55em;border-radius:1em;background:#8883;overflow:hidden;margin-top:.25em");
    tete.append(el("b","min-width:0;overflow-wrap:anywhere",type.toUpperCase()),el("small","opacity:.7;white-space:nowrap",(cellules?T.fp_nb_stats:T.fp_stats).replace("{0}",t.n).replace("{1}",t.l)));
    fond.append(el("div","height:100%;background:#2a7de1;width:"+(total?100*t.l/total:0)+"%"));rang.append(tete,fond);d.append(rang)}
-  if(cellules)blocs.forEach((b,i)=>{const r=el("div","display:flex;justify-content:space-between;gap:.6em;border-top:1px solid #8883;padding:.25em 0");
-   r.append(el("span","min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap",(i+1)+" · "+b.nom),el("small","white-space:nowrap",b.lignes+" l."));d.append(r)});
+  if(detail)d.append(el("p","margin:.6em 0;opacity:.8",detail));
+  if(cellules)blocs.forEach((b,i)=>{const part=total?100*b.lignes/total:0,r=el("div","border-top:1px solid #8883;padding:.45em 0;cursor:pointer"),tete=el("div","display:flex;justify-content:space-between;gap:.6em"),fond=el("div","height:.4em;border-radius:1em;background:#8883;overflow:hidden;margin-top:.25em");
+   tete.append(el("span","",T.fp_nb_cellule+" "+(i+1)),el("small","white-space:nowrap",b.lignes+" l. · "+Math.round(part)+" %"));fond.append(el("div","height:100%;background:#2a7de1;width:"+part+"%"));r.append(tete,fond);
+   r.tabIndex=0;r.setAttribute("role","button");r.onclick=()=>{d.close();aller?.(i)};r.onkeydown=e=>{if(e.key=="Enter"||e.key==" "){e.preventDefault();r.click()}};d.append(r)});
   d.append(bouton(T.fermer,()=>d.close()));d.showModal()};
  // fiche du fichier ou d'un bloc (celle de Serena) : lire, copier, télécharger
  const lireTexte=(titre,c,fichier)=>{const d=boite(titre),pre=document.createElement("pre");

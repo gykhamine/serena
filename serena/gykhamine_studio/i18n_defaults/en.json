@@ -11819,6 +11819,7 @@
   "serveur_fichiers:page_fp_nb_effacer_un": "Clear output",
   "serveur_fichiers:page_fp_nb_decouper": "Split into cells",
   "serveur_fichiers:page_fp_nb_un_bloc": "Nothing to split (single block or syntax error)",
+  "serveur_fichiers:page_fp_stats_detail": "Code: {0} · Comments: {1} · Blank: {2} · Functions: {3} · Classes: {4}",
   "serveur_fichiers:page_fp_nb_cellules": "Cells",
   "serveur_fichiers:page_fp_nb_stats": "{0} cell(s) · {1} l.",
   "serveur_fichiers:page_fp_nb_jusquici": "Run from the start",
