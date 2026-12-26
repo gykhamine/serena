@@ -288,6 +288,9 @@ SCRIPT = SCRIPT[:-len("</script>")] + r"""
   c.sortie.querySelectorAll("img").forEach((img,i)=>{const type=/^data:image\/(png|jpe?g|gif|webp)/.exec(img.getAttribute("src")||"");if(!type)return;
    img.after(btn("↓ "+T.fp_telecharger,()=>creerEl("a",{href:img.src,download:"cellule-"+(c.numero||0)+"-image-"+(i+1)+"."+type[1]}).click()))});
   c.sortie.append(...(c.liens||[]).map(([n,u])=>creerEl("a",{href:u,download:n.split("/").pop(),textContent:"↓ "+n,style:"display:block;overflow-wrap:anywhere"})));
+  if(c.brut.length&&c.brut.some(o=>/NameError/.test(o.ename||texte(o.text)||(o.traceback||[]).join(""))||/NameError/.test(o.rendu||"")))
+   c.sortie.append(btn("▶▶ "+T.fp_nb_jusquici,async()=>{for(const x of cellules.slice(0,cellules.indexOf(c)+1))if(!await lancer(x))break}));
+  if(c.brut.length||(c.liens||[]).length)c.sortie.append(btn("✕ "+T.fp_nb_effacer_un,()=>{if(actif==c)return noter(T.occupe,false);c.brut=[];c.liens=[];c.fichiers=null;c.canal=null;c.numero=0;retours(c);garder()}));
   if(c.brut.length)c.sortie.append(boutonCopie(()=>[...c.sortie.querySelectorAll("pre,table")].map(p=>p.textContent).join("\n")));api(c)}
  async function sauver(dire){try{const r=await requete("/nb",{},JSON.stringify({action:"sauver",fichier:nomf.value,empreinte,cellules:donnees(),garde}));
    nomf.value=r.fichier;empreinte=r.empreinte;garder();if(dire)noter(T.fp_enregistre+" : "+r.fichier+" · notebook_script/");window.majArbre?.()}
@@ -298,15 +301,22 @@ SCRIPT = SCRIPT[:-len("</script>")] + r"""
   c.sortie.append(...(page?[btn(T.fp_nb_page,()=>{garder();location.assign(page[1]+"&page=1")})]:[]),
    ...(c.fichiers||[]).filter(f=>f!=page).map(([n,u])=>creerEl("a",{href:u,download:n,textContent:"↓ "+n,style:"display:block"})),
    btn(T.fp_nb_canal,()=>{window.suivreCanal?.();onglet(cartes.findIndex(x=>x.id=="exe"))}),btn(T.fp_nb_journal,voir))}
+ // input() de la cellule : texte, oui/non, ou fichier (arbre du projet, envoi depuis l'appareil, chemin) comme dans le canal
+ function questionnerCellule(c,q){if(c.question?.n==q.n)return;c.question?.d.close();const d=boite(q.invite||T.canal_question);c.question={n:q.n,d};
+  const repondre=async v=>{try{await requete("/nb",{},JSON.stringify({action:"repondre",n:q.n,valeur:v}));d.close()}catch(e){noter(typeof e=="string"?e:T.echec,false)}};
+  if(q.genre=="oui_non")d.append(bouton(T.canal_oui,()=>repondre(q.oui)),bouton(T.canal_non,()=>repondre(q.non)));
+  else if(q.genre=="chemin")d.append(zoneFichier(projet.value,repondre));
+  else{const f=creerEl("form"),s=creerEl("input",{type:q.secret?"password":"text",autocomplete:"off",autocapitalize:"none",spellcheck:false});f.append(s,creerEl("button",{textContent:T.canal_valider}));f.onsubmit=e=>{e.preventDefault();repondre(s.value)};d.append(f)}
+  d.classList.add("integre");c.vue.append(d);d.show();d.scrollIntoView({block:"nearest"})}
  async function lancer(c){c.liens=[];if(c.type=="markdown"&&c.code.trim()&&c.apercu.hidden)await apercu(c);if(c.type!="code"||!c.code.trim())return true;if(actif)return false;actif=c;c.canal=null;
   try{await sauver();let r=await requete("/nb",{},JSON.stringify({action:"executer",code:c.code,fichier:nomf.value}));
-   for(;;){c.numero=r.numero;c.brut=r.brut;retours(c);if(!r.cours)break;c.sortie.prepend(creerEl("small",{textContent:T.attente+" "}));
+   for(;;){c.numero=r.numero;c.brut=r.brut;retours(c);if(!r.cours)break;if(r.demande)questionnerCellule(c,r.demande);c.sortie.prepend(creerEl("small",{textContent:T.attente+" "}));
     await new Promise(f=>setTimeout(f,600));r=await requete("/nb",{},JSON.stringify({action:"etat"}))}
    c.canal=r.canal;c.fichiers=r.fichiers;c.liens=r.liens;retours(c);await sauver();
    if((c.fichiers||[]).some(f=>f[0].endsWith(".page.html"))){window.attendrePage?.(c.canal);await window.suivreCanal?.()}
    else if(c.canal)window.suivreCanal?.();
    return !r.sorties.some(o=>o.erreur)}
-  catch(e){c.sortie.textContent=typeof e=="string"?e:T.echec;return false}finally{actif=null}}
+  catch(e){c.sortie.textContent=typeof e=="string"?e:T.echec;return false}finally{actif=null;c.question?.d.close();c.question=null}}
  const dessiner=()=>{zone.replaceChildren(...cellules.map(c=>c.vue));cellules.forEach(c=>c.monter())};
  function ajouter(d={},rang=cellules.length){const c={type:d.type||"code",code:d.code||"",brut:d.sorties||[],numero:d.numero||0,meta:d.meta,canal:d.canal,fichiers:d.fichiers,liens:d.liens},
    v=c.vue=creerEl("div"),z=creerEl("textarea",{value:c.code,spellcheck:false,autocapitalize:"off",wrap:"off"});c.sortie=creerEl("div");
@@ -350,7 +360,7 @@ SCRIPT = SCRIPT[:-len("</script>")] + r"""
    cellules=[];nomf.value=r.fichier;empreinte=r.empreinte;garde=r.garde;montrerGarde();r.cellules.forEach(d=>ajouter(d));if(!cellules.length)ajouter();garder();
    onglet(cartes.findIndex(x=>x.id=="nbk"));dessiner()}catch(e){noter(typeof e=="string"?e:T.echec,false,12000)}};
  window.convertirNotebook=async(nom,chemin,texte)=>{if(actif)return noter(T.occupe,false);try{projet.value=nom;const r=await requete("/nb",{},JSON.stringify({action:"convertir",fichier:chemin,texte}));
-   await window.ouvrirNotebook(nom,r.fichier);window.majArbre?.();noter(T.fp_enregistre+" : "+r.fichier)}catch(e){noter(typeof e=="string"?e:T.echec,false,12000)}};
+   await window.ouvrirNotebook(nom,r.fichier);window.majArbre?.();noter(r.existant?r.fichier:T.fp_enregistre+" : "+r.fichier)}catch(e){noter(typeof e=="string"?e:T.echec,false,12000)}};
  $("nbmenu").addEventListener("click",e=>{if(e.target.closest("button:not(.zm)"))$("nbmenu").hidePopover()});
  $("nba").onclick=()=>ajouter().focus();
  $("nbr").onclick=()=>requete("/nb",{},JSON.stringify({action:"redemarrer"})).then(()=>noter(T.fp_nb_redemarrer),e=>noter(String(e),false));
@@ -363,7 +373,7 @@ SCRIPT = SCRIPT[:-len("</script>")] + r"""
  try{const f=JSON.parse(sessionStorage.getItem("carnet2f"));if(f){if([...projet.options].some(o=>o.value==f.projet))projet.value=f.projet;nomf.value=f.fichier||"";empreinte=f.empreinte||"";garde=f.garde||null}}catch(e){}
  projetVu=projet.value;
  // sous la dernière cellule : en ajouter une sans remonter au menu
- {const bas=creerEl("div");bas.id="nbbas";bas.append(btn("+ "+T.fp_nb_cellule,()=>ajouter().focus()),btn("+ Markdown",()=>ajouter({type:"markdown"}).focus()),btn(T.fp_enregistrer,()=>sauver(true)));zone.after(bas)}
+ {const bas=creerEl("div");bas.id="nbbas";bas.append(btn("+ "+T.fp_nb_cellule,()=>ajouter().focus()),btn("+ Markdown",()=>ajouter({type:"markdown"}).focus()),btn(T.fp_enregistrer,()=>sauver(true)),btn("↓ PDF",()=>exporter("pdf")),btn("↓ Word",()=>exporter("docx")));zone.after(bas)}
  (gardees.length?gardees:[{}]).forEach(d=>ajouter(d));montrerGarde();$("nbg").onclick=editerGarde;
  // en-tête du notebook (page de garde) : résumé au-dessus des cellules, éditeur dans une fenêtre
  function montrerGarde(){const g=garde,z=$("nbgc"),auteurs=(g?.authors||[]).map(a=>[a.first,a.last].filter(Boolean).join(" ")).filter(Boolean).join(", ");

@@ -27,6 +27,47 @@ def _dossier(racine: str) -> Path:
     return d
 
 
+# input() et getpass() d'une cellule : même question que le canal (analyser_invite de pont_saisie), par fichiers
+_SAISIE = '''def input(invite=""):
+    return _serena_demander(invite)
+def _serena_demander(invite, secret=False):
+    import json, os, time, runpy
+    invite, demande = str(invite), os.environ["SERENA_SAISIE"]
+    reponse = os.path.join(os.path.dirname(demande), "reponse.json")
+    try:
+        genre = runpy.run_path(os.environ["SERENA_ANALYSE"])["analyser_invite"](invite)
+    except OSError:
+        genre = {"genre": "texte"}
+    n = str(time.time_ns())
+    print(invite, end="", flush=True)
+    with open(demande + ".tmp", "w", encoding="utf-8") as f:
+        json.dump({**genre, "n": n, "invite": invite, "secret": secret}, f)
+    os.replace(demande + ".tmp", demande)
+    try:
+        while True:
+            try:
+                with open(reponse, encoding="utf-8") as f:
+                    r = json.load(f)
+                if r["n"] == n:
+                    break
+            except (OSError, ValueError):
+                pass
+            time.sleep(0.3)
+    finally:
+        for f in (demande, reponse):
+            if os.path.exists(f):
+                os.remove(f)
+    v = r["valeur"]
+    dans_projet = os.path.join(os.environ["SERENA_PROJET"], v)
+    if genre["genre"] == "chemin" and v and not os.path.exists(v) and os.path.exists(dans_projet):
+        v = dans_projet      # choisi dans l'arbre du projet : relatif à sa racine, pas à notebook_script/
+    print("***" if secret else v, flush=True)
+    return v
+import getpass as _getpass
+_getpass.getpass = lambda prompt="Password: ", stream=None, **_: _serena_demander(prompt, True)
+'''
+
+
 def preparer(canal, projet: str, racine: str, fichier: str):
     """Ouvre le dossier de retour d'une cellule. Rend (dossier, code à exécuter avant la cellule)."""
     travail = _dossier(racine)
@@ -40,7 +81,8 @@ def preparer(canal, projet: str, racine: str, fichier: str):
         canal.sur_erreur(exc)
     paquet = Path(__file__).resolve().parents[1]
     chemins = [str(paquet / "pont"), str((Path(racine) / fichier).parent), str(racine)]
-    fonctions = _serena("canal").FONCTION
+    fonctions = _serena("canal").FONCTION + "\n" + _SAISIE
+    env.update(SERENA_SAISIE=str((retour / "demande.json").resolve()), SERENA_ANALYSE=str(paquet / "pont_saisie" / "sitecustomize.py"))
     code = (f"import os as _os, sys as _sys\n_os.environ.update({env!r})\n_os.chdir({str(travail)!r})\n"
             f"_sys.path[:0] = [p for p in {chemins!r} if p not in _sys.path]\n"
             f"if '_serena_pret' not in globals():\n    exec({fonctions!r}, globals())\n    _serena_pret = True\n")
@@ -128,11 +170,14 @@ def ouvrir(racine: str, fichier: str, rendre) -> dict:
 
 
 def convertir(racine: str, d: dict) -> dict:
-    """Fichier Python du projet -> .ipynb à côté (jamais écrasé), une cellule par bloc : même découpage que le bureau."""
+    """Fichier Python du projet -> .ipynb à côté (rouvert s'il existe), une cellule par bloc : même découpage que le bureau."""
     chemin = dans_projet(Path(racine), str(d["fichier"]))
     af = _serena("actions_fichier")
     if not af.est_python(chemin.name) or not chemin.is_file():
         raise ValueError(str(d["fichier"]))
+    existant = dans_projet(Path(racine), Path(str(d["fichier"])).with_suffix(".ipynb").as_posix())
+    if existant.is_file():      # déjà enregistré : on le rouvre et on le met à jour, jamais de copie
+        return {"fichier": existant.relative_to(Path(racine).resolve()).as_posix(), "existant": True}
     texte = d.get("texte")      # saisie en cours à l'écran, sinon le fichier enregistré
     if not isinstance(texte, str):
         texte = chemin.read_text(encoding="utf-8-sig")

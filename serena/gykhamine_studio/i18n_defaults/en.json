@@ -11772,6 +11772,8 @@
   "serveur_fichiers:page_fp_copier_liste": "Copy list",
   "serveur_fichiers:page_fp_nb_cellule": "Cell",
   "serveur_fichiers:page_fp_nb_ouvrir": "Open as notebook",
+  "serveur_fichiers:page_fp_nb_effacer_un": "Clear output",
+  "serveur_fichiers:page_fp_nb_jusquici": "Run from the start",
   "serveur_fichiers:page_fp_nb_executer": "Run",
   "serveur_fichiers:page_fp_nb_arreter": "Stop",
   "serveur_fichiers:page_fp_nb_redemarrer": "Restart kernel",

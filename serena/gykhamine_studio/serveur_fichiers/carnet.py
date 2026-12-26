@@ -95,7 +95,7 @@ class _Noyau:
 class _Session:
     def __init__(self):
         self.noyau, self.sorties, self.cours, self.numero, self.message = None, [], False, 0, "Python"
-        self.id_canal = None
+        self.id_canal, self.retour = None, None
 
     def travail(self, code, cwd, canal=None, projet="", fichier=""):
         def sur(genre, v):
@@ -111,6 +111,7 @@ class _Session:
             self.noyau.message = self.message
             if canal:
                 retour, avant = carnet_projet.preparer(canal, projet, cwd, fichier)
+                self.retour = retour
                 self.noyau.execute(avant, lambda genre, v: sur(genre, v) if genre == "output" and v.get("output_type") == "error" else None)
             self.noyau.execute(code, sur)
         except Exception as exc:
@@ -163,6 +164,15 @@ def _rendre(sorties: list) -> list:
     return res
 
 
+def _question(s):
+    if not s.cours or not s.retour:
+        return None
+    try:
+        return json.loads((s.retour / "demande.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+
+
 def carnet(projet: str, cwd: str, d: dict, message: str = "Python", canal=None, textes=None) -> dict:
     action = d["action"]
     if action == "exporter":
@@ -187,9 +197,17 @@ def carnet(projet: str, cwd: str, d: dict, message: str = "Python", canal=None, 
         s.message = message
         if action == "executer" and not s.cours:
             s.cours, s.sorties, s.numero, s.id_canal = True, [], s.numero + 1, None
+            s.retour = None
             threading.Thread(target=s.travail, args=(str(d["code"]), cwd, canal, projet, str(d.get("fichier") or "")), daemon=True).start()
         elif action == "executer":
             raise ValueError("occupé")
+        elif action == "repondre":      # réponse à un input() en attente
+            question = _question(s)
+            if not question or question["n"] != d["n"]:
+                raise ValueError(str(d["n"]))
+            temp = s.retour / "reponse.tmp"
+            temp.write_text(json.dumps({"n": d["n"], "valeur": str(d["valeur"])}), encoding="utf-8")
+            temp.replace(s.retour / "reponse.json")
         elif action == "interrompre" and s.noyau:
             s.noyau.interrompre()
         elif action == "redemarrer" and s.noyau:
@@ -202,7 +220,7 @@ def carnet(projet: str, cwd: str, d: dict, message: str = "Python", canal=None, 
         texte = o.get("text") or "\n".join(o.get("traceback", [])) or data.get("text/plain", "")
         texte = "".join(texte) if isinstance(texte, list) else texte
         sorties.append({"texte": nettoyer(texte)[-100000:], "erreur": o.get("output_type") == "error", "image": data.get("image/png")})
-    return {"cours": s.cours, "numero": s.numero, "sorties": sorties, "brut": _rendre(list(s.sorties)), "canal": None if s.cours else s.id_canal}
+    return {"demande": _question(s), "cours": s.cours, "numero": s.numero, "sorties": sorties, "brut": _rendre(list(s.sorties)), "canal": None if s.cours else s.id_canal}
 
 
 def exporter(cwd: str, d: dict) -> dict:
