@@ -177,6 +177,10 @@ def carnet(projet: str, cwd: str, d: dict, message: str = "Python", canal=None, 
     action = d["action"]
     if action == "exporter":
         return exporter(cwd, d)
+    if action == "liens":        # la clé des liens change à chaque démarrage : la page redemande ceux d'un retour gardé
+        ident = str(d.get("canal") or "")
+        valide = canal and re.fullmatch(r"\d+", ident) and (canal.dossier / ident / "fichiers").is_dir()
+        return {"brut": [o for o in d.get("sorties") or [] if isinstance(o, dict)][:500], "canal": ident if valide else None}
     if action == "markdown":
         return {"html": _html_md(str(d["code"]))}
     if action == "garde":        # libellés de l'éditeur du bureau : mêmes champs, même langue

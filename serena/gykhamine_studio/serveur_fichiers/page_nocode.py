@@ -279,11 +279,17 @@ SCRIPT = SCRIPT[:-len("</script>")] + r"""
   try{const r=await requete("/nb",{},JSON.stringify({action:"markdown",code:c.code}));c.apercu.replaceChildren(rendu(r.html));c.apercu.hidden=false;c.champ.hidden=true;c.bascule.textContent=T.fp_editer}
   catch(e){noter(typeof e=="string"?e:T.echec,false)}}
  // fichier rendu : la même carte que « À télécharger » et le canal (type, nom, taille, ↓)
- const fichierRendu=([n,url,taille])=>{const i=n.lastIndexOf("/"),a=carte({nom:n.slice(i+1),url,taille:taille||0,detail:i<0?"":n.slice(0,i)});
+ const fichierRendu=(c,[n,url,taille])=>{const i=n.lastIndexOf("/"),a=carte({nom:n.slice(i+1),url,taille:taille||0,detail:i<0?"":n.slice(0,i)});
   if(taille==null)a.querySelector("small").textContent=i<0?"":n.slice(0,i);a.querySelector("b").style.overflowWrap="anywhere";
   // lu par la page puis enregistré : le gestionnaire du téléphone refuse parfois le lien direct (certificat local) ; au-delà de 100 Mo, lien direct
   if((taille||0)<104857600)a.onclick=async e=>{e.preventDefault();const w=attente(T.fp_telecharger+" : "+a.download);
-   try{const r=await fetch(url);if(!r.ok)throw r.status;const u=URL.createObjectURL(await r.blob());creerEl("a",{href:u,download:a.download}).click();setTimeout(()=>URL.revokeObjectURL(u),60000)}
+   try{let r=await fetch(url);
+    if(r.status==403){   // lien signé avant un redémarrage du serveur : on en redemande un
+     const textes=c.brut.map(o=>({output_type:o.output_type,text:o.text,data:{"text/plain":o.data?.["text/plain"]}}));
+     const neuf=await requete("/nb",{projet:new URL(url,location.href).searchParams.get("projet")||projet.value},JSON.stringify({action:"liens",sorties:textes,canal:c.canal}));
+     c.liens=neuf.liens||[];c.fichiers=neuf.fichiers||[];garder();
+     const f=[...c.liens,...c.fichiers].find(f=>f[0]==n);if(!f)throw 404;url=f[1];a.href=url;r=await fetch(url)}
+    if(!r.ok)throw r.status;const u=URL.createObjectURL(await r.blob());creerEl("a",{href:u,download:a.download}).click();setTimeout(()=>URL.revokeObjectURL(u),60000)}
    catch(x){noter(T.echec+" ("+(typeof x=="number"?x:x.message||x)+")",false,12000)}finally{w.fin()}};
   return a};
  function retours(c){const texte=v=>Array.isArray(v)?v.join(""):v||"",propre=t=>t.replace(/\x1b\[[0-9;]*[A-Za-z]/g,"").replace(/\r\n/g,"\n").replace(/[^\n]*\r(?!\n|$)/g,"");
@@ -295,7 +301,7 @@ SCRIPT = SCRIPT[:-len("</script>")] + r"""
    p.style.cssText="white-space:pre;overflow:auto;max-height:50vh;margin:.5em 0;border:1px solid #8886;border-left:3px solid "+(err?"#d33":"#2a7de1")+";border-radius:.6em;padding:.4em .6em;font:calc(var(--z,14px)*var(--zi,1))/1.5 monospace";return p}));
   c.sortie.querySelectorAll("img").forEach((img,i)=>{const type=/^data:image\/(png|jpe?g|gif|webp)/.exec(img.getAttribute("src")||"");if(!type)return;
    img.after(btn("↓ "+T.fp_telecharger,()=>creerEl("a",{href:img.src,download:"cellule-"+(c.numero||0)+"-image-"+(i+1)+"."+type[1]}).click()))});
-  c.sortie.append(...(c.liens||[]).map(fichierRendu));
+  c.sortie.append(...(c.liens||[]).map(f=>fichierRendu(c,f)));
   // les boutons du retour sur une rangée, comme ceux de la cellule
   const actions=creerEl("div",{className:"nb-actions"});actions.style.cssText="display:flex;flex-wrap:wrap;align-items:center";
   if(c.brut.length&&c.brut.some(o=>/NameError/.test(o.ename||texte(o.text)||(o.traceback||[]).join(""))||/NameError/.test(o.rendu||"")))
@@ -316,7 +322,7 @@ SCRIPT = SCRIPT[:-len("</script>")] + r"""
  // retours de l'API : page, fichiers du canal, journal
  function api(c,actions){if(!c.canal)return;const voir=async()=>{window.attendrePage?.(c.canal);await window.suivreCanal?.()};
   const page=(c.fichiers||[]).find(f=>f[0].endsWith(".page.html"));
-  c.sortie.append(...(c.fichiers||[]).filter(f=>f!=page).map(fichierRendu));
+  c.sortie.append(...(c.fichiers||[]).filter(f=>f!=page).map(f=>fichierRendu(c,f)));
   actions.append(...(page?[btn(T.fp_nb_page,()=>{garder();location.assign(page[1]+"&page=1")})]:[]),
    btn(T.fp_nb_canal,()=>{window.suivreCanal?.();onglet(cartes.findIndex(x=>x.id=="exe"))}),btn(T.fp_nb_journal,voir))}
  // input() de la cellule : texte, oui/non, ou fichier (arbre du projet, envoi depuis l'appareil, chemin) comme dans le canal
