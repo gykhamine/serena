@@ -197,7 +197,7 @@ class _Routes:
         if url.path == "/systeme":
             self._vider(taille)
             q = {k: v[0] for k, v in parse_qs(url.query).items()}
-            if q.get("action", "").startswith("fermer_"):
+            if q.get("action", "").startswith("fermer_") or q.get("action") == "veille":
                 return self._agir_systeme(q)
             return self._systeme(q.get("action") == "batterie")
         if url.path == "/langue":

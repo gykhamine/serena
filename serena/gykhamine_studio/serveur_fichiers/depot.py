@@ -77,6 +77,8 @@ class ServeurDepot:
         self.hotes = hotes
         self.session_limitee, self.sessions, self.verrou_session = session_unique, set(), threading.Lock()
         self.rendues = set()      # places rendues volontairement
+        self.fermees = set()      # fermées depuis un autre appareil : retour à la page de connexion
+        self.appareils = {}       # jeton de session -> adresse, navigateur, début et dernière activité
         self.sur_deplace = sur_deplace
         self.photo = ""
         self.blackops = blackops
@@ -433,7 +435,7 @@ class ServeurDepot:
         page = page.replace("__DOCAPI__", "" if public or not self.canal else (
             f'<details class="carte" open id="doc" data-onglet="{d["titre"]}"><summary>{d["titre"]}</summary><p>{d["pour"]}</p><div style="display:flex;flex-wrap:wrap;gap:.3em">{buts}</div>'
             f'<button type="button" class="dc" data-s="">{d["tout"]}</button><pre id="intro" hidden>{html.escape(self.textes["api_intro"])}</pre>'
-            + "".join(f'<h3 id="th{n}">{html.escape(titre)}</h3><button type="button" class="dc" data-s="#doc{n}">{d["copier"]}</button>'
+            + "".join(f'<h3 id="th{n}">{html.escape(titre)}</h3><button type="button" class="dc" data-s="#doc{n}">{d["copier"]} : {html.escape(titre)}</button>'
                       f'<pre id="doc{n}" style="white-space:pre-wrap;overflow-wrap:anywhere">{html.escape(texte)}</pre>'
                       for n, (titre, texte) in enumerate(sections_api(self.textes), 1)) +
             '</details>'))

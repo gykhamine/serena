@@ -129,6 +129,11 @@ class _Projets:
         installee = q.get("projet", "") == CLE and depot.serena is not None
         racine = depot.serena_racine if installee else depot.cibles().get(q.get("projet", ""))
         chemin, mode, temp = q.get("chemin", ""), q.get("mode", ""), None
+        voir = q.get("caches") == "1"      # « Afficher les fichiers cachés » (déjà refusé en accès public)
+
+        def voulu(n):      # nom_sur retire le point initial : rendu quand les fichiers cachés sont affichés
+            fin = (n or "").replace("\\", "/").rsplit("/", 1)[-1].strip()
+            return ("." if voir and fin.startswith(".") else "") + nom_sur(n)
 
         def refuser(statut, motif):
             self._vider(taille)
@@ -154,7 +159,7 @@ class _Projets:
                     return json_({"plus": plus, "resultats": [
                         (rel, n, texte, f"/p?projet={quote(projet, safe='')}&chemin={quote(rel, safe='', errors='surrogateescape')}"
                                         f"&j={depot.jeton('p:' + projet, rel)}") for rel, n, texte in trouves]})
-                contenu = contenu_dossier(racine, chemin)
+                contenu = contenu_dossier(racine, chemin, voir)
                 projet, base = q.get("projet", ""), "".join(x + "/" for x in chemin.split("/") if x not in ("", "."))
                 contenu["fichiers"] = [
                     (n, t, f"/p?projet={quote(projet, safe='')}&chemin={quote(base + n, safe='', errors='surrogateescape')}"
@@ -184,8 +189,8 @@ class _Projets:
                 if installee:
                     return refuser(409, "refuse")
                 with depot.ecriture:
-                    return json_(outil(racine, q["outil"], lambda rel: dans_projet(racine, rel)))
-            cible = dans_projet(racine, chemin)
+                    return json_(outil(racine, q["outil"], lambda rel: dans_projet(racine, rel, voir)))
+            cible = dans_projet(racine, chemin, voir)
             if route == "/lire":
                 self._vider(taille)
                 if not cible.is_file():
@@ -219,9 +224,9 @@ class _Projets:
                 nouveaux, nom = [], cible.name
                 if mode == "renommer":      # même dossier parent, jamais d'écrasement
                     nom = q.get("nom", "")
-                    if nom != nom_sur(nom):
+                    if nom != voulu(nom):
                         return refuser(400, "nom_invalide")
-                    nouveau = dans_projet(racine, f"{chemin.rstrip('/').rpartition('/')[0]}/{nom}")
+                    nouveau = dans_projet(racine, f"{chemin.rstrip('/').rpartition('/')[0]}/{nom}", voir)
                 if installee:      # renommer = copier sous le nouveau nom puis supprimer ; supprimer = vers la corbeille
                     if mode == "renommer" and os.path.lexists(nouveau):
                         return refuser(409, "existe")
@@ -252,14 +257,14 @@ class _Projets:
                     depot.sur_erreur(exc)
                 return json_({"nom": nom})
             if mode == "importer":      # le nom reçu est nettoyé ; le dossier doit exister
-                cible = dans_projet(racine, chemin.rpartition("/")[0])
+                cible = dans_projet(racine, chemin.rpartition("/")[0], voir)
                 if not cible.is_dir():
                     return refuser(409, "refuse")
                 try:
-                    dossier, nom = cible, nom_sur(avec_extension(nom_sur(chemin), q.get("ext", "")))
+                    dossier, nom = cible, voulu(avec_extension(voulu(chemin), q.get("ext", "")))
                 except ValueError:
                     return refuser(400, "nom_invalide")
-                dans_projet(racine, f"{chemin.rpartition('/')[0]}/{nom}")
+                dans_projet(racine, f"{chemin.rpartition('/')[0]}/{nom}", voir)
             elif mode in ("remplacer", "editer") and cible.is_file():
                 dossier, nom = cible.parent, cible.name
             else:

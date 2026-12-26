@@ -53,6 +53,8 @@ class _Acces:
         nom = f"serena_auth_{depot.port}="
         recus = [c.strip()[len(nom):] for c in self.headers.get("Cookie", "").split(";") if c.strip().startswith(nom)]
         attendu = depot.jeton("connexion", depot.code).encode()
+        if depot.fermees.intersection(self._jetons_session()):      # session fermée à distance : le code est redemandé
+            return False
         return any(secrets.compare_digest(v.encode(), attendu) for v in recus) and not self._occupe() and self._verifie()
 
     def _du_serveur(self) -> bool:
@@ -85,6 +87,8 @@ class _Acces:
             return True
         with depot.verrou_session:
             if self._a_une_place():
+                for jeton in depot.sessions.intersection(self._jetons_session()):
+                    self._noter_appareil(jeton)
                 return True
             if urlsplit(self.path).path != "/connexion":
                 jetons = self._jetons_session()
@@ -95,9 +99,19 @@ class _Acces:
                 return False
             jeton = secrets.token_hex(32)
             depot.sessions.add(jeton)
+            self._noter_appareil(jeton)
             self.nouveau_cookie = (f"serena_{depot.port}={jeton}; Path=/; Max-Age=2592000; HttpOnly; SameSite=Strict"
                                    + ("; Secure" if depot.https else ""))
             return True
+
+    def _noter_appareil(self, jeton: str):
+        """Ce que la liste des sessions montre d'un appareil, rafraîchi à chacune de ses requêtes."""
+        ip, maintenant = self.client_address[0].split("%")[0].removeprefix("::ffff:"), time.time()
+        relais = self._boucle()      # Tor ou proxy local : l'adresse de la connexion n'est pas celle de l'appareil
+        info = self.server.depot.appareils.setdefault(jeton, {"debut": maintenant})
+        info.update(ip=ip, vu=maintenant, navigateur=self.headers.get("User-Agent", "")[:300], tor=self._par_tor(),
+                    # annoncée par le proxy : indicative, jamais utilisée pour donner un droit
+                    relayee=self.headers.get("X-Forwarded-For", "").split(",")[0].strip()[:45] if relais else "")
 
     def _hote_onion(self) -> bool:
         """En-tête Host en .onion depuis cette machine. Falsifiable : sert à retirer des privilèges, jamais à en donner."""

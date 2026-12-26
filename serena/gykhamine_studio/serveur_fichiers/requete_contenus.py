@@ -55,7 +55,7 @@ class _Contenus:
         # Serena installée : le jeton n'a été donné qu'au propriétaire, par la liste des fichiers
         racine = depot.serena_racine if projet == CLE and depot.serena is not None else depot.cibles().get(projet)
         try:
-            cible = dans_projet(racine, chemin) if racine else None
+            cible = dans_projet(racine, chemin, caches=True) if racine else None
         except (OSError, ValueError):
             cible = None
         if cible is None or not cible.is_file():

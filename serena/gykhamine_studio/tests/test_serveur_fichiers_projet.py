@@ -75,6 +75,22 @@ class FichiersProjet(unittest.TestCase):
         self.assertEqual((self.p / "app" / "a.bin").read_bytes(), b"neuf")
         self.assertEqual(self.appel("ecrire", b"z", chemin="app/absent", mode="remplacer")[0], 409)
 
+    def test_nouveau_fichier_vide(self):
+        for attendu in ("neuf.py", "neuf (2).py"):
+            self.assertEqual(self.appel("ecrire", b"", chemin="app/neuf.py", mode="importer")[1]["nom"], attendu)
+        self.assertEqual((self.p / "app" / "neuf.py").read_bytes(), b"")
+
+    def test_fichiers_caches_a_la_demande(self):
+        noms = [f[0] for f in self.appel("fichiers", chemin="", caches="1")[1]["fichiers"]]
+        self.assertEqual(noms, [".env"])      # secret.txt reste exclu, le lien reste ignoré
+        self.assertEqual(self.appel("lire", chemin=".env", caches="1")[1]["texte"], "S=1")
+        self.assertEqual(self.appel("ecrire", b"", chemin="app/.flaskenv", mode="importer", caches="1")[1]["nom"], ".flaskenv")
+        (self.p / ".git").mkdir()
+        (self.p / ".git" / "config").write_text("c")
+        for chemin in (".git/config", "secret.txt", "../dehors"):
+            self.assertEqual(self.appel("lire", chemin=chemin, caches="1")[0], 409, chemin)
+        self.assertEqual(self.appel("ecrire", b"", chemin="app/.git", mode="importer", caches="1")[0], 409)
+
     def test_remplacer_garde_le_nom(self):
         self.assertEqual(self.appel("ecrire", b"y = 9\n", chemin="app/v.py", mode="remplacer", nom="autre.txt")[1]["nom"], "v.py")
         self.assertEqual(sorted(x.name for x in (self.p / "app").iterdir()), ["v.py"])

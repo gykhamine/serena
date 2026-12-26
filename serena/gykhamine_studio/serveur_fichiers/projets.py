@@ -238,12 +238,13 @@ def installer_projet(archive, projets, nom: str = "", secours: str = "projet") -
     return cible
 
 
-def dans_projet(racine, relatif: str) -> Path:
+def dans_projet(racine, relatif: str, caches: bool = False) -> Path:
     """Chemin du projet que la page peut voir et écrire. Refuse (ValueError) : caché (dont « .. » et .git), __pycache__,
     exclu de l'export (serena_excludes.txt) et tout ce qui passe par un lien symbolique."""
     parties = [p for p in relatif.split("/") if p not in ("", ".")]
     exclus = lire_exclusions(racine)
-    if any(p.startswith(".") or p == "__pycache__" or "\0" in p or "/".join(parties[:i + 1]) in exclus
+    # `caches` : les fichiers cachés sont admis à la demande ; « .. » et .git jamais
+    if any(p.startswith(".") and (not caches or p == ".." or p.lower() == ".git") or p == "__pycache__" or "\0" in p or "/".join(parties[:i + 1]) in exclus
            for i, p in enumerate(parties)):
         raise ValueError(relatif)
     chemin = Path(racine).resolve().joinpath(*parties)
@@ -264,13 +265,13 @@ def contient_protege(racine, dossier: Path, caches: bool) -> bool:
     return False
 
 
-def contenu_dossier(racine, relatif: str) -> dict:
+def contenu_dossier(racine, relatif: str, caches: bool = False) -> dict:
     """Un niveau du projet : {"dossiers": [nom], "fichiers": [(nom, taille)]}."""
     dossiers, fichiers = [], []
-    with os.scandir(dans_projet(racine, relatif)) as entrees:
+    with os.scandir(dans_projet(racine, relatif, caches)) as entrees:
         for e in entrees:
             try:
-                dans_projet(racine, f"{relatif}/{e.name}")
+                dans_projet(racine, f"{relatif}/{e.name}", caches)
             except ValueError:
                 continue
             if e.is_dir(follow_symlinks=False):

@@ -7,7 +7,7 @@ SCRIPT = r"""<style>.gm-t{width:auto!important;display:inline-block;margin:.15em
 <script>(()=>{
 // restent en place : onglets, barre du haut, menus déjà repliés, suggestions, listes de choix
 const HORS=".choix,#o,#barre,#invc,nav,summary,label,[popover],.menu,.sm,.cc-sug",SEUIL=4;
-const directs=p=>[...p.children].filter(b=>b.tagName=="BUTTON"&&!b.classList.contains("gm-t")&&!b.hasAttribute("aria-pressed")
+const directs=p=>[...p.children].filter(b=>b.tagName=="BUTTON"&&!b.classList.contains("gm-t")&&!b.classList.contains("dc")&&!b.hasAttribute("aria-pressed")
   &&b.style.display!="block"&&!/^\s*[▶■]/.test(b.textContent));// exécuter et arrêter restent à portée de doigt
 function replier(p){if(p.closest(HORS))return;
  let menu=p.querySelector(":scope>.gm-p");const boutons=directs(p),zoom=p.classList.contains("cc-zoom");

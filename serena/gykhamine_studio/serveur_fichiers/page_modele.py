@@ -98,6 +98,15 @@ function zoneFichier(projet,choisi){const z=creerEl("div"),arbre=creerEl("div"),
     parent.append(bouton(""+parties.at(-1),()=>choisi(f)))}
    arbre.prepend(filtreArbre(arbre,"button"))}catch(e){noter(String(e),false)}}),arbre,
   creerEl("label",{textContent:T.canal_appareil}),envoi,creerEl("label",{textContent:T.canal_chemin}),chemin,bouton(T.canal_valider,()=>{if(chemin.value.trim())choisi(chemin.value.trim())}));
+ // parcours du serveur depuis « / », un dossier à la fois
+ const racine=creerEl("div"),voir=async dossier=>{try{let caches="";try{caches=localStorage.getItem("caches")||""}catch(e){}
+   const d=await canalAppel({action:"parcourir",chemin:dossier,caches}),sous=n=>(d.chemin=="/"?"":d.chemin)+"/"+n,liste=creerEl("div"),titre=creerEl("p",{textContent:d.chemin});
+   titre.style.overflowWrap="anywhere";chemin.value=d.chemin;
+   for(const n of d.dossiers)liste.append(bouton("▸ "+n,()=>voir(sous(n))));
+   for(const n of d.fichiers)liste.append(bouton(n,()=>choisi(sous(n))));
+   racine.replaceChildren(titre,...(d.chemin=="/"?[]:[bouton("⬆ ..",()=>voir(d.chemin.slice(0,d.chemin.lastIndexOf("/"))||"/"))]),bouton(T.fp_choisir_dossier,()=>choisi(d.chemin)),filtreArbre(liste,"button"),liste,
+    ...(d.plus?[creerEl("small",{textContent:T.fp_liste_coupee})]:[]))}catch(e){noter(String(e),false)}};
+ z.append(bouton(T.fp_parcourir,()=>voir(chemin.value.trim().startsWith("/")?chemin.value.trim():"/")),racine);
  envoi.onchange=async()=>{const f=envoi.files[0];if(!f)return;const w=attente(T.attente);try{choisi((await canalAppel({action:"envoyer",projet,nom:f.name},f)).chemin)}catch(e){noter(String(e),false)}w.fin()};
  return z}
 const questions=new Set();let questionOuverte=null;
@@ -288,6 +297,18 @@ $("lj").addEventListener("click",async e=>{const a=e.target.closest("a[href]");i
 {const i=cartes.findIndex(c=>c.id=="pr"),a=$("av");if(i>=0){$("o").children[i].style.display="none";a.style.cursor="pointer";a.tabIndex=0;a.setAttribute("role","button");
  a.title=a.ariaLabel=cartes[i].dataset.onglet;a.onclick=()=>onglet(i);a.onkeydown=e=>{if(e.key=="Enter"||e.key==" "){e.preventDefault();onglet(i)}}}}
 let depart=0;try{depart=+sessionStorage.getItem("onglet")||0}catch(e){}onglet(cartes[depart]?depart:0);
+// en bas à droite, sur tous les onglets : aller tout en haut ou tout en bas, seulement quand la page défile
+{const d=creerEl("div",{id:"hb",hidden:true}),marge=creerEl("div",{hidden:true});marge.style.height="7em";
+ d.style.cssText="position:fixed;right:calc(.6em + env(safe-area-inset-right,0px));bottom:calc(.6em + env(safe-area-inset-bottom,0px));z-index:4;display:flex;flex-direction:column;gap:.4em";
+ for(const [signe,nom,cible] of [["⤒",T.fp_nb_haut,()=>0],["⤓",T.fp_nb_bas,()=>document.documentElement.scrollHeight]]){
+  const b=creerEl("button",{type:"button",textContent:signe,title:nom,onclick:()=>scrollTo({top:cible(),behavior:"smooth"})});b.setAttribute("aria-label",nom);
+  b.style.cssText="width:2.8em;height:2.8em;margin:0;padding:0;border-radius:50%;background:Canvas;color:CanvasText;border:1px solid #8886;box-shadow:0 2px 6px #0006";d.append(b)}
+ // la marge laisse voir la fin de la page sous les boutons ; elle ne compte pas pour décider s'il faut les montrer
+ let prevu=0;const ajuster=()=>{prevu=0;const e=document.documentElement,defile=e.scrollHeight-marge.offsetHeight>e.clientHeight+8;d.hidden=marge.hidden=!defile};
+ const prevoir=()=>{prevu=prevu||requestAnimationFrame(ajuster)};
+ // jamais par-dessus une fenêtre ouverte (documentation, page de garde…)
+ document.body.append(marge,d,creerEl("style",{textContent:"body:has(dialog[open]:not(.integre)) #hb{display:none!important}"}));
+ new ResizeObserver(prevoir).observe(document.body);addEventListener("resize",prevoir);prevoir()}
 const taches=new Set();let tictac=0,executions=[];
 // pop-up des processus : ce qui tourne, avec Arrêter, Tuer et Relancer
 const bproc=creerEl("button",{type:"button",onclick:()=>processus()});bproc.style.cssText="flex:none;width:auto;margin:0 0 0 auto";bproc.setAttribute("aria-label",T.canal_processus);$("w").append(bproc);
@@ -601,7 +622,10 @@ $("c").oninput=()=>{if($("c").value.length==$("c").maxLength)liste();else qui()}
 const colonnes=noms=>{const long=Math.max(0,...noms.map(x=>x.length));return long<=12?5:long<=30?3:long<=60?2:1};
 if($("fp")){let dossier="",ouvert=null,vise=null,lien=null;
  const q=$("fq"),dire=(t,ok=true)=>noter(t,ok,ok?4000:12000),joindre=n=>dossier?dossier+"/"+n:n;
+ var voirCaches=false;try{voirCaches=localStorage.getItem("caches")=="1"}catch(e){}
+ const avecCaches=()=>voirCaches?{caches:1}:{};
  async function appel(route,params,corps){
+  if(["/fichiers","/lire","/ecrire"].includes(route))params={...params,...avecCaches()};
   const w=attente(T.attente+" "+(params.chemin||q.value));
   const entetes={"X-Code":$("c").value.trim()};
   if(q.value=="@serena"&&$("sad"))entetes["X-Admin"]=encodeURIComponent($("sad").value.trim());
@@ -743,13 +767,19 @@ if($("fp")){let dossier="",ouvert=null,vise=null,lien=null;
    const j=await envoyer("/ia",JSON.stringify({projet,chemin,nouveau:false,instruction:consigne.value,...(bloc?{bloc:bloc.numero,empreinte:bloc.empreinte,vue:bloc.vue}:{})}));generer.disabled=false;
    if(j){empreinte=j.empreinte;resultat.value=j.texte;resultat.hidden=garde.hidden=false;editeurCode(resultat,chemin,projet)}});
   const garde=bouton(T.ia_enregistrer,async()=>{if(!await demander(T.ia_enregistrer+" : "+chemin+" ?"))return;garde.disabled=true;
-   const j=await envoyer("/ecrire?"+new URLSearchParams({projet,chemin,mode:"editer",empreinte,...(bloc?{manuel:1,bloc:bloc.numero}:{})}),resultat.value);garde.disabled=false;
+   const j=await envoyer("/ecrire?"+new URLSearchParams({projet,chemin,mode:"editer",empreinte,...avecCaches(),...(bloc?{manuel:1,bloc:bloc.numero}:{})}),resultat.value);garde.disabled=false;
    if(!j)return;d.close();dire(T.ia_ecrit+" : "+chemin);if(q.value==projet){if(ouvert&&ouvert.chemin==chemin)await(bloc?decouper(chemin):editer(chemin));await montrer(dossier)}});
   garde.hidden=true;generer.className="dep-ia";
   d.append(champ("label",{textContent:T.fp_ia_consigne}),consigne,generer,etat,resultat,garde,bouton(T.fermer,()=>d.close()));d.showModal();consigne.focus()};
  $("fia").onclick=()=>modifierIA(ouvert.chemin);
  $("frn").onclick=()=>renommer(vise);$("fsu").onclick=()=>supprimer(vise);
  $("fb").onclick=()=>{$("fi").value="";$("fi").click()};
+ // fichier vide créé dans le dossier ouvert : un import sans contenu, donc jamais d'écrasement (« nom (2) »)
+ if(!$("fnf")){const b=bouton(T.fp_nouveau_fichier,()=>essayer(async()=>{const projet=q.value,dans=dossier,n=(await demander(T.fp_nom_fichier,"")||"").trim();if(!n||!projet)return;
+  const c=await appel("/ecrire",{chemin:dans?dans+"/"+n:n,mode:"importer"},"");if(q.value!=projet)return;await montrer(dans);dire(T.fp_cree+" : "+(dans?dans+"/":"")+c.nom);vise=dans?dans+"/"+c.nom:c.nom;await editer(vise)}));
+  b.id="fnf";$("fb").after(b)}
+ if(!$("fca")){const texte=()=>voirCaches?T.fp_caches_masquer:T.fp_caches_voir,b=bouton(texte(),()=>essayer(async()=>{voirCaches=!voirCaches;try{localStorage.setItem("caches",voirCaches?"1":"0")}catch(e){}
+  b.textContent=texte();fermer();await montrer(!voirCaches&&dossier.split("/").some(x=>x.startsWith("."))?"":dossier)}));b.id="fca";$("fnf").after(b)}
  $("fi").onchange=()=>essayer(async()=>{const noms=[];
   try{for(const f of [...$("fi").files]){const ext=await extension(f.name);if(ext===null)continue;const c=await appel("/ecrire",{chemin:joindre(f.name),mode:"importer",ext},f);noms.push(c.nom)}}
   finally{await montrer(dossier)}dire(T.fp_importe+" : "+noms.join(", "))});
@@ -1093,7 +1123,7 @@ b.onclick=async()=>{const p=document.createElement("dialog"),h=document.createEl
  const n=(q,x)=>{const e=document.createElement(q);if(x!==undefined)e.textContent=x;return e};
  const carte=c=>{const s=n("section");s.append(n("h4",c.titre),...c.lignes.map(l=>{const d=n("div");d.append(n("b",l.nom),n("small",l.detail));if(l.action){const x=n("button",l.action.libelle);x.type="button";x.onclick=()=>agir(l.action);d.append(x)}if(l.plein!==null){const m=n("progress");m.max=100;m.value=l.plein;d.append(m)}return d}));return s};
  const agir=async a=>{if(!await demander(a.confirmer+(a.params.port?" "+a.params.port+"/"+a.params.proto:"")))return;
-  const r=await fetch("/systeme?"+new URLSearchParams(a.params),{method:"POST",headers:{"X-Code":c.value.trim(),"X-Admin":encodeURIComponent(adm.value.trim())}});msg.textContent=r.ok?"":await r.text()};
+  const r=await fetch("/systeme?"+new URLSearchParams(a.params),{method:"POST",headers:{"X-Code":c.value.trim(),"X-Admin":encodeURIComponent(adm.value.trim())}});msg.textContent=await r.text()};
  while(p.open){const j=await lire("tout");if(j){libelle(j);if(j.admin){lad.hidden=false;if(!lad.firstChild)lad.append(j.admin,adm)}t.replaceChildren(...j.cartes.map(carte))}await new Promise(ok=>setTimeout(ok,j?2000:5000))}}})();
 // Toute URL affichée devient un lien : logs, retours, descriptions, code. Le texte lui-même ne change pas.
 (()=>{const URL_=/(?:https?:\\/\\/|www\\.)[^\\s<>"'`]+/gi,HORS="a,button,textarea,input,select,option,script,style,[contenteditable]",LOCAL=["127.0.0.1","0.0.0.0","localhost","[::1]","[::]"];

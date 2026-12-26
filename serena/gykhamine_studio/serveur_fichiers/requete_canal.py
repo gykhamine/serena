@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import os
 import shlex
 from urllib.parse import quote
 try:
@@ -18,6 +19,24 @@ try:
     from ..canal import signer
 except ImportError:
     from canal import signer
+
+
+PARCOURS_MAX = 1000      # entrées rendues au plus par niveau
+
+
+def parcourir(chemin: str, caches: bool) -> dict:
+    """Un seul niveau du disque du serveur, à partir de « / », pour choisir un chemin. Lève OSError (absent, droits)."""
+    chemin = "/" + os.path.normpath("/" + chemin).lstrip("/")
+    dossiers, fichiers = [], []
+    with os.scandir(chemin) as entrees:
+        for e in entrees:
+            if caches or not e.name.startswith("."):
+                (dossiers if e.is_dir() else fichiers).append(e.name)
+    dossiers.sort(key=str.lower)
+    fichiers.sort(key=str.lower)
+    reste = max(0, PARCOURS_MAX - len(dossiers))
+    return {"chemin": chemin, "dossiers": dossiers[:PARCOURS_MAX], "fichiers": fichiers[:reste],
+            "plus": len(dossiers) + len(fichiers) > PARCOURS_MAX}
 
 
 class _Canal:
@@ -138,6 +157,12 @@ class _Canal:
                     donnees = {"id": depot.canal.lancer(projet, racine.resolve(), cible, corps)}
             else:
                 action = q.get("action", "")
+                if action == "parcourir":
+                    try:
+                        d = parcourir(q.get("chemin", ""), q.get("caches") == "1")
+                    except (OSError, ValueError) as exc:
+                        return self._repondre(422, (getattr(exc, "strerror", None) or str(exc)).encode())
+                    return self._repondre(200, json.dumps(d).encode(), "application/json")
                 if action in ("arbre", "envoyer"):
                     racine = depot.cibles().get(q.get("projet", ""))
                     if racine is None:

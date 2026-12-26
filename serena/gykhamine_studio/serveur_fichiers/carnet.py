@@ -119,7 +119,7 @@ class _Session:
         finally:
             if retour:
                 try:
-                    self.id_canal = carnet_projet.terminer(canal, retour, projet, fichier, self.sorties)
+                    self.id_canal = carnet_projet.terminer(canal, retour, projet, fichier, self.sorties, cwd)
                 except OSError as exc:
                     sur("output", {"output_type": "error", "ename": "OSError", "evalue": str(exc), "traceback": [str(exc)]})
             self.cours = False
@@ -191,9 +191,11 @@ def carnet(projet: str, cwd: str, d: dict, message: str = "Python", canal=None, 
         return {"textes": {c: i18n.t("widgets/notebook_cover.py:" + c) for c in cles},
                 "types": [[k, i18n.t("notebook_core.py:wt_" + k)] for k in nbc.WORK_TYPES], "defaut": nbc.new_cover()}
     if action == "ouvrir":
-        return carnet_projet.ouvrir(cwd, str(d["fichier"]), _rendre)
+        return carnet_projet.ouvrir(cwd, str(d["fichier"]), _rendre, d.get("texte"))
     if action == "convertir":
         return carnet_projet.convertir(cwd, d)
+    if action == "script":
+        return carnet_projet.ecrire_script(cwd, d, textes)
     if action == "sauver":
         return carnet_projet.sauver(cwd, d, textes)
     with _VERROU:
