@@ -7,6 +7,7 @@ un dossier absent de la source est UNE seule entrée (le dossier entier), pas un
 et le contenu de même chemin de la source n'entre jamais dans la destination)."""
 from __future__ import annotations
 from .i18n import t
+import difflib
 import errno
 import re
 import hashlib, json, os, shutil, subprocess, sys, tempfile, zipfile
@@ -188,31 +189,45 @@ def _aligner(source: Path, cible: Path):
     return meilleur[0]
 
 
-def _replacer(source: Path, cible: Path) -> None:
-    """Zip partiel ou fichier seul : range chaque fichier sans correspondance sur le fichier du projet de même nom (et de même
-    fin de chemin), s'il n'y en a qu'un et que la source ne le fournit pas déjà. Aucun : fichier nouveau. Plusieurs : refus."""
+def _replacer(source: Path, cible: Path, plan_temp: Path) -> "Path | None":
+    """Zip partiel ou fichier seul. D'abord le décalage commun (_aligner : un zip qui correspond à un dossier du projet y va tel quel) ;
+    seuls les fichiers restés sans correspondance sont cherchés par nom et fin de chemin, puis départagés par le contenu.
+    Retourne None si rien n'est à déplacer, sinon une copie de la source aux chemins du projet."""
     src, dst = _fichiers(source), _fichiers(cible)
-    prevus, pris = [], set(src)
+    a, b = _aligner(source, cible) or ((), ())
+    prevu = {p: (*b, *p[len(a):]) if p[:len(a)] == a else p for p in src}
+    pris = {v for v in prevu.values() if v in dst}
+    deplaces = False
     for parts, fichier in src.items():
-        if parts in dst:
+        if prevu[parts] in dst:
             continue
         noms = [parts[-1], re.sub(r"\s?\(\d+\)(?=(?:\.[^.]*)?$)", "", parts[-1])]     # « x (1).py » téléchargé deux fois
-        cands = []
-        for nom in noms:
-            fin = (*parts[:-1], nom)
-            cands = [c for c in dst if c[-len(fin):] == fin and c not in pris]
-            if cands:
-                break
+        fins = [(*parts[len(a):-1], n) for n in noms] + [(*parts[:-1], n) for n in noms]
+        cands = next((c for f in fins if (c := [d for d in dst if d[-len(f):] == f and d not in pris])), [])
         if len(cands) > 1:
-            choix = ", ".join(sorted("/".join(c) for c in cands))
-            raise ValueError(f"{'/'.join(parts)} : plusieurs emplacements possibles ({choix}). "
-                             "Envoyez un zip qui contient le dossier du fichier.")
+            texte = fichier.read_bytes().splitlines()[:3000]
+            notes = sorted(((difflib.SequenceMatcher(None, dst[c].read_bytes().splitlines()[:3000], texte, False).ratio(), c)
+                            for c in cands), reverse=True)
+            if notes[0][0] < 0.5 or notes[0][0] - notes[1][0] < 0.2:      # aucun ne ressemble nettement plus : on ne devine pas
+                choix = ", ".join(sorted("/".join(c) for c in cands))
+                raise ValueError(f"{'/'.join(parts)} : plusieurs emplacements possibles ({choix}). "
+                                 "Envoyez un zip qui contient le dossier du fichier.")
+            cands = [notes[0][1]]
         if cands:
+            prevu[parts], deplaces = cands[0], True
             pris.add(cands[0])
-            prevus.append((fichier, source.joinpath(*cands[0])))
-    for ancien, nouveau in prevus:
-        nouveau.parent.mkdir(parents=True, exist_ok=True)
-        ancien.replace(nouveau)
+    if not deplaces:
+        return None
+    neuf = Path(tempfile.mkdtemp(prefix="range_", dir=plan_temp))
+    for parts, fichier in src.items():
+        arrivee = neuf.joinpath(*prevu[parts])
+        arrivee.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(fichier, arrivee)
+    liste = source.joinpath(*a, LISTE_SUPPRESSION)
+    if liste.is_file():
+        lignes = ["/".join((*b, x.strip())) for x in liste.read_text(encoding="utf-8").splitlines() if x.strip() and not x.startswith("#")]
+        (neuf / LISTE_SUPPRESSION).write_text("\n".join(lignes), encoding="utf-8")
+    return neuf
 
 
 def _cloner(url: str, branche: str, dest: Path) -> None:
@@ -248,13 +263,14 @@ def analyser(genre: str, valeur: str, branche: str = "", cible: Path = INSTALL_D
                 z.extractall(brut)        # zipfile neutralise les « .. » et les chemins absolus
         else:
             brut = Path(valeur).expanduser()
-        if projet and genre == "zip":
-            _replacer(_racine(brut, cible), cible)
-        apparie = _aligner(brut, cible) if projet else None   # projet : la correspondance vient du contenu (noms + sha256), pas du nom des dossiers
+        range_ = _replacer(_racine(brut, cible), cible, plan.temp) if projet and genre == "zip" else None
+        apparie = None if range_ else _aligner(brut, cible) if projet else None   # projet : la correspondance vient du contenu (noms + sha256), pas du nom des dossiers
         if apparie is not None:
             haut, bas = apparie
             plan.source, plan.decalage = brut.joinpath(*haut), bas
             cible = plan.cible = cible.joinpath(*bas)
+        elif range_:
+            plan.source = range_
         else:
             plan.source = _racine(brut, cible if projet else None)
         if plan.source.resolve() == cible.resolve():
