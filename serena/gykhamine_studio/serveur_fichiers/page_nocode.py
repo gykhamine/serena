@@ -292,13 +292,24 @@ SCRIPT = SCRIPT[:-len("</script>")] + r"""
     if(!r.ok)throw r.status;const u=URL.createObjectURL(await r.blob());creerEl("a",{href:u,download:a.download}).click();setTimeout(()=>URL.revokeObjectURL(u),60000)}
    catch(x){noter(T.echec+" ("+(typeof x=="number"?x:x.message||x)+")",false,12000)}finally{w.fin()}};
   return a};
+ // zoom du retour seul (boutons ou pincement à deux doigts), gardé avec la cellule
+ function zoomer(c,z){const n=Math.round(Math.min(4,Math.max(.5,z))*100)/100;c.meta={...(c.meta||{}),gs_zoom_retour:n};appliquerZoom(c)}
+ function appliquerZoom(c){const n=c.meta?.gs_zoom_retour||1,s=c.sortie;s.style.setProperty("--zr",n);s.style.overflow="auto";s.style.touchAction="pan-x pan-y";
+  s.querySelectorAll(":scope>div:not(.nb-actions)>*").forEach(e=>e.style.zoom=n);
+  s.querySelectorAll(":scope>img").forEach(i=>{const regler=()=>{if(n==1){i.style.width="auto";i.style.maxWidth="100%";return}
+    if(!i.dataset.l)i.dataset.l=i.offsetWidth;i.style.maxWidth="none";i.style.width=i.dataset.l*n+"px"};i.complete?regler():i.onload=regler});
+  const t=s.querySelector("[data-zoom]");if(t)t.textContent=Math.round(n*100)+" %"}
+ function pincement(c){if(c.pince)return;c.pince=true;let d0=0,z0=1;const ecart=e=>Math.hypot(e.touches[0].clientX-e.touches[1].clientX,e.touches[0].clientY-e.touches[1].clientY);
+  c.sortie.addEventListener("touchstart",e=>{if(e.touches.length==2){d0=ecart(e);z0=c.meta?.gs_zoom_retour||1}},{passive:true});
+  c.sortie.addEventListener("touchmove",e=>{if(e.touches.length==2&&d0){e.preventDefault();zoomer(c,z0*ecart(e)/d0)}},{passive:false});
+  c.sortie.addEventListener("touchend",e=>{if(e.touches.length<2&&d0){d0=0;garder()}})}
  function retours(c){const texte=v=>Array.isArray(v)?v.join(""):v||"",propre=t=>t.replace(/\x1b\[[0-9;]*[A-Za-z]/g,"").replace(/\r\n/g,"\n").replace(/[^\n]*\r(?!\n|$)/g,"");
   c.sortie.replaceChildren(...(c.numero?[creerEl("small",{textContent:"Out ["+c.numero+"]"})]:[]),...c.brut.map(o=>{const d=o.data||{};
    if(o.rendu)return rendu(o.rendu);
    if(d["image/jpeg"])return creerEl("img",{src:"data:image/jpeg;base64,"+texte(d["image/jpeg"]),style:"width:auto;height:auto;max-width:100%;display:block"});
    if(d["image/png"])return creerEl("img",{src:"data:image/png;base64,"+texte(d["image/png"]),style:"width:auto;height:auto;max-width:100%;display:block"});
    const err=o.output_type=="error",p=creerEl("pre",{textContent:propre(o.affiche||texte(o.text)||(o.traceback||[]).join("\n")||texte(d["text/plain"])),className:err?"err":""});
-   p.style.cssText="white-space:pre;overflow:auto;max-height:50vh;margin:.5em 0;border:1px solid #8886;border-left:3px solid "+(err?"#d33":"#2a7de1")+";border-radius:.6em;padding:.4em .6em;font:calc(var(--z,14px)*var(--zi,1))/1.5 monospace";return p}));
+   p.style.cssText="white-space:pre;overflow:auto;max-height:50vh;margin:.5em 0;border:1px solid #8886;border-left:3px solid "+(err?"#d33":"#2a7de1")+";border-radius:.6em;padding:.4em .6em;font:calc(var(--z,14px)*var(--zi,1)*var(--zr,1))/1.5 monospace";return p}));
   c.sortie.querySelectorAll("img").forEach((img,i)=>{const type=/^data:image\/(png|jpe?g|gif|webp)/.exec(img.getAttribute("src")||"");if(!type)return;
    img.after(btn("↓ "+T.fp_telecharger,()=>creerEl("a",{href:img.src,download:"cellule-"+(c.numero||0)+"-image-"+(i+1)+"."+type[1]}).click()))});
   c.sortie.append(...(c.liens||[]).map(f=>fichierRendu(c,f)));
@@ -308,7 +319,9 @@ SCRIPT = SCRIPT[:-len("</script>")] + r"""
    actions.append(btn("▶▶ "+T.fp_nb_jusquici,async()=>{for(const x of cellules.slice(0,cellules.indexOf(c)+1))if(!await lancer(x))break}));
   if(c.brut.length||(c.liens||[]).length)actions.append(btn("✕ "+T.fp_nb_effacer_un,()=>{if(actif==c)return noter(T.occupe,false);c.brut=[];c.liens=[];c.fichiers=null;c.canal=null;c.numero=0;retours(c);garder()}));
   if(c.brut.length)actions.append(boutonCopie(()=>[...c.sortie.querySelectorAll("pre,table")].map(p=>p.textContent).join("\n")));
-  api(c,actions);if(actions.children.length)c.sortie.append(actions)}
+  if(c.brut.length){const pas=f=>{zoomer(c,(c.meta?.gs_zoom_retour||1)*f);garder()};
+   const t=btn("100 %",()=>{zoomer(c,1);garder()});t.dataset.zoom=1;actions.append(btn("A −",()=>pas(.8)),t,btn("A +",()=>pas(1.25)))}
+  api(c,actions);if(actions.children.length)c.sortie.append(actions);pincement(c);appliquerZoom(c)}
  let refuse="";      // nom que l'utilisateur n'a pas voulu remplacer : plus de question à chaque exécution
  async function sauver(dire){try{const r=await requete("/nb",{},JSON.stringify({action:"sauver",fichier:nomf.value,empreinte,cellules:donnees(),garde,script}));
    nomf.value=r.fichier;empreinte=r.empreinte;garder();if(dire)noter(T.fp_enregistre+" : "+r.fichier+(/[.]pyw?$/i.test(r.fichier)?"":" · notebook_script/"));window.majArbre?.()}
