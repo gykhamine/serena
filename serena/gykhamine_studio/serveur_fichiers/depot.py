@@ -34,7 +34,7 @@ from .rendu import (_CSS_CHAMPS, _css_code, _css_types, _libelle_projet)
 from .page_modele import (_PAGE)
 from .carnet import carte as carte_carnet
 from .page_blackops import CARTE as CARTE_BLACKOPS
-from .page_deeper import onglet as onglet_deeper
+from .page_deeper import pop_up as pop_up_deeper
 from .requete import (_Requete)
 from .serveur import (_Serveur)
 from .session import (_cle_durable)
@@ -384,7 +384,7 @@ class ServeurDepot:
                 from ..page_hub import onglet as onglet_hub
             except ImportError:
                 from page_hub import onglet as onglet_hub
-        page = page.replace("__HUB__", (onglet_hub(self.textes) if self.hub and not public else "") + ("" if public else onglet_deeper(self.textes)))
+        page = page.replace("__HUB__", (onglet_hub(self.textes) if self.hub and not public else "") + ("" if public else pop_up_deeper(self.textes)))
         bloc_ia = ""
         if self.ia and not public and (projets_ia := list(self.cibles())):
             try:

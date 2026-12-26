@@ -11683,6 +11683,7 @@
   "serveur_fichiers:page_fp_enregistrer": "Save",
   "serveur_fichiers:page_fp_copier": "Copy",
   "serveur_fichiers:page_fp_coller": "Paste",
+  "serveur_fichiers:page_fp_tout_selectionner": "Select all",
   "serveur_fichiers:page_fp_copie": "Copied",
   "serveur_fichiers:page_fp_coller_aide": "Paste blocked by the browser: long press or Ctrl+V",
   "serveur_fichiers:page_fp_annuler": "Close editor",
