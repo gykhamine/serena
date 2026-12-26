@@ -24,6 +24,7 @@ from .explorateur import explorer, importer
 from .manuel import manuel
 from .page_formation import formation
 from .outils_projet import outil
+from .carnet_projet import fichiers_cites
 from .carnet import carnet
 from .completion import completer
 from .fichiers import (_reserver, avec_extension, nom_sur, preparer_partage, rendre_au_proprietaire)
@@ -67,6 +68,12 @@ class _Projets:
             return self._repondre(409, depot.textes["fp_refuse"].encode())
         try:
             res = carnet(q["projet"], str(racine), json.loads(self.rfile.read(taille)), depot.textes["fp_nb_interprete"], depot.canal, depot.textes)
+            for cellule in (res, *(c for c in res.get("cellules", []) if isinstance(c, dict))):      # chemins affichés : à télécharger
+                sorties = cellule.get("brut") or cellule.get("sorties") or []
+                if "brut" in cellule or "code" in cellule:
+                    cellule["liens"] = [(rel, f"/p?projet={quote(q['projet'], safe='')}&chemin={quote(rel, safe='')}"
+                                              f"&j={depot.jeton('p:' + q['projet'], rel)}")
+                                        for rel in fichiers_cites(str(racine), sorties)]
             if ident := res.get("canal"):      # la cellule s'est servie de l'API : ses fichiers, avec leurs liens
                 dossier = depot.canal.dossier / ident / "fichiers"
                 res["fichiers"] = [(f.name, f"/c?id={ident}&nom={quote(f.name, safe='')}&j={depot.jeton('c:' + ident, f.name)}")

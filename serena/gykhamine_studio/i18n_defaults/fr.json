@@ -11771,6 +11771,7 @@
   "serveur_fichiers:page_fp_copier_tout": "Tout copier",
   "serveur_fichiers:page_fp_copier_liste": "Copier la liste",
   "serveur_fichiers:page_fp_nb_cellule": "Cellule",
+  "serveur_fichiers:page_fp_nb_ouvrir": "Ouvrir en notebook",
   "serveur_fichiers:page_fp_nb_executer": "Exécuter",
   "serveur_fichiers:page_fp_nb_arreter": "Arrêter",
   "serveur_fichiers:page_fp_nb_redemarrer": "Redémarrer le noyau",

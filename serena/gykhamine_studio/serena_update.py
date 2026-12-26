@@ -8,6 +8,7 @@ et le contenu de même chemin de la source n'entre jamais dans la destination)."
 from __future__ import annotations
 from .i18n import t
 import errno
+import re
 import hashlib, json, os, shutil, subprocess, sys, tempfile, zipfile
 from collections import Counter, defaultdict
 from dataclasses import dataclass, field
@@ -187,6 +188,33 @@ def _aligner(source: Path, cible: Path):
     return meilleur[0]
 
 
+def _replacer(source: Path, cible: Path) -> None:
+    """Zip partiel ou fichier seul : range chaque fichier sans correspondance sur le fichier du projet de même nom (et de même
+    fin de chemin), s'il n'y en a qu'un et que la source ne le fournit pas déjà. Aucun : fichier nouveau. Plusieurs : refus."""
+    src, dst = _fichiers(source), _fichiers(cible)
+    prevus, pris = [], set(src)
+    for parts, fichier in src.items():
+        if parts in dst:
+            continue
+        noms = [parts[-1], re.sub(r"\s?\(\d+\)(?=(?:\.[^.]*)?$)", "", parts[-1])]     # « x (1).py » téléchargé deux fois
+        cands = []
+        for nom in noms:
+            fin = (*parts[:-1], nom)
+            cands = [c for c in dst if c[-len(fin):] == fin and c not in pris]
+            if cands:
+                break
+        if len(cands) > 1:
+            choix = ", ".join(sorted("/".join(c) for c in cands))
+            raise ValueError(f"{'/'.join(parts)} : plusieurs emplacements possibles ({choix}). "
+                             "Envoyez un zip qui contient le dossier du fichier.")
+        if cands:
+            pris.add(cands[0])
+            prevus.append((fichier, source.joinpath(*cands[0])))
+    for ancien, nouveau in prevus:
+        nouveau.parent.mkdir(parents=True, exist_ok=True)
+        ancien.replace(nouveau)
+
+
 def _cloner(url: str, branche: str, dest: Path) -> None:
     from . import git_support
     git = shutil.which("git")
@@ -220,6 +248,8 @@ def analyser(genre: str, valeur: str, branche: str = "", cible: Path = INSTALL_D
                 z.extractall(brut)        # zipfile neutralise les « .. » et les chemins absolus
         else:
             brut = Path(valeur).expanduser()
+        if projet and genre == "zip":
+            _replacer(_racine(brut, cible), cible)
         apparie = _aligner(brut, cible) if projet else None   # projet : la correspondance vient du contenu (noms + sha256), pas du nom des dossiers
         if apparie is not None:
             haut, bas = apparie

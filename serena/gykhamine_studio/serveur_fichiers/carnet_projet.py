@@ -6,6 +6,8 @@ from __future__ import annotations
 
 import base64
 import json
+import os
+import re
 import shutil
 import time
 from pathlib import Path
@@ -64,6 +66,33 @@ def terminer(canal, retour: Path, projet: str, fichier: str, sorties: list):
     return retour.name
 
 
+def fichiers_cites(racine: str, sorties: list) -> list[str]:
+    """Chemins de fichiers du projet écrits dans les retours d'une cellule (relatifs au projet, 20 au plus).
+    Hors projet, cachés ou exclus : jamais proposés (dans_projet)."""
+    base, travail = Path(racine).resolve(), Path(_dossier(racine)).resolve()
+    candidats: dict = {}
+    for o in sorties:
+        texte = o.get("text") or (o.get("data") or {}).get("text/plain") or ""
+        texte = "".join(texte) if isinstance(texte, list) else str(texte)
+        for ligne in texte[-20000:].splitlines():
+            for c in (*re.findall(r"""['"]([^'"]{1,300})['"]""", ligne), ligne, ligne.partition(": ")[2],
+                      *re.findall(r"[^\s'\"<>()\[\]{},;=]+\.\w{1,8}", ligne)):
+                c = c.strip().rstrip(".")
+                if 0 < len(c) <= 300 and "." in c:
+                    candidats[c] = None
+    trouves: dict = {}
+    for c in list(candidats)[:500]:
+        for depart in (travail, base):
+            try:
+                rel = Path(os.path.normpath(depart / c)).relative_to(base).as_posix()
+                if dans_projet(base, rel).is_file():
+                    trouves[rel] = None
+                    break
+            except (OSError, ValueError):
+                pass
+    return list(trouves)[:20]
+
+
 def _notebook(racine: str, fichier: str) -> Path:
     if not fichier.endswith(".ipynb"):
         raise ValueError(fichier)
@@ -96,6 +125,21 @@ def ouvrir(racine: str, fichier: str, rendre) -> dict:
     nbc = _serena("notebook_core")
     garde = nbc.get_cover(nb) if nbc.COVER_KEY in (nb.get("metadata") or {}) else None
     return {"fichier": fichier, "empreinte": str(chemin.stat().st_mtime_ns), "cellules": cellules, "garde": garde}
+
+
+def convertir(racine: str, d: dict) -> dict:
+    """Fichier Python du projet -> .ipynb à côté (jamais écrasé), une cellule par bloc : même découpage que le bureau."""
+    chemin = dans_projet(Path(racine), str(d["fichier"]))
+    af = _serena("actions_fichier")
+    if not af.est_python(chemin.name) or not chemin.is_file():
+        raise ValueError(str(d["fichier"]))
+    texte = d.get("texte")      # saisie en cours à l'écran, sinon le fichier enregistré
+    if not isinstance(texte, str):
+        texte = chemin.read_text(encoding="utf-8-sig")
+    blocs = _serena("parser").parse_blocks(texte.replace("\r\n", "\n"), str(chemin))
+    cible, nombre = af.ecrire_notebook(blocs, chemin)
+    rendre_au_proprietaire(str(cible), racine)
+    return {"fichier": cible.relative_to(Path(racine).resolve()).as_posix(), "cellules": nombre}
 
 
 def sauver(racine: str, d: dict, textes: dict) -> dict:

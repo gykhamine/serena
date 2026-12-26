@@ -355,7 +355,7 @@ if($("m")){
  const voir=()=>{$("d").hidden=!$("m").checked;$("x").multiple=!$("m").checked};
  const lire=async()=>{const moi=++tour,a=$("a"),f=$("x").files[0];a.replaceChildren();$("r").textContent="";zip=null;if(!$("m").checked||!f){volet(false);return}volet(true);
   a.textContent=T.maj_analyse;const w=attente(T.maj_analyse);
-  try{const octets=new Uint8Array(await f.arrayBuffer());await new Promise(ok=>setTimeout(ok,30));if(moi!=tour)return;
+  try{const octets=/\\.zip$/i.test(f.name)?new Uint8Array(await f.arrayBuffer()):await emballer(f);await new Promise(ok=>setTimeout(ok,30));if(moi!=tour)return;
    const v=new DataView(octets.buffer);let e=octets.length-22;
    while(e>=0&&v.getUint32(e,true)!=0x06054b50)e--;
    if(e<0||v.getUint16(e+10,true)==65535)throw 0;
@@ -369,6 +369,15 @@ if($("m")){
  $("a").onchange=cocher;$("mb").onclick=()=>volet(true);$("mx").onclick=$("mv").onclick=()=>volet(false);
  addEventListener("keydown",e=>{if(e.key=="Escape")volet(false)});
  $("m").onchange=()=>{voir();lire()};$("x").onchange=lire;voir()}
+// fichier seul : mis dans un zip d'une entrée, le processus de mise à jour reste le même
+async function emballer(f){
+  const d=new Uint8Array(await f.arrayBuffer()),n=new TextEncoder().encode(f.name);let c=-1;
+  for(const x of d){c^=x;for(let i=0;i<8;i++)c=c>>>1^(0xEDB88320&-(c&1))}c=~c>>>0;
+  const bloc=(taille,champs)=>{const b=new Uint8Array(taille),v=new DataView(b.buffer);for(const[p,x,l]of champs)l==2?v.setUint16(p,x,true):v.setUint32(p,x,true);return b};
+  const loc=bloc(30,[[0,0x04034b50],[4,20,2],[6,2048,2],[12,33,2],[14,c],[18,d.length],[22,d.length],[26,n.length,2]]);
+  const cd=bloc(46,[[0,0x02014b50],[4,20,2],[6,20,2],[8,2048,2],[14,33,2],[16,c],[20,d.length],[24,d.length],[28,n.length,2]]);
+  const debut=30+n.length+d.length,fin=bloc(22,[[0,0x06054b50],[8,1,2],[10,1,2],[12,46+n.length],[16,debut]]);
+  return new Uint8Array(await new Blob([loc,n,d,cd,n,fin]).arrayBuffer())}
 function numeroter(pre,html,titre,nom){
   const code=document.createElement("code");code.innerHTML=html;
   const n=code.textContent?code.textContent.replace(/\\r?\\n$/,"").split("\\n").length:0;
@@ -616,7 +625,7 @@ if($("fp")){let dossier="",ouvert=null,vise=null,lien=null;
     [...(window.rangerCompetence?[[T.bac_ranger,()=>window.rangerCompetence(q.value,chemin)]]:[]),[T.fp_renommer,()=>renommer(chemin)],[T.fp_supprimer,()=>supprimer(chemin,true)]]);
    boite.append(sous);if(ouverts.has(chemin)){b.textContent=b.textContent.replace("▸","▾");await niveau(chemin,sous,prof+1)}}
   const ouvrir=(n,url)=>{if(n.endsWith(".ipynb")&&window.ouvrirNotebook)return window.ouvrirNotebook(q.value,pre+n);fermer();vise=pre+n;lien=[url,n];editer(pre+n)};
-  const actions=(n,url)=>[...(n.endsWith(".py")?[[T.bac_signer,()=>essayer(async()=>{await appel("/competences",{action:"signer",projet:q.value,nom:pre+n});noter(T.bac_signe+" : "+pre+n);await niveau(d,boite,prof)})]]:[]),...($("exe")&&n.endsWith(".py")?[[T.canal_executer,()=>executer(pre+n)]]:[]),...($("ia")?[[T.fp_ia,()=>modifierIA(pre+n)]]:[]),...(window.rangerCompetence?[[T.bac_ranger,()=>window.rangerCompetence(q.value,pre+n)]]:[]),[T.fp_renommer,()=>renommer(pre+n)],[T.fp_remplacer,()=>{fermer();vise=pre+n;$("fr").value="";$("fr").click()}],
+  const actions=(n,url)=>[...(n.endsWith(".py")?[[T.bac_signer,()=>essayer(async()=>{await appel("/competences",{action:"signer",projet:q.value,nom:pre+n});noter(T.bac_signe+" : "+pre+n);await niveau(d,boite,prof)})]]:[]),...($("exe")&&n.endsWith(".py")?[[T.canal_executer,()=>executer(pre+n)]]:[]),...($("ia")?[[T.fp_ia,()=>modifierIA(pre+n)]]:[]),...(window.rangerCompetence?[[T.bac_ranger,()=>window.rangerCompetence(q.value,pre+n)]]:[]),...(window.convertirNotebook&&/\\.pyw?$/i.test(n)?[[T.fp_nb_ouvrir,()=>{fermer();window.convertirNotebook(q.value,pre+n)}]]:[]),[T.fp_renommer,()=>renommer(pre+n)],[T.fp_remplacer,()=>{fermer();vise=pre+n;$("fr").value="";$("fr").click()}],
     [T.fp_telecharger,()=>{const a=document.createElement("a");a.href=url;a.download=n;a.click()}],[T.fp_supprimer,()=>supprimer(pre+n)]];
   for(const [n,,url] of c.fichiers){
    ligne(""+n,m.has(n)?"M":"",()=>ouvrir(n,url),actions(n,url)).dataset.chemin=pre+n}
@@ -699,9 +708,10 @@ if($("fp")){let dossier="",ouvert=null,vise=null,lien=null;
   noCodeFichier(chemin,c.blocs,corps=>appel("/nocode",{chemin},corps),async texte=>{
    await garderSaisie(chemin,c.empreinte,texte,{});dire(T.ia_ecrit+" : "+chemin);await montrer(dossier);await editer(chemin)})}));
   b.id="fnc";$("fdb").after(b)}
+ if(!$("fnbk")){const b=bouton(T.fp_nb_ouvrir,()=>{const s=$("fs"),texte=s.hidden?undefined:s.value,{chemin}=ouvert;fermer();window.convertirNotebook(q.value,chemin,texte)});b.id="fnbk";b.hidden=true;$("fdb").after(b)}
  $("fdb").onclick=()=>essayer(async()=>{if($("fg").hidden)await decouper(ouvert.chemin);else await editer(ouvert.chemin)});
  const editer=chemin=>essayer(async()=>{const c=await appel("/lire",{chemin});vueEntiere();$("fe").scrollTo(0,0);
-  ouvert={chemin,texte:c.texte};$("fex").hidden=!($("exe")&&chemin.endsWith(".py"));$("fia").hidden=!$("ia");if($("fbc")){$("fbc").hidden=false;$("fbc").dataset.c=chemin}numeroter($("fe"),c.html,$("ft"),chemin);$("fz").hidden=false;lateral(false);$("fz").scrollIntoView();garder()});
+  ouvert={chemin,texte:c.texte};$("fex").hidden=!($("exe")&&chemin.endsWith(".py"));$("fia").hidden=!$("ia");if($("fnbk"))$("fnbk").hidden=!(window.convertirNotebook&&/\\.pyw?$/i.test(chemin));if($("fbc")){$("fbc").hidden=false;$("fbc").dataset.c=chemin}numeroter($("fe"),c.html,$("ft"),chemin);$("fz").hidden=false;lateral(false);$("fz").scrollIntoView();garder()});
   $("fx").onclick=fermer;
  $("fdl").onclick=()=>{const a=document.createElement("a");a.href=lien[0];a.download=lien[1];a.click()};
  $("frp").onclick=()=>{$("fr").value="";$("fr").click()};
@@ -1046,10 +1056,10 @@ if($("bc")){
    if(e.journal){journal=[...e.journal,...journal.slice(avant)].slice(-200);$("lj").replaceChildren();journal.forEach(ligne)}
    if(e.zoom){zoom=e.zoom;zoomer(0)}
    const v=e.champs||{},existe=x=>[...x.options].some(o=>o.value==v[x.id]);
-   for(const x of champs())if(x.id in v&&x.id!="fq"){       // cases et listes d'abord : elles préremplissent des textes
+   for(const x of champs())if(x.id in v&&x.id!="fq"&&x.id!="nbf"){       // cases et listes d'abord : elles préremplissent des textes
     if(x.type=="checkbox"){if(x.checked!=v[x.id]){x.checked=v[x.id];x.dispatchEvent(new Event("change"))}}
     else if(x.tagName=="SELECT"&&existe(x)&&(v[x.id]||x.id!="q")){x.value=v[x.id];x.dispatchEvent(new Event("change"))}}
-   for(const x of champs())if(x.id in v&&x.tagName=="INPUT"&&x.type!="checkbox")x.value=v[x.id];
+   for(const x of champs())if(x.id in v&&x.id!="nbf"&&x.tagName=="INPUT"&&x.type!="checkbox")x.value=v[x.id];
    if(fpEtat)await fpEtat.restaurer(e.fp);
    if(window.suivreCanal)await window.suivreCanal();
    const i=cartes.findIndex(c=>c.dataset.onglet==e.onglet);if(i>=0)onglet(i);

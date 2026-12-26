@@ -178,6 +178,8 @@ def carnet(projet: str, cwd: str, d: dict, message: str = "Python", canal=None, 
                 "types": [[k, i18n.t("notebook_core.py:wt_" + k)] for k in nbc.WORK_TYPES], "defaut": nbc.new_cover()}
     if action == "ouvrir":
         return carnet_projet.ouvrir(cwd, str(d["fichier"]), _rendre)
+    if action == "convertir":
+        return carnet_projet.convertir(cwd, d)
     if action == "sauver":
         return carnet_projet.sauver(cwd, d, textes)
     with _VERROU:
