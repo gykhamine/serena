@@ -5,7 +5,7 @@ SCRIPT = r"""<style>.cc-wrap{position:relative;min-width:0}.cc-calque{position:a
 .cc-pre{margin:0;border:0;background:none;white-space:pre;min-width:100%;box-sizing:border-box;font-variant-ligatures:none}
 .cc-ta{color:transparent!important;white-space:pre!important;line-height:1.5!important;font-variant-ligatures:none}.cc-ta::selection{color:transparent;background:#3e5c7a80}
 .cc-calque .cc-pre span{font-size:inherit!important}.cc-wrap:has(>textarea[hidden]){display:none}
-.cc-zoom{display:flex;justify-content:flex-end;gap:.3em}.cc-zoom button{width:auto;display:inline-block;margin:.1em 0;min-width:2.8em}
+.cc-pp{margin-right:auto}.cc-zoom{flex-wrap:wrap;display:flex;justify-content:flex-end;gap:.3em}.cc-zoom button{width:auto;display:inline-block;margin:.1em 0;min-width:2.8em}
 textarea.cc-z.cc-z{font-size:calc(var(--cb)*var(--ze))!important}
 .cc-sug{max-height:11em;overflow:auto}dialog .cc-sug{position:absolute;left:0;right:0;z-index:5;background:Canvas;box-shadow:0 6px 16px #0006;border-radius:.5em}.cc-sug:empty{display:none}.cc-sug button{display:block;width:100%;text-align:left;margin:.1em 0;overflow-wrap:anywhere}</style>
 <script>
@@ -82,6 +82,18 @@ function editeurCode(ta,nom,projet){
   b.onpointerdown=e=>e.preventDefault();// le clavier du téléphone reste ouvert
   b.onclick=()=>{zoomsChamps.set(cle,Math.min(4,Math.max(.4,(zoomsChamps.get(cle)||1)*k)));ta._zoomer();numeroterChamp(ta);geometrie()};barre.append(b)}
  ta._zoomer();
+ // « Tout sélectionner » et « Coller » sur chaque éditeur (pas sur les champs d'une ligne du no code)
+ if(!ta.classList.contains("nc-ligne")){const groupe=creerEl("span",{className:"cc-pp"});
+  const inserer=t=>{if(!t||ta.readOnly||ta.disabled)return;ta.focus();
+   // execCommand garde « Annuler » (Ctrl+Z) ; l'indentation est collée telle quelle
+   if(!document.execCommand("insertText",false,t)){ta.setRangeText(t,ta.selectionStart,ta.selectionEnd,"end");ta.dispatchEvent(new Event("input",{bubbles:true}))}fermer()};
+  // lecture refusée (page en http, réglage du navigateur) : on colle à la main dans un pop-up, puis c'est inséré
+  const aLaMain=()=>{const a=ta.selectionStart,f=ta.selectionEnd,d=boite(T.fp_coller),z=creerEl("textarea",{rows:6});z.style.width="100%";
+   d.append(creerEl("p",{textContent:T.fp_coller_aide}),z,bouton(T.fp_coller,()=>{const t=z.value;d.close();ta.focus();ta.setSelectionRange(a,f);inserer(t)}),bouton(T.fermer,()=>d.close()));d.showModal();z.focus()};
+  for(const [t,f] of [[T.fp_tout_selectionner,()=>{ta.focus();ta.select()}],
+    [T.fp_coller,async()=>{if(ta.readOnly||ta.disabled)return;let t;try{t=await navigator.clipboard.readText()}catch(e){return aLaMain()}inserer(t)}]]){
+   const b=creerEl("button",{type:"button",textContent:t});b.onpointerdown=e=>e.preventDefault();b.onclick=e=>{e.preventDefault();f()};groupe.append(b)}
+  barre.prepend(groupe)}
  const desc=Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,"value");
  Object.defineProperty(ta,"value",{configurable:true,get(){return desc.get.call(this)},set(v){desc.set.call(this,v);rendre()}});
  ta.addEventListener("input",()=>{rendre();proposer()});ta.addEventListener("scroll",geometrie,{passive:true});ta.addEventListener("click",fermer);
