@@ -12,6 +12,7 @@ import os
 import signal
 import subprocess
 import threading
+import time
 from pathlib import Path
 
 from gi.repository import GLib
@@ -64,8 +65,44 @@ def url_api(p: int) -> str:
     return f"http://127.0.0.1:{p}/v1"
 
 
+def orphelins() -> list[int]:
+    """Serveurs Black Ops lancés par une instance précédente de Serena (redémarrage) : mêmes manage.py et « runserver »."""
+    manage = trouver_manage(dossier())
+    trouves = []
+    if manage is None:
+        return trouves
+    try:
+        pids = [int(n) for n in os.listdir("/proc") if n.isdigit()]
+    except OSError:
+        return trouves
+    for pid in pids:
+        try:
+            with open(f"/proc/{pid}/cmdline", "rb") as f:
+                args = f.read().split(b"\0")
+        except OSError:
+            continue
+        if os.fsencode(str(manage)) in args and b"runserver" in args:
+            trouves.append(pid)
+    return trouves
+
+
 def en_marche() -> bool:
-    return _proc is not None and _proc.poll() is None
+    return (_proc is not None and _proc.poll() is None) or bool(orphelins())
+
+
+def _arreter_orphelins(delai: float) -> bool:
+    for sig, attente in ((signal.SIGTERM, delai), (signal.SIGKILL, 2.0)):
+        for pid in orphelins():
+            try:
+                os.kill(pid, sig)
+            except OSError:
+                pass
+        fin = time.monotonic() + attente
+        while orphelins() and time.monotonic() < fin:
+            time.sleep(0.1)
+        if not orphelins():
+            return True
+    return False
 
 
 def suivre_source(cfg) -> None:
@@ -134,7 +171,11 @@ def arreter(delai: float = 5.0):
     """Arrête le serveur (groupe entier : SIGTERM, puis SIGKILL après `delai`). Renvoie (ok, clé, args)."""
     proc = _proc
     if proc is None or proc.poll() is not None:
-        return False, P + "pas_lance", ()
+        if not orphelins():
+            return False, P + "pas_lance", ()
+        ok = _arreter_orphelins(delai)
+        _notifier()
+        return ok, P + ("arrete" if ok else "arret_echec"), ()
     try:
         pg = os.getpgid(proc.pid)
     except OSError:

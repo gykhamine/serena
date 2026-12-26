@@ -44,10 +44,30 @@ class PageIA:
         self.app, self.appel = app, appel
         self.verrou = threading.Lock()     # une génération à la fois : un seul modèle
 
+    def _config(self) -> dict:
+        """La configuration, complétée par Black Ops quand il tourne et qu'aucune autre source d'IA ne répond."""
+        from .model_rotation import inference_target
+        cfg = self.app.config or {}
+        if str(cfg.get("llama_url_externe") or "").strip() or inference_target(cfg)[0]:
+            return cfg
+        hote = cfg.get("llama_host") or "127.0.0.1"
+        try:
+            with socket.create_connection(("127.0.0.1" if hote == "0.0.0.0" else hote, int(cfg.get("llama_port") or 8080)), 1):
+                return cfg
+        except (OSError, ValueError):
+            pass
+        try:
+            from . import blackops
+            if blackops.en_marche():
+                return {**cfg, "llama_url_externe": blackops.url_api(blackops.port(cfg))}
+        except (ImportError, ValueError):
+            pass
+        return cfg
+
     def etat(self) -> dict:
         """Ce qui est activé : serveur local à l'écoute, moteur externe réglé (jeton)."""
         from .model_rotation import inference_target
-        cfg = self.app.config or {}
+        cfg = self._config()
         hote = cfg.get("llama_host") or "127.0.0.1"
         try:
             with socket.create_connection(("127.0.0.1" if hote == "0.0.0.0" else hote, int(cfg.get("llama_port") or 8080)), 1):
@@ -59,7 +79,7 @@ class PageIA:
     def disponible(self) -> bool:
         """Moteur externe réglé (jeton), aiguillage à chaud, ou serveur local qui écoute."""
         from .model_rotation import inference_target
-        cfg = self.app.config or {}
+        cfg = self._config()
         if str(cfg.get("llama_url_externe") or "").strip() or inference_target(cfg)[0]:
             return True
         hote = cfg.get("llama_host") or "127.0.0.1"
@@ -107,7 +127,7 @@ class PageIA:
         if not self.verrou.acquire(blocking=False):
             raise ValueError(textes["serena_occupe"])
         try:
-            r = self.appel(self.app.config, payload)
+            r = self.appel(self._config(), payload)
         finally:
             self.verrou.release()
         if r.status_code != 200:
@@ -130,7 +150,7 @@ class PageIA:
         if not self.verrou.acquire(blocking=False):
             raise ValueError(textes["serena_occupe"])
         try:
-            r = self.appel(self.app.config, payload)
+            r = self.appel(self._config(), payload)
         finally:
             self.verrou.release()
         if r.status_code != 200:
