@@ -390,7 +390,9 @@ SCRIPT = SCRIPT[:-len("</script>")] + r"""
  const documentation=()=>{const d=boite(T.fp_doc_nb),sections=[];d.style.width="min(46em,96vw)";
   for(let i=1;T["fp_doc_nb_t"+i];i++)sections.push([T["fp_doc_nb_t"+i],T["fp_doc_nb_p"+i]]);
   d.append(boutonCopie(()=>sections.map(([t,p])=>t+"\n\n"+p).join("\n\n"),T.fp_doc_nb_tout));
-  for(const [t,p] of sections){const pre=creerEl("pre",{textContent:p});pre.style.cssText="white-space:pre-wrap;overflow-wrap:anywhere";d.append(creerEl("h3",{textContent:t}),boutonCopie(()=>p),pre)}
+  for(const [t,p] of sections){const pre=creerEl("pre",{textContent:p});pre.style.cssText="white-space:pre-wrap;overflow-wrap:anywhere";// titre et bouton dans leur propre rangée : un seul bouton par rangée, la page ne les regroupe pas sous « ⋯ »
+   const tete=creerEl("div"),h=creerEl("h3",{textContent:t});tete.style.cssText="display:flex;gap:.5em;align-items:center;justify-content:space-between";h.style.cssText="margin:0;min-width:0";
+   const copie=boutonCopie(()=>p);copie.style.flex="none";tete.append(h,copie);tete.style.marginTop="1em";d.append(tete,pre)}
   d.append(bouton(T.fermer,()=>d.close()));d.showModal();d.scrollTop=0};
  $("nba").after(btn(T.fp_nb_contexte,copierContexte),btn(T.fp_doc_nb,documentation));
  let gardees=[];try{gardees=JSON.parse(sessionStorage.getItem("carnet2"))||[]}catch(e){}
@@ -401,7 +403,7 @@ SCRIPT = SCRIPT[:-len("</script>")] + r"""
  (gardees.length?gardees:[{}]).forEach(d=>ajouter(d));montrerGarde();$("nbg").onclick=editerGarde;
  // recherche d'une cellule par son contenu (code et retours), comme dans les cours : ◀ ▶ ou Entrée
  {const barre=creerEl("div",{id:"nbrch"}),q=creerEl("input",{type:"search",placeholder:T.fp_chercher,autocomplete:"off",autocapitalize:"none"}),etat=creerEl("span",{role:"status"});
-  barre.style.cssText="display:flex;gap:.3em;align-items:center;position:sticky;top:0;z-index:5;background:Canvas;padding:.3em 0";q.setAttribute("aria-label",T.fp_chercher);q.style.cssText="flex:1;min-width:0;margin:0";
+  barre.style.cssText="display:flex;gap:.3em;align-items:center;position:sticky;top:0;z-index:4;background:Canvas;padding:.3em 0";q.setAttribute("aria-label",T.fp_chercher);q.style.cssText="flex:1;min-width:0;margin:0";
   let ici=0,delai,marques=[];
   const effacer=()=>{marques.forEach(f=>f());marques=[];etat.textContent=""};
   // recalculés à chaque déplacement : les cellules ont pu changer entre-temps
