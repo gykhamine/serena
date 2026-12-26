@@ -22,9 +22,19 @@ SCRIPT = r"""<script>
  installer.onclick=()=>{if(projet.value)agir({action:"installer",projet:projet.value},installer)};
  detacher.onclick=()=>agir({action:"detacher"},detacher);
  const maj=creerEl("button",{type:"button",onclick:()=>agir({action:"maj"},maj)}),copie=boutonCopie(()=>[...entreesJ].reverse().map(x=>x[2]).join("\n"),"…"),vide=creerEl("button",{type:"button",onclick:async()=>{if(await demander(vide.textContent+" ?"))agir({action:"vider"},vide)}}),outils=creerEl("div");
+ // sélection multiple, comme dans le Log ; les coches survivent à la relecture du journal
+ const choisies=new Set(),barre=creerEl("div",{hidden:true}),tout=creerEl("input",{type:"checkbox"}),et=creerEl("label"),effacer=creerEl("button",{type:"button",id:"bosu"});
+ const cleE=x=>x[0]+":"+x[1];tout.style.cssText="width:auto;margin-right:.5em";et.append(tout,T.canal_tout);effacer.style.cssText="width:auto;margin:.15em";barre.append(et,effacer);
+ const compter=()=>{const n=choisies.size;barre.hidden=!entreesJ.length;effacer.disabled=!n;effacer.textContent=T.canal_suppr_selection+(n?" ("+n+")":"");
+  tout.checked=!!n&&n==entreesJ.length;tout.indeterminate=!!n&&n<entreesJ.length};
+ tout.onchange=()=>{for(const x of entreesJ)tout.checked?choisies.add(cleE(x)):choisies.delete(cleE(x));for(const c of journal.querySelectorAll("input"))c.checked=tout.checked;compter()};
+ // tout coché : le journal entier est vidé, entrées plus anciennes comprises
+ effacer.onclick=async()=>{const complet=choisies.size==entreesJ.length,liste=entreesJ.filter(x=>choisies.has(cleE(x))).map(x=>[x[0],x[1]]);
+  if(!await demander(complet?vide.textContent+" ?":T.canal_log_confirmer.replace("{0}",liste.length)))return;
+  choisies.clear();compter();agir(complet?{action:"vider"}:{action:"vider",liste},effacer)};
  etatp.style.fontWeight="700";outils.append(copie,vide);
  lien.append(creerEl("b",{textContent:"Code de Black Ops"}),suivi,projet,installer,maj,detacher);
- corps.append(etatp,url,actions,lien,lp,la,li,ok,titre,outils,journal);
+ corps.append(etatp,url,actions,lien,lp,la,li,ok,titre,outils,barre,journal);
  port.oninput=auto.onchange=ia.onchange=()=>saisie=true;
  ok.onclick=()=>agir({action:"regler",port:port.value,auto:auto.checked,ia:ia.checked},ok);
  function peindre(r){const T_=r.textes;etatp.textContent=r.present?(r.marche?(r.pret?"● "+T_.tip_marche:"◐ "+T_.etat_demarrage):"○ "+T_.tip_arrete):r.absent;etatp.style.color=r.marche?(r.pret?"#2a9d55":"#c98a10"):"";url.textContent=(r.marche&&r.pret?T_.ia_active+" — ":"")+r.url+(r.derniere?" — "+T_.derniere_maj+" "+r.derniere:"");
@@ -33,11 +43,12 @@ SCRIPT = r"""<script>
   if(!saisie){port.value=r.port;auto.checked=r.auto;ia.checked=r.ia}
   lister();detacher.hidden=!r.source;
   suivi.textContent=(r.source?"Suit le projet : "+r.source:"Aucun projet suivi.")+" — Installation : "+r.chemin+(r.erreur?" — Mise à jour refusée : "+r.erreur:"");
-  entreesJ=r.entrees;const cle=JSON.stringify(r.entrees);if(cle!=vu){vu=cle;journal.replaceChildren(...r.entrees.map(entree))}}
+  entreesJ=r.entrees;const cle=JSON.stringify(r.entrees);if(cle!=vu){vu=cle;const la_=new Set(r.entrees.map(cleE));for(const k of choisies)if(!la_.has(k))choisies.delete(k);journal.replaceChildren(...r.entrees.map(entree))}compter()}
  // une entrée, comme dans le Log : son texte, Copier et Supprimer
  function entree([repere,rang,texte]){const p=creerEl("p"),h=creerEl("small"),s=creerEl("span",{textContent:""}),m=creerEl("span",{textContent:texte}),
    d=creerEl("button",{type:"button",textContent:T.fp_supprimer,onclick:()=>agir({action:"vider",repere,rang},d)});
-  if(/Traceback|Error|" [45]\d\d /.test(texte))p.className="err";h.append(s,boutonCopie(()=>texte),d);p.append(h,m);return p}
+  if(/Traceback|Error|" [45]\d\d /.test(texte))p.className="err";const coche=creerEl("input",{type:"checkbox",checked:choisies.has(repere+":"+rang)});coche.style.cssText="width:auto;margin-right:.5em";coche.setAttribute("aria-label",texte.slice(0,80));
+  coche.onchange=()=>{coche.checked?choisies.add(repere+":"+rang):choisies.delete(repere+":"+rang);compter()};h.append(coche,s,boutonCopie(()=>texte),d);p.append(h,m);return p}
  async function agir(d,b){clearTimeout(minuteur);if($("c").value.trim().length!=$("c").maxLength)return;if(b)b.disabled=true;
   try{const r=await appel(d);if(d.action=="regler"&&r.ok)saisie=false;if(b)b.disabled=false;peindre(r);if(r.message)noter(r.message,r.ok)}
   catch(e){if(b){b.disabled=false;noter(typeof e=="string"?e:T.echec,false)}}
@@ -75,24 +86,27 @@ def _repere(e: str) -> str:
     return hashlib.md5(_lisible(e).encode()).hexdigest()
 
 
-def vider(chemin, repere: str = "", rang: int = 0) -> None:
-    """Sans repère : tout le journal. Sinon une entrée (la `rang`-ième identique en partant de la fin).
+def vider(chemin, repere: str = "", rang: int = 0, liste=None) -> None:
+    """Sans repère ni liste : tout le journal. Sinon les entrées (repère, rang : la `rang`-ième identique en partant de la fin).
     Réécrit sur place : Black Ops garde le même fichier ouvert et continue d'y écrire à la suite."""
     with open(chemin, "r+b") as f:
-        if not repere:
+        if not repere and liste is None:
             f.truncate(0)
             return
-        liste = entrees(f.read().decode("utf-8", "surrogateescape"))
-        for i in range(len(liste) - 1, -1, -1):
-            if _repere(liste[i]) == repere:
-                if rang:
-                    rang -= 1
-                    continue
-                del liste[i]
-                f.seek(0)
-                f.write("".join(liste).encode("utf-8", "surrogateescape"))
-                f.truncate()
-                return
+        voulues = {(str(r), int(n)) for r, n in (liste if liste is not None else [(repere, rang)])}
+        toutes = entrees(f.read().decode("utf-8", "surrogateescape"))
+        vus: dict = {}
+        retirees = set()
+        for i in range(len(toutes) - 1, -1, -1):      # rangs comptés sur le journal d'origine
+            if toutes[i].strip():
+                r = _repere(toutes[i])
+                if (r, vus.get(r, 0)) in voulues:
+                    retirees.add(i)
+                vus[r] = vus.get(r, 0) + 1
+        if retirees:
+            f.seek(0)
+            f.write("".join(e for i, e in enumerate(toutes) if i not in retirees).encode("utf-8", "surrogateescape"))
+            f.truncate()
 
 
 class PageBlackOps:
@@ -141,7 +155,7 @@ class PageBlackOps:
                     message, reussi = str(e), False
         elif action == "vider":
             try:
-                vider(_serena("config").work_subdir("logs") / "blackops.log", str(d.get("repere", "")), int(d.get("rang", 0)))
+                vider(_serena("config").work_subdir("logs") / "blackops.log", str(d.get("repere", "")), int(d.get("rang", 0)), d.get("liste"))
             except FileNotFoundError:
                 pass
         elif action != "etat":

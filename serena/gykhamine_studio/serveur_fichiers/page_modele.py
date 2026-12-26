@@ -166,7 +166,7 @@ async function parametres(appel,q,titre,parti){
  d.onclose=()=>d.remove();d.append(f);document.body.append(d);d.classList.add("saisie");integrer(d);cibler()}
 const lignes=new WeakMap();
 const TONS={vert:["#b","#ba","#fb","#fdl","#nb","#kb","#gc","#commit","#mga","a[download]","fp_telecharger","maj_valider","otp_valider"],violet:["#fex","canal_executer","param_lancer"],
- ambre:["#fu","#push","#fm_git","#mgm","#sm","#sg","#frp","#frn","fp_renommer","fp_remplacer"],rouge:["#fsu","#lv","#exs","#lsu","fp_supprimer","canal_supprimer","canal_arreter"],gris:["#cx","#sx","#fx","#mx","maj_annuler","param_fermer"]};
+ ambre:["#fu","#push","#fm_git","#mgm","#sm","#sg","#frp","#frn","fp_renommer","fp_remplacer"],rouge:["#fsu","#lv","#exs","#lsu","#bosu","fp_supprimer","canal_supprimer","canal_arreter"],gris:["#cx","#sx","#fx","#mx","maj_annuler","param_fermer"]};
 function teindre(){for(const b of document.querySelectorAll("button,a.dl")){const texte=b.textContent.trim();
  const ton=Object.keys(TONS).find(n=>TONS[n].some(c=>c[0]=="#"||c[0]=="a"&&c[1]=="["?b.matches(c):T[c]===texte));if(ton&&b.dataset.ton!=ton)b.dataset.ton=ton;else if(!ton&&b.dataset.ton)delete b.dataset.ton}}
 new MutationObserver(teindre).observe(document.body,{childList:true,subtree:true,characterData:true});teindre();
