@@ -155,8 +155,10 @@ if($("cp")){const v=n=>$("cp_"+n)?$("cp_"+n).value.trim():"";
   if(a=="admin"&&$("cp_admin"))$("cp_admin").value=donnees.valeur;
   for(const n of ["jeton","api","code_admin"])$("cp_"+n).value="";charger()}}
 async function parametres(appel,q,titre,parti){
+ // spinner dès le lancement : un script court finit avant la première liste des exécutions
+ const lancer=async demande=>{const w=attente(T.canal_cours+" : "+titre);w.executer();try{await parti(await demande())}finally{w.fin()}};
  const i=(await appel("/executer",{...q,formulaire:"champs"})).formulaire;
- if(!i)return parti(await appel("/executer",q,""));
+ if(!i)return lancer(()=>appel("/executer",q,""));
  const el=(n,p={})=>Object.assign(document.createElement(n),p),cle=JSON.stringify(q),m=saisies.get(cle)||{v:{},commande:null,extra:""};
  const d=el("dialog"),f=el("form"),erreur=el("p",{role:"alert"}),lecteurs=[],lignes=[];
  d.style.cssText="width:min(26em,92vw);max-height:85vh;box-sizing:border-box;overflow:auto;border:1px solid #8886;border-radius:.8em;background:Canvas;color:CanvasText";erreur.style.color="#d33";
@@ -180,9 +182,9 @@ async function parametres(appel,q,titre,parti){
  if(menu)menu.onchange=filtrer;filtrer();
  f.onsubmit=async e=>{e.preventDefault();ok.disabled=true;erreur.textContent="";
   const valeurs=lecteurs.map(x=>x[2]()),commande=menu?menu.value:null;
-  try{const r=await appel("/executer",{...q,formulaire:"valeurs"},JSON.stringify({valeurs,commande,extra:extra.value}));
+  try{await lancer(async()=>{const r=await appel("/executer",{...q,formulaire:"valeurs"},JSON.stringify({valeurs,commande,extra:extra.value}));
    saisies.set(cle,{commande,extra:extra.value,v:Object.fromEntries(lecteurs.flatMap(([k,c],n)=>c.secret?[]:[[k,valeurs[n]]]))});
-   d.close();await parti(r)}catch(x){erreur.textContent=String(x);ok.disabled=false;
+   d.close();return r})}catch(x){erreur.textContent=String(x);ok.disabled=false;
    const fautif=i.champs.find(c=>String(x).endsWith(" "+c.nom));if(fautif)cibler(fautif.nom)}};
  const cibler=nom=>{const l=lignes.filter(([,b])=>!b.hidden),[,b]=(nom?l.find(([c])=>c.nom==nom):l.find(([c,b])=>c.requis&&!b.querySelector("input,select")?.value)||l[0])||[];
   viser(b||extra,b?b.querySelector("button")||b.querySelector("input,select"):extra)};

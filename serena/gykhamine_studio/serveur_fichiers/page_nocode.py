@@ -357,6 +357,8 @@ SCRIPT = SCRIPT[:-len("</script>")] + r"""
   else{const f=creerEl("form"),s=creerEl("input",{type:q.secret?"password":"text",autocomplete:"off",autocapitalize:"none",spellcheck:false});f.append(s,creerEl("button",{textContent:T.canal_valider}));f.onsubmit=e=>{e.preventDefault();repondre(s.value)};d.append(f)}
   d.classList.add("integre");c.vue.append(d);d.show();d.scrollIntoView({block:"nearest"})}
  async function lancer(c){c.liens=[];if(c.type=="markdown"&&c.code.trim()&&c.apercu.hidden)await apercu(c);if(c.type!="code"||!c.code.trim())return true;if(actif)return false;actif=c;c.canal=null;
+   // même spinner et même barre que les autres traitements de la page
+   const w=attente(T.canal_cours+" : "+(nomf.value||"Notebook")+" · "+(cellules.indexOf(c)+1));w.executer();w.arretable(()=>requete("/nb",{},JSON.stringify({action:"interrompre"})));
   try{await sauver();let r=await requete("/nb",{},JSON.stringify({action:"executer",code:c.code,fichier:nomf.value}));
    for(;;){c.numero=r.numero;c.brut=r.brut;retours(c);if(!r.cours)break;if(r.demande)questionnerCellule(c,r.demande);c.sortie.prepend(creerEl("small",{textContent:T.attente+" "}));
     await new Promise(f=>setTimeout(f,600));r=await requete("/nb",{},JSON.stringify({action:"etat"}))}
@@ -364,7 +366,7 @@ SCRIPT = SCRIPT[:-len("</script>")] + r"""
    if((c.fichiers||[]).some(f=>f[0].endsWith(".page.html"))){window.attendrePage?.(c.canal);await window.suivreCanal?.()}
    else if(c.canal)window.suivreCanal?.();
    return !r.sorties.some(o=>o.erreur)}
-  catch(e){c.sortie.textContent=typeof e=="string"?e:T.echec+" : "+(e?.message||e);return false}finally{actif=null;c.question?.d.close();c.question=null}}
+  catch(e){c.sortie.textContent=typeof e=="string"?e:T.echec+" : "+(e?.message||e);return false}finally{w.fin();actif=null;c.question?.d.close();c.question=null}}
  const dessiner=()=>{zone.replaceChildren(...cellules.map(c=>c.vue));cellules.forEach(c=>c.entete());cellules.forEach(c=>c.monter());cellules.forEach((c,i)=>c.debut.style.display=i==cellules.length-1?"inline-block":"none")};
  function ajouter(d={},rang=cellules.length){const c={type:d.type||"code",code:d.code||"",brut:d.sorties||[],numero:d.numero||0,meta:d.meta,canal:d.canal,fichiers:d.fichiers,liens:d.liens},
    v=c.vue=creerEl("div"),z=creerEl("textarea",{value:c.code,spellcheck:false,autocapitalize:"off",wrap:"off"});c.sortie=creerEl("div");
