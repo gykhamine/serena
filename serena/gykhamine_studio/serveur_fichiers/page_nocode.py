@@ -352,7 +352,7 @@ SCRIPT = SCRIPT[:-len("</script>")] + r"""
    else if(c.canal)window.suivreCanal?.();
    return !r.sorties.some(o=>o.erreur)}
   catch(e){c.sortie.textContent=typeof e=="string"?e:T.echec+" : "+(e?.message||e);return false}finally{actif=null;c.question?.d.close();c.question=null}}
- const dessiner=()=>{zone.replaceChildren(...cellules.map(c=>c.vue));cellules.forEach(c=>c.monter())};
+ const dessiner=()=>{zone.replaceChildren(...cellules.map(c=>c.vue));cellules.forEach((c,i)=>c.titre.textContent=(i+1)+" · "+{code:"Python",markdown:"Markdown",raw:"Raw"}[c.type]);cellules.forEach(c=>c.monter())};
  function ajouter(d={},rang=cellules.length){const c={type:d.type||"code",code:d.code||"",brut:d.sorties||[],numero:d.numero||0,meta:d.meta,canal:d.canal,fichiers:d.fichiers,liens:d.liens},
    v=c.vue=creerEl("div"),z=creerEl("textarea",{value:c.code,spellcheck:false,autocapitalize:"off",wrap:"off"});c.sortie=creerEl("div");
   v.style.cssText="border:1px solid #8886;border-radius:.6em;padding:.4em;margin:.5em 0;min-width:0";z.style.cssText="width:100%;box-sizing:border-box;font:calc(var(--z,14px)*var(--zi,1)) monospace";
@@ -365,7 +365,8 @@ SCRIPT = SCRIPT[:-len("</script>")] + r"""
    fenetreNoCode("Notebook",arbreNoCode(bloc,appel,x=>code=x,imports),async()=>{if(imports.size)code=(await appel(JSON.stringify({imports:[...imports],code}))).code;poser(code)})}
   c.champ=z;c.apercu=creerEl("div",{hidden:true});c.apercu.style.fontSize="calc(var(--z,14px)*var(--zi,1))";c.bascule=btn(T.fp_apercu,()=>apercu(c));
   const outils=creerEl("div");outils.style.cssText="display:flex;flex-wrap:wrap;align-items:center";
-  v.append(creerEl("small",{textContent:{code:"Python",markdown:"Markdown",raw:"Raw"}[c.type]}),z,c.apercu,outils,c.sortie);
+  c.titre=creerEl("small",{textContent:(rang+1)+" · "+{code:"Python",markdown:"Markdown",raw:"Raw"}[c.type]});
+  v.append(c.titre,z,c.apercu,outils,c.sortie);
   outils.append(...(c.type=="markdown"?[c.bascule]:[]),...(c.type=="code"?[btn("▶ "+T.fp_nb_executer,()=>lancer(c)),btn("■",()=>requete("/nb",{},JSON.stringify({action:"interrompre"})).catch(()=>{}),T.fp_nb_arreter),btn(T.fp_nocode,nocode),btn("✂ "+T.fp_nb_decouper,async()=>{const ancien=c.code;try{const r=await requete("/nb",{},JSON.stringify({action:"decouper",code:ancien}));
      if(!cellules.includes(c)||c.code!=ancien)return noter(T.fp_conflit,false);if(r.codes.length<2)return noter(T.fp_nb_un_bloc,true);
      const rang=cellules.indexOf(c),sorties=c.brut,numero=c.numero,canal=c.canal,fichiers=c.fichiers,liens=c.liens;cellules.splice(rang,1);
@@ -431,14 +432,16 @@ SCRIPT = SCRIPT[:-len("</script>")] + r"""
   let ici=0,delai,marques=[];
   const effacer=()=>{marques.forEach(f=>f());marques=[];etat.textContent=""};
   // recalculés à chaque déplacement : les cellules ont pu changer entre-temps
-  const trouver=mot=>cellules.flatMap(c=>[
+  // « 12 » ou « #12 » : la cellule 12 d'abord, puis les textes qui contiennent le nombre
+  const trouver=mot=>[...(/^#?[0-9]+$/.test(mot)&&cellules[mot.replace("#","")-1]?[{c:cellules[mot.replace("#","")-1],tete:true}]:[]),...cellules.flatMap(c=>[
    ...c.code.split("\n").flatMap((l,n)=>normer(l).includes(mot)?[{c,ligne:n,col:normer(l).indexOf(mot)}]:[]),
-   ...[...c.sortie.querySelectorAll(":scope>pre,:scope>div:not(.nb-actions),:scope>a.dl")].filter(e=>normer(e.textContent).includes(mot)).map(e=>({c,retour:e}))]);
+   ...[...c.sortie.querySelectorAll(":scope>pre,:scope>div:not(.nb-actions),:scope>a.dl")].filter(e=>normer(e.textContent).includes(mot)).map(e=>({c,retour:e}))])];
   const entourer=e=>{const avant=e.style.outline;e.style.outline="3px solid #f80";marques.push(()=>e.style.outline=avant)};
   const aller=pas=>{clearTimeout(delai);effacer();const mot=normer(q.value.trim());if(!mot)return;
    const t=trouver(mot);if(!t.length){etat.textContent="0";return}
    ici=((ici+pas)%t.length+t.length)%t.length;etat.textContent=(ici+1)+"/"+t.length;
-   const {c,ligne,col,retour}=t[ici];entourer(c.vue);
+   const {c,ligne,col,retour,tete}=t[ici];entourer(c.vue);
+   if(tete){c.titre.scrollIntoView({block:"center"});return}
    if(retour){entourer(retour);retour.scrollIntoView({block:"center"});return}
    if(c.champ.hidden){c.apercu.scrollIntoView({block:"center"});return}   // Markdown affiché en aperçu
    // bande posée sur la ligne trouvée, sans prendre le focus (le clavier reste sur la recherche)

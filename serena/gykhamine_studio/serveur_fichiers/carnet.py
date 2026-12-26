@@ -2,6 +2,7 @@
 interpréteur persistant de la bibliothèque standard prend le relais."""
 from __future__ import annotations
 
+import ast
 import atexit
 import base64
 import tempfile
@@ -176,15 +177,30 @@ def _question(s):
 def decouper_cellule(code: str) -> list[str]:
     if code.lstrip().startswith("%%"):     # la magie de cellule vaut pour toute la cellule
         return [code]
-    codes, attente, imports = [], "", False
+    try:                                   # lignes prises à l'intérieur d'une instruction : jamais coupées
+        arbre = ast.parse(re.sub(r"(?m)^([ \t]*)[%!].*$", r"\1pass", code))
+    except (SyntaxError, ValueError):
+        return [code]
+    dedans = set()
+    for n in arbre.body:
+        debut = min([n.lineno, *(d.lineno for d in getattr(n, "decorator_list", []))])
+        dedans.update(range(debut + 1, n.end_lineno + 1))
+    codes, attente, imports, ligne = [], "", False, 1
     for b in decouper(code, "cellule.py"):
         t = b["code"]
+        suite, ligne = ligne in dedans, ligne + t.count("\n")
+        if suite:
+            if codes and not attente:
+                codes[-1] += t
+            else:
+                attente += t
+            continue
         utiles = [l for l in t.splitlines() if l.strip() and not l.lstrip().startswith("#")]
         if not utiles:                      # commentaires et lignes vides : avec le bloc qui suit
             attente += t
             continue
         imp = all(l.startswith(("import ", "from ")) for l in utiles)
-        if codes and (utiles[0][0].isspace() or imp and imports):   # suite indentée, imports à la suite
+        if codes and (imp and imports):   # imports à la suite
             codes[-1] += attente + t
         else:
             codes.append(attente + t)
