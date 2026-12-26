@@ -41,7 +41,9 @@ _SCRIPT = r"""<style>
 #cours-cote button{display:block;box-sizing:border-box;width:100%;max-width:100%;min-width:0;text-align:left;margin:.25em 0;overflow-wrap:anywhere;white-space:normal}
 #cours-cote details{min-width:0;margin:.25em 0;padding-left:.6em}#cours-cote summary{overflow-wrap:anywhere}
 .cours-fenetre{width:min(46em,96vw)!important;max-height:90vh!important;overflow-x:hidden!important}
-.cours-tete{position:sticky;top:-1em;z-index:1;background:Canvas;display:flex;gap:.3em;align-items:center;padding:.5em 0}
+.cours-rch{display:flex;gap:.3em;align-items:center;flex-basis:100%}.cours-rch input{flex:1;min-width:0;margin:0}.cours-rch button{margin:0}
+mark.rch-m{background:#fd0a;color:inherit}mark.rch-m.ici{background:#f80;color:#000}
+.cours-tete{flex-wrap:wrap;position:sticky;top:-1em;z-index:1;background:Canvas;display:flex;gap:.3em;align-items:center;padding:.5em 0}
 .cours-tete b{flex:1;min-width:0;overflow-wrap:anywhere}.cours-tete button{flex:none;width:auto}
 .cours-corps{font-size:var(--z,14px);overflow-wrap:anywhere;min-width:0}
 .cours-corps pre{white-space:pre;overflow:auto;max-width:100%;border:1px solid #8886;border-radius:.4em;padding:.5em;font-size:1em}
@@ -57,7 +59,27 @@ _SCRIPT = r"""<style>
  const afficher=(chemin,r)=>{const d=boite(""),tete=creer("div",{className:"cours-tete"}),corps=creer("div",{className:"cours-corps"});d.className="cours-fenetre";
   if(r.html)corps.innerHTML=r.html;else corps.append(creer("pre",{className:"brut",textContent:r.texte}));
   tete.append(creer("b",{textContent:chemin}),bouton("A−",()=>zoomer(-2)),bouton("A+",()=>zoomer(2)),bouton("✕",()=>d.close()));
-  d.replaceChildren(tete,corps);if(id("ia"))d.append(formateur(chemin));d.showModal();d.scrollTop=0};
+  tete.append(recherche(corps));d.replaceChildren(tete,corps);if(id("ia"))d.append(formateur(chemin));d.showModal();d.scrollTop=0};
+ // recherche dans le cours affiché : passages surlignés, ◀ ▶ (ou Entrée) pour aller de l'un à l'autre
+ const recherche=corps=>{const z=creer("div",{className:"cours-rch"}),q=creer("input",{type:"search",placeholder:T.fp_chercher,autocomplete:"off",autocapitalize:"none"}),n=creer("span",{role:"status"});
+  let trouves=[],ici=0,delai;
+  const plier=c=>c.normalize("NFD").replace(/\p{M}/gu,"").toLowerCase();   // sans accents ni majuscules
+  const aller=k=>{if(!trouves.length)return;trouves[ici]?.forEach(m=>m.classList.remove("ici"));ici=(k+trouves.length)%trouves.length;
+   trouves[ici].forEach(m=>m.classList.add("ici"));trouves[ici][0].scrollIntoView({block:"center"});n.textContent=(ici+1)+"/"+trouves.length};
+  const chercher=()=>{clearTimeout(delai);for(const m of corps.querySelectorAll("mark.rch-m"))m.replaceWith(...m.childNodes);corps.normalize();
+   trouves=[];ici=0;n.textContent="";const mot=plier(q.value.trim());if(!mot)return;
+   // tout le texte mis bout à bout : un terme coupé par du gras ou du code est quand même trouvé
+   let texte="";const places=[],w=document.createTreeWalker(corps,NodeFilter.SHOW_TEXT);
+   for(let t;t=w.nextNode();)for(let i=0;i<t.data.length;i++)for(const c of plier(t.data[i])){texte+=c;places.push([t,i])}
+   const spans=[];for(let i=texte.indexOf(mot);i>=0&&spans.length<500;i=texte.indexOf(mot,i+mot.length))spans.push([places[i],places[i+mot.length-1]]);
+   // posés de la fin vers le début : les positions précédentes restent justes
+   for(const [[d,a],[f,b]] of spans.reverse()){const noeuds=[];const v=document.createTreeWalker(corps,NodeFilter.SHOW_TEXT);v.currentNode=d;
+    for(let t=d;t;t=v.nextNode()){noeuds.push(t);if(t===f)break}
+    trouves.unshift(noeuds.map(t=>{const r=document.createRange(),m=creer("mark",{className:"rch-m"});r.setStart(t,t===d?a:0);r.setEnd(t,t===f?b+1:t.length);r.surroundContents(m);return m}))}
+   if(trouves.length)aller(0);else n.textContent="0"};
+  q.oninput=()=>{clearTimeout(delai);delai=setTimeout(chercher,300)};
+  q.onkeydown=e=>{if(e.key!="Enter")return;e.preventDefault();if(trouves.length)aller(ici+(e.shiftKey?-1:1));else chercher()};
+  z.append(q,n,bouton("◀",()=>aller(ici-1)),bouton("▶",()=>aller(ici+1)));return z};
  // question courte au formateur (IA locale) : une question, une réponse, sans historique
  const formateur=chemin=>{const z=creer("div"),q=creer("input",{maxLength:500,placeholder:T.fp_formateur}),rep=creer("p",{role:"status"});
   q.style.cssText="width:100%;box-sizing:border-box;font:inherit";rep.style.whiteSpace="pre-wrap";
