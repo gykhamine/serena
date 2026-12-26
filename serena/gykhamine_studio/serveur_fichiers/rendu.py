@@ -141,7 +141,7 @@ def _css_code() -> str:
 
 # Champs de saisie : la même famille que les boutons (dégradé léger, bordure teintée, halo au focus). Partagé par la porte et la page.
 _CSS_CHAMPS = """
-input,select,textarea{--t:47,128,237;accent-color:rgb(var(--t))}
+input,select,textarea{--t:88,128,184;accent-color:rgb(var(--t))}
 input:not([type=checkbox],[type=radio],[type=range],[type=file]),select,textarea{-webkit-appearance:none;appearance:none;box-sizing:border-box;font:inherit;color:inherit;padding:.7em .9em;border:1.5px solid rgba(var(--t),.45);border-radius:.7em;background:linear-gradient(135deg,rgba(var(--t),.13),rgba(var(--t),.04));box-shadow:inset 0 1px 3px rgba(var(--t),.18);outline:0;transition:border-color .15s,box-shadow .15s}
 textarea{width:100%;min-height:6em;resize:vertical;line-height:1.4}
 input::placeholder,textarea::placeholder{color:inherit;opacity:.5}

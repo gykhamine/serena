@@ -8,7 +8,7 @@ import secrets
 import tempfile
 from .reglages import BLOC
 
-FOND = ("/serena", "/maj", "/git", "/installer", "/cloner")
+FOND = ("/serena", "/maj", "/git", "/installer", "/cloner", "/ia")
 GARDEES = 50                    # résultats terminés conservés
 ENVOI_MAX = 1024 ** 3           # au-delà : traitement direct, comme avant
 

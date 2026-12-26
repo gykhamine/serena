@@ -75,7 +75,7 @@ TEXTES = {**TEXTES_API, "fp_nc_element": "Balise", "fp_nc_var": "Variable", "fp_
           "installer_ok": "Projet installé et exposé",
           "installer_non_expose": "Projet installé, mais non exposé",
           "installer_refuse": "Installation refusée : accès public ou zip invalide",
-          "fp_chercher": "Chercher un fichier", "fp_chercher_contenu": "Chercher dans les fichiers", "fp_contenu": "Contenu des fichiers", "fp_aucun": "Aucun résultat", "fp_limite": "Résultats limités : précisez la recherche.", "fp_chercher_bloc": "Chercher un bloc ou du texte", "tache_perdue": "Serveur redémarré : vérifiez le résultat.", "fp_titre": "Fichiers du projet", "fp_mettre_a_jour": "Terminé : mettre à jour", "fp_maj_message": "Mise à jour des fichiers du projet",
+          "fp_chercher": "Chercher un fichier", "fp_chercher_contenu": "Chercher dans les fichiers", "fp_contenu": "Contenu des fichiers", "fp_aucun": "Aucun résultat", "fp_limite": "Résultats limités : précisez la recherche.", "fp_chercher_bloc": "Chercher un bloc ou du texte", "tache_perdue": "Serveur redémarré : vérifiez le résultat.", "fp_formateur": "Question courte au formateur", "fp_demander": "Demander", "fp_annuler_ia": "Annuler l'IA", "fp_titre": "Fichiers du projet", "fp_mettre_a_jour": "Terminé : mettre à jour", "fp_maj_message": "Mise à jour des fichiers du projet",
           "fp_projet": "Projet",
           "fp_choisir": "Choisissez le projet",
           "fp_parent": "Dossier parent",

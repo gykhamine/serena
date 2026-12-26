@@ -32,7 +32,7 @@ button{width:fit-content;max-width:100%;padding:.3em .7em;font-size:.82em;border
 #fm{position:absolute;top:calc(100% + .3em);right:0;width:max-content;min-width:11em;max-width:80vw;z-index:5}#fm>div{background:Canvas;border-radius:.7em;box-shadow:0 .5em 1.5em #0006}.menu.ouvert#fm>div{border:1px solid #8886;padding:.25em}
 #fm button{width:100%;margin:0;border:0;background:none;padding:.45em .7em;border-radius:.4em}#fm button:hover,#fm button:active{background:#2a7de133}
 __CSS_CODE__
-button,a.dl,::file-selector-button{--t:47,128,237;border:1.5px solid rgba(var(--t),.75)!important;background:linear-gradient(135deg,rgba(var(--t),.30),rgba(var(--t),.12))!important;box-shadow:0 2px 8px rgba(var(--t),.22)}
+button,a.dl,::file-selector-button{--t:88,128,184;border:1.5px solid rgba(var(--t),.5)!important;background:linear-gradient(135deg,rgba(var(--t),.20),rgba(var(--t),.08))!important;box-shadow:0 2px 6px rgba(var(--t),.14)}
 ::file-selector-button{color:inherit;font:inherit;border-radius:.5em;padding:.4em .8em;margin-right:.6em}
 button:active,a.dl:active,#fm button:hover{background:rgba(var(--t),.45)!important}
 [data-ton=vert]{--t:34,160,90}[data-ton=rouge]{--t:220,55,60}[data-ton=ambre]{--t:214,137,16}[data-ton=violet]{--t:142,68,200}[data-ton=gris]{--t:128,128,140}
@@ -49,7 +49,7 @@ dialog.integre{position:static;display:block;box-sizing:border-box;width:auto!im
 __CSS_CHAMPS__#tete #c{margin:0;padding:.5em .7em;background:linear-gradient(135deg,rgba(var(--t),.13),rgba(var(--t),.04)),Canvas}
 #qui:not([hidden]){background:Canvas;border-radius:.6em;padding:.2em .5em}
 #tete #qui{flex:none;max-width:7em}#tete #qui b{display:block;white-space:nowrap}#tete #c{min-width:4em}
-#tete>button,#barre>button{background:linear-gradient(135deg,rgba(var(--t),.30),rgba(var(--t),.12)),Canvas!important}
+#tete>button,#barre>button{background:linear-gradient(135deg,rgba(var(--t),.20),rgba(var(--t),.08)),Canvas!important}
 #tete>button:active,#barre>button:active{background:linear-gradient(rgba(var(--t),.45),rgba(var(--t),.45)),Canvas!important}
 </style></head><body>
 <header id="tete"><div id="av" hidden><svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><circle cx="12" cy="9" r="4.2"/><path d="M3.5 22c.6-4.8 4.1-7.5 8.5-7.5s7.9 2.7 8.5 7.5z"/></svg><img id="ph" alt="" hidden></div><div id="qui" hidden><b id="qn"></b><span id="qd"></span></div>

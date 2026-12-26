@@ -331,6 +331,9 @@ def _commit_projet(root: "Path | None", message: str, author: str = "") -> "tupl
         safe = "".join(c for c in author if c.isalnum() or c in "._-") or "update-api"
         extra = ["--author", f"{author} <{safe}@update-api.local>"]
     try:
+        if not git_support.en_ligne(root):      # hors ligne : fichiers écrits seulement, commit et envoi depuis l'onglet Git
+            from .i18n import t
+            return False, t("git_support.py:hors_ligne_sans_commit")
         code, sortie = git_support.commande(root, "commit_all", message or "Mise à jour via canal projet", extra)
         return code == 0, sortie
     except Exception as exc:

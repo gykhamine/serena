@@ -7,7 +7,7 @@ SCRIPT = r"""<style>.cc-wrap{position:relative;min-width:0}.cc-calque{position:a
 .cc-calque .cc-pre span{font-size:inherit!important}.cc-wrap:has(>textarea[hidden]){display:none}
 .cc-zoom{display:flex;justify-content:flex-end;gap:.3em}.cc-zoom button{width:auto;display:inline-block;margin:.1em 0;min-width:2.8em}
 textarea.cc-z.cc-z{font-size:calc(var(--cb)*var(--ze))!important}
-.cc-sug{max-height:11em;overflow:auto}dialog .cc-sug{position:sticky;bottom:0;background:Canvas}.cc-sug button{display:block;width:100%;text-align:left;margin:.1em 0;overflow-wrap:anywhere}</style>
+.cc-sug{max-height:11em;overflow:auto}dialog .cc-sug{position:absolute;left:0;right:0;z-index:5;background:Canvas;box-shadow:0 6px 16px #0006;border-radius:.5em}.cc-sug:empty{display:none}.cc-sug button{display:block;width:100%;text-align:left;margin:.1em 0;overflow-wrap:anywhere}</style>
 <script>
 const zoomsChamps=new Map();
 // fermeture automatique des paires, comme autoclose.py sur le bureau. Sur « input » : les claviers de téléphone n'envoient pas les touches.
@@ -41,7 +41,7 @@ function editeurCode(ta,nom,projet){
  ta.classList.add("cc-ta");ta.wrap="off";ta.spellcheck=false;ta.setAttribute("autocapitalize","off");ta.setAttribute("autocorrect","off");
  const barre=creerEl("div",{className:"cc-zoom"});ta._wrap=wrap;
  ta.parentNode.insertBefore(wrap,ta);wrap.append(barre,ta,calque,sug);if(actif)ta.focus();
- const envoyer=async(route,params,corps)=>{const r=await fetch(route+"?"+new URLSearchParams(params),{method:"POST",headers:{"X-Code":$("c").value.trim()},body:corps});if(!r.ok)throw 0;return r.json()};
+ const vols={},envoyer=async(route,params,corps)=>{vols[route]?.abort();const stop=vols[route]=new AbortController();const r=await fetch(route+"?"+new URLSearchParams(params),{method:"POST",signal:stop.signal,headers:{"X-Code":$("c").value.trim()},body:corps});if(!r.ok)throw 0;return r.json()};
  function geometrie(){const cs=getComputedStyle(ta),p=pre.style,c=calque.style;
   for(const k of ["fontFamily","fontSize","fontWeight","lineHeight","letterSpacing","tabSize","paddingTop","paddingRight","paddingBottom","paddingLeft"])p[k]=cs[k];
   c.clipPath="inset(0 0 0 "+cs.paddingLeft+")";
@@ -53,11 +53,27 @@ function editeurCode(ta,nom,projet){
  let attente,demande=0,choix=null;
  const fermer=()=>{demande++;clearTimeout(attente);choix=null;sug.replaceChildren()};
  function poser(it,prefixe){const fin=ta.selectionStart,debut=fin-prefixe.length;fermer();ta.setRangeText(it[1],debut,fin,"end");ta.focus();ta.setSelectionRange(debut+it[2],debut+it[2]+it[3]);ta.dispatchEvent(new Event("input"));fermer()}
- function proposer(){fermer();const n=demande;attente=setTimeout(async()=>{
-   const pos=ta.selectionStart,fil=ta._avant?ta._avant():"",avant=fil+ta.value.slice(0,pos);
-   try{const r=await envoyer("/completer",ta.dataset,JSON.stringify({avant,texte:fil+ta.value}));
-    if(n!=demande||pos!=ta.selectionStart)return;if(r.items.length)choix=()=>poser(r.items[0],r.pre);
-    sug.replaceChildren(...r.items.map(it=>{const b=creerEl("button",{type:"button",textContent:it[0]+(it[4]?"  —  "+it[4]:"")});b.onpointerdown=e=>e.preventDefault();b.onclick=()=>poser(it,r.pre);return b}))}catch(e){}},250)}
+ let memoire=null;
+ // le pop-up se place sous la ligne du curseur, même au milieu d'un long fichier
+ function placer(){const cs=getComputedStyle(ta),h=parseFloat(cs.lineHeight)||parseFloat(cs.fontSize)*1.5,n=ta.value.slice(0,ta.selectionStart).split("\n").length;
+  sug.style.top=ta.offsetTop+ta.clientTop+parseFloat(cs.paddingTop)+n*h-ta.scrollTop+4+"px"}
+ function montrer(items,pre_){choix=items.length?()=>poser(items[0],pre_):null;
+  sug.replaceChildren(...items.map(it=>{const b=creerEl("button",{type:"button",textContent:it[0]+(it[4]?"  —  "+it[4]:"")});b.onpointerdown=e=>e.preventDefault();b.onclick=()=>poser(it,pre_);return b}));if(items.length)placer()}
+ // réponse immédiate, sans réseau : dernière liste reçue filtrée, sinon les mots du fichier
+ function sansReseau(avantCurseur){const mot=(avantCurseur.match(/[\p{L}_][\p{L}\p{N}_]*$/u)||[""])[0],bas=mot.toLowerCase();
+  if(memoire&&mot.startsWith(memoire.pre)&&avantCurseur.slice(0,avantCurseur.length-mot.length)==memoire.base){
+   const l=memoire.items.filter(it=>it[0].toLowerCase().startsWith(bas)&&it[0]!=mot);if(l.length)return montrer(l,mot)}
+  if(mot.length<2)return;
+  const mots=[...new Set(ta.value.match(/[\p{L}_][\p{L}\p{N}_]{2,}/gu)||[])].filter(x=>x!=mot&&x.toLowerCase().startsWith(bas)).slice(0,6);
+  montrer(mots.map(x=>[x,x,x.length,0,""]),mot)}
+ function proposer(){fermer();vols["/completer"]?.abort();const n=demande;sansReseau(ta.value.slice(0,ta.selectionStart));
+  attente=setTimeout(async()=>{
+   const pos=ta.selectionStart,ici=ta.value.slice(0,pos),fil=ta._avant?ta._avant():"",tout=fil+ta.value,p=fil.length+pos;
+   // envoi léger : le début (imports) et les alentours du curseur, pas tout le fichier à chaque frappe
+   const texte=tout.length<20000?tout:tout.slice(0,4000)+"\n"+tout.slice(Math.max(4000,p-12000),p+4000);
+   try{const r=await envoyer("/completer",ta.dataset,JSON.stringify({avant:(fil+ici).slice(-4000),texte}));
+    if(n!=demande||pos!=ta.selectionStart||ta.value.slice(0,pos)!=ici)return;
+    memoire={pre:r.pre,base:ici.slice(0,ici.length-r.pre.length),items:r.items};montrer(r.items,r.pre)}catch(e){}},80)}
  fermerPaires(ta);
  ta._geo=geometrie;
  ta._zoomer=()=>{const f=zoomsChamps.get(cle)||1;ta.classList.remove("cc-z");

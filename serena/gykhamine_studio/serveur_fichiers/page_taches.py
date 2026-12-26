@@ -11,7 +11,7 @@ async function suivre(id,entetes){
   if(r.headers.get("X-Tache"))continue;
   noterTache(id);return r.status==404?new Response(T.tache_perdue,{status:502}):r}}
 window.fetch=async(u,o={})=>{
- if(typeof u!="string"||!longue(u))return brut(u,o);
+ if(typeof u!="string"||!(longue(u)||u=="/ia"&&/"(instruction|question)"/.test(o.body)))return brut(u,o);
  const r=await brut(u,{...o,headers:{...o.headers,"X-Fond":"1"}}),id=r.headers.get("X-Tache");
  if(!id)return r;
  const code={"X-Code":o.headers["X-Code"]};noterTache(id,{nom:u.split("?")[0].slice(1),code});return suivre(id,code)};

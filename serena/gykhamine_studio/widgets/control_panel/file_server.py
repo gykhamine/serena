@@ -886,7 +886,7 @@ class FileServerMixin:
             code, sortie = git_support.commande(racine, "commit_all", message or _k("page_maj_message"))
             # commit réussi, ou rien à valider (la mise à jour par zip a déjà fait le commit) : on pousse
             if not code or git_support.run(shutil.which("git") or "git", str(racine), ["status", "--porcelain"]) == (0, ""):
-                code, envoi = git_support.pousser_fusionner(racine)
+                code, envoi = git_support.pousser_auto(racine)
                 sortie += "\n" + envoi
         aide = git_support.diagnostic(sortie) if code else None
         if aide == "network":       # rien de fautif : le commit reste fait, on le note seulement

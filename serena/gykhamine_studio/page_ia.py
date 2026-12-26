@@ -4,6 +4,8 @@ L'IA ne fait que proposer le texte ; la page l'enregistre par /ecrire (le chemin
 pour un nouveau fichier, contrôle de conflit et de syntaxe Python pour un fichier existant). Tests : tests/test_page_ia.py"""
 from __future__ import annotations
 
+import textwrap
+import re
 import html
 import json
 import socket
@@ -33,6 +35,8 @@ def extraire(reponse: str, ext: str, original: str | None) -> str:
     if len(balises) < 2:
         return brut
     return "\n".join(lignes[balises[0] + 1:balises[1]])      # explications autour : le premier bloc
+
+CONTEXTE = 12_000     # caractères de contexte envoyés au modèle local
 
 
 class PageIA:
@@ -91,10 +95,15 @@ class PageIA:
             blocs = decouper(contenu.replace("\r\n", "\n"), nom, vue)
             if not 0 <= bloc < len(blocs):
                 raise ValueError(textes["fp_conflit"])
+            avant_bloc = "\n".join(b["code"] for b in blocs[:bloc])[-CONTEXTE:]
             contenu = blocs[bloc]["code"]
+            retrait = contenu[:len(contenu) - len(contenu.lstrip(" \t"))]
             moteur = BlockAIEngine(lambda: self.app.config, lambda _m: None)
             payload["messages"] = [{"role": "system", "content": prompt_systeme("Système: génération de code")},
                                    {"role": "user", "content": moteur._build_prompt(blocs[bloc]["type"], contenu, instruction.strip())}]
+            if avant_bloc:
+                payload["messages"].insert(1, {"role": "user", "content": t_prompt("page_ia.py:prompt:bloc_contexte", avant_bloc)})
+                payload["messages"].insert(2, {"role": "assistant", "content": t_prompt("page_ia.py:prompt:compris")})
         if not self.verrou.acquire(blocking=False):
             raise ValueError(textes["serena_occupe"])
         try:
@@ -109,7 +118,54 @@ class PageIA:
         code = extraire(choix["message"]["content"], ext, contenu)
         if not code.strip():
             raise ValueError(textes["echec"])
+        if bloc is not None:
+            code = textwrap.indent(textwrap.dedent(code.strip("\n")), retrait)
         return code.rstrip("\n") + "\n"
+
+    def _demander(self, systeme: str, demande: str, textes: dict, jetons: int) -> str:
+        if not self.disponible():
+            raise ValueError(textes["ia_absente"])
+        payload = {"model": "qwen2.5-coder", "messages": [{"role": "system", "content": systeme}, {"role": "user", "content": demande}],
+                   "temperature": 0.2, "top_p": 0.9, "max_tokens": jetons, "stream": False}
+        if not self.verrou.acquire(blocking=False):
+            raise ValueError(textes["serena_occupe"])
+        try:
+            r = self.appel(self.app.config, payload)
+        finally:
+            self.verrou.release()
+        if r.status_code != 200:
+            raise ValueError(f"{textes['echec']} ({r.status_code})")
+        choix = r.json()["choices"][0]
+        if choix.get("finish_reason") == "length":
+            raise ValueError(textes["ia_coupe"])
+        texte = choix["message"]["content"].strip()
+        if not texte:
+            raise ValueError(textes["echec"])
+        return texte
+
+    def cellule(self, code: str, avant: str, instruction: str, textes: dict) -> str:
+        """Code d'UNE cellule de notebook ; les cellules précédentes sont données comme un fichier de contexte."""
+        if not instruction.strip():
+            raise ValueError(textes["ia_consigne_vide"])
+        from .i18n import t_prompt
+        demande = ((t_prompt("page_ia.py:prompt:cellule_avant", avant[-CONTEXTE:]) if avant.strip() else "")
+                   + (t_prompt("page_ia.py:prompt:cellule_actuelle", code[:CONTEXTE]) if code.strip() else "")
+                   + t_prompt("page_ia.py:prompt:cellule_demande", instruction.strip()))
+        systeme = t_prompt("page_ia.py:prompt:cellule_systeme")
+        rep_ = self._demander(systeme, demande, textes, 4096)
+        bloc_ = re.search(r"```[\w+-]*[ \t]*\n(.*?)```", rep_, re.S)
+        code = textwrap.dedent((bloc_[1] if bloc_ else rep_).strip("\n").expandtabs(4)).rstrip()
+        if not code:
+            raise ValueError(textes["echec"])
+        return code
+
+    def formateur(self, cours: str, question: str, textes: dict) -> str:
+        """Une question courte sur le cours ouvert, une réponse courte : aucun historique."""
+        if not question.strip():
+            raise ValueError(textes["ia_consigne_vide"])
+        from .i18n import t_prompt
+        systeme = t_prompt("page_ia.py:prompt:formateur", cours[:CONTEXTE])
+        return self._demander(systeme, question.strip()[:500], textes, 600)
 
 
 _ONGLET = r"""<details class="carte" open id="ia" data-onglet="__titre__"><summary>__titre__</summary>

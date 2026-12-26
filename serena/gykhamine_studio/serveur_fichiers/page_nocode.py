@@ -321,7 +321,20 @@ SCRIPT = SCRIPT[:-len("</script>")] + r"""
   outils.append(...(c.type=="markdown"?[c.bascule]:[]),...(c.type=="code"?[btn("▶ "+T.fp_nb_executer,()=>lancer(c)),btn("■",()=>requete("/nb",{},JSON.stringify({action:"interrompre"})).catch(()=>{}),T.fp_nb_arreter),btn(T.fp_nocode,nocode)]:[]),
    btn("▲",()=>bouger(-1),T.fp_nc_monter),btn("▼",()=>bouger(1),T.fp_nc_descendre),btn("+",()=>{ajouter({},cellules.indexOf(c)+1).focus()},T.fp_nc_ajouter),boutonCopie(()=>c.code),
    btn(T.fp_supprimer,()=>{cellules.splice(cellules.indexOf(c),1);dessiner();garder()},T.fp_supprimer),...zoomCarte(v));
+  if(c.type=="code"&&document.getElementById("ia"))outils.prepend(btn("✨ "+T.ia_generer,()=>iaCellule(c,z,poser,outils)));
   cellules.splice(rang,0,c);dessiner();taille();retours(c);return z}
+ // génération par l'IA : les cellules précédentes (commandes comprises) partent en contexte
+ function iaCellule(c,z,poser,outils){const d=boite(T.ia_generer),q=creerEl("textarea",{rows:4}),etat=creerEl("p",{role:"status"});
+  d.style.width="min(46em,94vw)";q.style.cssText="width:100%;box-sizing:border-box;font:inherit";etat.style.whiteSpace="pre-wrap";
+  const go=bouton(T.ia_generer,async()=>{const ancien=c.code,avant=cellules.slice(0,cellules.indexOf(c)).filter(x=>x.type=="code").map(x=>x.code).join("\n\n");
+   go.disabled=true;etat.textContent=T.ia_cours;const w=attente(T.ia_cours);
+   try{const r=await fetch("/ia",{method:"POST",headers:{"X-Code":$("c").value.trim()},body:JSON.stringify({cellule:ancien,avant:avant.slice(-20000),instruction:q.value})}),t=await r.text();
+    if(!r.ok||r.status==202){etat.textContent=t||T.echec;return}
+    if(!cellules.includes(c)||c.code!=ancien){etat.textContent=T.fp_conflit;return}   // cellule modifiée entre-temps : rien n'est écrasé
+    poser(JSON.parse(t).texte);d.close();
+    if(ancien){const b=btn("↶ "+T.fp_annuler_ia,()=>{poser(ancien);b.remove()});outils.append(b)}}
+   catch(e){etat.textContent=T.echec}finally{w.fin();go.disabled=false}});
+  go.className="dep-ia";d.append(creerEl("label",{textContent:T.fp_ia_consigne}),q,go,etat,bouton(T.fermer,()=>d.close()));d.showModal();q.focus()}
  const exporter=async format=>{const w=attente(T.attente);try{const r=await requete("/nb",{},JSON.stringify({action:"exporter",format,cellules:donnees(),garde}));
    const octets=Uint8Array.from(atob(r.donnees),x=>x.charCodeAt(0));
    {const a=creerEl("a",{href:URL.createObjectURL(new Blob([octets])),download:r.nom});a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}}

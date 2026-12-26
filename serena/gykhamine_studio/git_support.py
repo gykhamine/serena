@@ -7,6 +7,8 @@ secrète SSH demandés par une fenêtre : scripts/git_askpass.py), pas d'éditeu
 pas d'« upstream » manquant, pas de « divergent branches », pas d'identité absente. Ce que git refuse pour une raison de dépôt (conflit,
 rien à valider) est affiché tel quel, avec les boutons pour en sortir (abort / continue)."""
 from .erreurs import signaler_erreur
+from urllib.parse import urlsplit
+import threading
 import getpass
 import json
 import os
@@ -821,11 +823,67 @@ def _compile(chemin: Path) -> bool:
         return False
 
 
+DELAI_RESEAU = 4      # secondes accordées au test de connexion, résolution du nom comprise
+
+
+def _adresse(url: str, git: str, cwd) -> tuple | None:
+    """(hôte, port) à joindre avant d'envoyer vers `url` ; None : rien à tester (dépôt local, relais SSH)."""
+    proxy = next((os.environ[k] for k in ("https_proxy", "HTTPS_PROXY", "ALL_PROXY", "all_proxy", "http_proxy") if os.environ.get(k)), "")
+    if url.startswith(("http://", "https://")):
+        proxy = run(git, str(cwd), ["config", "--get", "http.proxy"], quiet=True)[1].strip() or proxy
+        u = urlsplit(proxy if "://" in proxy else "http://" + proxy) if proxy else urlsplit(url)
+        return (u.hostname, u.port or (443 if u.scheme == "https" else 80)) if u.hostname else None
+    if url.startswith("git://"):
+        return urlsplit(url).hostname, urlsplit(url).port or 9418
+    if url.startswith("ssh://"):
+        u = urlsplit(url)
+        hote, port = u.hostname, u.port
+    else:
+        m = re.match(r"^(?:[\w.-]+@)?([\w.-]{2,}):(?!//)", url)       # git@hote:chemin
+        if not m:
+            return None
+        hote, port = m[1], None
+    try:      # alias, port ou relais déclarés dans ~/.ssh/config
+        r = subprocess.run(["ssh", "-G", hote], capture_output=True, text=True, timeout=5)
+        conf = dict(x.split(" ", 1) for x in r.stdout.splitlines() if " " in x)
+    except (OSError, subprocess.SubprocessError):
+        conf = {}
+    if conf.get("proxycommand") or conf.get("proxyjump"):
+        return None
+    return conf.get("hostname", hote), port or int(conf.get("port", 22))
+
+
+def en_ligne(cwd, git="git") -> bool:
+    """Le dépôt distant est-il joignable ? Réponse en quelques secondes, sans lancer de git réseau."""
+    url = run(git, str(cwd), ["remote", "get-url", "--push", "origin"], quiet=True)[1].strip()
+    if not url:
+        noms = run(git, str(cwd), ["remote"], quiet=True)[1].split()
+        url = run(git, str(cwd), ["remote", "get-url", "--push", noms[0]], quiet=True)[1].strip() if noms else ""
+    cible = _adresse(url, git, cwd) if url else None
+    if not cible:
+        return True
+    ok = []
+
+    def essayer():
+        try:
+            socket.create_connection(cible, DELAI_RESEAU).close()
+            ok.append(True)
+        except OSError:
+            pass
+    fil = threading.Thread(target=essayer, daemon=True)
+    fil.start()
+    fil.join(DELAI_RESEAU)
+    return bool(ok)
+
+
 def pousser_auto(cwd, git="git"):
     """Push après une mise à jour, sans fenêtre d'identifiants : (code, sortie). Sans dépôt distant : (0, "").
     Branche encore non suivie : `push -u origin HEAD`."""
     if not run(git, str(cwd), ["remote"], quiet=True)[1].strip():
         return 0, ""
+    if not en_ligne(cwd, git):      # hors ligne : le commit reste en local, il partira au prochain envoi
+        from .i18n import t
+        return 0, t("git_support.py:hors_ligne_local")
     suivie = not run(git, str(cwd), ["rev-parse", "--abbrev-ref", "@{u}"], quiet=True)[0]
     return pousser_fusionner(cwd, git, "push" if suivie else "push_upstream")
 

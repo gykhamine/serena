@@ -280,7 +280,7 @@ class _Admin:
     def _ia(self, taille: int):
         """Propose le texte d'un fichier d'un projet exposé (page_ia.py), sans rien écrire. Jamais en accès public."""
         depot = self.server.depot
-        if self._restreint() or not depot.ia or taille > 100_000:
+        if self._restreint() or not depot.ia or taille > 300_000:
             self._vider(taille)
             return self._repondre(409, depot.textes["fp_refuse"].encode())
         try:
@@ -293,6 +293,13 @@ class _Admin:
                 except ImportError:
                     from page_modeles import traiter
                 return self._repondre(200, json.dumps(traiter(depot.ia.app, d)).encode(), "application/json")
+            if "cellule" in d or "formation" in d:     # notebook, formateur : rien n'est écrit
+                if "cellule" in d:
+                    texte = depot.ia.cellule(str(d["cellule"]), str(d.get("avant", "")), str(d.get("instruction", "")), depot.textes)
+                else:
+                    from .page_formation import formation
+                    texte = depot.ia.formateur(formation(str(d["formation"]))["texte"], str(d.get("question", "")), depot.textes)
+                return self._repondre(200, json.dumps({"texte": texte}).encode(errors="replace"), "application/json")
             racine = depot.cibles().get(str(d.get("projet")))
             if racine is None:
                 return self._repondre(409, depot.textes["fp_refuse"].encode())

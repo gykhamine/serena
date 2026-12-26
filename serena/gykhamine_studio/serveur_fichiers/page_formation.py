@@ -57,7 +57,14 @@ _SCRIPT = r"""<style>
  const afficher=(chemin,r)=>{const d=boite(""),tete=creer("div",{className:"cours-tete"}),corps=creer("div",{className:"cours-corps"});d.className="cours-fenetre";
   if(r.html)corps.innerHTML=r.html;else corps.append(creer("pre",{className:"brut",textContent:r.texte}));
   tete.append(creer("b",{textContent:chemin}),bouton("A−",()=>zoomer(-2)),bouton("A+",()=>zoomer(2)),bouton("✕",()=>d.close()));
-  d.replaceChildren(tete,corps);d.showModal();d.scrollTop=0};
+  d.replaceChildren(tete,corps);if(id("ia"))d.append(formateur(chemin));d.showModal();d.scrollTop=0};
+ // question courte au formateur (IA locale) : une question, une réponse, sans historique
+ const formateur=chemin=>{const z=creer("div"),q=creer("input",{maxLength:500,placeholder:T.fp_formateur}),rep=creer("p",{role:"status"});
+  q.style.cssText="width:100%;box-sizing:border-box;font:inherit";rep.style.whiteSpace="pre-wrap";
+  const go=bouton(T.fp_demander,async()=>{if(!q.value.trim()||go.disabled)return;go.disabled=true;rep.textContent=T.ia_cours;
+   try{const r=await fetch("/ia",{method:"POST",headers:{"X-Code":id("c").value.trim()},body:JSON.stringify({formation:chemin,question:q.value})}),t=await r.text();
+    rep.textContent=r.ok&&r.status!=202?JSON.parse(t).texte:t||T.echec}catch(e){rep.textContent=T.echec}finally{go.disabled=false}});
+  q.onkeydown=e=>{if(e.key=="Enter"){e.preventDefault();go.click()}};z.append(q,go,rep);return z};
  const ouvrir=async chemin=>{const n=++tour;try{const r=await lire(chemin);if(n==tour)afficher(chemin,r)}catch(e){noter(e.message,false)}};
  const charger=async()=>{if(carte.hidden||charge||!id("c").value.trim())return;charge=true;
   try{const {fichiers}=await lire(""),dossiers={"":cote};cote.textContent="";
