@@ -184,7 +184,7 @@ def convertir(racine: str, d: dict) -> dict:
     blocs = _serena("parser").parse_blocks(texte.replace("\r\n", "\n"), str(chemin))
     cible, nombre = af.ecrire_notebook(blocs, chemin)
     rendre_au_proprietaire(str(cible), racine)
-    return {"fichier": cible.relative_to(Path(racine).resolve()).as_posix(), "cellules": nombre}
+    return {"fichier": cible.relative_to(Path(racine).resolve()).as_posix(), "nombre": nombre}
 
 
 def sauver(racine: str, d: dict, textes: dict) -> dict:

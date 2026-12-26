@@ -292,9 +292,16 @@ SCRIPT = SCRIPT[:-len("</script>")] + r"""
    c.sortie.append(btn("▶▶ "+T.fp_nb_jusquici,async()=>{for(const x of cellules.slice(0,cellules.indexOf(c)+1))if(!await lancer(x))break}));
   if(c.brut.length||(c.liens||[]).length)c.sortie.append(btn("✕ "+T.fp_nb_effacer_un,()=>{if(actif==c)return noter(T.occupe,false);c.brut=[];c.liens=[];c.fichiers=null;c.canal=null;c.numero=0;retours(c);garder()}));
   if(c.brut.length)c.sortie.append(boutonCopie(()=>[...c.sortie.querySelectorAll("pre,table")].map(p=>p.textContent).join("\n")));api(c)}
+ let refuse="";      // nom que l'utilisateur n'a pas voulu remplacer : plus de question à chaque exécution
  async function sauver(dire){try{const r=await requete("/nb",{},JSON.stringify({action:"sauver",fichier:nomf.value,empreinte,cellules:donnees(),garde}));
    nomf.value=r.fichier;empreinte=r.empreinte;garder();if(dire)noter(T.fp_enregistre+" : "+r.fichier+" · notebook_script/");window.majArbre?.()}
-  catch(e){noter(typeof e=="string"?e:T.echec,false,12000)}}
+  catch(e){const nom=nomf.value.trim();
+   if(e!=T.fp_existe||!nom)return noter(typeof e=="string"?e:T.echec,false,12000);
+   // le fichier existe mais la page a perdu son lien avec lui : on le met à jour, avec accord
+   if(!dire&&refuse==nom)return;
+   if(!await demander(nom+" : "+e+". "+T.fp_remplacer+" ?")){refuse=nom;return}
+   try{empreinte=(await requete("/nb",{},JSON.stringify({action:"ouvrir",fichier:nom.endsWith(".ipynb")?nom:nom+".ipynb"}))).empreinte}catch(x){return noter(typeof x=="string"?x:T.echec,false,12000)}
+   await sauver(dire)}}
  // retours de l'API : page, fichiers du canal, journal
  function api(c){if(!c.canal)return;const voir=async()=>{window.attendrePage?.(c.canal);await window.suivreCanal?.()};
   const page=(c.fichiers||[]).find(f=>f[0].endsWith(".page.html"));
