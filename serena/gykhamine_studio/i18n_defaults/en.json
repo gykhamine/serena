@@ -11817,6 +11817,8 @@
   "serveur_fichiers:page_fp_doc_nb_p8": "- Each run saves the .ipynb at the project root (notebook.ipynb if no name is typed) and its script in notebook_script/.\n- A .ipynb picked in the project files opens in the Notebook; \"Open as notebook\" converts a .py file.\n- Exports: .ipynb, PDF, Word and .py script. The Cover page button fills in the document header.",
   "serveur_fichiers:page_fp_nb_ouvrir": "Open as notebook",
   "serveur_fichiers:page_fp_nb_effacer_un": "Clear output",
+  "serveur_fichiers:page_fp_nb_decouper": "Split into cells",
+  "serveur_fichiers:page_fp_nb_un_bloc": "Single block: nothing to split",
   "serveur_fichiers:page_fp_nb_jusquici": "Run from the start",
   "serveur_fichiers:page_fp_nb_executer": "Run",
   "serveur_fichiers:page_fp_nb_arreter": "Stop",

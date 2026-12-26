@@ -13,7 +13,7 @@ import sys
 import threading
 
 from . import carnet_projet
-from .edition import _serena
+from .edition import _serena, decouper
 
 _BOUCLE = r'''
 import ast, contextlib, io, json, os, sys, tempfile, traceback
@@ -173,6 +173,27 @@ def _question(s):
         return None
 
 
+def decouper_cellule(code: str) -> list[str]:
+    if code.lstrip().startswith("%%"):     # la magie de cellule vaut pour toute la cellule
+        return [code]
+    codes, attente, imports = [], "", False
+    for b in decouper(code, "cellule.py"):
+        t = b["code"]
+        utiles = [l for l in t.splitlines() if l.strip() and not l.lstrip().startswith("#")]
+        if not utiles:                      # commentaires et lignes vides : avec le bloc qui suit
+            attente += t
+            continue
+        imp = all(l.startswith(("import ", "from ")) for l in utiles)
+        if codes and (utiles[0][0].isspace() or imp and imports):   # suite indentée, imports à la suite
+            codes[-1] += attente + t
+        else:
+            codes.append(attente + t)
+        attente, imports = "", imp
+    if attente:
+        codes = codes[:-1] + [(codes[-1] if codes else "") + attente]
+    return [c.strip("\n") for c in codes]
+
+
 def carnet(projet: str, cwd: str, d: dict, message: str = "Python", canal=None, textes=None) -> dict:
     action = d["action"]
     if action == "exporter":
@@ -183,6 +204,8 @@ def carnet(projet: str, cwd: str, d: dict, message: str = "Python", canal=None, 
         return {"brut": [o for o in d.get("sorties") or [] if isinstance(o, dict)][:500], "canal": ident if valide else None}
     if action == "markdown":
         return {"html": _html_md(str(d["code"]))}
+    if action == "decouper":     # mêmes blocs que pour un fichier, un par cellule
+        return {"codes": decouper_cellule(str(d["code"]))}
     if action == "garde":        # libellés de l'éditeur du bureau : mêmes champs, même langue
         i18n, nbc = _serena("i18n"), _serena("notebook_core")
         cles = ("title o_enabled sec_school sec_work sec_authors sec_more sec_options f_institution f_department f_formation f_course f_year "

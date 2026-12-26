@@ -12,7 +12,10 @@ def analyser_invite(invite):
     if re.match(r"\s*(confirm|continuer|voulez|souhaitez|are you sure|do you)", invite, re.I):
         anglais = re.match(r"\s*(are|do)\b", invite, re.I)
         return {"genre": "oui_non", "oui": "yes" if anglais else "oui", "non": "no" if anglais else "non"}
-    return {"genre": "chemin" if re.search(r"\b(chemin|fichier|file|path)\b", invite, re.I) else "texte"}
+    chemin = re.search(r"\b(chemin|fichier|file|path)\b", invite, re.I) or (      # « Nom du dossier » reste un texte
+        re.search(r"\b(dossier|répertoire|folder|directory|emplacement)\b", invite, re.I)
+        and not re.search(r"\b(nom|name)\b", invite, re.I))
+    return {"genre": "chemin" if chemin else "texte"}
 
 
 def _demander(invite, secret=False):

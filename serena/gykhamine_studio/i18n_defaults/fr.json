@@ -11817,6 +11817,8 @@
   "serveur_fichiers:page_fp_doc_nb_p8": "- Chaque exécution enregistre le .ipynb à la racine du projet (notebook.ipynb si aucun nom n'est saisi) et son script dans notebook_script/.\n- Un .ipynb choisi dans les fichiers du projet s'ouvre dans le Notebook ; « Ouvrir en notebook » convertit un fichier .py.\n- Exports : .ipynb, PDF, Word et Script .py. Le bouton Page de garde remplit l'en-tête du document.",
   "serveur_fichiers:page_fp_nb_ouvrir": "Ouvrir en notebook",
   "serveur_fichiers:page_fp_nb_effacer_un": "Effacer le retour",
+  "serveur_fichiers:page_fp_nb_decouper": "Découper en cellules",
+  "serveur_fichiers:page_fp_nb_un_bloc": "Un seul bloc : rien à découper",
   "serveur_fichiers:page_fp_nb_jusquici": "Exécuter depuis le début",
   "serveur_fichiers:page_fp_nb_executer": "Exécuter",
   "serveur_fichiers:page_fp_nb_arreter": "Arrêter",

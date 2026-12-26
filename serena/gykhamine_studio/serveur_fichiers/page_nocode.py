@@ -366,7 +366,10 @@ SCRIPT = SCRIPT[:-len("</script>")] + r"""
   c.champ=z;c.apercu=creerEl("div",{hidden:true});c.apercu.style.fontSize="calc(var(--z,14px)*var(--zi,1))";c.bascule=btn(T.fp_apercu,()=>apercu(c));
   const outils=creerEl("div");outils.style.cssText="display:flex;flex-wrap:wrap;align-items:center";
   v.append(creerEl("small",{textContent:{code:"Python",markdown:"Markdown",raw:"Raw"}[c.type]}),z,c.apercu,outils,c.sortie);
-  outils.append(...(c.type=="markdown"?[c.bascule]:[]),...(c.type=="code"?[btn("▶ "+T.fp_nb_executer,()=>lancer(c)),btn("■",()=>requete("/nb",{},JSON.stringify({action:"interrompre"})).catch(()=>{}),T.fp_nb_arreter),btn(T.fp_nocode,nocode)]:[]),
+  outils.append(...(c.type=="markdown"?[c.bascule]:[]),...(c.type=="code"?[btn("▶ "+T.fp_nb_executer,()=>lancer(c)),btn("■",()=>requete("/nb",{},JSON.stringify({action:"interrompre"})).catch(()=>{}),T.fp_nb_arreter),btn(T.fp_nocode,nocode),btn("✂ "+T.fp_nb_decouper,async()=>{const ancien=c.code;try{const r=await requete("/nb",{},JSON.stringify({action:"decouper",code:ancien}));
+     if(!cellules.includes(c)||c.code!=ancien)return noter(T.fp_conflit,false);if(r.codes.length<2)return noter(T.fp_nb_un_bloc,true);
+     const rang=cellules.indexOf(c),sorties=c.brut,numero=c.numero,canal=c.canal,fichiers=c.fichiers,liens=c.liens;cellules.splice(rang,1);
+     r.codes.forEach((code,i)=>ajouter(i==r.codes.length-1?{code,sorties,numero,canal,fichiers,liens,meta:c.meta}:{code},rang+i));garder()}catch(e){noter(typeof e=="string"?e:T.echec,false)}})]:[]),
    btn("▲",()=>bouger(-1),T.fp_nc_monter),btn("▼",()=>bouger(1),T.fp_nc_descendre),btn("+",()=>{ajouter({},cellules.indexOf(c)+1).focus()},T.fp_nc_ajouter),boutonCopie(()=>c.code),
    btn(T.fp_supprimer,()=>{cellules.splice(cellules.indexOf(c),1);dessiner();garder()},T.fp_supprimer),...zoomCarte(v));
   if(c.type=="code"&&document.getElementById("ia"))outils.prepend(btn("✨ "+T.ia_generer,()=>iaCellule(c,z,poser,outils)));

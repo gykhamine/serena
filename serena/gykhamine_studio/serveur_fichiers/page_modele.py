@@ -91,22 +91,35 @@ function boite(titre){const d=creerEl("dialog");d.style.cssText="width:min(26em,
 const bouton=(texte,f)=>creerEl("button",{type:"button",textContent:texte,onclick:f});
 const canalAppel=async(q,corps)=>{const r=await fetch("/canal?"+new URLSearchParams(q),{method:"POST",headers:{"X-Code":$("c").value.trim()},body:corps});if(!r.ok)throw await r.text()||T.echec;return r.json()};
 // fichier : arbre du projet, envoi depuis l'appareil, ou chemin sur le serveur
-function zoneFichier(projet,choisi){const z=creerEl("div"),arbre=creerEl("div"),envoi=creerEl("input",{type:"file"}),chemin=creerEl("input",{autocomplete:"off",autocapitalize:"none",spellcheck:false});
+// téléversement seulement quand on demande un fichier à lire, pas un dossier ni un emplacement d'enregistrement
+const demandeFichier=t=>/fichier|file|photo|image|logo|document|pdf|csv|excel|zip|vid[ée]o|audio/i.test(t)&&
+ !/dossier|r[ée]pertoire|folder|director|emplacement|destination|sortie|output|enregistr|sauvegard|export/i.test(t);
+function zoneFichier(projet,choisi,libelle=""){const z=creerEl("div"),arbre=creerEl("div"),envoi=creerEl("input",{type:"file"}),chemin=creerEl("input",{autocomplete:"off",autocapitalize:"none",spellcheck:false});
  z.append(bouton(T.canal_arbre,async()=>{try{const d=await canalAppel({action:"arbre",projet}),dossiers=new Map([["",arbre]]);arbre.replaceChildren();
    for(const f of d.fichiers){const parties=f.split("/");let cle="",parent=arbre;
     for(const nom of parties.slice(0,-1)){cle+=nom+"/";let n=dossiers.get(cle);if(!n){n=creerEl("details");n.style.marginLeft=".8em";n.append(creerEl("summary",{textContent:""+nom}));parent.append(n);dossiers.set(cle,n)}parent=n}
     parent.append(bouton(""+parties.at(-1),()=>choisi(f)))}
    arbre.prepend(filtreArbre(arbre,"button"))}catch(e){noter(String(e),false)}}),arbre,
-  creerEl("label",{textContent:T.canal_appareil}),envoi,creerEl("label",{textContent:T.canal_chemin}),chemin,bouton(T.canal_valider,()=>{if(chemin.value.trim())choisi(chemin.value.trim())}));
- // parcours du serveur depuis « / », un dossier à la fois
- const racine=creerEl("div"),voir=async dossier=>{try{let caches="";try{caches=localStorage.getItem("caches")||""}catch(e){}
-   const d=await canalAppel({action:"parcourir",chemin:dossier,caches}),sous=n=>(d.chemin=="/"?"":d.chemin)+"/"+n,liste=creerEl("div"),titre=creerEl("p",{textContent:d.chemin});
-   titre.style.overflowWrap="anywhere";chemin.value=d.chemin;
-   for(const n of d.dossiers)liste.append(bouton("▸ "+n,()=>voir(sous(n))));
-   for(const n of d.fichiers)liste.append(bouton(n,()=>choisi(sous(n))));
-   racine.replaceChildren(titre,...(d.chemin=="/"?[]:[bouton("⬆ ..",()=>voir(d.chemin.slice(0,d.chemin.lastIndexOf("/"))||"/"))]),bouton(T.fp_choisir_dossier,()=>choisi(d.chemin)),filtreArbre(liste,"button"),liste,
-    ...(d.plus?[creerEl("small",{textContent:T.fp_liste_coupee})]:[]))}catch(e){noter(String(e),false)}};
- z.append(bouton(T.fp_parcourir,()=>voir(chemin.value.trim().startsWith("/")?chemin.value.trim():"/")),racine);
+  ...(demandeFichier(libelle)?[creerEl("label",{textContent:T.canal_appareil}),envoi]:[]),creerEl("label",{textContent:T.canal_chemin}),chemin,bouton(T.canal_valider,()=>{if(chemin.value.trim())choisi(chemin.value.trim())}));
+ // parcours du serveur depuis « / » : un arbre, chaque dossier se déplie sur place
+ arbre.className="arbre-fs";
+ const racine=creerEl("div",{className:"arbre-fs"}),corpsFs=creerEl("div"),filtre=champ(T.fp_chercher);
+ const trier=(bloc,q)=>[...bloc.children].filter(x=>x.dataset.nom!=null).map(x=>{const moi=normer(x.dataset.nom).includes(q),
+   dedans=x.tagName=="DETAILS"&&trier(x.lastChild,moi?"":q);x.hidden=!!q&&!moi&&!dedans;return !x.hidden}).includes(true);
+ filtre.oninput=()=>trier(corpsFs,normer(filtre.value.trim()));
+ const remplir=async(dossier,dans)=>{let caches="";try{caches=localStorage.getItem("caches")||""}catch(e){}
+   const d=await canalAppel({action:"parcourir",chemin:dossier,caches}),sous=n=>(d.chemin=="/"?"":d.chemin)+"/"+n;
+   const dossiers=d.dossiers.map(n=>{const p=creerEl("details"),c=creerEl("div");p.dataset.nom=n;c.style.marginLeft=".8em";
+     p.append(creerEl("summary",{textContent:"📁 "+n}),c);
+     p.charger=()=>p.attente||=remplir(sous(n),c).catch(x=>{p.attente=null;noter(String(x),false)});
+     p.ontoggle=()=>{if(p.open){chemin.value=sous(n);p.charger()}};return p});
+   const fichiers=d.fichiers.map(n=>{const b=bouton("📄 "+n,()=>choisi(sous(n)));b.dataset.nom=n;b.style.display="block";return b});
+   dans.replaceChildren(bouton(T.fp_choisir_dossier,()=>choisi(d.chemin)),...dossiers,...fichiers,
+     ...(d.plus?[creerEl("small",{textContent:T.fp_liste_coupee})]:[]));filtre.oninput()};
+ z.append(bouton(T.fp_parcourir,async()=>{try{const vise=chemin.value.trim();await remplir("/",corpsFs);racine.replaceChildren(filtre,corpsFs);
+   let bloc=corpsFs;// un chemin déjà saisi est déplié jusqu'à lui
+   for(const nom of vise.startsWith("/")?vise.split("/").filter(Boolean):[]){const p=[...bloc.children].find(x=>x.tagName=="DETAILS"&&x.dataset.nom==nom);
+     if(!p)break;await p.charger();p.open=true;bloc=p.lastChild}}catch(e){noter(String(e),false)}}),racine);
  envoi.onchange=async()=>{const f=envoi.files[0];if(!f)return;const w=attente(T.attente);try{choisi((await canalAppel({action:"envoyer",projet,nom:f.name},f)).chemin)}catch(e){noter(String(e),false)}w.fin()};
  return z}
 const questions=new Set();let questionOuverte=null;
@@ -115,7 +128,7 @@ function questionner(e,suite,forcer){const q=e.demande;if(!q||questionOuverte||!
  const texte=creerEl("p",{textContent:q.invite||T.canal_question});texte.style.whiteSpace="pre-wrap";d.append(texte);
  let parti=false;const repondre=async v=>{if(parti)return;parti=true;try{await canalAppel({action:"repondre",id:e.id,n:q.n},v)}catch(x){noter(String(x),false)}d.close();suite()};
  if(q.genre=="oui_non")d.append(bouton(T.canal_oui,()=>repondre(q.oui)),bouton(T.canal_non,()=>repondre(q.non)));
- else if(q.genre=="chemin")d.append(zoneFichier(e.projet,repondre));
+ else if(q.genre=="chemin")d.append(zoneFichier(e.projet,repondre,q.invite||""));
  else{const f=creerEl("form"),s=creerEl("input",{type:q.secret?"password":"text",autocomplete:"off",autocapitalize:"none",spellcheck:false});f.append(s,creerEl("button",{textContent:T.canal_valider}));f.onsubmit=x=>{x.preventDefault();repondre(s.value)};d.append(f)}
  d.append(bouton(T.fermer,()=>d.close()));d.classList.add("saisie");integrer(d,true);
  viser(d,q.genre=="oui_non"?null:d.querySelector("input:not([type=file]),button"))}
@@ -158,8 +171,8 @@ async function parametres(appel,q,titre,parti){
    else{w=el("input",{type:c.secret?"password":"text",value:a||"",autocomplete:"off",autocapitalize:"none",spellcheck:false,
      placeholder:c.defaut!==null?T.param_si_vide.replace("{0}",c.defaut):c.multiple||c.repeter?T.param_plusieurs:""})}
    bloc.append(w);
-   if(!c.secret&&c.genre!="choix"&&c.genre!="bascule"&&["fichier","file","chemin","path"].some(x=>(c.nom+" "+c.aide).toLowerCase().includes(x))){
-    const champ=w;bloc.append(bouton(""+T.canal_choisir,()=>{const b=boite(c.nom);b.append(zoneFichier(q.projet,v=>{const p=v.includes(" ")?"'"+v+"'":v;champ.value=c.multiple||c.repeter?(champ.value+" "+(c.multiple||c.repeter?p:v)).trim():v;b.close()}),bouton(T.fermer,()=>b.close()));integrer(b)}))}}
+   if(!c.secret&&c.genre!="choix"&&c.genre!="bascule"&&["fichier","file","chemin","path","dossier","répertoire","folder","directory","emplacement"].some(x=>(c.nom+" "+c.aide).toLowerCase().includes(x))){
+    const champ=w;bloc.append(bouton(""+T.canal_choisir,()=>{const b=boite(c.nom);b.append(zoneFichier(q.projet,v=>{const p=v.includes(" ")?"'"+v+"'":v;champ.value=c.multiple||c.repeter?(champ.value+" "+(c.multiple||c.repeter?p:v)).trim():v;b.close()},c.nom+" "+c.aide),bouton(T.fermer,()=>b.close()));integrer(b)}))}}
   lecteurs.push([k,c,()=>c.genre=="drapeau"?w.checked:w.value]);lignes.push([c,bloc]);f.append(bloc)}
  const extra=el("input",{value:m.extra,autocomplete:"off",autocapitalize:"none"}),ok=el("button",{textContent:T.param_lancer}),non=el("button",{type:"button",textContent:T.param_fermer,onclick:()=>d.close()});
  f.append(el("label",{textContent:T.param_libres}),extra,erreur,ok,non);
