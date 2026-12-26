@@ -72,11 +72,11 @@ class _Projets:
                 sorties = cellule.get("brut") or cellule.get("sorties") or []
                 if "brut" in cellule or "code" in cellule:
                     cellule["liens"] = [(rel, f"/p?projet={quote(q['projet'], safe='')}&chemin={quote(rel, safe='')}"
-                                              f"&j={depot.jeton('p:' + q['projet'], rel)}")
+                                              f"&j={depot.jeton('p:' + q['projet'], rel)}", (racine / rel).stat().st_size)
                                         for rel in fichiers_cites(str(racine), sorties)]
             if ident := res.get("canal"):      # la cellule s'est servie de l'API : ses fichiers, avec leurs liens
                 dossier = depot.canal.dossier / ident / "fichiers"
-                res["fichiers"] = [(f.name, f"/c?id={ident}&nom={quote(f.name, safe='')}&j={depot.jeton('c:' + ident, f.name)}")
+                res["fichiers"] = [(f.name, f"/c?id={ident}&nom={quote(f.name, safe='')}&j={depot.jeton('c:' + ident, f.name)}", f.stat().st_size)
                                    for f in sorted(dossier.iterdir()) if f.is_file() and not f.name.startswith(".")]
         except (ValueError, KeyError, TypeError) as exc:
             return self._repondre(422, str(exc).encode())

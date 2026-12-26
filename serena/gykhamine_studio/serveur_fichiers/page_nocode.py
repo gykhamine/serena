@@ -278,20 +278,31 @@ SCRIPT = SCRIPT[:-len("</script>")] + r"""
  async function apercu(c){if(!c.apercu.hidden){c.apercu.hidden=true;c.champ.hidden=false;c.bascule.textContent=T.fp_apercu;return}
   try{const r=await requete("/nb",{},JSON.stringify({action:"markdown",code:c.code}));c.apercu.replaceChildren(rendu(r.html));c.apercu.hidden=false;c.champ.hidden=true;c.bascule.textContent=T.fp_editer}
   catch(e){noter(typeof e=="string"?e:T.echec,false)}}
+ // fichier rendu : la même carte que « À télécharger » et le canal (type, nom, taille, ↓)
+ const fichierRendu=([n,url,taille])=>{const i=n.lastIndexOf("/"),a=carte({nom:n.slice(i+1),url,taille:taille||0,detail:i<0?"":n.slice(0,i)});
+  if(taille==null)a.querySelector("small").textContent=i<0?"":n.slice(0,i);a.querySelector("b").style.overflowWrap="anywhere";
+  // lu par la page puis enregistré : le gestionnaire du téléphone refuse parfois le lien direct (certificat local) ; au-delà de 100 Mo, lien direct
+  if((taille||0)<104857600)a.onclick=async e=>{e.preventDefault();const w=attente(T.fp_telecharger+" : "+a.download);
+   try{const r=await fetch(url);if(!r.ok)throw r.status;const u=URL.createObjectURL(await r.blob());creerEl("a",{href:u,download:a.download}).click();setTimeout(()=>URL.revokeObjectURL(u),60000)}
+   catch(x){noter(T.echec+" ("+(typeof x=="number"?x:x.message||x)+")",false,12000)}finally{w.fin()}};
+  return a};
  function retours(c){const texte=v=>Array.isArray(v)?v.join(""):v||"",propre=t=>t.replace(/\x1b\[[0-9;]*[A-Za-z]/g,"").replace(/\r\n/g,"\n").replace(/[^\n]*\r(?!\n|$)/g,"");
   c.sortie.replaceChildren(...(c.numero?[creerEl("small",{textContent:"Out ["+c.numero+"]"})]:[]),...c.brut.map(o=>{const d=o.data||{};
    if(o.rendu)return rendu(o.rendu);
    if(d["image/jpeg"])return creerEl("img",{src:"data:image/jpeg;base64,"+texte(d["image/jpeg"]),style:"width:auto;height:auto;max-width:100%;display:block"});
    if(d["image/png"])return creerEl("img",{src:"data:image/png;base64,"+texte(d["image/png"]),style:"width:auto;height:auto;max-width:100%;display:block"});
    const err=o.output_type=="error",p=creerEl("pre",{textContent:propre(texte(o.text)||(o.traceback||[]).join("\n")||texte(d["text/plain"])),className:err?"err":""});
-   p.style.cssText="white-space:pre;overflow:auto;max-height:50vh;border-left:3px solid "+(err?"#d33":"#2a7de1")+";padding:.3em .6em;font:calc(var(--z,14px)*var(--zi,1)) monospace";return p}));
+   p.style.cssText="white-space:pre;overflow:auto;max-height:50vh;margin:.5em 0;border:1px solid #8886;border-left:3px solid "+(err?"#d33":"#2a7de1")+";border-radius:.6em;padding:.4em .6em;font:calc(var(--z,14px)*var(--zi,1))/1.5 monospace";return p}));
   c.sortie.querySelectorAll("img").forEach((img,i)=>{const type=/^data:image\/(png|jpe?g|gif|webp)/.exec(img.getAttribute("src")||"");if(!type)return;
    img.after(btn("↓ "+T.fp_telecharger,()=>creerEl("a",{href:img.src,download:"cellule-"+(c.numero||0)+"-image-"+(i+1)+"."+type[1]}).click()))});
-  c.sortie.append(...(c.liens||[]).map(([n,u])=>creerEl("a",{href:u,download:n.split("/").pop(),textContent:"↓ "+n,style:"display:block;overflow-wrap:anywhere"})));
+  c.sortie.append(...(c.liens||[]).map(fichierRendu));
+  // les boutons du retour sur une rangée, comme ceux de la cellule
+  const actions=creerEl("div",{className:"nb-actions"});actions.style.cssText="display:flex;flex-wrap:wrap;align-items:center";
   if(c.brut.length&&c.brut.some(o=>/NameError/.test(o.ename||texte(o.text)||(o.traceback||[]).join(""))||/NameError/.test(o.rendu||"")))
-   c.sortie.append(btn("▶▶ "+T.fp_nb_jusquici,async()=>{for(const x of cellules.slice(0,cellules.indexOf(c)+1))if(!await lancer(x))break}));
-  if(c.brut.length||(c.liens||[]).length)c.sortie.append(btn("✕ "+T.fp_nb_effacer_un,()=>{if(actif==c)return noter(T.occupe,false);c.brut=[];c.liens=[];c.fichiers=null;c.canal=null;c.numero=0;retours(c);garder()}));
-  if(c.brut.length)c.sortie.append(boutonCopie(()=>[...c.sortie.querySelectorAll("pre,table")].map(p=>p.textContent).join("\n")));api(c)}
+   actions.append(btn("▶▶ "+T.fp_nb_jusquici,async()=>{for(const x of cellules.slice(0,cellules.indexOf(c)+1))if(!await lancer(x))break}));
+  if(c.brut.length||(c.liens||[]).length)actions.append(btn("✕ "+T.fp_nb_effacer_un,()=>{if(actif==c)return noter(T.occupe,false);c.brut=[];c.liens=[];c.fichiers=null;c.canal=null;c.numero=0;retours(c);garder()}));
+  if(c.brut.length)actions.append(boutonCopie(()=>[...c.sortie.querySelectorAll("pre,table")].map(p=>p.textContent).join("\n")));
+  api(c,actions);if(actions.children.length)c.sortie.append(actions)}
  let refuse="";      // nom que l'utilisateur n'a pas voulu remplacer : plus de question à chaque exécution
  async function sauver(dire){try{const r=await requete("/nb",{},JSON.stringify({action:"sauver",fichier:nomf.value,empreinte,cellules:donnees(),garde}));
    nomf.value=r.fichier;empreinte=r.empreinte;garder();if(dire)noter(T.fp_enregistre+" : "+r.fichier+" · notebook_script/");window.majArbre?.()}
@@ -303,10 +314,10 @@ SCRIPT = SCRIPT[:-len("</script>")] + r"""
    try{empreinte=(await requete("/nb",{},JSON.stringify({action:"ouvrir",fichier:nom.endsWith(".ipynb")?nom:nom+".ipynb"}))).empreinte}catch(x){return noter(typeof x=="string"?x:T.echec,false,12000)}
    await sauver(dire)}}
  // retours de l'API : page, fichiers du canal, journal
- function api(c){if(!c.canal)return;const voir=async()=>{window.attendrePage?.(c.canal);await window.suivreCanal?.()};
+ function api(c,actions){if(!c.canal)return;const voir=async()=>{window.attendrePage?.(c.canal);await window.suivreCanal?.()};
   const page=(c.fichiers||[]).find(f=>f[0].endsWith(".page.html"));
-  c.sortie.append(...(page?[btn(T.fp_nb_page,()=>{garder();location.assign(page[1]+"&page=1")})]:[]),
-   ...(c.fichiers||[]).filter(f=>f!=page).map(([n,u])=>creerEl("a",{href:u,download:n,textContent:"↓ "+n,style:"display:block"})),
+  c.sortie.append(...(c.fichiers||[]).filter(f=>f!=page).map(fichierRendu));
+  actions.append(...(page?[btn(T.fp_nb_page,()=>{garder();location.assign(page[1]+"&page=1")})]:[]),
    btn(T.fp_nb_canal,()=>{window.suivreCanal?.();onglet(cartes.findIndex(x=>x.id=="exe"))}),btn(T.fp_nb_journal,voir))}
  // input() de la cellule : texte, oui/non, ou fichier (arbre du projet, envoi depuis l'appareil, chemin) comme dans le canal
  function questionnerCellule(c,q){if(c.question?.n==q.n)return;c.question?.d.close();const d=boite(q.invite||T.canal_question);c.question={n:q.n,d};
@@ -409,7 +420,7 @@ SCRIPT = SCRIPT[:-len("</script>")] + r"""
   // recalculés à chaque déplacement : les cellules ont pu changer entre-temps
   const trouver=mot=>cellules.flatMap(c=>[
    ...c.code.split("\n").flatMap((l,n)=>normer(l).includes(mot)?[{c,ligne:n,col:normer(l).indexOf(mot)}]:[]),
-   ...[...c.sortie.querySelectorAll(":scope>pre,:scope>div")].filter(e=>normer(e.textContent).includes(mot)).map(e=>({c,retour:e}))]);
+   ...[...c.sortie.querySelectorAll(":scope>pre,:scope>div:not(.nb-actions),:scope>a.dl")].filter(e=>normer(e.textContent).includes(mot)).map(e=>({c,retour:e}))]);
   const entourer=e=>{const avant=e.style.outline;e.style.outline="3px solid #f80";marques.push(()=>e.style.outline=avant)};
   const aller=pas=>{clearTimeout(delai);effacer();const mot=normer(q.value.trim());if(!mot)return;
    const t=trouver(mot);if(!t.length){etat.textContent="0";return}
