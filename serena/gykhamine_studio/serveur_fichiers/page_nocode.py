@@ -376,11 +376,28 @@ SCRIPT = SCRIPT[:-len("</script>")] + r"""
   btn(T.fp_nb_effacer,()=>{cellules.forEach(c=>{c.brut=[];c.numero=0;retours(c)});garder()}),btn("↓ PDF",()=>exporter("pdf")),btn("↓ Word",()=>exporter("docx")),btn("↓ "+T.fp_nb_script,()=>exporter("py")),
   btn(T.fp_nb_script_projet,()=>sauver(true)),btn(T.fp_nb_carnet_projet,()=>sauver(true)),
   btn(T.fp_nb_nouveau,()=>{cellules=[];nomf.value="";empreinte="";garde=null;montrerGarde();ajouter();garder()}));
+ // tout le code des cellules, assemblé comme le contexte de la génération par l'IA, pour le passer ailleurs
+ const copierContexte=async()=>{const code=cellules.filter(x=>x.type=="code"&&x.code.trim()).map(x=>x.code).join("\n\n");
+  const ok=!!code&&await copier(code);noter(ok?T.fp_copie:T.echec,ok)};
+ // en bas à droite : aller tout en haut ou tout en bas du notebook (dans sa carte : cachés avec elle)
+ {const d=creerEl("div",{id:"nbhb"});d.style.cssText="position:fixed;right:calc(.6em + env(safe-area-inset-right,0px));bottom:calc(.6em + env(safe-area-inset-bottom,0px));z-index:4;display:flex;flex-direction:column;gap:.4em";
+  for(const [signe,nom,cible,bord] of [["⤒",T.fp_nb_haut,()=>$("nbk"),"start"],["⤓",T.fp_nb_bas,()=>$("nbbas"),"end"]]){
+   const b=btn(signe,()=>cible().scrollIntoView({block:bord,behavior:"smooth"}),nom);b.setAttribute("aria-label",nom);
+   b.style.cssText="width:2.8em;height:2.8em;margin:0;padding:0;border-radius:50%;background:Canvas;color:CanvasText;border:1px solid #8886;box-shadow:0 2px 6px #0006";d.append(b)}
+  // jamais par-dessus une fenêtre ouverte (documentation, page de garde…)
+  $("nbk").append(d,creerEl("style",{textContent:"body:has(dialog[open]:not(.integre)) #nbhb{display:none!important}"}))}
+ // mode d'emploi du Notebook, affiché dans une fenêtre et copiable (tout, ou section par section)
+ const documentation=()=>{const d=boite(T.fp_doc_nb),sections=[];d.style.width="min(46em,96vw)";
+  for(let i=1;T["fp_doc_nb_t"+i];i++)sections.push([T["fp_doc_nb_t"+i],T["fp_doc_nb_p"+i]]);
+  d.append(boutonCopie(()=>sections.map(([t,p])=>t+"\n\n"+p).join("\n\n"),T.fp_doc_nb_tout));
+  for(const [t,p] of sections){const pre=creerEl("pre",{textContent:p});pre.style.cssText="white-space:pre-wrap;overflow-wrap:anywhere";d.append(creerEl("h3",{textContent:t}),boutonCopie(()=>p),pre)}
+  d.append(bouton(T.fermer,()=>d.close()));d.showModal();d.scrollTop=0};
+ $("nba").after(btn(T.fp_nb_contexte,copierContexte),btn(T.fp_doc_nb,documentation));
  let gardees=[];try{gardees=JSON.parse(sessionStorage.getItem("carnet2"))||[]}catch(e){}
  try{const f=JSON.parse(sessionStorage.getItem("carnet2f"));if(f){if([...projet.options].some(o=>o.value==f.projet))projet.value=f.projet;nomf.value=f.fichier||"";empreinte=f.empreinte||"";garde=f.garde||null}}catch(e){}
  projetVu=projet.value;
  // sous la dernière cellule : en ajouter une sans remonter au menu
- {const bas=creerEl("div");bas.id="nbbas";bas.append(btn("+ "+T.fp_nb_cellule,()=>ajouter().focus()),btn("+ Markdown",()=>ajouter({type:"markdown"}).focus()),btn(T.fp_enregistrer,()=>sauver(true)),btn("↓ PDF",()=>exporter("pdf")),btn("↓ Word",()=>exporter("docx")));zone.after(bas)}
+ {const bas=creerEl("div");bas.id="nbbas";bas.style.paddingBottom="7em";bas.append(btn("+ "+T.fp_nb_cellule,()=>ajouter().focus()),btn("+ Markdown",()=>ajouter({type:"markdown"}).focus()),btn(T.fp_enregistrer,()=>sauver(true)),btn(T.fp_nb_contexte,copierContexte),btn(T.fp_doc_nb,documentation),btn("↓ PDF",()=>exporter("pdf")),btn("↓ Word",()=>exporter("docx")));zone.after(bas)}
  (gardees.length?gardees:[{}]).forEach(d=>ajouter(d));montrerGarde();$("nbg").onclick=editerGarde;
  // recherche d'une cellule par son contenu (code et retours), comme dans les cours : ◀ ▶ ou Entrée
  {const barre=creerEl("div",{id:"nbrch"}),q=creerEl("input",{type:"search",placeholder:T.fp_chercher,autocomplete:"off",autocapitalize:"none"}),etat=creerEl("span",{role:"status"});
@@ -409,7 +426,8 @@ SCRIPT = SCRIPT[:-len("</script>")] + r"""
   q.oninput=()=>{clearTimeout(delai);effacer();delai=setTimeout(relancer,300)};
   q.onkeydown=e=>{if(e.key=="Enter"){e.preventDefault();marques.length?aller(e.shiftKey?-1:1):relancer()}else if(e.key=="Escape"){e.stopPropagation();q.value="";effacer()}};
   zone.addEventListener("input",effacer);
-  barre.append(q,etat,btn("◀",()=>aller(-1)),btn("▶",()=>aller(1)));zone.before(barre)}
+  barre.append(q,etat,btn("◀",()=>aller(-1)),btn("▶",()=>aller(1)));zone.before(barre);
+  const tete=$("tete");if(tete)new ResizeObserver(()=>{barre.style.top=tete.offsetHeight+"px";$("nbk").style.scrollMarginTop=tete.offsetHeight+"px"}).observe(tete)}
  // en-tête du notebook (page de garde) : résumé au-dessus des cellules, éditeur dans une fenêtre
  function montrerGarde(){const g=garde,z=$("nbgc"),auteurs=(g?.authors||[]).map(a=>[a.first,a.last].filter(Boolean).join(" ")).filter(Boolean).join(", ");
   const lignes=g&&g.enabled?[g.institution,g.department,g.formation,g.course,g.title,g.subtitle,auteurs,g.supervisor,[g.place,g.date].filter(Boolean).join(", ")].filter(Boolean):[];
