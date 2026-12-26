@@ -11,6 +11,7 @@ import json
 import shutil
 import tempfile
 import threading
+import unicodedata
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -27,6 +28,11 @@ def _image(octets) -> str:
         if octets.startswith(debut):
             return f"data:image/{genre};base64," + base64.b64encode(octets).decode()
     return ""
+
+
+def _normer(texte) -> str:
+    """Sans accents ni majuscules, pour la recherche."""
+    return "".join(c for c in unicodedata.normalize("NFKD", str(texte)) if not unicodedata.combining(c)).casefold()
 
 
 class PageHub:
@@ -68,6 +74,9 @@ class PageHub:
                 self.noms.pop(src, None)
                 self.fiches = {k: v for k, v in self.fiches.items() if k[0] != src}
             noms = self.noms.get(src) or self.noms.setdefault(src, hub.depots(tor, src))
+            mots = _normer(d.get("q") or "").split()
+            if mots:     # toutes les pages : nom du dépôt, plus la fiche si elle a déjà été lue (aucune requête de plus)
+                noms = [n for n in noms if all(m in self._texte_recherche(src, n) for m in mots)]
             pages = max(1, -(-len(noms) // hub.PAR_PAGE))
             page = max(0, min(int(d.get("page", 0)), pages - 1))
             cartes = [self._carte(self._fiche(src, n, tor)) for n in noms[page * hub.PAR_PAGE:(page + 1) * hub.PAR_PAGE]]
@@ -100,6 +109,10 @@ class PageHub:
     def _fiche(self, src, depot, tor):
         k = (src, depot)
         return self.fiches.get(k) or self.fiches.setdefault(k, hub.fiche(depot, tor, src))
+
+    def _texte_recherche(self, src, depot):
+        f = self.fiches.get((src, depot)) or {}
+        return _normer(" ".join([depot, *(str(f.get(k) or "") for k in ("nom", "type", "developpeur", "compte", "description"))]))
 
     def _carte(self, f):
         return {**{k: f[k] for k in ("depot", "nom", "type", "version", "date", "developpeur", "compte", "description")},
@@ -257,12 +270,13 @@ _ONGLET = r"""<details class="carte" open id="hb" data-onglet="Serena Hub"><summ
 <details><summary>__ajouter__</summary><select id="hbg"><option value="github">GitHub</option><option value="gitlab">GitLab</option><option value="gitea">Gitea / Forgejo</option><option value="git">Git</option></select>
 <input id="hbh" placeholder="__serveur__" autocapitalize="none"><input id="hbc" placeholder="__compte__" autocapitalize="none"><button id="hba" type="button">__ouvrir__</button><button id="hbr" type="button">__retirer__</button></details>
 <label><input id="hbt" type="checkbox" style="display:inline;width:auto"> Tor</label><button id="hbv" type="button">__actualiser__</button>
+<input id="hbq" type="search" placeholder="__chercher__" aria-label="__chercher__" autocomplete="off" autocapitalize="none">
 <div id="hbl"></div><div><button id="hbp" type="button" hidden>◀</button> <span id="hbn"></span> <button id="hbx" type="button" hidden>▶</button></div></details>
-<script>(()=>{const L=__JSON__,h=i=>document.getElementById(i),el=(n,p={})=>Object.assign(document.createElement(n),p);let page=0,charge=false;
+<script>(()=>{const L=__JSON__,h=i=>document.getElementById(i),el=(n,p={})=>Object.assign(document.createElement(n),p);let page=0,charge=false,tour=0,delai;
 async function appel(action,d={}){const w=attente(L.cours);try{const r=await fetch("/hub?action="+action,{method:"POST",headers:{"X-Code":h("c").value.trim()},body:JSON.stringify({s:+h("hbs").value||0,tor:h("hbt").checked,...d})});
 const j=await r.json().catch(()=>({}));if(!r.ok||r.status==202){noter(j.texte||L.echec+" ("+r.status+")",false);return null}return j}catch(e){noter(String(e),false);return null}finally{w.fin()}}
 function sources(j){h("hbs").replaceChildren(...j.sources.map((t,i)=>new Option(t,i)));h("hbs").value=j.choisie;h("hbr").disabled=!j.choisie}
-async function cartes(n=0,actualiser=false){const j=await appel("cartes",{page:n,actualiser});if(!j)return;charge=true;page=j.page;h("hbl").replaceChildren(...j.cartes.map(carte));
+async function cartes(n=0,actualiser=false){const t=++tour,j=await appel("cartes",{page:n,actualiser,q:h("hbq").value.trim()});if(!j||t!=tour)return;charge=true;page=j.page;h("hbl").replaceChildren(...j.cartes.map(carte));
 h("hbn").textContent=(page+1)+" / "+j.pages+" · "+j.total;h("hbp").hidden=!page;h("hbx").hidden=page+1>=j.pages}
 function carte(f){const c=el("div",{className:"carte t-"+f.type});if(f.logo)c.append(el("img",{src:f.logo,alt:"",style:"width:6em;height:6em;object-fit:contain"}));
 c.append(el("h3",{textContent:f.nom}),el("p",{textContent:[f.type,f.version,f.date,f.developpeur,f.compte].filter(Boolean).join(" · ")}),el("p",{textContent:f.description}));
@@ -278,6 +292,7 @@ b.onclick=async()=>{if(mode=="maj"&&!await demander(L.maj+" ?"))return;b.disable
 while(j&&j.confirmer){const oui=await demander(j.texte);if(j.confirmer=="tiers"){if(!oui){j=null;break}d.tiers=true}else d.meme=oui?"oui":"non";j=await appel(mode,d)}
 if(j){etat.textContent=[j.texte,...(j.fichiers||[])].join("\n");noter(j.texte);mode=j.maj?"maj":j.installe?"verifier":"installer";nommer();if(j.projet)liste()}b.disabled=false};c.append(b)}
 c.append(etat,zone);return c}
+h("hbq").oninput=()=>{clearTimeout(delai);delai=setTimeout(async()=>{if(!h("hbs").options.length){const j=await appel("sources");if(!j)return;sources(j)}cartes()},400)};
 h("hbs").onchange=()=>{h("hbr").disabled=!+h("hbs").value;cartes()};
 h("hbv").onclick=async()=>{if(!h("hbs").options.length){const j=await appel("sources");if(!j)return;sources(j)}cartes(page,charge)};
 h("hbp").onclick=()=>cartes(page-1);h("hbx").onclick=()=>cartes(page+1);
@@ -291,4 +306,5 @@ def onglet(textes: dict) -> str:
     page = _ONGLET
     for k in ("source", "ajouter", "serveur", "compte", "ouvrir", "retirer", "actualiser"):
         page = page.replace(f"__{k}__", html.escape(t[k]))
+    page = page.replace("__chercher__", html.escape(textes["fp_chercher"]))
     return page.replace("__JSON__", json.dumps(t).replace("<", "\\u003c"))
