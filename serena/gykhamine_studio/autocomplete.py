@@ -53,6 +53,7 @@ import time
 from collections import Counter
 from pathlib import Path
 
+from . import cache_modules
 from .autoclose import _ALIAS
 from .i18n import tf
 from .ts_core import parse as _ts_parse
@@ -438,13 +439,27 @@ def _racines_py(racine=""):
 
 
 def _racines_installees():
-    if "py_racines" not in _CACHE:
+    def calculer():
         from . import python_environment_analyzer as pyenv
         noms = set(pyenv.list_stdlib_module_names(private=True))
         for p in pyenv.list_pip_packages():
             noms.update(n for n in (p.top_level_modules or [p.distribution_name]) if n)
-        _CACHE["py_racines"] = [_simple(n) for n in sorted(noms) if not n.startswith("__")]   # _modules privés inclus (_thread, _io…)
-    return _CACHE["py_racines"]
+        return [_simple(n) for n in sorted(noms) if not n.startswith("__")]   # _modules privés inclus (_thread, _io…)
+    return cache_modules.liste("racines", calculer)
+
+
+def _liste_import(genre, chemin, racine=""):
+    """Propositions après `import x.` (genre "import") ou `from x import` ("from"), relues du cache disque.
+    Les modules du projet changent pendant qu'on écrit : ils sont toujours relus en direct."""
+    if racine and _membres_projet(racine, chemin) is not None:
+        items = _membres_py(chemin, racine)
+        return [i for i in items if "(" not in i[1]] if genre == "import" else [_simple(i[0], i[4]) for i in items]
+
+    def calculer():
+        _CACHE.pop(chemin, None)
+        items = _membres_py(chemin)
+        return [i for i in items if "(" not in i[1]] if genre == "import" else [_simple(i[0], i[4]) for i in items]
+    return cache_modules.liste(genre + ":" + chemin, calculer)
 
 
 # ── Préchauffage du cache (même matière que l'explorateur de dépendances) ──────────────────────────────
@@ -497,7 +512,7 @@ def prechauffer(racine=""):
     except Exception:
         journaliser_erreur()
     try:
-        connus = {i[0] for i in _CACHE.get("py_racines", [])}
+        connus = {i[0] for i in _racines_installees()}
         voulus = []
         if racine and os.path.isdir(racine):
             voulus += sorted(_imports_du_projet(racine))
@@ -897,11 +912,11 @@ def _items_arguments_ls(lg, appel, texte, racine):
 def _propose_python(avant, texte, racine="", contexte=""):
     m = re.search(r"^\s*from\s+([\w.]+)\s+import\s+(?:[\w\s,]*,\s*)?(\w*)$", avant)
     if m:
-        return m.group(2), [_simple(i[0], i[4]) for i in _membres_py(m.group(1), racine)]
+        return m.group(2), _liste_import("from", m.group(1), racine)
     m = re.search(r"^\s*(?:import|from)\s+(?:[\w\s,]*,\s*)?([\w.]*)$", avant)
     if m:
         parent, _, pre = m.group(1).rpartition(".")
-        return pre, [i for i in (_membres_py(parent, racine) if parent else _racines_py(racine)) if "(" not in i[1]]
+        return pre, _liste_import("import", parent, racine) if parent else _racines_py(racine)
     imps = _imports(texte)
     m = re.search(r"([A-Za-z_]\w*(?:\.\w+)*)\.(\w*)$", avant)
     if m:

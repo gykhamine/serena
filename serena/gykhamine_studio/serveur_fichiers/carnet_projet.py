@@ -354,7 +354,7 @@ def sauver(racine: str, d: dict, textes: dict) -> dict:
         cellule.update(c.get("meta") or {})
         if genre == "code":
             cellule["execution_count"] = c.get("numero") or None
-            cellule["outputs"] = [{k: v for k, v in o.items() if k != "rendu"} for o in c.get("sorties") or []]
+            cellule["outputs"] = [{k: v for k, v in o.items() if k not in ("rendu", "affiche")} for o in c.get("sorties") or []]
             for i, o in enumerate(cellule["outputs"], 1):
                 for mime, ext in (("image/png", "png"), ("image/jpeg", "jpg"), ("image/svg+xml", "svg")):
                     if contenu := (o.get("data") or {}).get(mime):

@@ -297,7 +297,7 @@ SCRIPT = SCRIPT[:-len("</script>")] + r"""
    if(o.rendu)return rendu(o.rendu);
    if(d["image/jpeg"])return creerEl("img",{src:"data:image/jpeg;base64,"+texte(d["image/jpeg"]),style:"width:auto;height:auto;max-width:100%;display:block"});
    if(d["image/png"])return creerEl("img",{src:"data:image/png;base64,"+texte(d["image/png"]),style:"width:auto;height:auto;max-width:100%;display:block"});
-   const err=o.output_type=="error",p=creerEl("pre",{textContent:propre(texte(o.text)||(o.traceback||[]).join("\n")||texte(d["text/plain"])),className:err?"err":""});
+   const err=o.output_type=="error",p=creerEl("pre",{textContent:propre(o.affiche||texte(o.text)||(o.traceback||[]).join("\n")||texte(d["text/plain"])),className:err?"err":""});
    p.style.cssText="white-space:pre;overflow:auto;max-height:50vh;margin:.5em 0;border:1px solid #8886;border-left:3px solid "+(err?"#d33":"#2a7de1")+";border-radius:.6em;padding:.4em .6em;font:calc(var(--z,14px)*var(--zi,1))/1.5 monospace";return p}));
   c.sortie.querySelectorAll("img").forEach((img,i)=>{const type=/^data:image\/(png|jpe?g|gif|webp)/.exec(img.getAttribute("src")||"");if(!type)return;
    img.after(btn("↓ "+T.fp_telecharger,()=>creerEl("a",{href:img.src,download:"cellule-"+(c.numero||0)+"-image-"+(i+1)+"."+type[1]}).click()))});

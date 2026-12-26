@@ -161,6 +161,12 @@ def _rendre(sorties: list) -> list:
                 o["rendu"] = _html_md("".join(data["text/markdown"]))
             elif "text/html" in data:
                 o["rendu"] = _html_sur("".join(data["text/html"]))
+        if o.get("output_type") == "execute_result" and "rendu" not in o and "text/plain" in data:
+            # comme le bureau : une chaîne à plusieurs lignes s'affiche avec ses vrais retours à la ligne
+            brut = "".join(data["text/plain"])
+            lisible = _serena("notebook_core")._chaine_multiligne(brut)
+            if lisible != brut:
+                o["affiche"] = lisible      # affichage seulement : retiré à l'enregistrement
         res.append(o)
     return res
 
@@ -278,7 +284,7 @@ def exporter(cwd: str, d: dict) -> dict:
     for c in d["cellules"][:1000]:
         cellule = nbc.new_cell(c.get("type") if c.get("type") in ("markdown", "raw") else "code", str(c.get("code", "")))
         if cellule["cell_type"] == "code":
-            cellule["outputs"] = [{k: v for k, v in o.items() if k != "rendu"} for o in c.get("sorties") or []]
+            cellule["outputs"] = [{k: v for k, v in o.items() if k not in ("rendu", "affiche")} for o in c.get("sorties") or []]
             cellule["execution_count"] = c.get("numero") or None
         nb["cells"].append(cellule)
     carnet_projet.poser_garde(nb, d.get("garde"))
