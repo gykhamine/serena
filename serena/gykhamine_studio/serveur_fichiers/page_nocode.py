@@ -294,7 +294,7 @@ SCRIPT = SCRIPT[:-len("</script>")] + r"""
   return a};
  // zoom du retour seul (boutons ou pincement à deux doigts), gardé avec la cellule
  function zoomer(c,z){const n=Math.round(Math.min(4,Math.max(.5,z))*100)/100;c.meta={...(c.meta||{}),gs_zoom_retour:n};appliquerZoom(c)}
- function appliquerZoom(c){const n=c.meta?.gs_zoom_retour||1,s=c.sortie;s.style.setProperty("--zr",n);s.style.overflow="auto";s.style.touchAction="pan-x pan-y";
+ function appliquerZoom(c){const n=c.meta?.gs_zoom_retour||1,s=c.sortie;s.style.setProperty("--zr",n);s.style.overflow=n>1?"auto":"";s.style.touchAction="pan-x pan-y";
   s.querySelectorAll(":scope>div:not(.nb-actions)>*").forEach(e=>e.style.zoom=n);
   s.querySelectorAll(":scope>img").forEach(i=>{const regler=()=>{if(n==1){i.style.width="auto";i.style.maxWidth="100%";return}
     if(!i.dataset.l)i.dataset.l=i.offsetWidth;i.style.maxWidth="none";i.style.width=i.dataset.l*n+"px"};i.complete?regler():i.onload=regler});
