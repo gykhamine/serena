@@ -11819,6 +11819,8 @@
   "serveur_fichiers:page_fp_nb_effacer_un": "Effacer le retour",
   "serveur_fichiers:page_fp_nb_decouper": "Découper en cellules",
   "serveur_fichiers:page_fp_nb_un_bloc": "Rien à découper (un seul bloc ou erreur de syntaxe)",
+  "serveur_fichiers:page_fp_nb_cellules": "Cellules",
+  "serveur_fichiers:page_fp_nb_stats": "{0} cellule(s) · {1} l.",
   "serveur_fichiers:page_fp_nb_jusquici": "Exécuter depuis le début",
   "serveur_fichiers:page_fp_nb_executer": "Exécuter",
   "serveur_fichiers:page_fp_nb_arreter": "Arrêter",

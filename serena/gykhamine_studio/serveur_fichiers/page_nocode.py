@@ -352,11 +352,13 @@ SCRIPT = SCRIPT[:-len("</script>")] + r"""
    else if(c.canal)window.suivreCanal?.();
    return !r.sorties.some(o=>o.erreur)}
   catch(e){c.sortie.textContent=typeof e=="string"?e:T.echec+" : "+(e?.message||e);return false}finally{actif=null;c.question?.d.close();c.question=null}}
- const dessiner=()=>{zone.replaceChildren(...cellules.map(c=>c.vue));cellules.forEach((c,i)=>c.titre.textContent=(i+1)+" · "+{code:"Python",markdown:"Markdown",raw:"Raw"}[c.type]);cellules.forEach(c=>c.monter())};
+ const dessiner=()=>{zone.replaceChildren(...cellules.map(c=>c.vue));cellules.forEach(c=>c.entete());cellules.forEach(c=>c.monter())};
  function ajouter(d={},rang=cellules.length){const c={type:d.type||"code",code:d.code||"",brut:d.sorties||[],numero:d.numero||0,meta:d.meta,canal:d.canal,fichiers:d.fichiers,liens:d.liens},
    v=c.vue=creerEl("div"),z=creerEl("textarea",{value:c.code,spellcheck:false,autocapitalize:"off",wrap:"off"});c.sortie=creerEl("div");
   v.style.cssText="border:1px solid #8886;border-radius:.6em;padding:.4em;margin:.5em 0;min-width:0";z.style.cssText="width:100%;box-sizing:border-box;font:calc(var(--z,14px)*var(--zi,1)) monospace";
-  const taille=()=>z.rows=Math.max(3,z.value.split("\n").length+1),poser=x=>{c.code=z.value=x;taille();garder()};z.oninput=()=>{c.code=z.value;taille();garder()};
+  // en-tête : numéro, type et nombre de lignes, tenu à jour pendant la saisie
+  c.entete=()=>{const t=c.code.replace(/\n+$/,"");c.titre.textContent=(cellules.indexOf(c)+1)+" · "+{code:"Python",markdown:"Markdown",raw:"Raw"}[c.type]+" · "+(t?t.split("\n").length:0)+" l."};
+  const taille=()=>{z.rows=Math.max(3,z.value.split("\n").length+1);c.entete()},poser=x=>{c.code=z.value=x;taille();garder()};z.oninput=()=>{c.code=z.value;taille();garder()};
   c.monter=()=>{if(c.type=="code"){editeurCode(z,"cellule.py",projet.value);
    z._avant=()=>cellules.slice(0,cellules.indexOf(c)).filter(x=>x.type=="code").map(x=>x.code.split("\n").filter(l=>!/^\s*[%!]/.test(l)).join("\n")+"\n").join("")}};
   z.onkeydown=async e=>{if(e.key=="Enter"&&(e.shiftKey||e.ctrlKey)){e.preventDefault();await lancer(c);if(c==cellules[cellules.length-1])ajouter().focus()}};
@@ -365,7 +367,7 @@ SCRIPT = SCRIPT[:-len("</script>")] + r"""
    fenetreNoCode("Notebook",arbreNoCode(bloc,appel,x=>code=x,imports),async()=>{if(imports.size)code=(await appel(JSON.stringify({imports:[...imports],code}))).code;poser(code)})}
   c.champ=z;c.apercu=creerEl("div",{hidden:true});c.apercu.style.fontSize="calc(var(--z,14px)*var(--zi,1))";c.bascule=btn(T.fp_apercu,()=>apercu(c));
   const outils=creerEl("div");outils.style.cssText="display:flex;flex-wrap:wrap;align-items:center";
-  c.titre=creerEl("small",{textContent:(rang+1)+" · "+{code:"Python",markdown:"Markdown",raw:"Raw"}[c.type]});
+  c.titre=creerEl("small");
   v.append(c.titre,z,c.apercu,outils,c.sortie);
   outils.append(...(c.type=="markdown"?[c.bascule]:[]),...(c.type=="code"?[btn("▶ "+T.fp_nb_executer,()=>lancer(c)),btn("■",()=>requete("/nb",{},JSON.stringify({action:"interrompre"})).catch(()=>{}),T.fp_nb_arreter),btn(T.fp_nocode,nocode),btn("✂ "+T.fp_nb_decouper,async()=>{const ancien=c.code;try{const r=await requete("/nb",{},JSON.stringify({action:"decouper",code:ancien}));
      if(!cellules.includes(c)||c.code!=ancien)return noter(T.fp_conflit,false);if(r.codes.length<2)return noter(T.fp_nb_un_bloc,true);
@@ -424,7 +426,8 @@ SCRIPT = SCRIPT[:-len("</script>")] + r"""
  try{const f=JSON.parse(sessionStorage.getItem("carnet2f"));if(f){if([...projet.options].some(o=>o.value==f.projet))projet.value=f.projet;nomf.value=f.fichier||"";empreinte=f.empreinte||"";garde=f.garde||null;script=f.script||"";scriptE=f.scriptE||""}}catch(e){}
  projetVu=projet.value;
  // sous la dernière cellule : en ajouter une sans remonter au menu
- {const bas=creerEl("div");bas.id="nbbas";bas.append(btn("+ "+T.fp_nb_cellule,()=>ajouter().focus()),btn("+ Markdown",()=>ajouter({type:"markdown"}).focus()),btn(T.fp_enregistrer,()=>sauver(true)),btn(T.fp_nb_contexte,copierContexte),btn(T.fp_doc_nb,documentation),btn("↓ PDF",()=>exporter("pdf")),btn("↓ Word",()=>exporter("docx")));zone.after(bas);nomf.after(boutonsScript[0]);bas.prepend(boutonsScript[1]);montrerScript()}
+ {const bas=creerEl("div");bas.id="nbbas";bas.append(btn("+ "+T.fp_nb_cellule,()=>ajouter().focus()),btn("+ Markdown",()=>ajouter({type:"markdown"}).focus()),btn(T.fp_enregistrer,()=>sauver(true)),btn(T.fp_nb_contexte,copierContexte),btn(T.fp_doc_nb,documentation),btn(T.fp_statistiques,()=>statistiques(nomf.value,cellules.map(c=>{const t=c.code.replace(/\n+$/,""),l=t?t.split("\n"):[];
+    return {type:c.type,lignes:l.length,nom:(l.find(x=>x.trim())||"").trim()}}),true)),btn("↓ PDF",()=>exporter("pdf")),btn("↓ Word",()=>exporter("docx")));zone.after(bas);nomf.after(boutonsScript[0]);bas.prepend(boutonsScript[1]);montrerScript()}
  (gardees.length?gardees:[{}]).forEach(d=>ajouter(d));montrerGarde();$("nbg").onclick=editerGarde;
  // recherche d'une cellule par son contenu (code et retours), comme dans les cours : ◀ ▶ ou Entrée
  {const barre=creerEl("div",{id:"nbrch"}),q=creerEl("input",{type:"search",placeholder:T.fp_chercher,autocomplete:"off",autocapitalize:"none"}),etat=creerEl("span",{role:"status"});
