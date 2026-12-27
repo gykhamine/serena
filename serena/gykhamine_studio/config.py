@@ -2239,6 +2239,8 @@ def apply_work_dir(work_dir: str):
     DEFAULT_CONFIG.update(derive_work_dir_paths(work_dir))
     _prepare_work_tree(wd)
     adopt_legacy_conf()
+    from .droits import veiller
+    veiller(lambda: DEFAULT_CONFIG.get("work_dir"))   # tout appartient à un seul propriétaire
     try:   # réglages gardés en mémoire tant que le dossier de travail n'existait pas (zoom du texte de l'écran des conditions)
         from . import text_zoom
         text_zoom.persister()

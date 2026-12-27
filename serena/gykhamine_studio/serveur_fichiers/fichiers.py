@@ -131,7 +131,15 @@ def ecrire_etat(fichier, **champs) -> None:
     """Fusionne `champs` dans l'état ; écriture atomique, lisible par le seul propriétaire (le code est un jeton d'accès)."""
     fichier = Path(fichier)
     etat = {**lire_etat(fichier), **champs}
-    fd, temp = tempfile.mkstemp(prefix=".etat-", dir=fichier.parent)   # créé en 0600
+    try:
+        fd, temp = tempfile.mkstemp(prefix=".etat-", dir=fichier.parent)   # créé en 0600
+    except PermissionError as e:
+        from ..droits import diagnostic, reprendre
+        reprendre(fichier.parent)
+        try:
+            fd, temp = tempfile.mkstemp(prefix=".etat-", dir=fichier.parent)
+        except PermissionError:
+            raise PermissionError(e.errno, f"{e.strerror} ({diagnostic(fichier.parent)})", str(fichier.parent)) from e
     with os.fdopen(fd, "w", encoding="utf-8") as sortie:
         json.dump(etat, sortie)
     os.replace(temp, fichier)
