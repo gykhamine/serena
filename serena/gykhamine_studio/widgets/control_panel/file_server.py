@@ -28,6 +28,7 @@ from ...config import set_margins, enable_window_controls, get_graphical_session
 from ...database import save_config, get_recent_projects, get_recent_projects_full, delete_recent_project
 from ...ui_icons import tab_label_box
 from .. import tor_hidden_service_dialog as tor
+from ...serveur_fichiers.relais import DECALAGE
 
 _SERVICE_ONION = "serveur_fichiers"
 
@@ -633,6 +634,9 @@ class FileServerMixin:
                     return
             try:
                 ouvert = self._depot_ouvrir_port(depot.port, reprise)
+                for decalage in DECALAGE.values():      # relais Agent GY et Black Ops (jamais en accès public)
+                    if not depot.public and (plus := self._depot_ouvrir_port(depot.port + decalage, reprise)):
+                        ouvert = (plus[0], sorted({*plus[1], *(ouvert[1] if ouvert else [])}))
             except Exception:
                 signaler_erreur()
                 ouvert = None
@@ -1070,12 +1074,14 @@ class FileServerMixin:
         def _travail():
             try:
                 depot.arreter()
+                ports = [depot.port, *(depot.port + d for d in DECALAGE.values())]
                 if ouvert and ouvert[0] == "firewalld":
-                    cmd = "; ".join(f"firewall-cmd -q --zone='{z}' --remove-port={depot.port}/tcp; firewall-cmd -q --permanent --zone='{z}' --remove-port={depot.port}/tcp"
-                                    for z in ouvert[1] if z.replace("-", "").replace("_", "").isalnum())
+                    cmd = "; ".join(f"firewall-cmd -q --zone='{z}' --remove-port={p}/tcp; firewall-cmd -q --permanent --zone='{z}' --remove-port={p}/tcp"
+                                    for p in ports for z in ouvert[1] if z.replace("-", "").replace("_", "").isalnum())
                     self._sudo_run(["sudo", "sh", "-c", cmd])
                 elif ouvert:
-                    self._sudo_run(["sudo", "ufw", "delete", "allow", f"{depot.port}/tcp"])
+                    for p in ports:
+                        self._sudo_run(["sudo", "ufw", "delete", "allow", f"{p}/tcp"])
                 self._depot_log(_k("arrete"))
             except Exception:
                 signaler_erreur()

@@ -9,9 +9,10 @@ from .requete_contenus import (_Contenus)
 from .requete_projets import (_Projets)
 from .requete_routes import (_Routes)
 from .requete_taches import (_Taches)
+from .page_appli import (_Appli)
 
 
-class _Requete(_Taches, _Acces, _Contenus, _Canal, _Routes, _Projets, _Admin, BaseHTTPRequestHandler):
+class _Requete(_Appli, _Taches, _Acces, _Contenus, _Canal, _Routes, _Projets, _Admin, BaseHTTPRequestHandler):
     server_version = "Serena"
     sys_version = ""
     timeout = 90

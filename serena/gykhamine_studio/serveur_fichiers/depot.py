@@ -42,6 +42,7 @@ from .projets import (_origine_zip, exporter_projet)
 from .installee import RACINE as RACINE_SERENA
 from .reseau import (adresse_locale)
 from .fichiers import (code_valide, ecrire_etat, lire_etat, lister, nouveau_code)
+from . import page_appli
 
 
 class ServeurDepot:
@@ -105,6 +106,7 @@ class ServeurDepot:
         self.textes = {**TEXTES, **(textes or {})}
         self.sur_recu, self.sur_erreur = sur_recu, sur_erreur
         self.public, self.https = public, False
+        self.relais: dict = {}      # relais vers Agent GY et Black Ops, ouverts à la demande
         self.partages = {z: Path(d) for z, d in (partages or {}).items() if z in ZONES}
         self._secret = secrets.token_bytes(32)     # signe les liens de téléchargement, jusqu'à l'arrêt du serveur
         self._cle_connexion = _cle_durable(memoire) if memoire else self._secret
@@ -544,9 +546,19 @@ class ServeurDepot:
         threading.Thread(target=self._http.serve_forever, daemon=True).start()
         self.exposer_projets()
 
+    def relayer(self, nom: str) -> int:
+        return page_appli.relayer(self, nom)
+
+    def _fermer_relais(self):
+        for relais in self.relais.values():
+            relais.fermer()
+        self.relais.clear()
+
     def fermer(self):
+        self._fermer_relais()
         self._http.server_close()      # jamais démarré : libère seulement le port
 
     def arreter(self):
+        self._fermer_relais()
         self._http.shutdown()
         self._http.server_close()

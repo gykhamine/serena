@@ -1,4 +1,6 @@
 {
+  "serveur_fichiers:page_fp_app_ouvrir": "Ouvrir",
+  "serveur_fichiers:page_fp_app_arret": "Le serveur est arrêté : lancez-le depuis Serena.",
   "serveur_fichiers:page_page_retour": "Retour à Serena",
   "serveur_fichiers:page_fp_ia": "Modifier par IA",
   "serveur_fichiers:page_fp_dicter": "Dicter",
