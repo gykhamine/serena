@@ -5,7 +5,12 @@ _FICHIER = os.environ.get("SERENA_DEMANDE")
 
 
 def analyser_invite(invite):
-    """genre : oui_non (avec les deux réponses attendues), chemin ou texte."""
+    """genre : oui_non (avec les deux réponses attendues), chemin, texte ou appareil."""
+    if invite.startswith("[appareil] "):       # demander_appareil() de canal.FONCTION
+        try:
+            return {**json.loads(invite[11:]), "genre": "appareil"}
+        except (ValueError, TypeError):
+            pass
     m = re.search(r"\b(oui|o|yes|y)\s*/\s*(non|no|n)\b", invite, re.I)
     if m:
         return {"genre": "oui_non", "oui": m[1].lower(), "non": m[2].lower()}

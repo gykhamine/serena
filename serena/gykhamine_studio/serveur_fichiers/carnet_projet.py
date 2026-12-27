@@ -8,7 +8,6 @@ import base64
 import json
 import os
 import re
-import shutil
 import time
 from pathlib import Path
 
@@ -91,42 +90,46 @@ def preparer(canal, projet: str, racine: str, fichier: str):
     return retour, code
 
 
-def terminer(canal, retour: Path, projet: str, fichier: str, sorties: list, projet_racine: str = ""):
-    """Si la cellule s'est servie de l'API (fichier, page, étape), elle devient une exécution du canal, avec son journal.
-    Sinon ses retours restent dans le notebook et le dossier est retiré. Rend l'identifiant ou None."""
-    utile = (retour / "etapes.jsonl").is_file() or any(f.is_file() and not f.name.startswith(".") for f in (retour / "fichiers").iterdir())
-    if not utile:
-        shutil.rmtree(retour, ignore_errors=True)
-        return None
+def ouvrir_suivi(canal, retour: Path, projet: str, fichier: str, racine: str, pid, relancer) -> dict:
+    """La cellule devient tout de suite une exécution du canal : journal en direct, pause, arrêt, « Relancer »."""
+    script = (fichier if _serena("actions_fichier").est_python(fichier or "")
+              else script_lie(str(Path(racine)), fichier or "") or f"{DOSSIER}/{Path(fichier or 'notebook').stem}.py")
+    etat = {"id": retour.name, "projet": projet, "boite": None, "script": script, "etat": "cours", "code": None,
+            "skill": True, "notebook": True, "debut": time.strftime("%Y-%m-%d %H:%M:%S")}
+    canal.ouvrir_execution(retour, etat, racine, pid, relancer)
+    return etat
+
+
+def terminer(canal, retour: Path, etat: dict, sorties: list, arrete: bool = False):
+    """Journal complet et état final. Rend l'identifiant, ou None si l'exécution a été supprimée du canal."""
     journal, erreur = [], False
     for o in sorties:
         erreur = erreur or o.get("output_type") == "error"
         texte = o.get("text") or "\n".join(o.get("traceback") or []) or (o.get("data") or {}).get("text/plain", "")
-        journal.append("".join(texte))
-    (retour / "journal.txt").write_text(_serena("notebook_core").strip_ansi("\n".join(journal)), encoding="utf-8")
-    canal._ecrire(retour, {"id": retour.name, "projet": projet, "boite": None, 
-                           "script": fichier if _serena("actions_fichier").est_python(fichier or "") else script_lie(str(Path(projet_racine)), fichier or "") or f"{DOSSIER}/{Path(fichier or 'notebook').stem}.py",
-                           "etat": "echec" if erreur else "reussi", "code": 1 if erreur else 0,
-                           "skill": (retour / "etapes.jsonl").is_file(), "debut": time.strftime("%Y-%m-%d %H:%M:%S")})
-    return retour.name
+        journal.append("".join(texte).rstrip("\n"))
+    final = {**etat, "etat": "arrete" if arrete else "echec" if erreur else "reussi", "code": 1 if erreur or arrete else 0,
+             "skill": (retour / "etapes.jsonl").is_file()}
+    texte = _serena("notebook_core").strip_ansi("\n".join(journal))
+    return retour.name if canal.fermer_execution(retour, final, texte) else None
 
 
 def fichiers_cites(racine: str, sorties: list) -> list[str]:
-    """Chemins de fichiers du projet écrits dans les retours d'une cellule (relatifs au projet, 20 au plus).
+    """Chemins de fichiers du projet écrits dans les retours d'une cellule (relatifs au projet).
     Hors projet, cachés ou exclus : jamais proposés (dans_projet)."""
     base, travail = Path(racine).resolve(), Path(_dossier(racine)).resolve()
     candidats: dict = {}
     for o in sorties:
         texte = o.get("text") or (o.get("data") or {}).get("text/plain") or ""
         texte = "".join(texte) if isinstance(texte, list) else str(texte)
-        for ligne in texte[-20000:].splitlines():
-            for c in (*re.findall(r"""['"]([^'"]{1,300})['"]""", ligne), ligne, ligne.partition(": ")[2],
-                      *re.findall(r"[^\s'\"<>()\[\]{},;=]+\.\w{1,8}", ligne)):
+        for ligne in texte.splitlines():
+            # découpage en mots : reste rapide même sur une très longue ligne
+            for c in (*re.findall(r"""['"]([^'"]+)['"]""", ligne), ligne, ligne.partition(": ")[2],
+                      *re.split(r"[\s'\"<>()\[\]{},;=]+", ligne)):
                 c = c.strip().rstrip(".")
-                if 0 < len(c) <= 300 and "." in c:
+                if "." in c:
                     candidats[c] = None
     trouves: dict = {}
-    for c in list(candidats)[:500]:
+    for c in candidats:
         for depart in (travail, base):
             try:
                 rel = Path(os.path.normpath(depart / c)).relative_to(base).as_posix()
@@ -135,7 +138,7 @@ def fichiers_cites(racine: str, sorties: list) -> list[str]:
                     break
             except (OSError, ValueError):
                 pass
-    return list(trouves)[:20]
+    return list(trouves)
 
 
 def _notebook(racine: str, fichier: str) -> Path:
@@ -152,16 +155,34 @@ def poser_garde(nb: dict, d) -> None:
     garde = nbc.new_cover()
     for cle, defaut in garde.items():
         if cle == "authors":
-            garde[cle] = [{k: str(a.get(k) or "")[:200] for k in ("first", "last", "id")}
-                          for a in (d.get(cle) or [])[:50] if isinstance(a, dict)]
+            garde[cle] = [{k: str(a.get(k) or "") for k in ("first", "last", "id")}
+                          for a in (d.get(cle) or []) if isinstance(a, dict)]
         elif isinstance(defaut, bool):
             garde[cle] = bool(d.get(cle, defaut))
         else:
-            garde[cle] = str(d.get(cle) or "")[:2_000_000 if cle == "logo" else 500]
+            garde[cle] = str(d.get(cle) or "")
     nbc.set_cover(nb, garde)
 
 
 # ── notebook ouvert depuis un script : le script lui-même est enregistré, aucun autre fichier n'est créé ──────────────
+_BASH = "%%bash\n"           # une cellule « Commande » est, dans le .ipynb, une cellule de code %%bash (lisible par Jupyter)
+
+
+def cellule_nb(nbc, c: dict) -> dict:
+    """Cellule de la page -> cellule nbformat."""
+    genre = c.get("type") if c.get("type") in ("markdown", "raw") else "code"
+    source = str(c.get("code", ""))
+    return nbc.new_cell(genre, _BASH + source if c.get("type") == "commande" else source)
+
+
+def cellule_page(c: dict) -> tuple[str, str]:
+    """(type, source) d'une cellule nbformat, tels que la page les montre."""
+    genre, source = c.get("cell_type", "code"), c["source"]
+    if genre == "code" and source.startswith(_BASH):
+        return "commande", source[len(_BASH):]
+    return genre, source
+
+
 _APRES = "serena_apres"      # métadonnée d'une cellule : les lignes vides qui la suivaient dans le script
 
 
@@ -189,14 +210,13 @@ def cellules_du_script(texte: str, chemin) -> list[tuple[str, str]]:
 
 
 def script_des_cellules(cellules: list) -> str:
-    """Contenu du script à partir des cellules de la page : sans marqueur ajouté, espacement d'origine gardé."""
-    pleines = [c for c in cellules if str(c.get("code", "")).strip()]
+    """Contenu du script : les cellules Python et le Markdown en docstrings (commandes ignorées), sans marqueur ajouté,
+    espacement d'origine gardé."""
+    pleines = [c for c in cellules if c.get("type") in (None, "code") and str(c.get("code", "")).strip()]
     fins = [((c.get("meta") or {}).get("metadata") or {}).get(_APRES) for c in pleines]
     morceaux = []
     for i, c in enumerate(pleines):
         source = str(c["code"]).rstrip()
-        if c.get("type") in ("markdown", "raw"):     # du texte : en commentaires, le script reste exécutable
-            source = "\n".join(("# " + l).rstrip() for l in source.split("\n"))
         fin = fins[i]
         if i + 1 < len(pleines):
             if fin is None or "\n" not in fin or fins[i + 1] is None:   # cellule ajoutée : deux lignes vides autour
@@ -204,7 +224,34 @@ def script_des_cellules(cellules: list) -> str:
         elif fin is None:
             fin = "\n"
         morceaux.append(source + fin)
-    return "".join(morceaux)
+    return _avec_docstrings(cellules, pleines, morceaux)
+
+
+def _avec_docstrings(cellules: list, pleines: list, morceaux: list) -> str:
+    """Replace chaque suite de cellules Markdown, en docstring, avant la cellule Python qui la suit."""
+    notes, avant, rangs = [], {}, {id(c): i for i, c in enumerate(pleines)}     # par objet : deux cellules peuvent être identiques
+    for c in cellules:
+        if id(c) in rangs:
+            avant[rangs[id(c)]], notes = notes, []
+        elif c.get("type") == "markdown" and str(c.get("code", "")).strip() \
+                and "remove_cell" not in (((c.get("meta") or {}).get("metadata") or {}).get("tags") or []):
+            notes.append(str(c["code"]))
+    if not morceaux or not (notes or any(avant.values())):      # sans Python : rien, un script n'est jamais vidé
+        return "".join(morceaux)
+    doc = _serena("notebook_core").docstring_markdown
+    texte = entete = ""
+    for i, morceau in enumerate(morceaux):
+        if avant[i]:
+            if i == 0:      # « #! » et encodage restent en première ligne
+                entete = re.match(r"(?:#!.*\n)?(?:#.*coding[:=].*\n)?", morceau)[0]
+                morceau = morceau[len(entete):]
+            else:
+                texte = texte.rstrip("\n") + "\n\n\n"
+            texte += doc(avant[i]) + "\n\n"
+        texte += morceau
+    if notes:
+        texte = texte.rstrip("\n") + "\n\n\n" + doc(notes) + "\n"
+    return entete + texte
 
 
 def _ouvrir_script(racine: str, fichier: str, texte) -> dict:
@@ -277,7 +324,7 @@ def ecrire_script(racine: str, d: dict, textes: dict) -> dict:
             raise ValueError(textes["fp_existe"])
         if str(chemin.stat().st_mtime_ns) != d["empreinte_script"]:
             raise ValueError(textes["fp_conflit"])
-    texte = script_des_cellules(d["cellules"][:1000])
+    texte = script_des_cellules(d["cellules"])
     if not texte:
         raise ValueError(textes["fp_vide"])
     nouveaux = [p for p in (chemin, *chemin.parents) if p != base and base in p.parents and not p.exists()]
@@ -307,7 +354,7 @@ def ouvrir(racine: str, fichier: str, rendre, texte=None) -> dict:
         return _ouvrir_script(racine, fichier, texte)
     chemin = _notebook(racine, fichier)
     nb = _serena("notebook_core").load_notebook(chemin)
-    cellules = [{"type": c.get("cell_type", "code"), "code": c["source"], "sorties": rendre(c.get("outputs") or []),
+    cellules = [{"type": cellule_page(c)[0], "code": cellule_page(c)[1], "sorties": rendre(c.get("outputs") or []),
                  "numero": c.get("execution_count") or 0,
                  "meta": {k: c[k] for k in ("id", "metadata", "attachments") if k in c}} for c in nb["cells"]]
     nbc = _serena("notebook_core")
@@ -329,7 +376,7 @@ def sauver(racine: str, d: dict, textes: dict) -> dict:
     nbc = _serena("notebook_core")
     fichier, empreinte = str(d.get("fichier") or "").strip(), str(d.get("empreinte") or "")
     if _serena("actions_fichier").est_python(fichier):
-        return _sauver_script(racine, fichier, empreinte, d["cellules"][:1000], textes)
+        return _sauver_script(racine, fichier, empreinte, d["cellules"], textes)
     if not fichier:      # nouveau notebook : premier nom libre à la racine
         n, fichier = 1, "notebook.ipynb"
         while (Path(racine) / fichier).exists():
@@ -348,9 +395,9 @@ def sauver(racine: str, d: dict, textes: dict) -> dict:
         nb = nbc.new_notebook()
     nb["cells"] = []
     travail, stem = _dossier(racine), chemin.stem
-    for rang, c in enumerate(d["cellules"][:1000], 1):
-        genre = c.get("type") if c.get("type") in ("markdown", "raw") else "code"
-        cellule = nbc.new_cell(genre, str(c.get("code", "")))
+    for rang, c in enumerate(d["cellules"], 1):
+        cellule = cellule_nb(nbc, c)
+        genre = cellule["cell_type"]
         cellule.update(c.get("meta") or {})
         if genre == "code":
             cellule["execution_count"] = c.get("numero") or None
@@ -372,6 +419,6 @@ def sauver(racine: str, d: dict, textes: dict) -> dict:
     rendre_au_proprietaire(chemin, chemin.parent)
     if not nb["metadata"].get(_LIEN):      # lié à un script choisi : pas de copie en plus
         script = travail / f"{stem}.py"
-        script.write_text(nbc.export_script(nb), encoding="utf-8")
+        script.write_text(nbc.export_script(nb, True), encoding="utf-8")
         rendre_au_proprietaire(script, travail)
     return {"fichier": fichier, "empreinte": str(chemin.stat().st_mtime_ns)}

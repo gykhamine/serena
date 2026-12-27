@@ -163,7 +163,7 @@ class _Routes:
                 except Exception as exc:
                     depot.sur_erreur(exc)
             return self._repondre(200, json.dumps(contenu).encode(), "application/json")
-        if url.path not in ("/push", "/inventaire", "/envoi", "/maj", "/comparer", "/git", "/serena", "/hub", "/ia", "/installer", "/creer", "/cloner", "/colorer", "/completer", "/fichiers", "/lire", "/ecrire", "/nocode", "/nb", "/memoire", "/otp", "/executer", "/canal", "/competences", "/langue", "/profil", "/systeme", "/comptes", "/gestion", "/liberer", "/blackops", "/tache"):
+        if url.path not in ("/push", "/inventaire", "/envoi", "/maj", "/comparer", "/git", "/serena", "/hub", "/ia", "/installer", "/creer", "/cloner", "/colorer", "/completer", "/fichiers", "/lire", "/ecrire", "/nocode", "/nb", "/memoire", "/otp", "/executer", "/canal", "/competences", "/langue", "/profil", "/systeme", "/comptes", "/gestion", "/liberer", "/blackops", "/tache", "/transcrire"):
             return self._repondre(404)
         try:
             taille = int(self.headers.get("Content-Length", ""))
@@ -237,6 +237,8 @@ class _Routes:
             return self._blackops(taille)
         if url.path == "/ia":
             return self._ia(taille)
+        if url.path == "/transcrire":
+            return self._transcrire(taille)
         if url.path == "/completer":
             return self._completer(taille, {k: v[0] for k, v in parse_qs(url.query).items()})
         if url.path == "/colorer":

@@ -62,6 +62,19 @@ def envoyer_page(source, titre="page"):
     return cible
 
 
+def parler(texte, voix=""):
+    """Serena dit ce texte à voix haute sur l'appareil de la personne qui a lancé le script (voix CrispASR du serveur).
+    Aucun fichier à télécharger : la page reçoit le son et le joue."""
+    import json, os, time
+    canal = os.environ.get("SERENA_CANAL") or os.path.abspath("canal_serena")
+    os.makedirs(canal, exist_ok=True)
+    nom = str(time.time_ns()) + ".voix.txt"
+    temp = os.path.join(canal, "." + nom + ".part")
+    with open(temp, "w", encoding="utf-8") as f:
+        json.dump({"texte": str(texte), "voix": voix}, f)
+    os.replace(temp, os.path.join(canal, nom))
+
+
 def etape(nom, etat="cours", port=None):
     """Signale une étape sur la carte de la compétence. etat : cours, fait, pause ou echec ; port : port du serveur lancé."""
     import json, os
@@ -114,11 +127,57 @@ def projet_ouvert():
     if not chemin:
         raise RuntimeError("Aucun projet ouvert dans Serena")
     return ProjetOuvert(chemin)
+
+
+def demander_appareil(appareil, titre="", **options):
+    """Demande à l'appareil de la personne : micro, camera, ecran, localisation, notification, presse_papiers,
+    orientation, contacts, fichier ou infos. Rend le chemin du fichier reçu, ou un dict de données ; None si elle ferme."""
+    import json
+    reponse = input("[appareil] " + json.dumps({"appareil": appareil, "titre": titre, "options": options}))
+    if not reponse:
+        return None
+    r = json.loads(reponse)
+    if "erreur" in r:
+        raise RuntimeError(r["erreur"])
+    if "fichier_donnees" in r:
+        with open(r["fichier_donnees"], encoding="utf-8") as f:
+            return json.load(f)
+    return r["chemin"] if "chemin" in r else r["donnees"]
+
+
+def flux_appareil(appareil, titre="", **options):
+    """Comme demander_appareil, en direct : rend les morceaux l'un après l'autre jusqu'à « Arrêter ».
+    micro : fichiers WAV de « secondes » ; camera et ecran : images JPEG toutes les « intervalle » secondes ;
+    localisation et orientation : dicts. Le fichier d'un morceau est effacé quand on passe au suivant."""
+    import os, uuid
+    session = uuid.uuid4().hex
+    while True:
+        morceau = demander_appareil(appareil, titre, direct=True, session=session, **options)
+        if morceau is None:
+            return
+        try:
+            yield morceau
+        finally:
+            if isinstance(morceau, str):
+                dossier = os.path.dirname(morceau)
+                if os.path.basename(os.path.dirname(dossier)) == "entrees":     # seulement ce qu'a reçu le canal
+                    os.remove(morceau)
+                    os.rmdir(dossier)
 '''
 
 _PROCESSUS: dict[str, subprocess.Popen] = {}     # au niveau du module : survit à l'arrêt / redémarrage du serveur
 _LANCEMENTS: dict = {}      # {identifiant: (projet, racine, script, arguments)} pour « Relancer »
+_RELANCES: dict = {}        # {identifiant: fonction} : « Relancer » une cellule du notebook
 _VERROU = threading.Lock()
+
+
+class _Externe:
+    """Noyau du notebook, suivi comme un script (pid = chef de sa session) pour la pause et l'arrêt."""
+    def __init__(self, pid):
+        self.pid, self.stdin = pid, None
+
+    def poll(self):
+        return None
 
 
 # Un projet qui contient le dossier « skill » est une boîte de compétences, nommée « @projet ».
@@ -720,6 +779,27 @@ class Canal:
         threading.Thread(target=attendre, daemon=True).start()
         return ident
 
+    def ouvrir_execution(self, dossier: Path, etat: dict, racine, pid, relancer):
+        ident = dossier.name
+        (dossier / "journal.txt").write_bytes(b"")
+        self._ecrire(dossier, etat)
+        _PROCESSUS[ident] = _Externe(pid)
+        _LANCEMENTS[ident] = (etat["projet"], Path(racine), None, "")
+        _RELANCES[ident] = relancer
+
+    def fermer_execution(self, dossier: Path, final: dict, journal: str) -> bool:
+        """False : l'exécution a été supprimée pendant qu'elle tournait."""
+        _PROCESSUS.pop(dossier.name, None)
+        if not dossier.is_dir():
+            return False
+        (dossier / "journal.txt").write_text(journal, encoding="utf-8", errors="replace")
+        self._ecrire(dossier, final)
+        try:
+            self.fin(final, journal[-600:])
+        except Exception as exc:
+            self.sur_erreur(exc)
+        return True
+
     def lancement(self, ident: str) -> tuple | None:
         """(projet, racine, script, arguments) d'une exécution lancée depuis le démarrage de Serena."""
         self._exec(ident)
@@ -728,6 +808,11 @@ class Canal:
     def relancer(self, ident: str, racine: Path) -> str:
         """Tue l'exécution si elle tourne encore, puis relance le même script avec les mêmes arguments."""
         lancement = self.lancement(ident)
+        if lancement is not None and ident in _RELANCES:
+            if ident in _PROCESSUS:
+                self.arreter(ident)
+            _RELANCES[ident]()
+            return ident
         if lancement is None or not lancement[2].is_file():
             raise ValueError(ident)
         projet, _, script, arguments = lancement
@@ -740,7 +825,7 @@ class Canal:
             p.wait(timeout=5)       # ports et fichiers libérés avant de repartir
         return self.lancer(projet, racine, script, arguments)
 
-    def liste(self, limite: int = 30) -> list[dict]:
+    def liste(self, limite: int | None = None) -> list[dict]:
         trouves = []
         dossiers = sorted(self.dossier.iterdir(), reverse=True) if self.dossier.is_dir() else []
         for dossier in dossiers[:limite]:
@@ -755,7 +840,7 @@ class Canal:
                 continue
             if etat["etat"] == "cours" and not vivant:      # Serena a redémarré pendant l'exécution
                 etat["etat"] = "arrete"
-            if etat["etat"] == "cours":
+            if etat["etat"] == "cours" and not etat.get("notebook"):      # la question d'une cellule : dans le notebook
                 try:
                     etat["demande"] = json.loads((dossier / "demande.json").read_text(encoding="utf-8"))
                 except (OSError, ValueError):
@@ -819,7 +904,7 @@ class Canal:
                 lignes = (self.dossier / e["id"] / "etapes.jsonl").read_text(encoding="utf-8").splitlines()
             except OSError:
                 lignes = []
-            for ligne in lignes[-200:]:
+            for ligne in lignes:
                 try:
                     x = json.loads(ligne)
                     etapes[str(x["nom"])] = {"nom": str(x["nom"]), "etat": str(x["etat"]), "port": x.get("port"),
@@ -853,7 +938,7 @@ class Canal:
     def arreter(self, ident: str):
         self.signal(ident, signal.SIGKILL)       # y compris les serveurs détachés
         p = _PROCESSUS.get(ident)
-        if p and p.poll() is None:
+        if p and p.pid and p.poll() is None:
             try:
                 os.killpg(p.pid, signal.SIGKILL)     # le script et ce qu'il a lancé
             except ProcessLookupError:

@@ -22,15 +22,15 @@ class DocSerena(unittest.TestCase):
         app = types.SimpleNamespace(project_root=PKG, config={"a": 1})
         ancien = serena._envoyer
         self.addCleanup(setattr, serena, "_envoyer", ancien)
-        serena._envoyer = lambda d: serena._decoder(serveur.executer(app, json.loads(json.dumps(d, default=serena._encoder))))
+        serena._envoyer = lambda d: serena._decoder(serveur.executer(app, json.loads(json.dumps(d))))
         racine = serena.app.project_root.lire()
         self.assertEqual((racine.as_posix(), racine.name.lire()), (PKG.as_posix(), PKG.name))
         self.assertTrue(racine.joinpath("pont").joinpath("serena.py").is_file())
         self.assertEqual(serena.app.config.lire(), {"a": 1})
         serena.app.config.update({"b": 2})
         self.assertEqual(app.config["b"], 2)
-        with self.assertRaises(TypeError):
-            serena.app.config.update(serena.app.config)
+        serena.app.config["c"] = (1, 2)
+        self.assertEqual(app.config["c"], (1, 2))
 
 
 if __name__ == "__main__":

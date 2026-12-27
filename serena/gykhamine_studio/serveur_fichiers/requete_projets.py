@@ -63,21 +63,21 @@ class _Projets:
         """Exécute du code : mêmes droits que le canal d'exécution, jamais en accès public."""
         depot = self.server.depot
         racine = depot.cibles().get(q.get("projet", ""))
-        if self._restreint() or not depot.canal or racine is None or taille > 1_000_000:
+        if self._restreint() or not depot.canal or racine is None:
             self._vider(taille)
             return self._repondre(409, depot.textes["fp_refuse"].encode())
         try:
             res = carnet(q["projet"], str(racine), json.loads(self.rfile.read(taille)), depot.textes["fp_nb_interprete"], depot.canal, depot.textes)
             for cellule in (res, *(c for c in res.get("cellules", []) if isinstance(c, dict))):      # chemins affichés : à télécharger
                 sorties = cellule.get("brut") or cellule.get("sorties") or []
-                if "brut" in cellule or "code" in cellule:
+                if not res.get("cours") and ("brut" in cellule or "code" in cellule):      # à la fin de la cellule
                     cellule["liens"] = [(rel, f"/p?projet={quote(q['projet'], safe='')}&chemin={quote(rel, safe='')}"
                                               f"&j={depot.jeton('p:' + q['projet'], rel)}", (racine / rel).stat().st_size)
                                         for rel in fichiers_cites(str(racine), sorties)]
             if ident := res.get("canal"):      # la cellule s'est servie de l'API : ses fichiers, avec leurs liens
                 dossier = depot.canal.dossier / ident / "fichiers"
                 res["fichiers"] = [(f.name, f"/c?id={ident}&nom={quote(f.name, safe='')}&j={depot.jeton('c:' + ident, f.name)}", f.stat().st_size)
-                                   for f in sorted(dossier.iterdir()) if f.is_file() and not f.name.startswith(".")]
+                                   for f in sorted(dossier.iterdir()) if f.is_file() and not f.name.startswith(".") and not f.name.endswith(".voix.txt")]
         except (ValueError, KeyError, TypeError) as exc:
             return self._repondre(422, str(exc).encode())
         except Exception as exc:

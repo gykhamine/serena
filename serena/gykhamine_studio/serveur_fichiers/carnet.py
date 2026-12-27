@@ -12,55 +12,179 @@ import re
 import subprocess
 import sys
 import threading
+import time
 
 from . import carnet_projet
 from .edition import _serena, decouper
 
 _BOUCLE = r'''
-import ast, contextlib, io, json, os, sys, tempfile, traceback
-# canal privé : input() lit une entrée vide, ce qu'écrivent les sous-processus est recueilli à part
+import ast, base64, codecs, io, json, os, re, shlex, shutil, subprocess, sys, threading, traceback, uuid, warnings
+# canal privé : input() lit une entrée vide ; print(), logging et sous-processus écrivent dans un même tube, lu en direct
 entree, canal = os.fdopen(os.dup(0), encoding="utf-8"), os.fdopen(os.dup(1), "w", encoding="utf-8")
-brut = tempfile.TemporaryFile()
-os.dup2(os.open(os.devnull, os.O_RDONLY), 0); os.dup2(brut.fileno(), 1); os.dup2(brut.fileno(), 2)
+lecture, ecriture = os.pipe()
+os.dup2(os.open(os.devnull, os.O_RDONLY), 0); os.dup2(ecriture, 1); os.dup2(ecriture, 2); os.close(ecriture)
 sys.stdin = open(os.devnull)
-espace = {"__name__": "__main__"}
-for ligne in entree:
-    sortie, erreur = io.StringIO(), ""
-    with contextlib.redirect_stdout(sortie), contextlib.redirect_stderr(sortie):
+# un seul flux pour toute la vie de l'interpréteur : un logging.basicConfig() reste valable d'une cellule à l'autre
+flux = open(1, "w", buffering=1, encoding="utf-8", errors="replace", closefd=False)
+sys.stdout = sys.stderr = flux
+os.environ["MPLBACKEND"] = "Agg"
+warnings.filterwarnings("ignore", message=".*non-interactive.*")
+marque = b"\0fin-" + uuid.uuid4().hex.encode() + b"\0"
+atteinte, verrou = threading.Event(), threading.Lock()
+
+def envoyer(message):
+    with verrou:
+        canal.write(json.dumps(message) + "\n")
+        canal.flush()
+
+def lire():
+    decodeur, reste = codecs.getincrementaldecoder("utf-8")("replace"), b""
+    def transmettre(octets):
+        texte = decodeur.decode(octets)
+        if texte:
+            envoyer({"t": texte})
+    while True:
+        bloc = os.read(lecture, 65536)
+        if not bloc:
+            return
+        reste += bloc
+        while (i := reste.find(marque)) >= 0:
+            transmettre(reste[:i])
+            reste = reste[i + len(marque):]
+            atteinte.set()
+        garde = next((n for n in range(min(len(reste), len(marque) - 1), 0, -1) if marque.startswith(reste[-n:])), 0)
+        transmettre(reste[:len(reste) - garde])
+        reste = reste[len(reste) - garde:]
+
+threading.Thread(target=lire, daemon=True).start()
+
+def vider():      # tout ce qui a été écrit est transmis avant la suite
+    flux.flush()
+    atteinte.clear()
+    os.write(1, marque)
+    atteinte.wait()
+
+def donnees(v):
+    d = {"text/plain": repr(v)}
+    if isinstance(v, type):
+        return d
+    for methode, mime in (("_repr_html_", "text/html"), ("_repr_markdown_", "text/markdown"),
+                          ("_repr_png_", "image/png"), ("_repr_jpeg_", "image/jpeg")):
+        f = getattr(v, methode, None)
+        if not callable(f):
+            continue
         try:
-            arbre = ast.parse(json.loads(ligne))
-            fin = arbre.body.pop() if arbre.body and isinstance(arbre.body[-1], ast.Expr) else None
-            exec(compile(arbre, "<cellule>", "exec"), espace)
-            if fin:
-                v = eval(compile(ast.Expression(fin.value), "<cellule>", "eval"), espace)
-                if v is not None:
-                    print(repr(v))
-        except BaseException:
-            erreur = traceback.format_exc()
-    sys.__stdout__.flush()
-    brut.seek(0)
-    sortie.write(brut.read().decode("utf-8", "replace"))
-    brut.seek(0); brut.truncate()
-    canal.write(json.dumps([sortie.getvalue()[-100000:], erreur]) + "\n")
-    canal.flush()
+            r = f()
+        except Exception:
+            traceback.print_exc()
+            continue
+        if isinstance(r, tuple):
+            r = r[0]
+        if isinstance(r, bytes):
+            r = base64.b64encode(r).decode()
+        if isinstance(r, str) and r:
+            d[mime] = r
+    return d
+
+def montrer(genre, data):
+    vider()
+    envoyer({"s": {"output_type": genre, "data": data, "metadata": {}}})
+
+def display(*objets):
+    for v in objets:
+        montrer("display_data", donnees(v))
+
+def figures():
+    plt = sys.modules.get("matplotlib.pyplot")
+    if plt is None:
+        return
+    for numero in plt.get_fignums():
+        figure, tampon = plt.figure(numero), io.BytesIO()
+        figure.savefig(tampon, format="png", bbox_inches="tight")
+        montrer("display_data", {"image/png": base64.b64encode(tampon.getvalue()).decode()})
+        plt.close(figure)
+
+def commande(texte):
+    flux.flush()
+    code = subprocess.run(texte, shell=True, executable=shutil.which("bash"), stdin=subprocess.DEVNULL).returncode
+    if code:
+        print(f"Commande terminée avec le code {code}")
+
+def traduire(code):      # sans IPython : !commande, %cd, %pip, %%bash, %%sh et %%writefile
+    if code.lstrip().startswith("%%"):
+        tete, _, corps = code.lstrip().partition("\n")
+        nom, _, suite = tete[2:].strip().partition(" ")
+        if nom in ("bash", "sh"):
+            return f"__commande__({corps!r})"
+        if nom == "writefile":
+            mots = shlex.split(suite)
+            mode = "a" if "-a" in mots else "w"
+            chemin = [m for m in mots if m != "-a"][0]
+            return f"with open({chemin!r}, {mode!r}, encoding='utf-8') as _f:\n    _f.write({corps!r})"
+        raise SyntaxError(f"%%{nom} demande ipykernel sur le serveur")
+    try:
+        ast.parse(code)
+        return code
+    except SyntaxError:
+        pass
+    lignes = []
+    for ligne in code.split("\n"):
+        m = re.match(r"([ \t]*)([!%])(.*)$", ligne)
+        if not m:
+            lignes.append(ligne)
+            continue
+        retrait, signe, reste = m.groups()
+        nom, _, suite = reste.strip().partition(" ")
+        if signe == "!":
+            lignes.append(f"{retrait}__commande__({reste!r})")
+        elif nom == "cd":
+            lignes.append(f"{retrait}__import__('os').chdir(__import__('os').path.expanduser({suite.strip() or '~'!r}))")
+        elif nom == "pip":
+            lignes.append(f"{retrait}__commande__({shlex.quote(sys.executable) + ' -m pip ' + suite!r})")
+        else:
+            raise SyntaxError(f"%{nom} demande ipykernel sur le serveur")
+    return "\n".join(lignes)
+
+espace = {"__name__": "__main__", "display": display, "__commande__": commande}
+for ligne in entree:
+    erreur = ""
+    sys.stdout = sys.stderr = flux
+    try:
+        arbre = ast.parse(traduire(json.loads(ligne)))
+        fin = arbre.body.pop() if arbre.body and isinstance(arbre.body[-1], ast.Expr) else None
+        exec(compile(arbre, "<cellule>", "exec"), espace)
+        if fin:
+            v = eval(compile(ast.Expression(fin.value), "<cellule>", "eval"), espace)
+            if v is not None:
+                d = donnees(v)
+                if len(d) > 1:
+                    montrer("execute_result", d)
+                else:
+                    print(d["text/plain"])
+        figures()
+    except BaseException:
+        erreur = traceback.format_exc()
+    vider()
+    envoyer({"fin": erreur})
 '''
 
 
 class _Simple:
     def __init__(self, cwd):
         self.p = subprocess.Popen([sys.executable, "-u", "-c", _BOUCLE], cwd=cwd, text=True, encoding="utf-8",
-                                  stdin=subprocess.PIPE, stdout=subprocess.PIPE)
+                                  stdin=subprocess.PIPE, stdout=subprocess.PIPE, start_new_session=True)
+        self.pid = self.p.pid
         self.arrete, self.message = False, "Python"
 
     def execute(self, code, sur):
         try:
             self.p.stdin.write(json.dumps(code) + "\n")
             self.p.stdin.flush()
-            texte, erreur = json.loads(self.p.stdout.readline())
+            while "fin" not in (m := json.loads(self.p.stdout.readline())):
+                sur("output", m["s"] if "s" in m else {"output_type": "stream", "name": "stdout", "text": m["t"]})
+            erreur = m["fin"]
         except (OSError, ValueError):
-            texte, erreur = "", "" if self.arrete else self.message
-        if texte:
-            sur("output", {"output_type": "stream", "name": "stdout", "text": texte})
+            erreur = "" if self.arrete else self.message
         if erreur:
             sur("output", {"output_type": "error", "ename": "Error", "evalue": erreur.strip().rsplit("\n", 1)[-1], "traceback": erreur.splitlines()})
 
@@ -79,9 +203,10 @@ class _Noyau:
     def __init__(self, nbc, cwd):
         self.k = nbc.KernelSession(cwd=cwd)
         self.k.start()
+        self.pid = getattr(getattr(self.k.km, "provisioner", None), "pid", None)
 
     def execute(self, code, sur):
-        self.k.execute(code, sur)
+        self.k.execute(code, sur, identifiants=True)
 
     def vivant(self):
         return self.k.alive
@@ -97,32 +222,80 @@ class _Session:
     def __init__(self):
         self.noyau, self.sorties, self.cours, self.numero, self.message = None, [], False, 0, "Python"
         self.id_canal, self.retour = None, None
+        self.affichages, self.journal = {}, None
+
+    def demarrer(self, code, cwd, canal=None, projet="", fichier=""):
+        """À appeler sous _VERROU, session libre."""
+        self.cours, self.sorties, self.numero, self.id_canal = True, [], self.numero + 1, None
+        self.retour, self.affichages, self.journal = None, {}, None
+        threading.Thread(target=self.travail, args=(code, cwd, canal, projet, fichier), daemon=True).start()
+
+    def recevoir(self, genre, v):
+        if genre == "clear":
+            self.sorties.clear()
+            self.affichages.clear()
+            return
+        if genre != "output":
+            return
+        transient = v.pop("transient", None)
+        texte = v.get("text") or "\n".join(v.get("traceback") or []) or (v.get("data") or {}).get("text/plain", "")
+        texte = "".join(texte)
+        if transient and transient["maj"] and (rangs := self.affichages.get(transient["id"])):
+            for i in rangs:      # update_display : remplacé sur place
+                if i < len(self.sorties):
+                    self.sorties[i] = v
+            return
+        if transient:
+            self.affichages.setdefault(transient["id"], []).append(len(self.sorties))
+        dernier = self.sorties[-1] if self.sorties else None
+        if v.get("output_type") == "stream" and dernier and dernier.get("output_type") == "stream" and dernier.get("name") == v.get("name"):
+            dernier["text"].append(texte)
+        else:
+            if v.get("output_type") == "stream":
+                v = {**v, "text": [texte]}
+            self.sorties.append(v)
+        if self.journal and texte:      # le canal suit la cellule en direct
+            try:
+                with open(self.journal, "a", encoding="utf-8", errors="replace") as f:
+                    f.write(_serena("notebook_core").strip_ansi(texte))
+            except OSError:
+                pass
+
+    def relancer(self, code, cwd, canal, projet, fichier):
+        """« Relancer » du canal : la même cellule, sur le noyau du projet."""
+        for _ in range(50):      # le noyau qu'on vient d'arrêter termine sa cellule
+            with _VERROU:
+                if not self.cours:
+                    return self.demarrer(code, cwd, canal, projet, fichier)
+            time.sleep(0.1)
+        raise ValueError("occupé")
 
     def travail(self, code, cwd, canal=None, projet="", fichier=""):
-        def sur(genre, v):
-            if genre == "output" and len(self.sorties) < 500:
-                self.sorties.append(v)
-            elif genre == "clear":
-                self.sorties.clear()
-        retour = None
+        retour = etat = None
         try:
             if not (self.noyau and self.noyau.vivant()):
                 nbc = _serena("notebook_core")
                 self.noyau = _Noyau(nbc, cwd) if nbc.kernel_available() else _Simple(cwd)
-            self.noyau.message = self.message
+            noyau = self.noyau
+            noyau.message = self.message
             if canal:
                 retour, avant = carnet_projet.preparer(canal, projet, cwd, fichier)
                 self.retour = retour
-                self.noyau.execute(avant, lambda genre, v: sur(genre, v) if genre == "output" and v.get("output_type") == "error" else None)
-            self.noyau.execute(code, sur)
+                etat = carnet_projet.ouvrir_suivi(canal, retour, projet, fichier, cwd, noyau.pid,
+                                                  lambda: self.relancer(code, cwd, canal, projet, fichier))
+                self.journal = retour / "journal.txt"
+                noyau.execute(avant, lambda genre, v: self.recevoir(genre, v) if genre == "output" and v.get("output_type") == "error" else None)
+            noyau.execute(code, self.recevoir)
         except Exception as exc:
-            sur("output", {"output_type": "error", "ename": type(exc).__name__, "evalue": str(exc), "traceback": [str(exc)]})
+            self.recevoir("output", {"output_type": "error", "ename": type(exc).__name__, "evalue": str(exc), "traceback": [str(exc)]})
         finally:
-            if retour:
+            self.journal = None
+            if etat:
                 try:
-                    self.id_canal = carnet_projet.terminer(canal, retour, projet, fichier, self.sorties, cwd)
+                    arrete = bool(self.noyau) and not self.noyau.vivant()
+                    self.id_canal = carnet_projet.terminer(canal, retour, etat, self.sorties, arrete)
                 except OSError as exc:
-                    sur("output", {"output_type": "error", "ename": "OSError", "evalue": str(exc), "traceback": [str(exc)]})
+                    self.recevoir("output", {"output_type": "error", "ename": "OSError", "evalue": str(exc), "traceback": [str(exc)]})
             self.cours = False
 
 
@@ -153,7 +326,7 @@ def _rendre(sorties: list) -> list:
         if o.get("output_type") == "stream":
             o["text"] = "".join(o.get("text", ""))
             if res and res[-1].get("output_type") == "stream" and res[-1].get("name") == o.get("name"):
-                res[-1]["text"] = (res[-1]["text"] + o["text"])[-100000:]
+                res[-1]["text"] += o["text"]
                 continue
         data = o.get("data") or {}
         if not ("image/png" in data or "image/jpeg" in data):
@@ -216,6 +389,20 @@ def decouper_cellule(code: str) -> list[str]:
     return [c.strip("\n") for c in codes]
 
 
+def code_commande(commande: str) -> str:
+    """Code Python qui exécute une cellule « Commande » dans le shell, avec ou sans ipykernel."""
+    commande = re.sub(r"(?m)^([ \t]*)!(?=\S)", r"\1", commande)      # « !ls » reste accepté
+    return ("def _commande(texte):\n"
+            "    import shutil, subprocess\n"
+            "    p = subprocess.Popen(texte, shell=True, executable=shutil.which('bash'), stdin=subprocess.DEVNULL,\n"
+            "                         stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors='replace')\n"
+            "    for ligne in p.stdout:\n"
+            "        print(ligne, end='', flush=True)\n"
+            "    if p.wait():\n"
+            "        raise RuntimeError(f'Commande terminée avec le code {p.returncode}')\n"
+            f"_commande({commande!r})\n")
+
+
 def carnet(projet: str, cwd: str, d: dict, message: str = "Python", canal=None, textes=None) -> dict:
     action = d["action"]
     if action == "exporter":
@@ -223,7 +410,7 @@ def carnet(projet: str, cwd: str, d: dict, message: str = "Python", canal=None, 
     if action == "liens":        # la clé des liens change à chaque démarrage : la page redemande ceux d'un retour gardé
         ident = str(d.get("canal") or "")
         valide = canal and re.fullmatch(r"\d+", ident) and (canal.dossier / ident / "fichiers").is_dir()
-        return {"brut": [o for o in d.get("sorties") or [] if isinstance(o, dict)][:500], "canal": ident if valide else None}
+        return {"brut": [o for o in d.get("sorties") or [] if isinstance(o, dict)], "canal": ident if valide else None}
     if action == "markdown":
         return {"html": _html_md(str(d["code"]))}
     if action == "decouper":     # mêmes blocs que pour un fichier, un par cellule
@@ -247,9 +434,8 @@ def carnet(projet: str, cwd: str, d: dict, message: str = "Python", canal=None, 
         s = _SESSIONS.setdefault(projet, _Session())
         s.message = message
         if action == "executer" and not s.cours:
-            s.cours, s.sorties, s.numero, s.id_canal = True, [], s.numero + 1, None
-            s.retour = None
-            threading.Thread(target=s.travail, args=(str(d["code"]), cwd, canal, projet, str(d.get("fichier") or "")), daemon=True).start()
+            code = code_commande(str(d["code"])) if d.get("type") == "commande" else str(d["code"])
+            s.demarrer(code, cwd, canal, projet, str(d.get("fichier") or ""))
         elif action == "executer":
             raise ValueError("occupé")
         elif action == "repondre":      # réponse à un input() en attente
@@ -270,7 +456,7 @@ def carnet(projet: str, cwd: str, d: dict, message: str = "Python", canal=None, 
         data = o.get("data", {})
         texte = o.get("text") or "\n".join(o.get("traceback", [])) or data.get("text/plain", "")
         texte = "".join(texte) if isinstance(texte, list) else texte
-        sorties.append({"texte": nettoyer(texte)[-100000:], "erreur": o.get("output_type") == "error", "image": data.get("image/png")})
+        sorties.append({"texte": nettoyer(texte), "erreur": o.get("output_type") == "error", "image": data.get("image/png")})
     return {"demande": _question(s), "cours": s.cours, "numero": s.numero, "sorties": sorties, "brut": _rendre(list(s.sorties)), "canal": None if s.cours else s.id_canal}
 
 
@@ -281,17 +467,19 @@ def exporter(cwd: str, d: dict) -> dict:
         raise ValueError(str(fmt))
     nb = nbc.new_notebook()
     nb["cells"] = []
-    for c in d["cellules"][:1000]:
-        cellule = nbc.new_cell(c.get("type") if c.get("type") in ("markdown", "raw") else "code", str(c.get("code", "")))
+    for c in d["cellules"]:
+        cellule = carnet_projet.cellule_nb(nbc, c)
         if cellule["cell_type"] == "code":
             cellule["outputs"] = [{k: v for k, v in o.items() if k not in ("rendu", "affiche")} for o in c.get("sorties") or []]
             cellule["execution_count"] = c.get("numero") or None
         nb["cells"].append(cellule)
     carnet_projet.poser_garde(nb, d.get("garde"))
+    if fmt in ("pdf", "docx") and d.get("avec_code") is True:      # case « Inclure le code » de la page
+        nbc.set_style(nb, {**nbc.get_style(nb), "include_code": True})
     with tempfile.TemporaryDirectory() as tmp:
         sortie = Path(tmp) / f"notebook.{fmt}"
         if fmt == "py":
-            sortie.write_text(nbc.export_script(nb), encoding="utf-8")
+            sortie.write_text(nbc.export_script(nb, True), encoding="utf-8")
         elif fmt == "ipynb":
             nbc.save_notebook(nb, sortie)
         else:

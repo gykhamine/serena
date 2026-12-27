@@ -19,6 +19,8 @@ from .projets import (dans_projet, empreinte)
 from .rendu import (decoder)
 from .depot_git import (hors_ligne)
 from .veille import (commande_veille, endormir)
+from .edition import _serena
+from .transcription import transcrire
 
 
 def _identifiant(jeton: str) -> str:
@@ -340,6 +342,23 @@ class _Admin:
             depot.sur_erreur(exc)
             return self._repondre(500, str(exc).encode(errors="replace"))
         self._repondre(200, json.dumps(res).encode(), "application/json")
+
+    def _transcrire(self, taille: int):
+        """Dictée d'une consigne : reconnaissance vocale réglée dans Serena. Jamais en accès public."""
+        depot = self.server.depot
+        if self._restreint():
+            self._vider(taille)
+            return self._repondre(409, depot.textes["fp_refuse"].encode())
+        try:
+            wav = self.rfile.read(taille)
+            cfg = (depot.ia.app.config if depot.ia else None) or _serena("database").load_config()
+            texte = transcrire(cfg, wav, depot.textes)
+        except ValueError as exc:
+            return self._repondre(422, str(exc).encode(errors="replace"))
+        except Exception as exc:
+            depot.sur_erreur(exc)
+            return self._repondre(500, str(exc).encode(errors="replace"))
+        self._repondre(200, json.dumps({"texte": texte}).encode(errors="replace"), "application/json")
 
     def _ia(self, taille: int):
         """Propose le texte d'un fichier d'un projet exposé (page_ia.py), sans rien écrire. Jamais en accès public."""

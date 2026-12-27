@@ -155,37 +155,53 @@ function noCodeFichier(nom,blocs,appel,enregistrer){
  dessiner();
  fenetreNoCode(nom,liste,async()=>{const t=items.map((b,i)=>i<items.length-1&&b.texte&&!b.texte.endsWith("\n")?b.texte+"\n":b.texte).join("");
   if(t!=depart)await enregistrer(imports.size?(await appel(JSON.stringify({imports:[...imports],code:t}))).code:t)})}
+// un seul pop-up à parcourir : chaque pas remplace le contenu, ← revient au précédent tel qu'on l'a laissé
+function popNav(titre){const d=boite(titre),tete=creerEl("div"),nom=creerEl("b"),corps=creerEl("div"),pile=[];
+ d.className="nav-pop";d.style.cssText+=";width:min(46em,96vw);height:85vh;padding-top:0;overflow-wrap:anywhere";
+ tete.style.cssText="position:sticky;top:0;z-index:1;display:flex;gap:.4em;align-items:center;background:Canvas;padding:.5em 0;border-bottom:1px solid #8886";nom.style.cssText="flex:1;min-width:0";
+ const petit=(t,label,f)=>{const b=bouton(t,f);b.title=label;b.setAttribute("aria-label",label);b.style.cssText="width:auto!important;flex:none;margin:0";return b};
+ const n={d,corps,pas:0,titre:titre,
+  // vue suivante : rend le bloc à remplir, même si on est revenu avant la réponse du serveur
+  aller(t){pile.push({nodes:[...corps.childNodes],titre:n.titre,haut:d.scrollTop});const v=creerEl("div");n.voir(t,v);d.scrollTop=0;return v},
+  voir(t,...nodes){n.pas++;n.titre=t;nom.textContent=t;corps.replaceChildren(...nodes);retour.disabled=!pile.length},
+  retour(){const v=pile.pop();if(!v)return;n.voir(v.titre,...v.nodes);d.scrollTop=v.haut}};
+ const retour=petit("←",T.fp_nc_retour,()=>n.retour());retour.disabled=true;nom.textContent=titre;
+ tete.append(retour,nom,petit("✕",T.fermer,()=>d.close()));d.replaceChildren(tete,corps);
+ // touche Échap ou retour du téléphone : d'abord la vue précédente
+ d.addEventListener("cancel",e=>{if(pile.length){e.preventDefault();n.retour()}});d.showModal();return n}
+const rangee=(t,f)=>{const b=bouton(t,f);b.style.cssText="display:block;width:100%;text-align:left;margin:.2em 0;overflow-wrap:anywhere";return b};
+// rangée de choix (sources, langages) : le choix courant est marqué, sans liste déroulante à part
+function choixPop(entrees,choisir){const r=creerEl("div");r.style.cssText="display:flex;flex-wrap:wrap;gap:.3em;margin:.4em 0";
+ const boutons=entrees.map(([v,t])=>{const b=bouton(t,()=>{for(const x of boutons)x.textContent=x.dataset.t;b.textContent="● "+t;choisir(v)});b.dataset.t=t;b.style.cssText="width:auto;margin:0";return b});
+ r.append(...boutons);return r}
 function explorateur(famille,appel,inserer){
- const d=boite(T.fp_nc_explorer),err=creerEl("p",{className:"err"}),source=creerEl("select"),cherche=creerEl("input",{placeholder:T.fp_nc_chercher}),
-  importes=creerEl("input",{type:"checkbox"}),liste=creerEl("div"),detail=creerEl("div");
- d.style.width="min(46em,96vw)";d.style.overflowWrap="anywhere";let ops=[],pile=[];
- const btn=(t,f)=>{const b=creerEl("button",{type:"button",textContent:t,onclick:f});b.style.cssText="display:block;width:100%;text-align:left;margin:.15em 0;overflow-wrap:anywhere";return b};
+ const nav=popNav(T.fp_nc_explorer),d=nav.d,err=creerEl("p",{className:"err"}),sources=creerEl("div"),importes=creerEl("input",{type:"checkbox"}),racine=creerEl("div");
+ let source="",tour=0;
  const lab=(t,w)=>{const l=creerEl("label",{textContent:t});l.append(w);return l};
  const env=async x=>{err.textContent=T.attente;try{const r=await appel(JSON.stringify({famille,explorer:x}));err.textContent="";return r}catch(e){err.textContent=typeof e=="string"?e:T.echec}};
- function filtrer(){const q=cherche.value.toLowerCase();liste.replaceChildren(...ops.filter(o=>o.nom.toLowerCase().includes(q)).slice(0,200).map(o=>btn((o.explorer?"▸ ":"• ")+o.nom,()=>voir(o))))}
- function montrer(n){ops=n;cherche.value="";detail.replaceChildren();filtrer()}
- async function charger(){pile=[];const r=await env({action:"liste",source:source.value,importes:importes.checked});if(r)montrer(r.ops)}
- async function voir(o){
-  if(o.explorer||o.commande){const r=await env({action:"ouvrir",id:o.id});if(!r)return;if(o.explorer){pile.push(ops);return montrer(r.ops)}o=r.ops[0]}
-  const valeurs={},opts={},champ=(cible,cle,t,type="text")=>{const w=creerEl(type=="area"?"textarea":"input");if(type!="area")w.type=type;
+ function liste(cible,ops){const cherche=creerEl("input",{placeholder:T.fp_nc_chercher}),zone=creerEl("div");
+  const filtres=()=>ops.filter(o=>o.nom.toLowerCase().includes(cherche.value.toLowerCase()));
+  cherche.oninput=()=>zone.replaceChildren(...filtres().slice(0,200).map(o=>rangee((o.explorer?"▸ ":"• ")+o.nom,()=>voir(o))));
+  cible.replaceChildren(cherche,boutonCopie(()=>filtres().map(o=>o.nom).join("\n"),T.fp_copier_liste),zone);cherche.oninput()}
+ async function charger(){const n=++tour,dans=creerEl("div");racine.replaceChildren(sources,lab(T.fp_nc_importes,importes),dans);
+  const r=await env({action:"liste",source,importes:importes.checked});if(r&&n==tour)liste(dans,r.ops)}
+ async function voir(o){const pas=nav.pas;
+  if(o.explorer||o.commande){const r=await env({action:"ouvrir",id:o.id});if(!r||pas!=nav.pas)return;if(o.explorer)return liste(nav.aller(o.nom),r.ops);o=r.ops[0]}
+  const detail=nav.aller(o.nom),valeurs={},opts={},champ=(cible,cle,t,type="text")=>{const w=creerEl(type=="area"?"textarea":"input");if(type!="area")w.type=type;
     w.oninput=w.onchange=()=>cible[cle]=type=="checkbox"?(w.checked?(cible==valeurs?"true":true):""):w.value;detail.append(lab(t,w));return w};
-  detail.replaceChildren(creerEl("h3",{textContent:o.nom}),creerEl("code",{textContent:o.signature}));
-  const doc=creerEl("pre",{textContent:o.doc});doc.style.cssText="white-space:pre-wrap;max-height:30vh;overflow:auto";detail.append(doc);
+  detail.append(creerEl("code",{textContent:o.signature}));
+  const doc=creerEl("pre",{textContent:o.doc});doc.style.cssText="white-space:pre-wrap";detail.append(doc);
   for(const p of o.params){const w=champ(valeurs,p.nom,p.nom+(p.requis?" *":"")+(p.type?" : "+p.type:""),p.type=="bool"?"checkbox":"text");w.placeholder=p.defaut;w.title=p.aide;
    if(p.aide)detail.append(creerEl("small",{textContent:p.aide}))}
   champ(opts,"assign_to",T.fp_nc_resultat);
-  if(o.langage=="command"){const s=creerEl("select");s.append(new Option("subprocess"),new Option("os.system"));s.onchange=()=>opts.backend=s.value;
-   if(famille=="py"){detail.append(s);champ(opts,"stdin",T.fp_nc_entrees,"area");champ(opts,"capture",T.fp_nc_capturer,"checkbox")}}
+  if(o.langage=="command"){if(famille=="py"){detail.append(choixPop([["subprocess","subprocess"],["os.system","os.system"]],v=>opts.backend=v));champ(opts,"stdin",T.fp_nc_entrees,"area");champ(opts,"capture",T.fp_nc_capturer,"checkbox")}}
   else{champ(opts,"reference",T.fp_nc_reference,"checkbox");champ(opts,"bound_object",T.fp_nc_objet);
    if(famille=="py"){champ(opts,"import_alias",T.fp_nc_alias);champ(opts,"import_as_symbol",T.fp_nc_direct,"checkbox")}}
   const poser=async methode=>{const r=await env({action:"appel",id:o.id,valeurs,options:opts,methode});if(r){d.close();inserer(r.code,r.imports)}};
-  detail.append(btn(T.fp_nc_inserer,()=>poser(false)));if(famille=="py")detail.append(btn(T.fp_nc_methode,()=>poser(true)));
-  detail.append(boutonCopie(()=>[o.nom,o.signature,o.doc,...o.params.map(p=>p.nom+(p.type?" : "+p.type:"")+(p.aide?" — "+p.aide:""))].filter(Boolean).join("\n")));
-  detail.scrollIntoView({block:"nearest"})}
- source.onchange=importes.onchange=charger;cherche.oninput=filtrer;liste.style.cssText="max-height:35vh;overflow:auto";
- d.append(source,lab(T.fp_nc_importes,importes),cherche,btn("← "+T.fp_nc_retour,()=>{if(pile.length)montrer(pile.pop())}),err,boutonCopie(()=>ops.filter(o=>o.nom.toLowerCase().includes(cherche.value.toLowerCase())).map(o=>o.nom).join("\n"),T.fp_copier_liste),liste,detail,btn(T.fermer,()=>d.close()));
- d.showModal();
- env({action:"sources"}).then(r=>{if(r){source.append(...r.sources.map(s=>new Option(T["fp_nc_src_"+s],s)));charger()}})}
+  detail.append(rangee(T.fp_nc_inserer,()=>poser(false)));if(famille=="py")detail.append(rangee(T.fp_nc_methode,()=>poser(true)));
+  detail.append(boutonCopie(()=>[o.nom,o.signature,o.doc,...o.params.map(p=>p.nom+(p.type?" : "+p.type:"")+(p.aide?" — "+p.aide:""))].filter(Boolean).join("\n")))}
+ importes.onchange=charger;nav.corps.before(err);nav.voir(T.fp_nc_explorer,racine);
+ env({action:"sources"}).then(r=>{if(!r)return;sources.append(choixPop(r.sources.map(v=>[v,T["fp_nc_src_"+v]]),v=>{source=v;charger()}));sources.querySelector("button")?.click()})}
 </script>"""
 
 SCRIPT = SCRIPT[:-len("</script>")] + r"""
@@ -233,34 +249,45 @@ async function manuelSerena(appel){
  cherche.oninput=()=>liste.forEach((x,i)=>x.hidden=!r.modules[i].toLowerCase().includes(cherche.value.toLowerCase()));
  zone.append(boutonCopie(()=>r.texte),pre(r.texte),cherche,...liste)}
 async function manuelSysteme(appel){
- const d=boite(T.fp_manuel),onglets=creerEl("div"),outils=creerEl("div"),etat=creerEl("p"),liste=creerEl("div"),lecture=creerEl("div");
- d.style.width="min(46em,96vw)";d.style.overflowWrap="anywhere";liste.style.cssText="max-height:35vh;overflow:auto";let tour=0;
- const btn=(t,f)=>{const b=creerEl("button",{type:"button",textContent:t,onclick:f});b.style.cssText="width:auto;margin:.15em;max-width:100%;overflow-wrap:anywhere";return b};
+ const nav=popNav(T.fp_manuel),etat=creerEl("p"),racine=creerEl("div"),contenu=creerEl("div");let tour=0;
  const env=async(manuel,p)=>{etat.textContent=T.attente;try{const r=await appel({manuel,...p});etat.textContent="";return r}catch(e){etat.textContent=typeof e=="string"?e:T.echec}};
  const carte=(titre,corps)=>{const c=creerEl("div"),p=creerEl("pre",{textContent:corps});c.style.cssText="border:1px solid #8886;border-radius:.6em;padding:.4em .6em;margin:.4em 0;min-width:0";
   p.style.cssText="white-space:pre-wrap;margin:.2em 0";if(titre)c.append(creerEl("b",{textContent:titre}));c.append(p,boutonCopie(()=>[titre,corps].filter(Boolean).join("\n")));return c};
- function pages(cible,elements,rendre){let n=0;const plus=btn(T.fp_manuel_suite,()=>suite()),zone=creerEl("div");
-  function suite(){zone.append(...elements.slice(n,n+=60).map(rendre));plus.hidden=n>=elements.length}cible.replaceChildren(zone,plus);suite()}
- function filtrable(elements,texte,rendre){const c=creerEl("input",{placeholder:T.fp_nc_chercher});
-  c.oninput=()=>pages(liste,elements.filter(x=>texte(x).toLowerCase().includes(c.value.toLowerCase())),rendre);outils.append(c,boutonCopie(()=>elements.filter(x=>texte(x).toLowerCase().includes(c.value.toLowerCase())).map(texte).join("\n"),T.fp_copier_liste));c.oninput()}
- function vider(){tour++;outils.replaceChildren();liste.replaceChildren();lecture.replaceChildren()}
- async function lire(o,doc){const n=++tour,r=await env("lire",{id:o.id,...(doc?{doc}:{})});if(!r||n!=tour)return;
-  const t=creerEl("div");lecture.replaceChildren(creerEl("h3",{textContent:o.nom}),...(r.docs||[]).map(x=>btn((x==r.doc?"● ":"")+x,()=>lire(o,x))),t);
-  if(r.blocs.length){pages(t,r.blocs,([a,b])=>carte(a,b));lecture.insertBefore(boutonCopie(()=>[o.nom,...r.blocs.map(x=>x.filter(Boolean).join("\n"))].join("\n\n"),T.fp_copier_tout),t)}else t.textContent=T.fp_manuel_vide}
- function element(o){return btn((o.explorer?"▸ ":"• ")+o.nom,async()=>{
-  if(!o.explorer)return lire(o);lire(o);const r=await env("ouvrir",{id:o.id});if(r){outils.replaceChildren();filtrable(r.ops,x=>x.nom,element)}})}
- async function source(s){vider();const n=tour,r=await env("liste",{source:s});if(r&&n==tour)filtrable(r.ops,x=>x.nom,element)}
- async function paquets(){vider();const n=tour,r=await env("paquets");if(!r||n!=tour)return;
-  filtrable(r.paquets,x=>x.nom,p=>btn(p.nom,async()=>{const k=++tour,x=await env("paquet",{id:p.id});if(!x||k!=tour)return;
-   const lignes=v=>Array.isArray(v)?v.map(y=>typeof y=="string"?y:Object.values(y).join("  ")).join("\n"):String(v);
-   lecture.replaceChildren(creerEl("h3",{textContent:p.nom}),carte("",lignes(x.info)),carte(T.fp_manuel_docs,lignes(x.docs)),carte(T.fp_manuel_fichiers,lignes(x.fichiers)))}))}
- function mots(langages){vider();const s=creerEl("select");s.append(...langages.map(([v,n])=>new Option(n,v)));
-  s.onchange=async()=>{const n=++tour,r=await env("mots",{langage:s.value});if(!r||n!=tour)return;outils.replaceChildren(s);
-   filtrable(r.mots,x=>x.mot+" "+x.sens+" "+x.usage,x=>carte(x.mot,[x.sens,x.usage,...x.equivalents].join("\n")))};outils.append(s);s.onchange()}
- d.append(onglets,outils,etat,liste,lecture,btn(T.fermer,()=>d.close()));d.showModal();
+ function pages(cible,elements,rendre){let n=0;const zone=creerEl("div"),plus=rangee(T.fp_manuel_suite,()=>suite());
+  function suite(){zone.append(...elements.slice(n,n+=60).map(rendre));plus.style.display=n<elements.length?"block":"none"}cible.replaceChildren(zone,plus);suite()}
+ function filtrable(cible,elements,texte,rendre){const c=creerEl("input",{placeholder:T.fp_nc_chercher}),zone=creerEl("div"),filtres=()=>elements.filter(x=>texte(x).toLowerCase().includes(c.value.toLowerCase()));
+  c.oninput=()=>pages(zone,filtres(),rendre);cible.replaceChildren(c,boutonCopie(()=>filtres().map(texte).join("\n"),T.fp_copier_liste),zone);c.oninput()}
+ async function lire(o,cible,doc){const r=await env("lire",{id:o.id,...(doc?{doc}:{})});if(!r)return;
+  const t=creerEl("div"),docs=r.docs?.length>1?choixPop(r.docs.map(x=>[x,x]),x=>lire(o,cible,x)):"";
+  if(docs)[...docs.children].forEach(b=>{if(b.dataset.t==r.doc)b.textContent="● "+r.doc});
+  cible.replaceChildren(docs,t);
+  if(r.blocs.length){pages(t,r.blocs,([a,b])=>carte(a,b));cible.insertBefore(boutonCopie(()=>[o.nom,...r.blocs.map(x=>x.filter(Boolean).join("\n"))].join("\n\n"),T.fp_copier_tout),t)}else t.textContent=T.fp_manuel_vide}
+ // un module : sa documentation repliée puis son contenu ; une fonction : sa documentation
+ function element(o){return rangee((o.explorer?"▸ ":"• ")+o.nom,async()=>{const v=nav.aller(o.nom);
+  if(!o.explorer)return lire(o,v);
+  const doc=creerEl("details"),texte=creerEl("div"),membres=creerEl("div");doc.append(creerEl("summary",{textContent:T.fp_doc_nb}),texte);v.append(doc,membres);
+  doc.ontoggle=()=>{if(doc.open&&!texte.firstChild)lire(o,texte)};
+  const r=await env("ouvrir",{id:o.id});if(r)filtrable(membres,r.ops,x=>x.nom,element)})}
+ async function source(s){const n=++tour;contenu.replaceChildren();const r=await env("liste",{source:s});if(r&&n==tour)filtrable(contenu,r.ops,x=>x.nom,element)}
+ async function paquets(){const n=++tour;contenu.replaceChildren();const r=await env("paquets");if(!r||n!=tour)return;
+  filtrable(contenu,r.paquets,x=>x.nom,p=>rangee(p.nom,async()=>{const v=nav.aller(p.nom),x=await env("paquet",{id:p.id});if(!x)return;
+   const lignes=l=>Array.isArray(l)?l.map(y=>typeof y=="string"?y:Object.values(y).join("  ")).join("\n"):String(l);
+   v.replaceChildren(carte("",lignes(x.info)),carte(T.fp_manuel_docs,lignes(x.docs)),carte(T.fp_manuel_fichiers,lignes(x.fichiers)))}))}
+ function mots(langages){tour++;const liste=creerEl("div");
+  const choix=choixPop(langages,async langage=>{const n=++tour,r=await env("mots",{langage});if(r&&n==tour)filtrable(liste,r.mots,x=>x.mot+" "+x.sens+" "+x.usage,x=>carte(x.mot,[x.sens,x.usage,...x.equivalents].join("\n")))});
+  contenu.replaceChildren(choix,liste);choix.querySelector("button")?.click()}
+ // Serena : tous ses modules, lus dans le code (même référence que le bouton Serena)
+ async function serena(){const n=++tour;contenu.replaceChildren();etat.textContent=T.attente;
+  try{const r=await appel({serena:"accueil"});etat.textContent="";if(n!=tour)return;
+   filtrable(contenu,r.modules,m=>"serena."+m,m=>rangee("• serena."+m,async()=>{const v=nav.aller("serena."+m);
+    try{const f=await appel({serena:m}),p=creerEl("pre",{textContent:f.texte});p.style.cssText="white-space:pre-wrap";v.replaceChildren(boutonCopie(()=>f.texte),p)}
+    catch(e){etat.textContent=typeof e=="string"?e:T.echec}}))}
+  catch(e){etat.textContent=typeof e=="string"?e:T.echec}}
+ nav.corps.before(etat);nav.voir(T.fp_manuel,racine);
  const r=await env("accueil");if(!r)return;
- onglets.append(btn("Python",()=>source("py_installed")),btn(T.fp_nc_src_commands_path,()=>source("commands_path")),...(r.rpm?[btn(T.fp_manuel_paquets,paquets)]:[]),btn(T.fp_manuel_mots,()=>mots(r.langages)));
- source("py_installed")}
+ const onglets=choixPop([["py_installed","Python"],["serena","Serena"],["commands_path",T.fp_nc_src_commands_path],...(r.rpm?[["paquets",T.fp_manuel_paquets]]:[]),["mots",T.fp_manuel_mots]],
+  v=>v=="serena"?serena():v=="paquets"?paquets():v=="mots"?mots(r.langages):source(v));
+ racine.append(onglets,contenu);onglets.querySelector("button").click()}
 </script>"""
 
 SCRIPT = SCRIPT[:-len("</script>")] + r"""
@@ -350,19 +377,23 @@ SCRIPT = SCRIPT[:-len("</script>")] + r"""
   actions.append(...(page?[btn(T.fp_nb_page,()=>{garder();location.assign(page[1]+"&page=1")})]:[]),
    btn(T.fp_nb_canal,()=>{window.suivreCanal?.();onglet(cartes.findIndex(x=>x.id=="exe"))}),btn(T.fp_nb_journal,voir))}
  // input() de la cellule : texte, oui/non, ou fichier (arbre du projet, envoi depuis l'appareil, chemin) comme dans le canal
- function questionnerCellule(c,q){if(c.question?.n==q.n)return;c.question?.d.close();const d=boite(q.invite||T.canal_question);c.question={n:q.n,d};
+ function questionnerCellule(c,q){if(q.genre=="appareil"){c.demandeAppareil=q;return SerenaAppareil.ouvrir(q,{cle:"nb"+c.numero,
+   lire:async()=>({fini:actif!==c,demande:c.demandeAppareil}),envoyer:async(nom,blob)=>(await canalAppel({action:"envoyer",projet:projet.value,nom},blob)).chemin,
+   repondre:(n,valeur)=>requete("/nb",{},JSON.stringify({action:"repondre",n,valeur}))})}
+  if(c.question?.n==q.n)return;c.question?.d.close();const d=boite(q.invite||T.canal_question);c.question={n:q.n,d};
   const repondre=async v=>{try{await requete("/nb",{},JSON.stringify({action:"repondre",n:q.n,valeur:v}));d.close()}catch(e){noter(typeof e=="string"?e:T.echec,false)}};
   if(q.genre=="oui_non")d.append(bouton(T.canal_oui,()=>repondre(q.oui)),bouton(T.canal_non,()=>repondre(q.non)));
   else if(q.genre=="chemin")d.append(zoneFichier(projet.value,repondre,q.invite||""));
   else{const f=creerEl("form"),s=creerEl("input",{type:q.secret?"password":"text",autocomplete:"off",autocapitalize:"none",spellcheck:false});f.append(s,creerEl("button",{textContent:T.canal_valider}));f.onsubmit=e=>{e.preventDefault();repondre(s.value)};d.append(f)}
   d.classList.add("integre");c.vue.append(d);d.show();d.scrollIntoView({block:"nearest"})}
- async function lancer(c){c.liens=[];if(c.type=="markdown"&&c.code.trim()&&c.apercu.hidden)await apercu(c);if(c.type!="code"||!c.code.trim())return true;if(actif)return false;actif=c;c.canal=null;
+ async function lancer(c){c.liens=[];if(c.type=="markdown"&&c.code.trim()&&c.apercu.hidden)await apercu(c);if(!["code","commande"].includes(c.type)||!c.code.trim())return true;if(actif)return false;actif=c;c.canal=null;
    // même spinner et même barre que les autres traitements de la page
    const w=attente(T.canal_cours+" : "+(nomf.value||"Notebook")+" · "+(cellules.indexOf(c)+1));w.executer();w.arretable(()=>requete("/nb",{},JSON.stringify({action:"interrompre"})));
-  try{await sauver();let r=await requete("/nb",{},JSON.stringify({action:"executer",code:c.code,fichier:nomf.value}));
-   for(;;){c.numero=r.numero;c.brut=r.brut;retours(c);if(!r.cours)break;if(r.demande)questionnerCellule(c,r.demande);c.sortie.prepend(creerEl("small",{textContent:T.attente+" "}));
+  try{await sauver();let r=await requete("/nb",{},JSON.stringify({action:"executer",type:c.type,code:c.code,fichier:nomf.value}));
+   window.suivreCanal?.();      // la cellule apparaît dans le canal dès son départ
+   for(;;){window.SerenaVoix?.attendre(r.canal);c.numero=r.numero;c.brut=r.brut;retours(c);if(!r.cours)break;if(r.demande)questionnerCellule(c,r.demande);c.sortie.prepend(creerEl("small",{textContent:T.attente+" "}));
     await new Promise(f=>setTimeout(f,600));r=await requete("/nb",{},JSON.stringify({action:"etat"}))}
-   c.canal=r.canal;c.fichiers=r.fichiers;c.liens=r.liens;retours(c);await sauver();
+   window.SerenaVoix?.attendre(r.canal);c.canal=r.canal;c.fichiers=r.fichiers;c.liens=r.liens;retours(c);await sauver();
    if((c.fichiers||[]).some(f=>f[0].endsWith(".page.html"))){window.attendrePage?.(c.canal);await window.suivreCanal?.()}
    else if(c.canal)window.suivreCanal?.();
    return !r.sorties.some(o=>o.erreur)}
@@ -372,7 +403,7 @@ SCRIPT = SCRIPT[:-len("</script>")] + r"""
    v=c.vue=creerEl("div"),z=creerEl("textarea",{value:c.code,spellcheck:false,autocapitalize:"off",wrap:"off"});c.sortie=creerEl("div");
   v.style.cssText="border:1px solid #8886;border-radius:.6em;padding:.4em;margin:.5em 0;min-width:0";z.style.cssText="width:100%;box-sizing:border-box;font:calc(var(--z,14px)*var(--zi,1)) monospace";
   // en-tête : numéro, type et nombre de lignes, tenu à jour pendant la saisie
-  c.entete=()=>{const t=c.code.replace(/\n+$/,"");c.titre.textContent=(cellules.indexOf(c)+1)+" · "+{code:"Python",markdown:"Markdown",raw:"Raw"}[c.type]+" · "+(t?t.split("\n").length:0)+" l."};
+  c.entete=()=>{const t=c.code.replace(/\n+$/,"");c.titre.textContent=(cellules.indexOf(c)+1)+" · "+(t?t.split("\n").length:0)+" l."};
   const taille=()=>{z.rows=Math.max(3,z.value.split("\n").length+1);c.entete()},poser=x=>{c.code=z.value=x;taille();garder()};z.oninput=()=>{c.code=z.value;taille();garder()};
   c.monter=()=>{if(c.type=="code"){editeurCode(z,"cellule.py",projet.value);
    z._avant=()=>cellules.slice(0,cellules.indexOf(c)).filter(x=>x.type=="code").map(x=>x.code.split("\n").filter(l=>!/^\s*[%!]/.test(l)).join("\n")+"\n").join("")}};
@@ -383,8 +414,15 @@ SCRIPT = SCRIPT[:-len("</script>")] + r"""
   c.champ=z;c.apercu=creerEl("div",{hidden:true});c.apercu.style.fontSize="calc(var(--z,14px)*var(--zi,1))";c.bascule=btn(T.fp_apercu,()=>apercu(c));
   const outils=creerEl("div");outils.style.cssText="display:flex;flex-wrap:wrap;align-items:center";
   c.titre=creerEl("small");
-  v.append(c.titre,z,c.apercu,outils,c.sortie);
-  outils.append(...(c.type=="markdown"?[c.bascule]:[]),...(c.type=="code"?[btn("▶ "+T.fp_nb_executer,()=>lancer(c)),btn("■",()=>requete("/nb",{},JSON.stringify({action:"interrompre"})).catch(()=>{}),T.fp_nb_arreter),btn(T.fp_nocode,nocode),btn("✂ "+T.fp_nb_decouper,async()=>{const ancien=c.code;try{const r=await requete("/nb",{},JSON.stringify({action:"decouper",code:ancien}));
+  // type de la cellule : la cellule est reconstruite avec les boutons de ce type ; seul Python va dans le script
+  const genre=creerEl("select",{title:T.fp_nb_type});genre.setAttribute("aria-label",T.fp_nb_type);genre.style.cssText="width:auto;margin:0 .5em .3em 0";
+  genre.append(new Option(T.fp_nb_python,"code"),new Option(T.fp_nb_commande,"commande"),new Option("Markdown","markdown"),...(c.type=="raw"?[new Option("Raw","raw")]:[]));genre.value=c.type;
+  genre.onchange=()=>{if(actif==c){genre.value=c.type;return noter(T.occupe,false)}const i=cellules.indexOf(c);cellules.splice(i,1);
+   ajouter({type:genre.value,code:c.code,meta:c.meta},i);garder()};
+  const entete=creerEl("div");entete.style.cssText="display:flex;flex-wrap:wrap;align-items:center";entete.append(genre,c.titre);
+  const moi=creerEl("div",{className:"nb-moi"});v.className="nb-cel";c.sortie.className="nb-ret";moi.append(entete,z,c.apercu,outils);v.append(moi,c.sortie);
+  outils.append(...(c.type=="markdown"?[c.bascule]:[]),...(c.type=="code"||c.type=="commande"?[btn("▶ "+T.fp_nb_executer,()=>lancer(c)),btn("■",()=>requete("/nb",{},JSON.stringify({action:"interrompre"})).catch(()=>{}),T.fp_nb_arreter)]:[]),
+   ...(c.type=="code"?[btn(T.fp_nocode,nocode),btn("✂ "+T.fp_nb_decouper,async()=>{const ancien=c.code;try{const r=await requete("/nb",{},JSON.stringify({action:"decouper",code:ancien}));
      if(!cellules.includes(c)||c.code!=ancien)return noter(T.fp_conflit,false);if(r.codes.length<2)return noter(T.fp_nb_un_bloc,true);
      const rang=cellules.indexOf(c),sorties=c.brut,numero=c.numero,canal=c.canal,fichiers=c.fichiers,liens=c.liens;cellules.splice(rang,1);
      r.codes.forEach((code,i)=>ajouter(i==r.codes.length-1?{code,sorties,numero,canal,fichiers,liens,meta:c.meta}:{code},rang+i));garder()}catch(e){noter(typeof e=="string"?e:T.echec,false)}})]:[]),
@@ -404,8 +442,12 @@ SCRIPT = SCRIPT[:-len("</script>")] + r"""
     poser(JSON.parse(t).texte);d.close();
     if(ancien){const b=btn("↶ "+T.fp_annuler_ia,()=>{poser(ancien);b.remove()});outils.append(b)}}
    catch(e){etat.textContent=T.echec}finally{w.fin();go.disabled=false}});
-  go.className="dep-ia";d.append(creerEl("label",{textContent:T.fp_ia_consigne}),q,go,etat,bouton(T.fermer,()=>d.close()));d.showModal();q.focus()}
- const exporter=async format=>{const w=attente(T.attente);try{const r=await requete("/nb",{},JSON.stringify({action:"exporter",format,cellules:donnees(),garde}));
+  go.className="dep-ia";d.append(creerEl("label",{textContent:T.fp_ia_consigne}),q,boutonDictee(q),go,etat,bouton(T.fermer,()=>d.close()));d.showModal();q.focus()}
+ // « Inclure le code » (PDF et Word) : décochée au départ ; les deux barres montrent le même choix, gardé par cet appareil
+ let avecCode=false;try{avecCode=localStorage.getItem("nb_avec_code")=="1"}catch(e){}
+ const casesCode=[],caseCode=()=>{const l=creerEl("label"),c=creerEl("input",{type:"checkbox",checked:avecCode});l.style.cssText="display:inline-flex;align-items:center;gap:.35em";c.style.cssText="width:auto;margin:0";casesCode.push(c);
+   c.onchange=()=>{avecCode=c.checked;casesCode.forEach(x=>x.checked=avecCode);try{localStorage.setItem("nb_avec_code",avecCode?"1":"0")}catch(e){}};l.append(c,T.fp_nb_avec_code);return l};
+ const exporter=async format=>{const w=attente(T.attente);try{const r=await requete("/nb",{},JSON.stringify({action:"exporter",format,cellules:donnees(),garde,avec_code:avecCode}));
    const octets=Uint8Array.from(atob(r.donnees),x=>x.charCodeAt(0));
    {const a=creerEl("a",{href:URL.createObjectURL(new Blob([octets])),download:r.nom});a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}}
   catch(e){noter(typeof e=="string"?e:T.echec,false,12000)}finally{w.fin()}};
@@ -423,31 +465,40 @@ SCRIPT = SCRIPT[:-len("</script>")] + r"""
  $("nbr").onclick=()=>requete("/nb",{},JSON.stringify({action:"redemarrer"})).then(()=>noter(T.fp_nb_redemarrer),e=>noter(String(e),false));
  $("nbe").textContent="↓ .ipynb";$("nbe").onclick=()=>exporter("ipynb");
  $("nbe").after(btn("+ Markdown",()=>ajouter({type:"markdown"}).focus()),btn("▶▶ "+T.fp_nb_tout,async()=>{for(const c of [...cellules])if(!await lancer(c))break}),
-  btn(T.fp_nb_effacer,()=>{cellules.forEach(c=>{c.brut=[];c.numero=0;retours(c)});garder()}),btn("↓ PDF",()=>exporter("pdf")),btn("↓ Word",()=>exporter("docx")),btn("↓ "+T.fp_nb_script,()=>exporter("py")),
+  btn(T.fp_nb_effacer,()=>{cellules.forEach(c=>{c.brut=[];c.numero=0;retours(c)});garder()}),caseCode(),btn("↓ PDF",()=>exporter("pdf")),btn("↓ Word",()=>exporter("docx")),btn("↓ "+T.fp_nb_script,()=>exporter("py")),
   btn(T.fp_nb_script_projet,()=>ecrireScript()),btn(T.fp_nb_carnet_projet,()=>sauver(true)),
   btn(T.fp_nb_nouveau,()=>{cellules=[];nomf.value="";empreinte="";garde=null;script=scriptE="";montrerGarde();ajouter();garder()}));
  // tout le code des cellules, assemblé comme le contexte de la génération par l'IA, pour le passer ailleurs
  const copierContexte=async()=>{const code=cellules.filter(x=>x.type=="code"&&x.code.trim()).map(x=>x.code).join("\n\n");
   const ok=!!code&&await copier(code);noter(ok?T.fp_copie:T.echec,ok)};
  // mode d'emploi du Notebook, affiché dans une fenêtre et copiable (tout, ou section par section)
- const documentation=()=>{const d=boite(T.fp_doc_nb),sections=[];d.style.width="min(46em,96vw)";
+ const documentation=()=>{const d=boite(T.fp_doc_nb),sections=[],titres=[];d.style.width="min(46em,96vw)";d.style.paddingTop="0";
   for(let i=1;T["fp_doc_nb_t"+i];i++)sections.push([T["fp_doc_nb_t"+i],T["fp_doc_nb_p"+i]]);
-  d.append(boutonCopie(()=>sections.map(([t,p])=>t+"\n\n"+p).join("\n\n"),T.fp_doc_nb_tout));
+  // en-tête toujours visible : le sommaire (navigation par titre) et les actions, chacun dans son pop-up
+  const entete=creerEl("div");entete.style.cssText="position:sticky;top:0;z-index:1;background:Canvas;display:flex;gap:.4em;justify-content:flex-end;padding:.5em 0;border-bottom:1px solid #8886";
+  const popup=(libelle,aria,boutons)=>{const t=creerEl("button",{type:"button",className:"gm-t",textContent:libelle}),m=creerEl("div",{className:"gm-p"});
+   t.setAttribute("aria-label",aria);m.setAttribute("popover","auto");t.onclick=()=>m.togglePopover();
+   m.addEventListener("click",e=>{if(e.target.closest("button"))m.hidePopover()});m.append(...boutons);entete.append(t,m)};
+  const aller=h=>{d.scrollTop+=h.getBoundingClientRect().top-d.getBoundingClientRect().top-d.clientTop-entete.offsetHeight-8};
+  const toutCopier=boutonCopie(()=>sections.map(([t,p])=>t+"\n\n"+p).join("\n\n"),T.fp_doc_nb_tout);toutCopier.style.cssText="";
+  popup("☰ "+T.fp_doc_nb_sommaire,T.fp_doc_nb_sommaire,sections.map(([t],i)=>bouton(t,()=>requestAnimationFrame(()=>aller(titres[i])))));
+  popup("⋯","Actions",[toutCopier,bouton(T.fermer,()=>d.close())]);
+  d.append(entete);
   for(const [t,p] of sections){const pre=creerEl("pre",{textContent:p});pre.style.cssText="white-space:pre-wrap;overflow-wrap:anywhere";// titre et bouton dans leur propre rangée : un seul bouton par rangée, la page ne les regroupe pas sous « ⋯ »
-   const tete=creerEl("div"),h=creerEl("h3",{textContent:t});tete.style.cssText="display:flex;gap:.5em;align-items:center;justify-content:space-between";h.style.cssText="margin:0;min-width:0";
-   const copie=boutonCopie(()=>p);copie.style.flex="none";tete.append(h,copie);tete.style.marginTop="1em";d.append(tete,pre)}
-  d.append(bouton(T.fermer,()=>d.close()));d.showModal();d.scrollTop=0};
+   const tete=creerEl("div"),h=creerEl("h3",{textContent:t});tete.style.cssText="display:flex;gap:.5em;align-items:center;justify-content:space-between;margin-top:1em";h.style.cssText="margin:0;min-width:0";
+   const copie=boutonCopie(()=>p);copie.style.flex="none";tete.append(h,copie);titres.push(tete);d.append(tete,pre)}
+  d.showModal();d.scrollTop=0};
  $("nba").after(btn(T.fp_nb_contexte,copierContexte),btn(T.fp_doc_nb,documentation));
  let gardees=[];try{gardees=JSON.parse(sessionStorage.getItem("carnet2"))||[]}catch(e){}
  try{const f=JSON.parse(sessionStorage.getItem("carnet2f"));if(f){if([...projet.options].some(o=>o.value==f.projet))projet.value=f.projet;nomf.value=f.fichier||"";empreinte=f.empreinte||"";garde=f.garde||null;script=f.script||"";scriptE=f.scriptE||""}}catch(e){}
  projetVu=projet.value;
  // sous la dernière cellule : en ajouter une sans remonter au menu
  {const bas=creerEl("div");bas.id="nbbas";bas.append(btn("+ "+T.fp_nb_cellule,()=>ajouter().focus()),btn("+ Markdown",()=>ajouter({type:"markdown"}).focus()),btn(T.fp_enregistrer,()=>sauver(true)),btn(T.fp_nb_contexte,copierContexte),btn(T.fp_doc_nb,documentation),btn(T.fp_statistiques,()=>{const compte=[0,0,0,0,0];cellules.filter(c=>c.type=="code").forEach(c=>c.code.replace(/\n+$/,"").split("\n").forEach(x=>{const s=x.trim();compte[!s?2:s[0]=="#"?1:0]++;if(/^(async\s+)?def\s/.test(s))compte[3]++;if(/^class\s/.test(s))compte[4]++}));statistiques(nomf.value,cellules.map(c=>{const t=c.code.replace(/\n+$/,""),l=t?t.split("\n"):[];
-    return {type:c.type,lignes:l.length,nom:""}}),true,T.fp_stats_detail.replace(/\{(\d)\}/g,(m,i)=>compte[i]),i=>cellules[i].vue.scrollIntoView({block:"start"}))}),btn("↓ PDF",()=>exporter("pdf")),btn("↓ Word",()=>exporter("docx")));zone.after(bas);nomf.after(boutonsScript[0]);bas.prepend(boutonsScript[1]);montrerScript()}
+    return {type:c.type,lignes:l.length,nom:""}}),true,T.fp_stats_detail.replace(/\{(\d)\}/g,(m,i)=>compte[i]),i=>cellules[i].vue.scrollIntoView({block:"start"}))}),caseCode(),btn("↓ PDF",()=>exporter("pdf")),btn("↓ Word",()=>exporter("docx")));zone.after(bas);nomf.after(boutonsScript[0]);bas.prepend(boutonsScript[1]);montrerScript()}
  (gardees.length?gardees:[{}]).forEach(d=>ajouter(d));montrerGarde();$("nbg").onclick=editerGarde;
  // recherche d'une cellule par son contenu (code et retours), comme dans les cours : ◀ ▶ ou Entrée
  {const barre=creerEl("div",{id:"nbrch"}),q=creerEl("input",{type:"search",placeholder:T.fp_chercher,autocomplete:"off",autocapitalize:"none"}),etat=creerEl("span",{role:"status"});
-  barre.style.cssText="display:flex;gap:.3em;align-items:center;position:sticky;top:0;z-index:4;background:Canvas;padding:.3em 0";q.setAttribute("aria-label",T.fp_chercher);q.style.cssText="flex:1;min-width:0;margin:0";
+  barre.style.cssText="display:flex;flex-wrap:wrap;gap:.3em;align-items:center";q.setAttribute("aria-label",T.fp_chercher);q.style.cssText="flex:1 1 100%;min-width:0;margin:0";
   let ici=0,delai,marques=[];
   const effacer=()=>{marques.forEach(f=>f());marques=[];etat.textContent=""};
   // recalculés à chaque déplacement : les cellules ont pu changer entre-temps
@@ -474,8 +525,18 @@ SCRIPT = SCRIPT[:-len("</script>")] + r"""
   q.oninput=()=>{clearTimeout(delai);effacer();delai=setTimeout(relancer,300)};
   q.onkeydown=e=>{if(e.key=="Enter"){e.preventDefault();marques.length?aller(e.shiftKey?-1:1):relancer()}else if(e.key=="Escape"){e.stopPropagation();q.value="";effacer()}};
   zone.addEventListener("input",effacer);
-  barre.append(q,etat,btn("◀",()=>aller(-1)),btn("▶",()=>aller(1)));zone.before(barre);
-  const tete=$("tete");if(tete)new ResizeObserver(()=>{barre.style.top=tete.offsetHeight+"px";$("nbk").style.scrollMarginTop=tete.offsetHeight+"px"}).observe(tete)}
+  barre.append(q,etat,btn("◀",()=>aller(-1)),btn("▶",()=>aller(1)));
+  // barre latérale : projet, nom du fichier, actions et recherche ; les cellules gardent toute la place quand elle est fermée
+  const carte=$("nbk"),cote=creerEl("div",{id:"nbcote"}),volet=creerEl("button",{type:"button",id:"nbvolet",textContent:"☰ "+T.fp_nb_panneau});
+  cote.append(projet,nomf,boutonsScript[0],carte.querySelector('[popovertarget="nbmenu"]'),$("nbmenu"),barre);zone.before(cote,volet);
+  const ouvrirCote=oui=>{carte.classList.toggle("nb-cote",oui);volet.setAttribute("aria-expanded",oui)};
+  let choix=null;try{choix=localStorage.getItem("nb_cote")}catch(e){}
+  ouvrirCote(choix?choix=="1":matchMedia("(min-width:56em)").matches);
+  volet.onclick=()=>{const oui=!carte.classList.contains("nb-cote");ouvrirCote(oui);try{localStorage.setItem("nb_cote",oui?"1":"0")}catch(e){}};
+  // un clic ou Échap hors de la barre la referme ; son menu, les fenêtres et les clics lancés par le code sont ignorés
+  document.addEventListener("click",e=>{if(e.isTrusted&&carte.classList.contains("nb-cote")&&!e.target.closest("#nbcote,#nbvolet,dialog,[popover]"))ouvrirCote(false)},true);
+  document.addEventListener("keydown",e=>{if(e.key=="Escape"&&carte.classList.contains("nb-cote")&&!document.querySelector("dialog[open],:popover-open"))ouvrirCote(false)});
+  const tete=$("tete");if(tete)new ResizeObserver(()=>{carte.style.setProperty("--nbhaut",tete.offsetHeight+"px");carte.style.scrollMarginTop=tete.offsetHeight+"px"}).observe(tete)}
  // en-tête du notebook (page de garde) : résumé au-dessus des cellules, éditeur dans une fenêtre
  function montrerGarde(){const g=garde,z=$("nbgc"),auteurs=(g?.authors||[]).map(a=>[a.first,a.last].filter(Boolean).join(" ")).filter(Boolean).join(", ");
   const lignes=g&&g.enabled?[g.institution,g.department,g.formation,g.course,g.title,g.subtitle,auteurs,g.supervisor,[g.place,g.date].filter(Boolean).join(", ")].filter(Boolean):[];

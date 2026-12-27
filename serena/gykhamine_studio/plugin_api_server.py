@@ -173,6 +173,7 @@ http://127.0.0.1:47421/api/v1
 from .erreurs import journaliser_erreur
 import inspect
 import json
+import os
 import secrets
 import ssl
 import threading
@@ -446,7 +447,19 @@ def acces_interne(app) -> tuple[str, str]:
             serveur.daemon_threads = True
             threading.Thread(target=serveur.serve_forever, name="APIInterne", daemon=True).start()
             _interne = (f"http://127.0.0.1:{serveur.server_address[1]}{API_PREFIX}", jeton)
+            _publier_acces(*_interne)
         return _interne
+
+
+def _publier_acces(url: str, jeton: str):
+    """Pour les scripts lancés hors de Serena (pont/serena.py) : fichier lisible par le seul utilisateur."""
+    try:
+        fichier = os.path.expanduser("~/.gykhamine_studio_pont.json")
+        with os.fdopen(os.open(fichier, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w") as f:
+            os.fchmod(f.fileno(), 0o600)
+            json.dump({"url": url, "jeton": jeton}, f)
+    except OSError:
+        journaliser_erreur()
 
 
 # ── Handler ────────────────────────────────────────────────────────────────
@@ -467,7 +480,7 @@ class _Handler(BaseHTTPRequestHandler):
 
     def _body(self) -> dict:
         n = int(self.headers.get("Content-Length", 0))
-        if n > 10 * 1024 * 1024:
+        if n > 10 * 1024 * 1024 and not self.path.split("?")[0].rstrip("/").endswith("/pont"):
             raise ValueError(f"Corps trop volumineux ({n} octets > 10 Mo)")
         return json.loads(self.rfile.read(n)) if n else {}
 
@@ -526,15 +539,13 @@ class _Handler(BaseHTTPRequestHandler):
         _install_window_tracking()
         _ensure_plugin_tagging(a)
 
-        # ── Pont « import serena » : API interne seulement ─────────────
+        # ── Pont « import serena » : API interne et réseau, protégées par leur jeton ──
         if method == "POST" and route == "/pont":
-            if not self.interne:
-                return _err("Réservé aux scripts lancés par Serena", 403)
             from gi.repository import GLib
             from .pont_serveur import sur_boucle
             try:
-                return 200, _json({"ok": True, "data": sur_boucle(a, body, GLib.idle_add)})
-            except (RuntimeError, TimeoutError) as exc:
+                return 200, _json({"ok": True, **sur_boucle(a, body, GLib.idle_add)})
+            except RuntimeError as exc:
                 return _err(str(exc), 500)
 
         # ── Infrastructure ─────────────────────────────────────────────

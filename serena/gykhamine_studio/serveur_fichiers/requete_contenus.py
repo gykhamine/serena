@@ -22,6 +22,9 @@ from .fichiers import (lister)
 from .page_pont import script_pont
 
 from .installee import CLE
+from .edition import _serena
+from .transcription import synthetiser
+
 
 class _Contenus:
     def _telecharger(self):
@@ -73,6 +76,13 @@ class _Contenus:
             cible = depot.canal.fichier(ident, nom)
         except (OSError, ValueError):
             return self._repondre(404)
+        if nom.endswith(".voix.txt"):      # parler() : la page reçoit la voix, jamais un fichier à télécharger
+            try:
+                cfg = (depot.ia.app.config if depot.ia else None) or _serena("database").load_config()
+                son = synthetiser(cfg, cible.read_text(encoding="utf-8"))
+            except (OSError, ValueError, KeyError) as exc:
+                return self._repondre(422, str(exc).encode(errors="replace"))
+            return self._repondre(200, son, "audio/wav")
         if "page" in q and nom.lower().endswith((".html", ".htm")):
             if "onglet" in q:      # nouvel onglet : servie ici, sans cookie, l'onglet de Serena ne change pas
                 return self._page_script(cible, nom)
@@ -124,7 +134,7 @@ class _Contenus:
             return self._repondre(404)
         depot = self.server.depot      # cible : <exécution>/fichiers/<nom>
         droits = depot.canal.boutons(cible.parent.parent.name)
-        pont = script_pont(depot.code, *droits, depot.textes["fermer"]) if droits else ""
+        pont = script_pont(depot.code, *droits, depot.textes["fermer"], depot.textes) if droits else ""
         photo = ""
         try:
             chemin = str((depot.utilisateur() or {}).get("photo") or "")

@@ -23,7 +23,7 @@ print(serena.app.project_root.as_posix())      # read a value
 ```
 
 - Only in a script started by Serena; a failure raises `RuntimeError`.
-- No callbacks as arguments; a long call freezes the Serena window.
+- Functions as arguments, then `serena.attendre()` for signals; no time limit (a long call freezes the window: `serena.en_fond`).
 - Full documentation: file server page, "API documentation", section 8.
 
 ## Test

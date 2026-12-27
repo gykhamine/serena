@@ -19,6 +19,7 @@ class Inventaire(unittest.TestCase):
             self.assertEqual(inv.generer(tmp.name, sys.executable), {})
         r = inv.chercher(tmp.name, "os.path")
         self.assertTrue(r["modules"]["present"])
+        self.assertTrue(inv.chercher(tmp.name, "serena.inventaire")["modules"]["present"])
         self.assertTrue(inv.chercher(tmp.name, "bash")["paquets"]["present"])
         self.assertTrue(inv.chercher(tmp.name, "sh")["commandes"]["present"])
         self.assertEqual(list(inv.chercher(tmp.name, "bash", "paquets")), ["paquets"])

@@ -354,7 +354,7 @@ class KernelSession:
     def alive(self) -> bool:
         return bool(self.km and self.km.is_alive())
 
-    def execute(self, code: str, on_item, should_stop=lambda: False):
+    def execute(self, code: str, on_item, should_stop=lambda: False, identifiants=False):
         """Exécute `code` ; on_item(\"count\", n) | on_item(\"output\", dict) | on_item(\"clear\", None). Retourne True si fini sans panne du noyau."""
         mid = self.kc.execute(code, store_history=True, allow_stdin=False)  # input() : erreur claire plutôt que blocage
         while True:
@@ -372,7 +372,11 @@ class KernelSession:
             else:
                 o = kernel_output(mt, c)
                 if o == "clear": on_item("clear", None)
-                elif o: on_item("output", o)
+                elif o:
+                    # demandé par la page seulement : de quoi remplacer sur place un update_display (clé retirée avant enregistrement)
+                    if identifiants and (ident := (c.get("transient") or {}).get("display_id")):
+                        o["transient"] = {"id": ident, "maj": mt == "update_display_data"}
+                    on_item("output", o)
 
     def interrupt(self):
         if self.alive: self.km.interrupt_kernel()
@@ -809,17 +813,33 @@ def export_pdf(nb: dict, path, title: str = "", base=None) -> None:
     doc.multiBuild(story or [Spacer(1, 1)], onFirstPage=first, onLaterPages=footer)
 
 
-def export_script(nb: dict) -> str:
+def docstring_markdown(textes: list) -> str:
+    """Cellules Markdown qui se suivent -> une seule docstring, Python valide quel que soit leur contenu."""
+    texte = "\n\n".join(t.strip("\n") for t in textes)
+    if "\\" in texte and '"""' not in texte:      # LaTeX, chemins Windows : gardés tels quels
+        return 'r"""\n' + texte + '\n"""'
+    return '"""\n' + texte.replace("\\", "\\\\").replace('"""', '\\"\\"\\"') + '\n"""'
+
+
+def export_script(nb: dict, python_seul: bool = False) -> str:
     """Notebook -> script Python au format « # %% » (VS Code, Spyder, Jupytext) : code tel quel, Markdown/brut en commentaires,
-    magics (%, !) commentées pour que le script reste exécutable avec python."""
-    out = ["# -*- coding: utf-8 -*-"]
+    magics (%, !) commentées pour que le script reste exécutable avec python. Les cellules de commandes (%%bash) sont
+    toujours ignorées ; python_seul=True met le Markdown en docstrings et ignore le texte brut."""
+    out, notes = ["# -*- coding: utf-8 -*-"], []
     for c in nb["cells"]:
         k, src = c.get("cell_type"), c.get("source", "").rstrip("\n")
-        if not src.strip(): continue
+        if python_seul and k == "markdown" and src.strip() and NO_EXPORT_TAG not in ((c.get("metadata") or {}).get("tags") or []):
+            notes.append(src)
+        if not src.strip() or src.startswith("%%bash") or (python_seul and k != "code"): continue
+        if notes:
+            out += ["", docstring_markdown(notes)]
+            notes = []
         if k == "code":
             out += ["", "# %%"] + [("# " + l if l.lstrip().startswith(("%", "!")) else l) for l in src.split("\n")]
         else:
             out += ["", "# %% [markdown]" if k == "markdown" else "# %% [raw]"] + [("# " + l).rstrip() for l in src.split("\n")]
+    if notes:
+        out += ["", docstring_markdown(notes)]
     return "\n".join(out) + "\n"
 
 

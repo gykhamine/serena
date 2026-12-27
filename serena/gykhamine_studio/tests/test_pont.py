@@ -19,6 +19,17 @@ assert serena.panneau.nom_de(o) == "Chose"
 assert "ajouter" in serena.panneau.liste()
 assert serena.types_projets.TYPES.lire()
 assert isinstance(serena.Pont("module:etat_session", ("lire",))(), dict)
+serena.app.nom = "autre"
+assert serena.app.nom.lire() == "autre"
+assert serena.app.__class__ is serena.Pont
+assert serena.attr(serena.app, "__class__").__name__.lire() == "SimpleNamespace"
+assert serena.panneau.appliquer(lambda x: x * serena.panneau.ajouter(1, 1), (3,)) == 6
+assert serena.module("os.path").basename("/a/b") == "b"
+recus = []
+serena.panneau.abonner(lambda v: (recus.append(v), serena.arreter()))
+serena.panneau.emettre((1, b"x"))
+serena.attendre(10)
+assert recus == [(1, b"x")], recus
 try:
     serena.panneau.sortir()
 except RuntimeError as e:
@@ -32,7 +43,10 @@ class Chose:
 
 class Pont(unittest.TestCase):
     def test_script(self):
-        panneau = SimpleNamespace(ajouter=lambda a, b: a + b, objet=Chose, nom_de=lambda o: type(o).__name__, sortir=lambda: sys.exit("non"))
+        abonnes = []
+        panneau = SimpleNamespace(ajouter=lambda a, b: a + b, objet=Chose, nom_de=lambda o: type(o).__name__, sortir=lambda: sys.exit("non"),
+                                  appliquer=lambda f, v: f(*v), abonner=lambda f: abonnes.append(f),
+                                  emettre=lambda v: threading.Timer(0.3, abonnes[0], [v]).start())
         app = SimpleNamespace(nom="essai", control_panel=panneau)
 
         class H(BaseHTTPRequestHandler):
@@ -42,7 +56,7 @@ class Pont(unittest.TestCase):
             def do_POST(self):
                 d = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
                 try:
-                    code, r = 200, {"data": ps.sur_boucle(app, d, lambda f: f())}
+                    code, r = 200, ps.sur_boucle(app, d, lambda f: threading.Thread(target=f).start())
                 except RuntimeError as e:
                     code, r = 500, {"error": str(e)}
                 self.send_response(code); self.end_headers(); self.wfile.write(json.dumps(r).encode())

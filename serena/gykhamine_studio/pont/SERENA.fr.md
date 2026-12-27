@@ -8,11 +8,14 @@ L'appel s'exécute DANS Serena, sur sa boucle graphique (GTK), et le résultat r
     print(serena.app.project_root.lire())
 
 ## 2. Où il se trouve et quand il marche
-Le fichier est `pont/serena.py`. Rien n'est installé par pip.
-Il marche dans un script lancé par Serena : compétence, application mobile, fichier exécuté depuis la page du serveur de fichiers.
-Lancé ailleurs (terminal ordinaire), l'import réussit mais le premier appel lève `RuntimeError`.
-Serena donne au script `SERENA_API_URL` et `SERENA_API_TOKEN` et ajoute le dossier `pont` à `PYTHONPATH`.
-Le pont passe par l'API interne (127.0.0.1) ; l'API réseau n'y a pas accès.
+Le fichier est `pont/serena.py`. Rien n'est installé par pip. Il suffit que Serena soit lancé.
+
+- Script lancé par Serena (compétence, application mobile, fichier exécuté depuis la page) : rien à faire.
+- Script lancé à la main sur le même poste : mets le dossier `pont` dans `PYTHONPATH`. L'adresse et le jeton sont lus
+  dans `~/.gykhamine_studio_pont.json` (lisible par ton seul utilisateur, réécrit à chaque démarrage de Serena).
+- Autre machine, par l'API réseau : définis `SERENA_API_URL` (`https://adresse:port/api/v1`), `SERENA_API_TOKEN`
+  (jeton de l'API plugins) et `SERENA_API_CA` (copie du certificat de Serena).
+
 Un script qui importe `serena` est reconnu comme une compétence.
 
 ## 3. Les points d'entrée
@@ -22,64 +25,71 @@ Un script qui importe `serena` est reconnu comme une compétence.
 - `serena.<module>` : n'importe quel module du paquet, par exemple `serena.canal`, `serena.i18n`, `serena.serena_hub`.
 - Sous-module : `serena.widgets.doc_blocs`, comme un import pointé.
 
-Un nom de module qui commence par `_` est refusé.
+- `serena.module("os")` : n'importe quel module Python, chargé dans Serena. `serena.module(".app")` : le sous-paquet
+  `app` de Serena (`serena.app` désigne l'application).
+- Les noms qui commencent par `_` ou `__` sont accessibles.
 
 ## 4. Construire un chemin, puis agir
-Écrire `serena.app.config` n'exécute rien : cela décrit un chemin. Seules trois opérations envoient une demande.
+Écrire `serena.app.config` n'exécute rien : cela décrit un chemin. La demande part quand on agit dessus.
 
-### 4.1 Appeler : objet(...)
-    serena.i18n.current_language()
-    serena.serena_hub.readme("depot")
+| Action | Écriture |
+| --- | --- |
+| appeler | `serena.i18n.current_language()` |
+| lire une valeur | `serena.app.config.lire()` |
+| lister les noms | `serena.panneau.liste()` |
+| écrire un attribut | `serena.app.x = 5` |
+| supprimer un attribut | `del serena.app.x` |
+| élément | `serena.app.config["language"]`, lecture, écriture, `del` |
+| collection | `len(o)`, `for x in o`, `x in o`, `if o:` |
+| texte ou chemin | `str(o)`, `open(chemin)` |
+| contexte | `with serena.module("threading").Lock():` |
 
-Arguments positionnels et nommés sont acceptés.
+`lire` et `liste` sont pris par le pont, et quelques noms servent au pont lui-même (`_ref`, `__class__`…).
+`serena.attr(objet, "nom")` atteint n'importe lequel :
 
-### 4.2 Lire : objet.lire()
-    config = serena.app.config.lire()      # copie du dictionnaire
-    racine = serena.app.project_root.lire()
-
-### 4.3 Lister : objet.liste()
-    print(serena.panneau.liste())
-    print(serena.canal.liste())
-
-`liste()` rend les noms disponibles (sans les noms en double soulignés).
+    serena.attr(serena.etat_session, "lire")()
+    serena.attr(serena.app, "__class__").__name__.lire()
 
 ## 5. Ce qui est copié et ce qui reste dans Serena
-Copiés dans le script : `None`, booléens, nombres, textes, listes, dictionnaires à clés texte.
-Les tuples et les ensembles arrivent en listes.
-Tout autre objet (fenêtre, chemin `Path`, instance d'une classe…) reste dans Serena : tu reçois un pont vers lui.
+Copiés avec leur type : `None`, booléens, nombres, textes, listes, tuples, ensembles, dictionnaires (clés de tout type
+transmissible), `bytes` et `bytearray`.
+Tout autre objet (fenêtre, `Path`, instance…) reste dans Serena : tu reçois un pont vers lui.
 
     racine = serena.app.project_root.lire()      # un pont vers un Path
-    print(racine.as_posix())                      # son texte
-    print(racine.name.lire())                     # un attribut se lit avec .lire()
-    readme = racine.joinpath("README.md")         # encore un pont vers un Path
+    print(racine)                                 # son texte
+    readme = racine.joinpath("README.md")
     if readme.is_file():
         print(readme.read_text(encoding="utf-8"))
 
-Serena garde les 1000 derniers objets. Un pont plus ancien ne fonctionne plus (`KeyError`).
+Il n'y a pas de limite au nombre d'objets gardés. `serena.oublier()` les libère quand un script tourne longtemps.
 
 ## 6. Passer des arguments
-Accepté : valeurs simples, listes, dictionnaires, et objets rendus par Serena.
-Un chemin créé par ton script (`pathlib.Path`) arrive en TEXTE. Si la fonction exige un `Path`, construis-le à partir d'un objet de Serena :
+Toutes les valeurs ci-dessus, les ponts, les chemins et les fonctions.
 
-    cible = serena.app.project_root.lire().joinpath("src")
+- Un `pathlib.Path` de ton script arrive dans Serena comme un `Path`.
+- Un pont passé en argument est l'objet réel : `f(serena.app.config)` donne le dictionnaire de Serena lui-même.
 
-Pour passer une valeur de Serena désignée par un chemin, lis-la d'abord :
+## 7. Rappels
+Une fonction de ton script peut être passée à Serena. Elle s'exécute dans TON script, et peut rappeler Serena.
 
-    serena.fichiers.load_project(serena.app.project_root.lire(), serena.app.config.lire())
+    print(serena.module("builtins").sorted([3, 1, 2], key=lambda x: -x))
 
-`f(serena.app.config)` lève `TypeError` : il manque `.lire()`.
-Une fonction Python (rappel) ne peut pas être passée en argument.
+Pour les signaux et événements qui arrivent plus tard, le script doit rester en vie :
 
-## 7. Pièges
-- `if serena.app.project_root:` est toujours vrai, car c'est un pont. Écris `if serena.app.project_root.lire() is None:`.
-- `serena.app.x = 5` ne change rien dans Serena. Appelle une méthode.
-- On ne peut ni parcourir un pont avec `for`, ni lui appliquer `len()`. Utilise une copie obtenue par `lire()`.
-- Un dictionnaire lu est une copie : le modifier dans le script ne modifie pas Serena.
-  `serena.app.config.update({"cle": "valeur"})` modifie la configuration en mémoire.
-- Les noms entre doubles soulignés (`__nom__`) sont refusés.
-- `lire` et `liste` sont pris par le pont. Pour une fonction de Serena qui porte ce nom :
+    def clic(bouton):
+        print("clic")
+        serena.arreter()
 
-      serena.Pont("module:etat_session", ("lire",))()
+    serena.app.win.connect("close-request", clic)
+    serena.attendre()          # ou serena.attendre(60) : 60 secondes au plus
+
+- Pendant un rappel, la boucle de Serena attend sa réponse : un rappel long fige la fenêtre.
+- Un rappel tardif que le script ne vient pas chercher en 10 s est ignoré (rend `None`) jusqu'au prochain `attendre()`.
+  Cela évite qu'un script terminé fige Serena.
+
+## 7 bis. Pièges
+- Un dictionnaire obtenu par `lire()` est une copie. Pour modifier Serena : `serena.app.config["cle"] = valeur`.
+- `serena.app.d["a"]["b"] = 1` modifie une copie de `d["a"]` si c'est un dictionnaire ; utilise `update`.
 
 ## 8. Erreurs
 Un échec dans Serena lève `RuntimeError` avec le type et le message d'origine.
@@ -90,12 +100,15 @@ Un échec dans Serena lève `RuntimeError` avec le type et le message d'origine.
         print(e)          # AttributeError : …
 
 ## 9. Durée et interface
-Les dialogues s'ouvrent sur l'ordinateur de Serena, pas sur le téléphone ou le navigateur.
-Un appel long fige la fenêtre de Serena. Après 300 s le pont abandonne, mais l'action continue peut-être.
-Pour un long travail, fais-le dans ton script ou appelle une fonction qui lance une tâche de fond.
+Il n'y a aucun délai limite. Les dialogues s'ouvrent sur l'ordinateur de Serena.
+Un appel s'exécute sur la boucle graphique : un appel long fige la fenêtre. Pour l'éviter (sauf sur des widgets) :
+
+    serena.en_fond(serena.module("time").sleep, 600)
 
 ## 10. Sécurité
-Aucun bac à sable : le script a les droits de Serena. Ne lance que des scripts que tu as lus.
+Aucune restriction : tout Python est accessible avec les droits de Serena, y compris par l'API réseau.
+La seule barrière est le jeton. Toute personne qui l'obtient, ou qui lit `~/.gykhamine_studio_pont.json`, contrôle
+la machine avec tes droits. Au moindre doute, change le jeton et redémarre Serena.
 
 ## 11. Exemples complets
 ### Afficher le projet ouvert

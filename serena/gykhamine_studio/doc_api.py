@@ -78,10 +78,16 @@ api.storage (persistent JSON), api.path (extension folder), api.config
 api.window, api.editor, api.files, api.control_panel, api.app""",
     'page': r"""from commun import envoyer_page
 envoyer_page("pages/home.html", "Home")""",
+    'appareil': r"""audio = demander_appareil("micro", "Note")            # WAV
+place = demander_appareil("localisation")              # dict
+
+import cv2
+for path in flux_appareil("camera", intervalle=0.5):
+    image = cv2.imread(path)""",
 }
 
 # Ce qu'on veut construire -> numéros des sections (api_t<n>) copiées avec l'introduction.
-BUTS = {"script": (1, 2, 3, 4, 5, 6, 8, 9, 10, 18, 17), "mobile": (1, 2, 7, 15, 9, 10, 16, 18, 17), "pont": (1, 9, 10, 17), "plugin": (13, 9, 10, 17),
+BUTS = {"script": (1, 2, 3, 4, 5, 6, 8, 9, 10, 18, 20, 17), "mobile": (1, 2, 7, 15, 9, 10, 16, 18, 20, 17), "pont": (1, 9, 10, 17), "plugin": (13, 9, 10, 17),
         "extension": (14, 9, 10, 17), "gtk": (12, 9, 10, 17), "gnome": (19, 17), "hub": (11, 17)}
 
 # Français par défaut (sans Serena) ; les autres langues viennent de i18n_defaults/.
@@ -165,29 +171,28 @@ Rends un seul fichier .py complet et dis quelles étapes ne peuvent pas être v�
     'api_t9': r"""8. Module Serena : le pont (import serena)""",
     'api_p9': r"""Le module Serena (import serena) est un pont vers Serena en marche : au lieu de réécrire une fonction de Serena, ton script l'appelle. L'appel s'exécute dans Serena, sur la boucle principale GTK, et le résultat revient au script.
 
-Disponibilité : seulement dans un script lancé par Serena (compétence, application mobile, fichier exécuté depuis cette page). Rien à installer. Lancé ailleurs, le premier appel lève RuntimeError. L'API réseau n'a pas accès au pont.
+Disponibilité : dès que Serena est lancé. Scripts lancés par Serena : rien à faire. Scripts lancés à la main sur le même poste : dossier pont dans PYTHONPATH. Autre machine : API réseau avec SERENA_API_URL, SERENA_API_TOKEN et SERENA_API_CA.
 
-Points d'entrée : serena.app, serena.panneau (Control Panel), serena.fichiers (gestionnaire de fichiers), serena.<module> (modules de la section 9).
+Points d'entrée : serena.app, serena.panneau (Control Panel), serena.fichiers (gestionnaire de fichiers), serena.<module> (modules de la section 9), serena.module("os") (tout module Python).
 
 [pont]
 
-Trois opérations :
-- objet(...) appelle une fonction ou une méthode, avec arguments positionnels et nommés.
-- objet.lire() renvoie la valeur sans l'appeler.
-- objet.liste() donne les noms disponibles.
+Opérations :
+- objet(...) appelle, objet.lire() lit, objet.liste() donne les noms.
+- objet.x = valeur et del objet.x modifient Serena.
+- objet[cle], len(objet), for, in, if, str et with fonctionnent.
+- serena.attr(objet, "nom") atteint tout attribut, y compris lire, liste et __class__.
 
 Valeurs échangées :
-- Textes, nombres, booléens, None, listes et dictionnaires à clés texte sont copiés. Tuples et ensembles arrivent en listes.
-- Tout autre objet revient comme un pont : appelle ses méthodes, lis ses attributs, repasse-le en argument. Serena garde les 1000 derniers.
-- Un chemin de Serena (Path) est un de ces objets : .as_posix() donne son texte.
-- En argument : valeurs simples et objets rendus par Serena ; un chemin créé par ton script arrive en texte. Pour serena.app.x, passe serena.app.x.lire().
+- Textes, nombres, booléens, None, listes, tuples, ensembles, dictionnaires et octets sont copiés avec leur type.
+- Tout autre objet revient comme un pont, sans limite de nombre ; serena.oublier() les libère.
+- En argument : toutes ces valeurs, les ponts, les chemins et les fonctions.
 
-Limites :
-- Pas de fonction de rappel en argument.
-- serena.app.x = valeur ne change rien dans Serena : appelle une méthode.
-- Les noms entre doubles soulignés (__nom__) sont refusés.
-- lire et liste sont pris par le pont. Pour une fonction de Serena qui porte ce nom : serena.Pont("module:etat_session", ("lire",))()
-- Les dialogues s'ouvrent sur l'ordinateur de Serena. Un appel long fige sa fenêtre ; après 300 s le pont abandonne, mais l'action continue peut-être.
+Rappels : une fonction passée à Serena s'exécute dans ton script. Pour les signaux qui arrivent plus tard, termine par serena.attendre() ; serena.arreter() l'interrompt.
+
+Durée : aucun délai limite. Un appel long fige la fenêtre de Serena ; serena.en_fond(fonction, ...) l'évite (sauf sur des widgets). Les dialogues s'ouvrent sur l'ordinateur de Serena.
+
+Sécurité : aucune restriction. Le jeton est la seule barrière : qui l'obtient contrôle la machine avec tes droits.
 
 Erreurs : un échec dans Serena lève RuntimeError avec le type et le message d'origine.
 
@@ -249,6 +254,7 @@ Pour piloter Serena depuis un bouton : import serena (sections 8 et 9).""",
 
 La page doit tenir en un seul fichier (CSS, JS et images intégrés) : les liens relatifs ne marchent pas.
 Elle est isolée : elle ne peut lire ni la page de Serena, ni son code d'accès, ni son API. 5 Mo au maximum.""",
+    'api_sommaire': 'Sommaire',
     'api_pour': r"""Copier pour l'IA, selon ce que je veux construire :""",
     'api_but_script': r"""Script""",
     'api_but_mobile': r"""Application mobile""",
@@ -284,6 +290,33 @@ Rends des fichiers entiers, jamais des extraits ni « le reste est inchangé ».
 Imports : import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 disable() retire tout ce que enable() a créé (widgets, signaux, minuteries). Aucune création dans le constructeur.
 Les préférences vont dans prefs.js (GTK 4 et Adw) ; jamais de Gtk dans extension.js.""",
+    'api_t20': r"""Demander un appareil (micro, caméra, localisation...)""",
+    'api_p20': r"""Un script (compétence ou cellule de notebook) peut demander un appareil à la personne qui utilise la page. demander_appareil et flux_appareil font partie des fonctions de base (section 2).
+
+[appareil]
+
+demander_appareil(appareil, titre, **options) rend le chemin du fichier reçu ou un dict ; None si la personne ferme le panneau ; RuntimeError si l'appareil est refusé ou indisponible.
+flux_appareil(appareil, titre, **options) est un générateur en direct, jusqu'à « Arrêter ». Le fichier d'un morceau est effacé au passage au suivant : copie-le pour le garder. Sortir de la boucle avant la fin ne ferme le panneau qu'à la fin du script.
+
+Appareils, résultat et options (en plus de texte, affiché avant « Autoriser ») :
+- micro : WAV 16 kHz mono ; format="original" garde le format du navigateur. En direct : secondes (3).
+- camera : photo JPEG ou vidéo ; mode="photo" ou "video" ; son=True ; face="user" ou "environment". En direct : images JPEG ; intervalle (0.5), qualite (0.85).
+- ecran : comme camera.
+- localisation : dict latitude, longitude, precision, altitude, vitesse, cap, horodatage ; precision=False. En direct : oui.
+- orientation : dict alpha, beta, gamma. En direct : oui.
+- notification : texte affiche la notification ; dict accord.
+- presse_papiers : dict texte.
+- contacts : dict contacts ; champs, multiple.
+- fichier : chemin ; accept, capture.
+- infos : navigateur, langue, en_ligne, tactile, ecran, fuseau, batterie.
+
+À savoir :
+- Micro, caméra, écran, localisation, notification, presse-papiers, orientation et contacts exigent HTTPS ou localhost.
+- La personne clique toujours sur « Autoriser » : un script ne peut pas l'imposer.
+- Un navigateur n'offre pas tout : contacts et écran manquent sur beaucoup d'appareils.
+- Fichier reçu : 50 Mo au maximum.
+- OpenCV ne voit pas la caméra du navigateur : lis les images reçues avec cv2.imread.
+- Entre deux morceaux audio en direct, une courte coupure est possible.""",
 }
 
 
@@ -291,4 +324,4 @@ def sections(textes: dict) -> list[tuple[str, str]]:
     """(titre, texte) de chaque section dans la langue de `textes`, blocs de code insérés à leur marque [nom]."""
     code = {**CODE, "canal": CODE["canal"].replace("Hors du projet : ", textes["api_hors"]).replace("Aucun projet ouvert dans Serena", textes["api_aucun"])}
     return [(textes[f"api_t{i}"], re.sub(r"^\[(\w+)\]$", lambda m: code[m[1]], textes[f"api_p{i}"], flags=re.M))
-            for i in range(1, 20)]
+            for i in range(1, 21)]

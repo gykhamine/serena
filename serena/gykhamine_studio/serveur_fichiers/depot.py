@@ -429,15 +429,21 @@ class ServeurDepot:
                       for c in ("commandes", "modules", "paquets")) + '</div>'
             f'<input id="invq" type="search" placeholder="{html.escape(self.textes["inv_chercher"])}" aria-label="{html.escape(self.textes["inv_chercher"])}">'
             f'<div id="invr" aria-live="polite"></div></details>' + carte_carnet(self.textes, self.cibles()) + (CARTE_BLACKOPS if self.blackops else ""))))
-        d = {c: html.escape(self.textes["api_" + c]) for c in ("titre", "tout", "copier", "pour")}
-        buts = "".join(f'<button type="button" class="dc" style="width:auto" data-s="#intro,{",".join(f"#th{n},#doc{n}" for n in numeros)}">{html.escape(self.textes["api_but_" + but])}</button>'
+        d = {c: html.escape(self.textes["api_" + c]) for c in ("titre", "tout", "copier", "pour", "sommaire")}
+        sections = list(enumerate(sections_api(self.textes), 1))
+        sommaire = "".join(f'<button type="button" data-t="th{n}">{html.escape(titre)}</button>' for n, (titre, _) in sections)
+        buts = "".join(f'<button type="button" class="dc" data-s="#intro,{",".join(f"#th{n},#doc{n}" for n in numeros)}">{html.escape(self.textes["api_but_" + but])}</button>'
                        for but, numeros in BUTS_API.items())
         page = page.replace("__DOCAPI__", "" if public or not self.canal else (
-            f'<details class="carte" open id="doc" data-onglet="{d["titre"]}"><summary>{d["titre"]}</summary><p>{d["pour"]}</p><div style="display:flex;flex-wrap:wrap;gap:.3em">{buts}</div>'
-            f'<button type="button" class="dc" data-s="">{d["tout"]}</button><pre id="intro" hidden>{html.escape(self.textes["api_intro"])}</pre>'
+            f'<details class="carte" open id="doc" data-onglet="{d["titre"]}"><summary>{d["titre"]}</summary>'
+            # barre qui reste sous l\'en-tête : sommaire et copies, chacun dans son pop-up
+            f'<div id="docb" style="position:sticky;top:4em;z-index:2;display:flex;justify-content:flex-end;gap:.4em;padding:.3em 0;background:Canvas">'
+            f'<button type="button" class="gm-t" popovertarget="docs">☰ {d["sommaire"]}</button><div id="docs" class="gm-p" popover>{sommaire}</div>'
+            f'<button type="button" class="gm-t" popovertarget="docc">⋯ {d["copier"]}</button><div id="docc" class="gm-p" popover><p>{d["pour"]}</p>{buts}'
+            f'<button type="button" class="dc" data-s="">{d["tout"]}</button></div></div><pre id="intro" hidden>{html.escape(self.textes["api_intro"])}</pre>'
             + "".join(f'<h3 id="th{n}">{html.escape(titre)}</h3><button type="button" class="dc" data-s="#doc{n}">{d["copier"]} : {html.escape(titre)}</button>'
                       f'<pre id="doc{n}" style="white-space:pre-wrap;overflow-wrap:anywhere">{html.escape(texte)}</pre>'
-                      for n, (titre, texte) in enumerate(sections_api(self.textes), 1)) +
+                      for n, (titre, texte) in sections) +
             '</details>'))
         noms = [] if public else list(self.cibles())
         x = {k[3:]: html.escape(v) for k, v in self.textes.items() if k.startswith("fp_")}

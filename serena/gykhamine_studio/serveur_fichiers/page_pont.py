@@ -4,6 +4,8 @@ La page envoie à son parent {serena: "lancer", script} | {serena: "repondre", v
 {serena: "etat", script, etat, journal, demande, fichiers}. Le code d'accès reste dans la page de Serena."""
 import json
 
+from .page_appareil import SCRIPT as _APPAREIL
+
 SCRIPT = r"""<script>(()=>{const C=__CONF__,cadre=document.querySelector("iframe"),zone=document.getElementById("rendus");
 let id=null,script="",question=null,occupe=false,minuteur=null;
 const dire=m=>cadre.contentWindow.postMessage({serena:"etat",script,etat:"cours",journal:"",demande:null,fichiers:[],...m},"*");
@@ -13,6 +15,10 @@ function echec(e){clearTimeout(minuteur);occupe=false;id=null;dire({etat:"refuse
 async function suivre(){try{const e=(await appel("/canal",{action:"liste"})).executions.find(x=>x.id===id);
  if(!e)throw new Error("Exécution introuvable");
  question=e.demande||null;const fini=e.etat!=="cours";
+ if(question?.genre=="appareil"){const ident=e.id;SerenaAppareil.ouvrir(question,{cle:ident,
+  lire:async()=>{const x=(await appel("/canal",{action:"liste"})).executions.find(y=>y.id===ident);return {fini:!x||x.etat!=="cours",demande:x?.demande}},
+  envoyer:async(nom,blob)=>(await appel("/canal",{action:"envoyer",projet:C.projet,nom},blob)).chemin,
+  repondre:(n,v)=>appel("/canal",{action:"repondre",id:ident,n},v)});question=null}
  dire({etat:e.etat,journal:e.journal,demande:question,fichiers:e.fichiers.map(f=>f[0])});
  if(!fini){minuteur=setTimeout(suivre,700);return}
  occupe=false;id=null;
@@ -35,6 +41,9 @@ addEventListener("message",async ev=>{if(ev.source!==cadre.contentWindow)return;
 })()</script>"""
 
 
-def script_pont(code: str, projet: str, boite: str, scripts: list[str], fermer: str) -> str:
+def script_pont(code: str, projet: str, boite: str, scripts: list[str], fermer: str, textes: dict | None = None) -> str:
     conf = json.dumps({"code": code, "projet": projet, "boite": boite, "scripts": scripts, "fermer": fermer})
-    return SCRIPT.replace("__CONF__", conf.replace("<", "\\u003c"))
+    t = {k: v for k, v in (textes or {}).items() if k.startswith("ap_")}
+    libelles = json.dumps({**t, "fermer": fermer}).replace("<", "\\u003c")
+    return (f"<script>window.APPAREIL_T={libelles}</script>" + _APPAREIL
+            + SCRIPT.replace("__CONF__", conf.replace("<", "\\u003c")))

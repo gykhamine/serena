@@ -89,6 +89,19 @@ const creerEl=(n,p={})=>Object.assign(document.createElement(n),p);
 function boite(titre){const d=creerEl("dialog");d.style.cssText="width:min(26em,92vw);max-height:85vh;box-sizing:border-box;overflow:auto;border:1px solid #8886;border-radius:.8em;background:Canvas;color:CanvasText";
  d.append(creerEl("b",{textContent:titre}));document.body.append(d);d.addEventListener("close",()=>d.remove());return d}
 const bouton=(texte,f)=>creerEl("button",{type:"button",textContent:texte,onclick:f});
+// parler() d'un script : seul l'appareil qui l'a lancé entend, chaque phrase une fois, l'une après l'autre
+const SerenaVoix=window.SerenaVoix=(()=>{let m={ids:[],dites:[]},ctx,file=Promise.resolve();
+ try{m=JSON.parse(sessionStorage.getItem("voix"))||m}catch(e){}
+ const garder=()=>{try{sessionStorage.setItem("voix",JSON.stringify({ids:m.ids.slice(-50),dites:m.dites.slice(-300)}))}catch(e){}};
+ // les navigateurs n'autorisent le son qu'après un toucher
+ const ouvrir=()=>{ctx=ctx||new (window.AudioContext||window.webkitAudioContext)();if(ctx.state!="running")ctx.resume()};
+ addEventListener("pointerdown",ouvrir,true);addEventListener("keydown",ouvrir,true);
+ const jouer=async url=>{try{const r=await fetch(url);if(!r.ok)throw await r.text();ouvrir();
+   const son=await ctx.decodeAudioData(await r.arrayBuffer()),s=ctx.createBufferSource();s.buffer=son;s.connect(ctx.destination);
+   await new Promise(f=>{s.onended=f;s.start()})}catch(e){noter(String(e),false,12000)}};
+ return{attendre(id){if(id&&!m.ids.includes(id)){m.ids.push(id);garder()}},
+  entendre(liste){for(const e of liste)if(m.ids.includes(e.id))for(const[n,url]of e.paroles||[]){const cle=e.id+"/"+n;
+   if(!m.dites.includes(cle)){m.dites.push(cle);garder();file=file.then(()=>jouer(url))}}}}})();
 const canalAppel=async(q,corps)=>{const r=await fetch("/canal?"+new URLSearchParams(q),{method:"POST",headers:{"X-Code":$("c").value.trim()},body:corps});if(!r.ok)throw await r.text()||T.echec;return r.json()};
 // fichier : arbre du projet, envoi depuis l'appareil, ou chemin sur le serveur
 // téléversement seulement quand on demande un fichier à lire, pas un dossier ni un emplacement d'enregistrement
@@ -107,8 +120,8 @@ function zoneFichier(projet,choisi,libelle=""){const z=creerEl("div"),arbre=cree
  const trier=(bloc,q)=>[...bloc.children].filter(x=>x.dataset.nom!=null).map(x=>{const moi=normer(x.dataset.nom).includes(q),
    dedans=x.tagName=="DETAILS"&&trier(x.lastChild,moi?"":q);x.hidden=!!q&&!moi&&!dedans;return !x.hidden}).includes(true);
  filtre.oninput=()=>trier(corpsFs,normer(filtre.value.trim()));
- const remplir=async(dossier,dans)=>{let caches="";try{caches=localStorage.getItem("caches")||""}catch(e){}
-   const d=await canalAppel({action:"parcourir",chemin:dossier,caches}),sous=n=>(d.chemin=="/"?"":d.chemin)+"/"+n;
+ const remplir=async(dossier,dans)=>{
+   const d=await canalAppel({action:"parcourir",chemin:dossier}),sous=n=>(d.chemin=="/"?"":d.chemin)+"/"+n;
    const dossiers=d.dossiers.map(n=>{const p=creerEl("details"),c=creerEl("div");p.dataset.nom=n;c.style.marginLeft=".8em";
      p.append(creerEl("summary",{textContent:"📁 "+n}),c);
      p.charger=()=>p.attente||=remplir(sous(n),c).catch(x=>{p.attente=null;noter(String(x),false)});
@@ -123,7 +136,8 @@ function zoneFichier(projet,choisi,libelle=""){const z=creerEl("div"),arbre=cree
  envoi.onchange=async()=>{const f=envoi.files[0];if(!f)return;const w=attente(T.attente);try{choisi((await canalAppel({action:"envoyer",projet,nom:f.name},f)).chemin)}catch(e){noter(String(e),false)}w.fin()};
  return z}
 const questions=new Set();let questionOuverte=null;
-function questionner(e,suite,forcer){const q=e.demande;if(!q||questionOuverte||!forcer&&questions.has(q.n))return;questions.add(q.n);
+function questionner(e,suite,forcer){if(e.demande?.genre=="appareil")return SerenaAppareil.canal(e,suite);
+ const q=e.demande;if(!q||questionOuverte||!forcer&&questions.has(q.n))return;questions.add(q.n);
  const d=questionOuverte=boite(e.projet+" / "+e.script);d.addEventListener("close",()=>{questionOuverte=null});
  const texte=creerEl("p",{textContent:q.invite||T.canal_question});texte.style.whiteSpace="pre-wrap";d.append(texte);
  let parti=false;const repondre=async v=>{if(parti)return;parti=true;try{await canalAppel({action:"repondre",id:e.id,n:q.n},v)}catch(x){noter(String(x),false)}d.close();suite()};
@@ -281,6 +295,10 @@ function noter(texte,ok=true,duree=ok?4000:8000){consigner(texte,ok);clearTimeou
 $("n").onclick=()=>{$("n").hidden=true;onglet(cartes.findIndex(c=>c.id=="lg"))};
 for(const b of document.querySelectorAll(".dc"))b.onclick=async()=>{const d=b.dataset.s,t=[...document.querySelectorAll(d||"#intro,#doc h3,#doc pre")].map(p=>p.textContent).join("\\n\\n");
  const ok=await copier(t);noter(ok?T.fp_copie:T.echec,ok)};
+// Documentation API : un titre du sommaire mène à sa section, sous la barre ; tout choix referme son pop-up
+for(const m of document.querySelectorAll("#docs,#docc"))m.addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;m.hidePopover();
+ if(b.dataset.t){const haut=$("tete")?.offsetHeight||0,h=$(b.dataset.t);$("docb").style.top=haut+"px";h.style.scrollMarginTop=haut+$("docb").offsetHeight+8+"px";h.scrollIntoView({block:"start"})}});
+if($("docb"))$("docb").style.top=($("tete")?.offsetHeight||0)+"px";
 const cartes=[...document.querySelectorAll("[data-onglet]")];
 function deplier(bouton,menu,oui){menu.classList.toggle("ouvert",oui);bouton.setAttribute("aria-expanded",oui)}
 function menu(bouton,boite){bouton.onclick=()=>deplier(bouton,boite,!boite.classList.contains("ouvert"));
@@ -311,7 +329,7 @@ $("lj").addEventListener("click",async e=>{const a=e.target.closest("a[href]");i
 // le profil s'ouvre par l'avatar, pas par le menu (le bouton reste en place, masqué : le menu suit l'ordre des cartes)
 {const i=cartes.findIndex(c=>c.id=="pr"),a=$("av");if(i>=0){$("o").children[i].style.display="none";a.style.cursor="pointer";a.tabIndex=0;a.setAttribute("role","button");
  a.title=a.ariaLabel=cartes[i].dataset.onglet;a.onclick=()=>onglet(i);a.onkeydown=e=>{if(e.key=="Enter"||e.key==" "){e.preventDefault();onglet(i)}}}}
-let depart=0;try{depart=+sessionStorage.getItem("onglet")||0}catch(e){}onglet(cartes[depart]?depart:0);
+let depart=0;try{depart=+(sessionStorage.getItem("onglet")??cartes.findIndex(c=>c.id=="nbk"))||0}catch(e){}onglet(cartes[depart]?depart:0);
 // en bas à droite, sur tous les onglets : aller tout en haut ou tout en bas, seulement quand la page défile
 {const d=creerEl("div",{id:"hb",hidden:true}),marge=creerEl("div",{hidden:true});marge.style.height="7em";
  d.style.cssText="position:fixed;right:calc(.6em + env(safe-area-inset-right,0px));bottom:calc(.6em + env(safe-area-inset-bottom,0px));z-index:4;display:flex;flex-direction:column;gap:.4em";
@@ -328,7 +346,7 @@ const taches=new Set();let tictac=0,executions=[];
 // pop-up des processus : ce qui tourne, avec Arrêter, Tuer et Relancer
 const bproc=creerEl("button",{type:"button",onclick:()=>processus()});bproc.style.cssText="flex:none;width:auto;margin:0 0 0 auto";bproc.setAttribute("aria-label",T.canal_processus);$("w").append(bproc);
 function processus(){const d=boite(T.canal_processus),zone=creerEl("div"),vus=new Set();let signature="";d.append(zone,bouton(T.fermer,()=>d.close()));
- const agir=async(action,id)=>{try{await canalAppel({action,id});if(action=="relancer")vus.delete(id);await window.suivreCanal?.()}catch(x){noter(String(x),false)}tracer()};
+ const agir=async(action,id)=>{try{const avant=new Set(executions.map(e=>e.id)),d=await canalAppel({action,id});if(action=="relancer"){vus.delete(id);for(const e of d.executions||[])if(!avant.has(e.id))SerenaVoix.attendre(e.id)}await window.suivreCanal?.()}catch(x){noter(String(x),false)}tracer()};
  const tracer=()=>{const exe=executions.filter(e=>e.etat=="cours"||e.ressources||vus.has(e.id)),autres=[...taches].filter(t=>!t.exe);
   const s=JSON.stringify([exe.map(e=>[e.id,e.etat,!!e.ressources,e.pause,e.relancable]),autres.map(t=>[t.texte,t.debut,!!t.stop])]);if(s==signature)return;signature=s;zone.replaceChildren();
   for(const e of exe){vus.add(e.id);const c=creerEl("p"),actif=e.etat=="cours"||!!e.ressources;c.append(creerEl("b",{textContent:e.projet+" / "+e.script}),creerEl("br"),creerEl("small",{textContent:T["canal_"+(e.pause?"en_pause":e.etat)]+" · "+e.debut}),creerEl("br"));
@@ -637,8 +655,8 @@ $("c").oninput=()=>{if($("c").value.length==$("c").maxLength)liste();else qui()}
 const colonnes=noms=>{const long=Math.max(0,...noms.map(x=>x.length));return long<=12?5:long<=30?3:long<=60?2:1};
 if($("fp")){let dossier="",ouvert=null,vise=null,lien=null;
  const q=$("fq"),dire=(t,ok=true)=>noter(t,ok,ok?4000:12000),joindre=n=>dossier?dossier+"/"+n:n;
- var voirCaches=false;try{voirCaches=localStorage.getItem("caches")=="1"}catch(e){}
- const avecCaches=()=>voirCaches?{caches:1}:{};
+ // les fichiers cachés (point devant) sont toujours affichés
+ const avecCaches=()=>({caches:1});
  async function appel(route,params,corps){
   if(["/fichiers","/lire","/ecrire"].includes(route))params={...params,...avecCaches()};
   const w=attente(T.attente+" "+(params.chemin||q.value));
@@ -773,7 +791,7 @@ if($("fp")){let dossier="",ouvert=null,vise=null,lien=null;
  const supprimer=async(chemin,estDossier)=>{if(await demander((estDossier?T.fp_confirmer_suppr_dossier:T.fp_confirmer_suppr)+"\\n"+chemin))
   essayer(async()=>{await appel("/ecrire",{chemin,mode:"supprimer"});dire(T.fp_supprime+" : "+chemin);await apres(chemin,null)})};
  const executer=chemin=>essayer(()=>parametres(appel,{projet:q.value,chemin},chemin.split("/").pop(),
-  async r=>{window.attendrePage?.(r.id);sortie(r.id,T.canal_cours+" : "+q.value+" / "+chemin);montrerLog(r.id);await window.suivreCanal()}).catch(x=>{noter(String(x),false);viser(lignes.get(journal.at(-1)))}));
+  async r=>{window.attendrePage?.(r.id);SerenaVoix.attendre(r.id);sortie(r.id,T.canal_cours+" : "+q.value+" / "+chemin);montrerLog(r.id);await window.suivreCanal()}).catch(x=>{noter(String(x),false);viser(lignes.get(journal.at(-1)))}));
  $("fex").onclick=()=>executer(ouvert.chemin);
  // modifier un fichier par l'IA, dans un pop-up : proposition relue et corrigeable, enregistrée seulement sur confirmation
  const modifierIA=(chemin,bloc)=>{const projet=q.value,d=boite((bloc?T.fp_regenerer+" : "+bloc.nom+" — ":T.fp_ia+" : ")+chemin),champ=(n,p)=>Object.assign(document.createElement(n),p),
@@ -789,7 +807,7 @@ if($("fp")){let dossier="",ouvert=null,vise=null,lien=null;
    const j=await envoyer("/ecrire?"+new URLSearchParams({projet,chemin,mode:"editer",empreinte,...avecCaches(),...(bloc?{manuel:1,bloc:bloc.numero}:{})}),resultat.value);garde.disabled=false;
    if(!j)return;d.close();dire(T.ia_ecrit+" : "+chemin);if(q.value==projet){if(ouvert&&ouvert.chemin==chemin)await(bloc?decouper(chemin):editer(chemin));await montrer(dossier)}});
   garde.hidden=true;generer.className="dep-ia";
-  d.append(champ("label",{textContent:T.fp_ia_consigne}),consigne,generer,etat,resultat,garde,bouton(T.fermer,()=>d.close()));d.showModal();consigne.focus()};
+  d.append(champ("label",{textContent:T.fp_ia_consigne}),consigne,boutonDictee(consigne),generer,etat,resultat,garde,bouton(T.fermer,()=>d.close()));d.showModal();consigne.focus()};
  $("fia").onclick=()=>modifierIA(ouvert.chemin);
  $("frn").onclick=()=>renommer(vise);$("fsu").onclick=()=>supprimer(vise);
  $("fb").onclick=()=>{$("fi").value="";$("fi").click()};
@@ -797,8 +815,6 @@ if($("fp")){let dossier="",ouvert=null,vise=null,lien=null;
  if(!$("fnf")){const b=bouton(T.fp_nouveau_fichier,()=>essayer(async()=>{const projet=q.value,dans=dossier,n=(await demander(T.fp_nom_fichier,"")||"").trim();if(!n||!projet)return;
   const c=await appel("/ecrire",{chemin:dans?dans+"/"+n:n,mode:"importer"},"");if(q.value!=projet)return;await montrer(dans);dire(T.fp_cree+" : "+(dans?dans+"/":"")+c.nom);vise=dans?dans+"/"+c.nom:c.nom;await editer(vise)}));
   b.id="fnf";$("fb").after(b)}
- if(!$("fca")){const texte=()=>voirCaches?T.fp_caches_masquer:T.fp_caches_voir,b=bouton(texte(),()=>essayer(async()=>{voirCaches=!voirCaches;try{localStorage.setItem("caches",voirCaches?"1":"0")}catch(e){}
-  b.textContent=texte();fermer();await montrer(!voirCaches&&dossier.split("/").some(x=>x.startsWith("."))?"":dossier)}));b.id="fca";$("fnf").after(b)}
  $("fi").onchange=()=>essayer(async()=>{const noms=[];
   try{for(const f of [...$("fi").files]){const ext=await extension(f.name);if(ext===null)continue;const c=await appel("/ecrire",{chemin:joindre(f.name),mode:"importer",ext},f);noms.push(c.nom)}}
   finally{await montrer(dossier)}dire(T.fp_importe+" : "+noms.join(", "))});
@@ -867,7 +883,7 @@ if($("exe")){let minuteur=0,dernier="";
  const versLog=e=>sortie(e.id,titre(e)+(e.journal?"\\n"+e.journal:""),!["echec","arrete"].includes(e.etat),e.fichiers);
  const suivre=async(action="liste",id="")=>{clearTimeout(minuteur);if($("c").value.trim().length!=$("c").maxLength)return;let encours=false;
   try{const r=await fetch("/canal?"+new URLSearchParams({action,id}),{method:"POST",headers:{"X-Code":$("c").value.trim()}});
-   if(!r.ok)return spinner([]);const d=await r.json(),brut=JSON.stringify(d);encours=d.executions.some(e=>e.etat=="cours"||e.ressources);spinner(d.executions);
+   if(!r.ok)return spinner([]);const d=await r.json(),brut=JSON.stringify(d);encours=d.executions.some(e=>e.etat=="cours"||e.ressources);spinner(d.executions);SerenaVoix.entendre(d.executions);
    if(brut!=dernier){dernier=brut;for(const e of d.executions)if(journal.some(x=>x.id==e.id))versLog(e);afficher(d.executions)}
    for(const e of d.executions)questionner(e,suivre)}
   catch(e){encours=true}
@@ -970,7 +986,7 @@ if($("bc")){
  const retirer=nom=>bouton(T.fp_supprimer,async()=>{if(await demander(T.bac_confirmer+"\\n"+nom))agir({action:"supprimer",nom})});
  const court=n=>base(n).replace(/\\.py$/,"");
  const lancer=nom=>{const projet=$("fq").value;if(!projet)return noter(T.bac_sans_projet,false);
-  essayer(()=>parametres(appel,{projet,competence:nom},court(nom),async r=>{$("bd").close();window.attendrePage?.(r.id);sortie(r.id,T.canal_cours+" : "+projet+" / "+nom);montrerLog(r.id);await window.suivreCanal()}).catch(x=>{noter(String(x),false);viser(lignes.get(journal.at(-1)))}))};
+  essayer(()=>parametres(appel,{projet,competence:nom},court(nom),async r=>{$("bd").close();window.attendrePage?.(r.id);SerenaVoix.attendre(r.id);sortie(r.id,T.canal_cours+" : "+projet+" / "+nom);montrerLog(r.id);await window.suivreCanal()}).catch(x=>{noter(String(x),false);viser(lignes.get(journal.at(-1)))}))};
  const montrerTexte=(titre,texte)=>{const p=document.createElement("dialog"),h=document.createElement("h3"),t=document.createElement("p");p.className="pop";h.textContent=titre;t.textContent=texte;p.append(h,t,bouton(T.fermer,()=>p.close()));p.onclose=()=>p.remove();document.body.append(p);integrer(p)};
  const logoDe=(nom,d)=>{const i=new Image();i.src=d.fiches[nom]?.logo||"/icone.png";i.alt="";return i};
  // image réduite dans le navigateur : une photo du téléphone convient telle quelle
@@ -1164,6 +1180,9 @@ parcourir(document.body)})()
 </script></body></html>"""
 
 
+from .page_appareil import SCRIPT as _APPAREIL
+from .page_dictee import SCRIPT as _DICTEE
+from .page_discussion import SCRIPT as _DISCUSSION
 from .page_editeur import SCRIPT as _EDITEUR
 from .page_menus import SCRIPT as _MENUS
 from .page_nocode import SCRIPT as _NOCODE
@@ -1171,4 +1190,4 @@ from .page_blackops import SCRIPT as _BLACKOPS
 from .page_recherche import SCRIPT as _RECHERCHE
 from .page_taches import SCRIPT as _TACHES
 _PAGE = _PAGE.replace("<script>", _RECHERCHE + _TACHES + "<script>", 1)
-_PAGE = _PAGE.replace("</script></body></html>", "</script>" + _EDITEUR + _NOCODE + _BLACKOPS + _MENUS + "</body></html>")
+_PAGE = _PAGE.replace("</script></body></html>", "</script>" + _APPAREIL + _DICTEE + _EDITEUR + _NOCODE + _DISCUSSION + _BLACKOPS + _MENUS + "</body></html>")

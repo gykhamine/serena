@@ -35,6 +35,15 @@ def modules(python: str) -> list[str]:
     return _lancer([python, "-c", _SONDE]).splitlines()
 
 
+def modules_serena() -> list[str]:
+    """Les modules de Serena : ils vivent dans son dossier, l'interpréteur interrogé ne les voit pas."""
+    try:
+        from . import doc_serena
+    except ImportError:      # lancé hors du paquet
+        import doc_serena
+    return [f"serena.{n}\tSerena" for n in doc_serena.modules()]
+
+
 def paquets() -> list[str]:
     sortie = _lancer(["dnf", "-q", "-C", "list", "--installed"])
     # Trois colonnes par paquet (nom.arch, version, dépôt) ; dnf4 peut les couper sur plusieurs lignes.
@@ -62,7 +71,7 @@ def generer(dossier, python: str) -> dict[str, str]:
     dossier = Path(dossier)
     dossier.mkdir(parents=True, exist_ok=True)
     erreurs = {}
-    for cle, produire in (("modules", lambda: modules(python)), ("paquets", paquets), ("commandes", commandes)):
+    for cle, produire in (("modules", lambda: modules(python) + modules_serena()), ("paquets", paquets), ("commandes", commandes)):
         cible = dossier / FICHIERS[cle]
         try:
             texte = "\n".join(produire()) + "\n"
@@ -103,7 +112,7 @@ def chercher(dossier, demande: str, liste: str | None = None) -> dict:
         if lignes is None or not demande:
             reponse[cle] = None
             continue
-        voulu = demande.split(".")[0] if cle == "modules" else demande      # os.path -> os
+        voulu = demande.split(".")[0] if cle == "modules" and not demande.startswith("serena.") else demande      # os.path -> os
         exacts, proches = [], []
         for ligne in lignes:
             nom = ligne.split("\t")[0].lower()

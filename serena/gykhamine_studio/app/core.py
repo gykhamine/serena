@@ -23,7 +23,7 @@ from ..widgets.responsive import ResponsiveRoot, RigidPane, MinZero, Reflow, fre
 from ..styles import CSS
 from ..text_zoom import zoom_control
 from ..styles_unifie import installer as _installer_theme_unifie
-from ..plugin_api_server import PluginAPIServer
+from ..plugin_api_server import PluginAPIServer, acces_interne
 from ..project_update_server import ProjectUpdateServer
 from ..event_bus import EventBus
 
@@ -827,6 +827,7 @@ class GykhamineStudioApp(ServersMixin, ShellMixin, NetworkMixin, ProjectsMixin, 
         # quel que soit "plugin_api_mode" déjà enregistré. Le mode se
         # choisit dans la modale « Configurer l'API plugins » (bouton ⚙️ de
         # la même barre), voir _open_plugin_api_config_dialog ci-dessous.
+        acces_interne(self)   # pont « import serena » : ouvert dès le démarrage, aussi pour les scripts lancés à la main
         self.plugin_api_server = PluginAPIServer(
             self, token=self.config.get("plugin_api_token", ""))
         if self.config.get("plugin_api_enabled", False):

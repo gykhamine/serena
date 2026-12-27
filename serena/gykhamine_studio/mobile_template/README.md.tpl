@@ -28,7 +28,7 @@ print(serena.app.project_root.as_posix())      # lire une valeur
 ```
 
 - Seulement dans un script lancé par Serena ; un échec lève `RuntimeError`.
-- Pas de fonction de rappel en argument ; un appel long fige la fenêtre de Serena.
+- Fonctions en argument, puis `serena.attendre()` pour les signaux ; aucun délai limite (un appel long fige la fenêtre : `serena.en_fond`).
 - Documentation complète : page du serveur de fichiers, « Documentation API », section 8.
 
 ## Test

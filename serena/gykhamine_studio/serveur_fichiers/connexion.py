@@ -13,7 +13,7 @@ __CSS_CHAMPS__</style></head><body>
 <div class="carte"><form id="f"><input id="c" type="password" autocomplete="new-password" inputmode="numeric" maxlength="__LONGUEUR__" placeholder="__code__" aria-label="__code__" required>
 <button id="v" type="button">__voir_code__</button>
 <input id="o" autocomplete="one-time-code" placeholder="__otp_titre__" aria-label="__otp_titre__" hidden><button id="b">__connexion_bouton__</button></form><p id="m" role="alert"></p></div>
-<script>const T=__JS__,$=i=>document.getElementById(i);try{localStorage.removeItem("code")}catch(e){}
+<script>const T=__JS__,$=i=>document.getElementById(i);try{localStorage.removeItem("code");sessionStorage.removeItem("onglet")}catch(e){}
 $("v").onclick=()=>{const v=$("c").type=="password";$("c").type=v?"text":"password";$("v").textContent=v?"__masquer_code__":"__voir_code__"};
 const post=(u,corps)=>fetch(u,{method:"POST",headers:{"X-Code":$("c").value.trim()},body:corps});
 $("f").onsubmit=async e=>{e.preventDefault();$("b").disabled=true;$("m").textContent="";

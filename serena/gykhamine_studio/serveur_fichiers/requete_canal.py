@@ -24,14 +24,13 @@ except ImportError:
 PARCOURS_MAX = 1000      # entrées rendues au plus par niveau
 
 
-def parcourir(chemin: str, caches: bool) -> dict:
+def parcourir(chemin: str) -> dict:
     """Un seul niveau du disque du serveur, à partir de « / », pour choisir un chemin. Lève OSError (absent, droits)."""
     chemin = "/" + os.path.normpath("/" + chemin).lstrip("/")
     dossiers, fichiers = [], []
     with os.scandir(chemin) as entrees:
         for e in entrees:
-            if caches or not e.name.startswith("."):
-                (dossiers if e.is_dir() else fichiers).append(e.name)
+            (dossiers if e.is_dir() else fichiers).append(e.name)
     dossiers.sort(key=str.lower)
     fichiers.sort(key=str.lower)
     reste = max(0, PARCOURS_MAX - len(dossiers))
@@ -159,7 +158,7 @@ class _Canal:
                 action = q.get("action", "")
                 if action == "parcourir":
                     try:
-                        d = parcourir(q.get("chemin", ""), q.get("caches") == "1")
+                        d = parcourir(q.get("chemin", ""))
                     except (OSError, ValueError) as exc:
                         return self._repondre(422, (getattr(exc, "strerror", None) or str(exc)).encode())
                     return self._repondre(200, json.dumps(d).encode(), "application/json")
@@ -186,6 +185,8 @@ class _Canal:
                     getattr(depot.canal, action)(q.get("id", ""))
                 donnees = {"executions": depot.canal.liste()}
                 for e in donnees["executions"]:
+                    e["paroles"] = [(n, f"/c?id={e['id']}&nom={n}&j={depot.jeton('c:' + e['id'], n)}") for n, _ in e["fichiers"] if n.endswith(".voix.txt")]
+                    e["fichiers"] = [x for x in e["fichiers"] if not x[0].endswith(".voix.txt")]
                     e["fichiers"] = [(n, t, f"/c?id={e['id']}&nom={quote(n, safe='', errors='surrogateescape')}"
                                            f"&j={depot.jeton('c:' + e['id'], n)}") for n, t in e["fichiers"]]
         except ValueError:
