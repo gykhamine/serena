@@ -416,7 +416,12 @@ def code_a_executer(genre, code: str, textes: dict) -> str:
     try:
         ast.parse(textwrap.dedent(code))
     except (SyntaxError, ValueError) as exc:
-        raise ValueError(f'{textes["fp_nb_pas_python"]} ({getattr(exc, "lineno", None) or 1})') from None
+        numero = getattr(exc, "lineno", None) or 1
+        ligne = (textwrap.dedent(code).splitlines() or [""])[min(numero, len(code.splitlines()) or 1) - 1]
+        if re.match(r"\s*[!%]|[^#]*=\s*[!%]", ligne):      # syntaxe de commande
+            raise ValueError(f'{textes["fp_nb_pas_python"]} {numero}') from None
+        # simple erreur de Python : le message de Python, rien n'est exécuté
+        raise ValueError(f'SyntaxError: {getattr(exc, "msg", exc)} (line {numero})') from None
     return code
 
 

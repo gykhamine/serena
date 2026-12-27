@@ -66,7 +66,17 @@ function editeurCode(ta,nom,projet){
   if(mot.length<2)return;
   const mots=[...new Set(ta.value.match(/[\p{L}_][\p{L}\p{N}_]{2,}/gu)||[])].filter(x=>x!=mot&&x.toLowerCase().startsWith(bas)).slice(0,6);
   montrer(mots.map(x=>[x,x,x.length,0,""]),mot)}
- function proposer(){fermer();vols["/completer"]?.abort();const n=demande;sansReseau(ta.value.slice(0,ta.selectionStart));
+ // liste des modules : demandée une fois par projet, gardée par la page, partagée par tous les éditeurs
+ function modules(){if(!/[.]pyw?$/i.test(ta.dataset.nom))return;const tous=window.serenaModules||={},cle=ta.dataset.projet||"";
+  if(!(cle in tous)){tous[cle]=null;fetch("/completer?"+new URLSearchParams(ta.dataset),{method:"POST",headers:{"X-Code":$("c").value.trim()},body:JSON.stringify({modules:1,avant:"",texte:""})})
+    .then(r=>{if(!r.ok)throw 0;return r.json()}).then(r=>tous[cle]=r.items).catch(()=>delete tous[cle])}
+  return tous[cle]}
+ function nomDeModule(avantCurseur){const m=avantCurseur.slice(avantCurseur.lastIndexOf("\n")+1).match(/^\s*(?:import|from)\s+(?:[\w.]+(?:\s+as\s+\w+)?\s*,\s*)*(\w*)$/),l=m&&modules();
+  if(!l)return false;const mot=m[1],bas=mot.toLowerCase();
+  montrer(l.filter(it=>it[0].toLowerCase().startsWith(bas)&&it[0]!=mot&&(mot.startsWith("_")||!it[0].startsWith("_"))).slice(0,40),mot);return true}
+ modules();
+ function proposer(){fermer();vols["/completer"]?.abort();if(nomDeModule(ta.value.slice(0,ta.selectionStart)))return;
+  const n=demande;sansReseau(ta.value.slice(0,ta.selectionStart));
   attente=setTimeout(async()=>{
    const pos=ta.selectionStart,ici=ta.value.slice(0,pos),fil=ta._avant?ta._avant():"",tout=fil+ta.value,p=fil.length+pos;
    // envoi léger : le début (imports) et les alentours du curseur, pas tout le fichier à chaque frappe

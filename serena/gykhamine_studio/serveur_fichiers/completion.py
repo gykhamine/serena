@@ -13,6 +13,8 @@ def completer(nom: str, racine: str, d: dict) -> dict:
     ligne = avant.rsplit("\n", 1)[-1]
     if not lg:
         return {"pre": "", "items": []}
+    if d.get("modules"):      # toute la liste, une fois : la page la garde et filtre sans attendre le serveur
+        return {"pre": "", "items": [list(i) for i in ac._racines_py(racine)] if lg == "python" else []}
     pre, items = ac.propose(lg, ligne[-500:], texte[-300000:], racine, avant[-3000:])
     if not (pre or ligne.rstrip()[-1:] in (".", "<", "/", ":", "(", ",", " ")) or not ligne.strip():
         return {"pre": "", "items": []}
