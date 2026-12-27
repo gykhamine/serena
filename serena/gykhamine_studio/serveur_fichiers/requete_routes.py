@@ -109,7 +109,7 @@ class _Routes:
         depot = self.server.depot
         if not self._connecte():      # rien du serveur avant la connexion : ni noms de projets, ni onglets
             return self._repondre(200, depot.page_connexion().encode(), "text/html; charset=utf-8")
-        if appli := self._appli_ouverte():      # Agent GY ou Black Ops en plein écran
+        if appli := self._appli_ouverte():      # Agent GY en plein écran
             return self._page_appli(appli)
         if ouverte := self._page_ouverte():      # redirection interne : même adresse, contenu de la page du script
             return self._page_script(*ouverte)

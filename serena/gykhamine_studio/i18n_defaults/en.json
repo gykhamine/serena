@@ -1,5 +1,6 @@
 {
-  "serveur_fichiers:page_fp_app_ouvrir": "Open",
+  "serveur_fichiers:page_fp_app_partage": "Open to other devices on the network, without the Serena code",
+  "serveur_fichiers:page_fp_app_ouvrir": "Open Agent GY",
   "serveur_fichiers:page_fp_app_arret": "The server is stopped: start it from Serena.",
   "serveur_fichiers:page_page_retour": "Back to Serena",
   "serveur_fichiers:page_fp_ia": "Edit with AI",

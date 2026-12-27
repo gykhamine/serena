@@ -13,13 +13,13 @@ from .edition import _serena
 SCRIPT = r"""<script>
 (()=>{const AGY=false,zone=$("bkops");if(!zone)return;const corps=$("boc");let minuteur=0,saisie=false;
  const appel=async d=>{const r=await fetch("/blackops",{method:"POST",headers:{"X-Code":$("c").value.trim()},body:JSON.stringify(d)});if(!r.ok)throw await r.text()||T.echec;return r.json()};
- const nomApp=AGY?"agentgy":"blackops",ouvrir=creerEl("button",{type:"button",textContent:T.fp_app_ouvrir,disabled:true,onclick:()=>location.href="/appli?nom="+nomApp});let aOuvrir=false;ouvrir.style.cssText="width:auto;margin:.15em";
+ const ou=creerEl("input",{type:"checkbox"}),lo=creerEl("label"),ot=creerEl("span"),adr=creerEl("a",{target:"_self"});ou.style.cssText="width:auto;margin-right:.5em";adr.style.cssText="display:block;overflow-wrap:anywhere";lo.append(ou,ot);
+ const ouvrir=creerEl("button",{type:"button",textContent:T.fp_app_ouvrir,disabled:true,onclick:()=>location.href="/appli?nom=agentgy"});let aOuvrir=false;ouvrir.style.cssText="font-weight:bold";
  const etatp=creerEl("p"),url=creerEl("small"),actions=creerEl("div"),port=creerEl("input",{type:"number",min:1,max:65535}),auto=creerEl("input",{type:"checkbox"}),ia=creerEl("input",{type:"checkbox"}),
   lp=creerEl("label"),la=creerEl("label"),li=creerEl("label"),ok=creerEl("button",{type:"button"}),titre=creerEl("b"),journal=creerEl("div",{id:"boj"}),boutons={};
  auto.style.cssText=ia.style.cssText="width:auto;margin-right:.5em";journal.style.cssText="overflow:auto;max-height:55vh;font-family:monospace";let vu="",entreesJ=[];
  const lt=creerEl("span"),at=creerEl("span"),it=creerEl("span");lp.append(lt,port);la.append(auto,at);li.append(ia,it);
  for(const a of ["lancer","redemarrer","arreter"]){const b=boutons[a]=creerEl("button",{type:"button",onclick:()=>agir({action:a},b)});b.style.cssText="width:auto;margin:.15em";actions.append(b)}
- actions.append(ouvrir);
  const projet=creerEl("select"),installer=creerEl("button",{type:"button",textContent:T.fp_bo_installer_projet}),detacher=creerEl("button",{type:"button",textContent:T.fp_bo_detacher}),suivi=creerEl("p"),lien=creerEl("div");
  suivi.style.overflowWrap="anywhere";
  const lister=()=>{const o=[...($("fq")?.options||[])],v=projet.value;if(o.length!=projet.options.length){projet.replaceChildren(...o.map(x=>x.cloneNode(true)));if(v)projet.value=v}};
@@ -43,15 +43,16 @@ SCRIPT = r"""<script>
  const dj=creerEl("div"),sortie=creerEl("pre",{hidden:true}),copieS=boutonCopie(()=>sortie.textContent),boutonsDj=[];
  sortie.style.cssText="overflow:auto;max-height:40vh;white-space:pre-wrap";copieS.hidden=true;
  for(const c of ["makemigrations","migrate","collectstatic"]){const b=creerEl("button",{type:"button",textContent:c,onclick:()=>agir({action:"django",commande:c},b)});b.style.cssText="width:auto;margin:.15em";boutonsDj.push(b);dj.append(b)}
- corps.append(etatp,url,actions,dj,sortie,copieS,lien,lp,la,li,ok,titre,outils,barre,journal);
- port.oninput=auto.onchange=ia.onchange=()=>saisie=true;
- if(AGY){la.hidden=li.hidden=maj.hidden=true;lien.firstChild.textContent=T.fp_agy_code;installer.textContent=T.fp_agy_choisir}
- ok.onclick=()=>agir({action:"regler",port:port.value,auto:auto.checked,ia:ia.checked},ok);
+ corps.append(etatp,...(AGY?[ouvrir]:[]),url,actions,dj,sortie,copieS,lien,lp,la,li,...(AGY?[lo,adr]:[]),ok,titre,outils,barre,journal);
+ port.oninput=auto.onchange=ia.onchange=ou.onchange=()=>saisie=true;
+ if(AGY){url.hidden=la.hidden=li.hidden=maj.hidden=true;lien.firstChild.textContent=T.fp_agy_code;installer.textContent=T.fp_agy_choisir}
+ ok.onclick=()=>agir({action:"regler",port:port.value,auto:auto.checked,ia:ia.checked,ouvert:ou.checked},ok);
  function peindre(r){const T_=r.textes;etatp.textContent=r.present?(r.marche?(r.pret?"● "+T_.tip_marche:"◐ "+T_.etat_demarrage):"○ "+T_.tip_arrete):r.absent;etatp.style.color=r.marche?(r.pret?"#2a9d55":"#c98a10"):"";url.textContent=(r.marche&&r.pret?T_.ia_active+" — ":"")+r.url+(r.derniere?" — "+T_.derniere_maj+" "+r.derniere:"");
   for(const a in boutons)boutons[a].textContent=T_[a];maj.textContent=T_.maj;copie.textContent=T_.copier_journal;vide.textContent=T_.vider_journal;vide.style.cssText="width:auto;margin:.15em";maj.disabled=!r.source;installer.disabled=AGY&&r.marche;lt.textContent=T_.port;at.textContent=T_.auto;it.textContent=T_.ia;ok.textContent=T_.enregistrer;titre.textContent=T_.journal;
   boutons.lancer.disabled=r.marche||!r.present;boutons.arreter.disabled=!r.marche;boutons.redemarrer.disabled=!r.marche||!r.present;
-  ouvrir.disabled=!(r.marche&&r.pret);if(aOuvrir&&r.marche&&r.pret){aOuvrir=false;if(!zone.hidden)location.href="/appli?nom="+nomApp}
-  if(!saisie){port.value=r.port;auto.checked=r.auto;ia.checked=r.ia}
+  ouvrir.disabled=!(r.marche&&r.pret);if(aOuvrir&&r.marche&&r.pret){aOuvrir=false;if(!zone.hidden)location.href="/appli?nom=agentgy"}
+  ot.textContent=T.fp_app_partage;adr.hidden=!r.ouvert;adr.textContent=adr.href=location.protocol+"//"+location.hostname+":"+((Number(location.port)||0)+2)+"/";
+  if(!saisie){port.value=r.port;auto.checked=r.auto;ia.checked=r.ia;ou.checked=r.ouvert}
   lister();detacher.hidden=!r.source;for(const b of boutonsDj)b.disabled=!r.present;
   if(r.sortie!==undefined){sortie.textContent=r.sortie;sortie.hidden=copieS.hidden=false}
   suivi.textContent=AGY?r.chemin:(r.source?T.fp_bo_suit+r.source:T.fp_bo_aucun)+T.fp_bo_installation+r.chemin+(r.erreur?T.fp_bo_refus+r.erreur:"");
@@ -133,6 +134,10 @@ class PageBlackOps:
     def port_local(self) -> int:
         return _serena(self.MODULE).port(self.app.config)
 
+    def ouvert(self) -> bool:
+        """Case « autres appareils » : Agent GY seulement, décochée par défaut."""
+        return self.MODULE == "agentgy" and bool(self.app.config.get("agentgy_ouvert", False))
+
     def django(self, bo, cfg, commande: str) -> tuple[bool, str]:
         """makemigrations / migrate / collectstatic sur le projet du serveur, avec le Python du projet."""
         if commande not in _serena("serveurs_projet").COMMANDES_DJANGO:
@@ -170,6 +175,8 @@ class PageBlackOps:
         elif action == "regler":
             res = bo.regler(cfg, d.get("port"), bool(d.get("auto")), bool(d.get("ia")))
             if res[0]:
+                if self.MODULE == "agentgy":
+                    cfg["agentgy_ouvert"] = bool(d.get("ouvert"))
                 _serena("database").save_config(cfg)
         elif action == "django":
             execution = self.django(bo, cfg, str(d.get("commande", "")))
@@ -235,6 +242,7 @@ class PageBlackOps:
                    "absent": i18n.tf(bo.P + "manage_introuvable", str(dossier)), "textes": {c: i18n.t(bo.P + c) for c in CLES}}
         src = _serena("blackops_source") if suivi else None
         lie = src.lire(dossier).get("projet", "") if src else ""
+        reponse.update(ouvert=self.ouvert())
         reponse.update(source=lie, erreur=src.erreur if src else "", chemin=str(dossier))
         marche, pret = reponse["marche"], False
         if marche:

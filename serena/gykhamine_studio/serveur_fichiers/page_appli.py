@@ -1,36 +1,57 @@
-"""Agent GY et Black Ops en plein écran, à l'adresse de Serena (cadre + en-tête escamotable)."""
+"""Agent GY en plein écran, à l'adresse de Serena (cadre + en-tête escamotable)."""
 from __future__ import annotations
 
 import html
+import re
+from pathlib import Path
 from urllib.parse import parse_qs
 from urllib.parse import urlsplit
 
 from .relais import (DECALAGE, Relais)
+from .reglages import (LOGO)
+from .rendu import (_IMAGES)
 
-NOMS = {"agentgy": "Agent GY", "blackops": "Black Ops"}
+
+def _profil(depot) -> tuple[str, str, str]:
+    """(prénom, profession, adresse de la photo) de l'utilisateur de Serena ; vides s'il n'y en a pas."""
+    try:
+        u = depot.utilisateur() or {}
+        chemin, photo = str(u.get("photo") or ""), ""
+        if Path(chemin).suffix.lower() in _IMAGES and Path(chemin).is_file():
+            depot.photo = chemin
+            photo = f"/photo?j={depot.jeton('photo', chemin)}"
+        return str(u.get("prenom") or u.get("nom") or u.get("compte") or ""), str(u.get("profession") or ""), photo
+    except Exception as exc:
+        depot.sur_erreur(exc)
+        return "", "", ""
 
 
-def page(depot, nom: str, adresse: str) -> str:
-    cookie = f"serena_page_{depot.port}"
-    autres = "".join(f'<a href="/appli?nom={n}"{" class=ici" if n == nom else ""}>{t}</a>'
-                     for n, t in NOMS.items() if getattr(depot, n, None))
+def page(depot, adresse: str) -> str:
+    # les styles de la page principale, repris tels quels : même en-tête, même logo, mêmes boutons
+    styles = "".join(re.findall(r"<style>.*?</style>", depot.page(False), re.S))
+    prenom, profession, photo = _profil(depot)
+    cache = "" if prenom else " hidden"
+    image = f'<img id="ph" alt="" src="{photo}" onerror="this.hidden=true">' if photo else ""
+    logo = '<img class="serena" src="/logo.png" alt="Serena">' if LOGO.is_file() else ""
     return ('<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
-            f'<title>{NOMS[nom]}</title><style>:root{{color-scheme:light dark}}'
-            'html,body{margin:0;padding:0;height:100%;overflow:hidden;font-family:system-ui,sans-serif}'
-            'iframe{position:fixed;inset:0;width:100%;height:100%;border:0;background:#fff}'
-            'header{position:fixed;top:0;left:0;right:0;z-index:2;display:flex;flex-wrap:wrap;align-items:center;gap:.5em;padding:.4em .6em;background:Canvas;border-bottom:1px solid #8886}'
-            'header[hidden]{display:none}header img{width:2em;height:2em;object-fit:contain}header b{margin-right:auto}'
-            'header a{padding:.4em .7em;border:1px solid #8886;border-radius:.6em;color:inherit;text-decoration:none}header a.ici{font-weight:bold;border-color:#5880b8}'
+            f'<title>Agent GY</title>{styles}<style>html,body{{margin:0;padding:0;max-width:none;height:100%;overflow:hidden}}'
+            'iframe#app{position:fixed;inset:0;width:100%;height:100%;border:0;margin:0;background:#fff}'
+            '#haut{position:fixed;top:0;left:0;right:0;z-index:6;background:Canvas;border-bottom:1px solid #8886;padding-bottom:.4em}'
+            '#haut[hidden]{display:none}#haut #tete{position:static;pointer-events:auto}#haut .nom{margin:0}'
             # la poignée : collée au coin en bas à droite, sans marge
-            '#p{position:fixed;right:0;bottom:0;margin:0;padding:0;z-index:3;width:2em;height:2em;border:0;border-radius:.8em 0 0 0;'
-            'background:rgba(88,128,184,.55);color:#fff;font:inherit;line-height:2em;cursor:pointer}</style></head><body>'
-            f'<iframe src="{html.escape(adresse)}" allow="camera; microphone; fullscreen; clipboard-read; clipboard-write; geolocation" allowfullscreen></iframe>'
-            f'<header><img src="/logo.png" alt=""><b>Serena</b>{autres}'
-            f'<a href="/appli" onclick="document.cookie=\'{cookie}=; Path=/; Max-Age=0\'">&#8592; {html.escape(depot.textes["page_retour"])}</a></header>'
+            '#p{position:fixed;right:0;bottom:0;z-index:7;margin:0;padding:0;width:2em;height:2em;line-height:2em;border:0;'
+            'border-radius:.8em 0 0 0;background:rgba(88,128,184,.55);color:#fff;cursor:pointer}</style></head><body>'
+            f'<iframe id="app" src="{html.escape(adresse)}" allow="camera; microphone; fullscreen; clipboard-read; clipboard-write; geolocation" allowfullscreen></iframe>'
+            '<div id="haut"><header id="tete">'
+            f'<div id="av"{cache}><svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><circle cx="12" cy="9" r="4.2"/>'
+            f'<path d="M3.5 22c.6-4.8 4.1-7.5 8.5-7.5s7.9 2.7 8.5 7.5z"/></svg>{image}</div>'
+            f'<div id="qui"{cache}><b id="qn">{html.escape(prenom)}</b><span id="qd">{html.escape(profession)}</span></div>'
+            f'<div id="barre"><button id="retour" type="button">&#8592; {html.escape(depot.textes["page_retour"])}</button></div></header>'
+            f'{logo}<div class="nom serena">Serena</div></div>'
             f'<button id="p" type="button" aria-label="{html.escape(depot.textes["menu"])}">&#9776;</button>'
-            '<script>(()=>{const h=document.querySelector("header");let m;const masquer=()=>{h.hidden=true};'
-            'const armer=()=>{clearTimeout(m);m=setTimeout(masquer,5000)};'
-            'document.getElementById("p").onclick=()=>{h.hidden=!h.hidden;armer()};h.onpointerdown=armer;armer()})()</script></body></html>')
+            '<script>(()=>{const h=document.getElementById("haut");let m;const armer=()=>{clearTimeout(m);m=setTimeout(()=>{h.hidden=true},5000)};'
+            'document.getElementById("p").onclick=()=>{h.hidden=!h.hidden;armer()};h.onpointerdown=armer;armer();'
+            f'document.getElementById("retour").onclick=()=>{{document.cookie="serena_page_{depot.port}=; Path=/; Max-Age=0";location.href="/appli"}}}})()</script></body></html>')
 
 
 class _Appli:
@@ -69,7 +90,7 @@ class _Appli:
         hote = urlsplit("//" + self.headers.get("Host", "")).hostname or "127.0.0.1"
         hote = f"[{hote}]" if ":" in hote else hote
         adresse = f"{'https' if depot.https else 'http'}://{hote}:{port}/"
-        return self._repondre(200, page(depot, nom, adresse).encode(), "text/html; charset=utf-8")
+        return self._repondre(200, page(depot, adresse).encode(), "text/html; charset=utf-8")
 
 
 def relayer(depot, nom: str) -> int:
@@ -77,5 +98,6 @@ def relayer(depot, nom: str) -> int:
     with depot.verrou_session:
         if nom not in depot.relais:
             service = getattr(depot, nom)
-            depot.relais[nom] = Relais(depot, depot.port + DECALAGE[nom], service.port_local)
+            depot.relais[nom] = Relais(depot, depot.port + DECALAGE[nom], service.port_local,
+                                      getattr(service, "ouvert", lambda: False))
         return depot.relais[nom].server_address[1]

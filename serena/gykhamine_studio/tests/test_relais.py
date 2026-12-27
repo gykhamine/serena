@@ -1,4 +1,4 @@
-"""Relais vers Agent GY et Black Ops, et leur page plein écran.
+"""Relais vers Agent GY, et sa page plein écran.
 
     python3 -m unittest tests.test_relais"""
 import importlib
@@ -79,6 +79,21 @@ class Relais(unittest.TestCase):
     def test_refuse_sans_connexion(self):
         self.assertEqual(self.relais(cookie="")[0], 403)
         self.assertEqual(self.serena("/appli?nom=agentgy", cookie="")[0], 403)
+
+    def test_ouvert_aux_autres(self):
+        self.depot.agentgy.ouvert = lambda: True
+        self.depot._fermer_relais()
+        statut, _, corps = self.relais(cookie="", **{"X-Forwarded-For": "1.2.3.4"})
+        self.assertEqual(statut, 200)
+        self.assertIn("X-Forwarded-For: 127.0.0.1", corps)
+        self.assertNotIn("1.2.3.4", corps)
+        self.assertEqual(self.serena("/appli?nom=agentgy", cookie="")[0], 403)      # Serena reste fermée
+        self.depot.public = True
+        self.assertEqual(self.relais(cookie="")[0], 403)
+
+    def test_black_ops_sans_interface(self):
+        self.depot.blackops = self.depot.agentgy
+        self.assertEqual(self.serena("/appli?nom=blackops")[0], 403)
 
     def test_refuse_en_acces_public(self):
         self.depot.public = True

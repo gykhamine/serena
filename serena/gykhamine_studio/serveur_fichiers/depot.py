@@ -545,6 +545,13 @@ class ServeurDepot:
     def demarrer(self):
         threading.Thread(target=self._http.serve_forever, daemon=True).start()
         self.exposer_projets()
+        # relais prêts dès le démarrage : les autres appareils n'attendent pas que quelqu'un ouvre la page
+        for nom in page_appli.DECALAGE:
+            if getattr(self, nom) and not self.public:
+                try:
+                    self.relayer(nom)
+                except OSError as exc:
+                    self.sur_erreur(exc)
 
     def relayer(self, nom: str) -> int:
         return page_appli.relayer(self, nom)

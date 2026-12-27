@@ -634,7 +634,7 @@ class FileServerMixin:
                     return
             try:
                 ouvert = self._depot_ouvrir_port(depot.port, reprise)
-                for decalage in DECALAGE.values():      # relais Agent GY et Black Ops (jamais en accès public)
+                for decalage in DECALAGE.values():      # relais Agent GY (jamais en accès public)
                     if not depot.public and (plus := self._depot_ouvrir_port(depot.port + decalage, reprise)):
                         ouvert = (plus[0], sorted({*plus[1], *(ouvert[1] if ouvert else [])}))
             except Exception:
@@ -1074,7 +1074,7 @@ class FileServerMixin:
         def _travail():
             try:
                 depot.arreter()
-                ports = [depot.port, *(depot.port + d for d in DECALAGE.values())]
+                ports = [depot.port, depot.port + 1, *(depot.port + d for d in DECALAGE.values())]      # + 1 : ancien relais, refermé
                 if ouvert and ouvert[0] == "firewalld":
                     cmd = "; ".join(f"firewall-cmd -q --zone='{z}' --remove-port={p}/tcp; firewall-cmd -q --permanent --zone='{z}' --remove-port={p}/tcp"
                                     for p in ports for z in ouvert[1] if z.replace("-", "").replace("_", "").isalnum())
