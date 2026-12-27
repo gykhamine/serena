@@ -496,39 +496,6 @@ class DjangoCommandsMixin:
         self.terminal._log(tf("widgets/control_panel/django_commands.py:r:369:27", full_cmd))
         NativeTtyTerminal(self.get_root(), f"Django: {command}", full_cmd, cwd=str(mp.parent))
 
-    def _show_createsuperuser_dialog(self, *_):
-        dialog = Gtk.Dialog(title=t("widgets/control_panel.py:1359:35"), transient_for=self.get_root()); dialog.add_css_class("rounded-dialog"); dialog.set_resizable(False)
-        self._arm_dialog(dialog)
-        dialog.set_default_size(-1, -1)
-        enable_window_controls(dialog, t("widgets/control_panel/django_commands.py:r:376:39"))
-        content = dialog.get_content_area(); content.set_spacing(12); set_margins(content, 16)
-        grid = Gtk.Grid(); grid.set_row_spacing(8); grid.set_column_spacing(8)
-        grid.attach(Gtk.Label(label=t("widgets/control_panel.py:1363:37"), xalign=0), 0, 0, 1, 1)
-        entry_user = Gtk.Entry(); entry_user.set_placeholder_text("admin"); grid.attach(entry_user, 1, 0, 1, 1)
-        grid.attach(Gtk.Label(label=t("widgets/control_panel.py:1365:37"), xalign=0), 0, 1, 1, 1)
-        entry_email = Gtk.Entry(); entry_email.set_placeholder_text(t("widgets/control_panel.py:1366:69")); grid.attach(entry_email, 1, 1, 1, 1)
-        grid.attach(Gtk.Label(label=t("widgets/control_panel.py:1367:37"), xalign=0), 0, 2, 1, 1)
-        entry_pwd = Gtk.Entry(); entry_pwd.set_visibility(False); grid.attach(entry_pwd, 1, 2, 1, 1)
-        grid.attach(Gtk.Label(label=t("widgets/control_panel.py:1369:37"), xalign=0), 0, 3, 1, 1)
-        entry_pwd_confirm = Gtk.Entry(); entry_pwd_confirm.set_visibility(False); grid.attach(entry_pwd_confirm, 1, 3, 1, 1)
-        content.append(grid)
-        btn_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6); btn_box.set_halign(Gtk.Align.END)
-        btn_cancel = Gtk.Button(icon_name="window-close-symbolic"); btn_create = Gtk.Button(icon_name="list-add-symbolic", tooltip_text=t("widgets/control_panel.py:1373:81"), css_classes=["suggested-action"])
-        btn_cancel.set_tooltip_text(t("widgets/control_panel.py:1373:39"))
-        btn_box.append(btn_cancel); btn_box.append(btn_create); content.append(btn_box)
-        def on_create(*_):
-            username = entry_user.get_text().strip(); email = entry_email.get_text().strip(); pwd = entry_pwd.get_text(); pwd_confirm = entry_pwd_confirm.get_text()
-            if not username or not pwd: self.show_toast(t("widgets/control_panel/django_commands.py:365:57")); return
-            if pwd != pwd_confirm: self.show_toast(t("widgets/control_panel/django_commands.py:366:52")); return
-            mp = self._manage_path()
-            if not mp: return
-            self.terminal._log(tf("widgets/control_panel/django_commands.py:r:398:31", username))
-            extra_env = {"DJANGO_SUPERUSER_USERNAME": username, "DJANGO_SUPERUSER_EMAIL": email, "DJANGO_SUPERUSER_PASSWORD": pwd}
-            self._run_cmd([self._py_projet(), str(mp), "createsuperuser", "--noinput"], cwd=str(mp.parent), extra_env=extra_env, retract=True)
-            dialog.destroy()
-        btn_create.connect("clicked", on_create); btn_cancel.connect("clicked", lambda *_: dialog.destroy())
-        buttons_as_list(content); dialog.present()
-
     def _show_startapp_dialog(self, *_):
         """Ouvre un dialogue pour créer une nouvelle app Django"""
         dialog = Gtk.Dialog(title=t("widgets/control_panel.py:1389:35"), transient_for=self.get_root())
