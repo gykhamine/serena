@@ -7,7 +7,7 @@ from pathlib import Path
 from urllib.parse import parse_qs
 from urllib.parse import urlsplit
 
-from .relais import (DECALAGE, Relais)
+from .relais import (DECALAGE, DECALAGE_TOR, Relais)
 from .reglages import (LOGO)
 from .rendu import (_IMAGES)
 
@@ -36,8 +36,10 @@ def page(depot, adresse: str) -> str:
     return ('<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
             f'<title>Agent GY</title>{styles}<style>html,body{{margin:0;padding:0;max-width:none;height:100%;overflow:hidden}}'
             'iframe#app{position:fixed;inset:0;width:100%;height:100%;border:0;margin:0;background:#fff}'
-            '#haut{position:fixed;top:0;left:0;right:0;z-index:6;background:Canvas;border-bottom:1px solid #8886;padding-bottom:.4em}'
-            '#haut[hidden]{display:none}#haut #tete{position:static;pointer-events:auto}#haut .nom{margin:0}'
+            # fond transparent : l'application reste visible et utilisable autour de la photo, du logo et du bouton
+            '#haut{position:fixed;top:0;left:0;right:0;z-index:6;background:transparent;pointer-events:none}'
+            '#haut #tete>*,#haut>img,#haut>.nom{pointer-events:auto}'
+            '#haut #qui,#haut #barre>button{background-color:Canvas}#haut[hidden]{display:none}#haut #tete{position:static;pointer-events:none}#haut>img{margin:0 auto}#haut .nom{margin:0 auto;width:fit-content}'
             # la poignée : collée au coin en bas à droite, sans marge
             '#p{position:fixed;right:0;bottom:0;z-index:7;margin:0;padding:0;width:2em;height:2em;line-height:2em;border:0;'
             'border-radius:.8em 0 0 0;background:rgba(88,128,184,.55);color:#fff;cursor:pointer}</style></head><body>'
@@ -101,3 +103,12 @@ def relayer(depot, nom: str) -> int:
             depot.relais[nom] = Relais(depot, depot.port + DECALAGE[nom], service.port_local,
                                       getattr(service, "ouvert", lambda: False))
         return depot.relais[nom].server_address[1]
+
+
+def porte_tor(depot, nom: str) -> int:
+    """Port local vers lequel pointe l'adresse .onion de l'application (Host et Origin y sont réécrits pour Django)."""
+    cle = "tor:" + nom
+    with depot.verrou_session:
+        if cle not in depot.relais:
+            depot.relais[cle] = Relais(depot, depot.port + DECALAGE_TOR[nom], getattr(depot, nom).port_local, tor=True)
+        return depot.relais[cle].server_address[1]

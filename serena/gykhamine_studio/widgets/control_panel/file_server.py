@@ -29,8 +29,12 @@ from ...database import save_config, get_recent_projects, get_recent_projects_fu
 from ...ui_icons import tab_label_box
 from .. import tor_hidden_service_dialog as tor
 from ...serveur_fichiers.relais import DECALAGE
+from ... import agentgy, blackops
 
 _SERVICE_ONION = "serveur_fichiers"
+# (application, module qui la gère, service Tor, nom affiché, chemin de l'adresse)
+_PORTES = (("agentgy", agentgy, "agent_gy", "Agent GY", "/"), ("blackops", blackops, "black_ops", "Black Ops", "/v1"))
+_VERROU_PORTES = threading.Lock()      # Tor redémarre à chaque ajout : une porte à la fois
 
 _OUVRIR_FIREWALLD = """firewall-cmd --state >/dev/null 2>&1 || exit 3
 zones=$(firewall-cmd --get-active-zones | grep -v '^[[:space:]]' | awk '{{print $1}}')
@@ -752,6 +756,59 @@ class FileServerMixin:
                 GLib.idle_add(self._depot_tor_pret, "")
         threading.Thread(target=_travail, daemon=True).start()
 
+    # ── Portes Tor d'Agent GY et de Black Ops : ouvertes quand leur serveur tourne et que le Tor de Serena est actif ──
+    _portes_suivies = False
+
+    def _portes_ouvrir(self, *_):
+        """Aussi rappelé à chaque lancement ou arrêt (bureau, page, démarrage automatique)."""
+        if not self._portes_suivies:
+            self._portes_suivies = True
+            for _nom, module, *_reste in _PORTES:
+                module.connecter(self._portes_ouvrir)
+        depot = self._depot
+        if not depot or depot.public or not lire_etat(_fichier_etat()).get("tor"):
+            return
+        threading.Thread(target=self._portes_travail, args=(depot,), daemon=True).start()
+
+    def _portes_travail(self, depot):
+        with _VERROU_PORTES:
+            for nom, module, service, titre, chemin in _PORTES:
+                try:
+                    if self._depot is not depot or not lire_etat(_fichier_etat()).get("tor"):
+                        return
+                    if titre in depot.onions or not module.en_marche():
+                        continue
+                    port = depot.porte_tor(nom)
+                    slug = tor._slugify(service)
+                    try:
+                        torrc = tor.TORRC_PATH.read_text(encoding="utf-8")
+                    except OSError:
+                        torrc = ""
+                    bloc = torrc.partition(tor._BEGIN_RE.format(name=slug))[2].partition(tor._END_RE.format(name=slug))[0]
+                    adresse = tor.saved_onion_address(slug) if f"HiddenServicePort 80 127.0.0.1:{port}\n" in bloc else ""
+                    if not adresse:
+                        ok, _slug, hs_dir = tor.expose_service_on_tor(service, port, 80, self._depot_log, extra_lines=[
+                            "HiddenServiceEnableIntroDoSDefense 1", "HiddenServiceEnableIntroDoSRatePerSec 25", "HiddenServiceEnableIntroDoSBurstPerSec 200"])
+                        adresse = tor.read_onion_address_sync(hs_dir, self._depot_log) if ok else ""
+                    if self._depot is not depot or not lire_etat(_fichier_etat()).get("tor"):
+                        tor.remove_hidden_service(service, self._depot_log)
+                        return
+                    if adresse:
+                        depot.onions[titre] = f"http://{adresse}{chemin}"
+                        self._depot_log(f"{titre} : {depot.onions[titre]}")
+                except Exception:
+                    signaler_erreur()
+
+    def _portes_fermer(self):
+        if self._depot:
+            self._depot.onions.clear()
+
+        def _travail():
+            with _VERROU_PORTES:
+                for _nom, _module, service, *_reste in _PORTES:
+                    tor.remove_hidden_service(service, self._depot_log)
+        threading.Thread(target=_travail, daemon=True).start()
+
     def _depot_tor_pret(self, url):
         self._depot_onion = url
         if self._depot:
@@ -760,6 +817,8 @@ class FileServerMixin:
         message = tf("serveur_fichiers:tor_adresse", url) if url else _k("tor_echec")
         self.terminal._log(message); self.show_toast(message)
         self._depot_afficher()
+        if url:
+            self._portes_ouvrir()
         # Échec (réseau pas encore là après un redémarrage, Tor pas prêt) : nouvelles tentatives, toutes les minutes.
         if not url and self._depot and self._depot_tor_essais < 30:
             self._depot_tor_essais += 1
@@ -777,6 +836,7 @@ class FileServerMixin:
         if not lire_etat(_fichier_etat()).get("tor"):
             return
         ecrire_etat(_fichier_etat(), tor=False)
+        self._portes_fermer()
         self._depot_onion = ""
         if self._depot:
             self._depot.onion = ""

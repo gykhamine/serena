@@ -91,6 +91,21 @@ class Relais(unittest.TestCase):
         self.depot.public = True
         self.assertEqual(self.relais(cookie="")[0], 403)
 
+    def test_porte_tor(self):
+        self.depot.blackops = self.depot.agentgy
+        for nom in ("agentgy", "blackops"):
+            port = self.depot.porte_tor(nom)
+            _, entetes, corps = self.appel(f"http://127.0.0.1:{port}/", cookie="", Host="abc.onion", Origin="http://abc.onion")
+            self.assertNotIn("abc.onion", corps)      # Django ne voit qu'une adresse locale
+            self.assertEqual(entetes["X-Frame-Options"], "DENY")
+            self.assertEqual(self.depot.relais["tor:" + nom].server_address[0], "127.0.0.1")
+
+    def test_onglet_tor(self):
+        self.depot.onions = {"Agent GY": "http://a.onion/", "Black Ops": "http://b.onion/v1"}
+        carte = self.depot._carte_tor()
+        self.assertIn("http://a.onion/", carte)
+        self.assertIn("http://b.onion/v1", carte)
+
     def test_black_ops_sans_interface(self):
         self.depot.blackops = self.depot.agentgy
         self.assertEqual(self.serena("/appli?nom=blackops")[0], 403)

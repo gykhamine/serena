@@ -106,6 +106,7 @@ class ServeurDepot:
         self.textes = {**TEXTES, **(textes or {})}
         self.sur_recu, self.sur_erreur = sur_recu, sur_erreur
         self.public, self.https = public, False
+        self.onions: dict = {}      # « Agent GY », « Black Ops » -> adresse .onion
         self.relais: dict = {}      # relais vers Agent GY et Black Ops, ouverts à la demande
         self.partages = {z: Path(d) for z, d in (partages or {}).items() if z in ZONES}
         self._secret = secrets.token_bytes(32)     # signe les liens de téléchargement, jusqu'à l'arrêt du serveur
@@ -258,14 +259,16 @@ class ServeurDepot:
         return page.replace("__LONGUEUR__", "64").replace("__JS__", js)
 
     def _carte_tor(self) -> str:
-        """Onglet Tor : l'adresse .onion et le bouton pour la copier."""
-        if not self.onion:
+        """Onglet Tor : les adresses .onion (Serena, Agent GY, Black Ops) et un bouton pour copier chacune."""
+        adresses = [(nom, url) for nom, url in (("Serena", self.onion), *sorted(self.onions.items())) if url]
+        if not adresses:
             return ""
         x = {k: html.escape(self.textes["tor_" + k]) for k in ("titre", "copier")}
-        url = html.escape(self.onion)
-        return (f'<details class="carte" open data-onglet="{x["titre"]}"><summary>{x["titre"]}</summary>'
-                f'<p style="overflow-wrap:anywhere;user-select:all">{url}</p>'
-                f'<button type="button" data-url="{url}" onclick="navigator.clipboard?navigator.clipboard.writeText(this.dataset.url):getSelection().selectAllChildren(this.previousElementSibling)">{x["copier"]}</button></details>')
+        blocs = "".join(
+            f'<p><b>{html.escape(nom)}</b></p><p style="overflow-wrap:anywhere;user-select:all">{html.escape(url)}</p>'
+            f'<button type="button" data-url="{html.escape(url)}" onclick="navigator.clipboard?navigator.clipboard.writeText(this.dataset.url):getSelection().selectAllChildren(this.previousElementSibling)">{x["copier"]}</button>'
+            for nom, url in adresses)
+        return f'<details class="carte" open data-onglet="{x["titre"]}"><summary>{x["titre"]}</summary>{blocs}</details>'
 
     def rafraichir_textes(self):
         if self.langue:
@@ -555,6 +558,9 @@ class ServeurDepot:
 
     def relayer(self, nom: str) -> int:
         return page_appli.relayer(self, nom)
+
+    def porte_tor(self, nom: str) -> int:
+        return page_appli.porte_tor(self, nom)
 
     def _fermer_relais(self):
         for relais in self.relais.values():

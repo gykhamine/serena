@@ -16,6 +16,7 @@ from .reglages import (CONNEXIONS_MAX)
 from .session import (_uid_client, _uids_serveur)
 
 DECALAGE = {"agentgy": 2}      # port du relais = port de Serena + décalage
+DECALAGE_TOR = {"blackops": 11, "agentgy": 12}      # entrées des adresses .onion : boucle locale seulement
 _ENTETE_MAX = 65536
 
 
@@ -94,22 +95,23 @@ def requete_vers_app(lignes: list[str], port_app: int, ip: str = "") -> tuple[li
 
 
 def reponse_vers_navigateur(lignes: list[str], port_app: int, origine_serena: str) -> list[str]:
-    """Autorise l'affichage dans le cadre de la page de Serena, et elle seule."""
+    """Autorise l'affichage dans le cadre de la page de Serena, et elle seule ; sans origine (accès .onion), protections intactes."""
     interne = f"http://127.0.0.1:{port_app}"
     sortie = [lignes[0]]
     for ligne in lignes[1:]:
         nom, _, valeur = ligne.partition(":")
         nom_min, valeur = nom.lower(), valeur.strip()
-        if nom_min == "x-frame-options":
+        if nom_min == "x-frame-options" and origine_serena:
             continue
-        if nom_min == "content-security-policy":
+        if nom_min == "content-security-policy" and origine_serena:
             valeur = "; ".join(d.strip() for d in valeur.split(";") if d.strip() and not d.strip().startswith("frame-ancestors"))
             if not valeur:
                 continue
         if nom_min == "location" and valeur.startswith(interne):
             valeur = valeur[len(interne):] or "/"
         sortie.append(f"{nom}: {valeur}")
-    sortie.append(f"Content-Security-Policy: frame-ancestors {origine_serena}")
+    if origine_serena:
+        sortie.append(f"Content-Security-Policy: frame-ancestors {origine_serena}")
     return sortie
 
 
@@ -131,11 +133,11 @@ class _Gestionnaire(socketserver.BaseRequestHandler):
         relais, prise = self.server, self.request
         try:
             prise.settimeout(30)
-            if relais.depot._http.tls is not None:
+            if relais.depot._http.tls is not None and not relais.tor:      # Tor chiffre déjà de bout en bout
                 prise = relais.depot._http.tls.wrap_socket(prise, server_side=True)
             lignes, reste = _lire_entete(prise)
             cookies = _cookies(lignes[1:])
-            if not autorise(relais.depot, cookies, self.client_address, self.request.getsockname() if prise is self.request else prise.getsockname(), relais.ouvert()):
+            if not relais.tor and not autorise(relais.depot, cookies, self.client_address, self.request.getsockname() if prise is self.request else prise.getsockname(), relais.ouvert()):
                 return self._refuser(prise, "403 Forbidden", "serveur_fichiers:page_fp_refuse")
             port_app = relais.port_app()
             envoi, hote = requete_vers_app(lignes, port_app, self.client_address[0])
@@ -156,7 +158,7 @@ class _Gestionnaire(socketserver.BaseRequestHandler):
                 nom_hote = urlsplit("//" + hote).hostname or "127.0.0.1"
                 nom_hote = f"[{nom_hote}]" if ":" in nom_hote else nom_hote
                 origine = f"{'https' if relais.depot.https else 'http'}://{nom_hote}:{relais.depot.port}"
-                retour = reponse_vers_navigateur(retour, port_app, origine)
+                retour = reponse_vers_navigateur(retour, port_app, "" if relais.tor else origine)
                 prise.settimeout(600)
                 prise.sendall("\r\n".join(retour).encode("latin-1") + b"\r\n\r\n" + debut)
                 _transferer(prise, app)
@@ -187,11 +189,11 @@ class Relais(socketserver.ThreadingTCPServer):
     daemon_threads = True
     allow_reuse_address = True
 
-    def __init__(self, depot, port: int, port_app, ouvert=lambda: False):
+    def __init__(self, depot, port: int, port_app, ouvert=lambda: False, tor: bool = False):
         """port_app() : port local actuel de l'application ; ouvert() : accessible sans le code de Serena. Les deux se règlent depuis la page."""
-        self.depot, self.port_app, self.ouvert = depot, port_app, ouvert
+        self.depot, self.port_app, self.ouvert, self.tor = depot, port_app, ouvert, tor
         self._places = threading.BoundedSemaphore(CONNEXIONS_MAX)
-        super().__init__(("0.0.0.0", port), _Gestionnaire)
+        super().__init__(("127.0.0.1" if tor else "0.0.0.0", port), _Gestionnaire)
         threading.Thread(target=self.serve_forever, daemon=True).start()
 
     def process_request(self, request, client_address):
