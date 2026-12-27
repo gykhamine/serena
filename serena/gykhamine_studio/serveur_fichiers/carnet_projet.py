@@ -183,7 +183,7 @@ def cellule_page(c: dict) -> tuple[str, str]:
     return genre, source
 
 
-_APRES = "serena_apres"      # métadonnée d'une cellule : les lignes vides qui la suivaient dans le script
+_APRES = "serena_apres"      # métadonnée : espacement qui suit le bloc
 
 
 def _script(racine: str, fichier: str) -> Path:
@@ -210,48 +210,15 @@ def cellules_du_script(texte: str, chemin) -> list[tuple[str, str]]:
 
 
 def script_des_cellules(cellules: list) -> str:
-    """Contenu du script : les cellules Python et le Markdown en docstrings (commandes ignorées), sans marqueur ajouté,
-    espacement d'origine gardé."""
-    pleines = [c for c in cellules if c.get("type") in (None, "code") and str(c.get("code", "")).strip()]
-    fins = [((c.get("meta") or {}).get("metadata") or {}).get(_APRES) for c in pleines]
-    morceaux = []
-    for i, c in enumerate(pleines):
-        source = str(c["code"]).rstrip()
-        fin = fins[i]
-        if i + 1 < len(pleines):
-            if fin is None or "\n" not in fin or fins[i + 1] is None:   # cellule ajoutée : deux lignes vides autour
-                fin = "\n\n\n"
-        elif fin is None:
-            fin = "\n"
-        morceaux.append(source + fin)
-    return _avec_docstrings(cellules, pleines, morceaux)
-
-
-def _avec_docstrings(cellules: list, pleines: list, morceaux: list) -> str:
-    """Replace chaque suite de cellules Markdown, en docstring, avant la cellule Python qui la suit."""
-    notes, avant, rangs = [], {}, {id(c): i for i, c in enumerate(pleines)}     # par objet : deux cellules peuvent être identiques
+    """Contenu du script : le code, et le Markdown en docstrings (à leur origine si elle est connue, sinon à la racine).
+    Commandes et cellules retirées ignorées."""
+    elements = []
     for c in cellules:
-        if id(c) in rangs:
-            avant[rangs[id(c)]], notes = notes, []
-        elif c.get("type") == "markdown" and str(c.get("code", "")).strip() \
-                and "remove_cell" not in (((c.get("meta") or {}).get("metadata") or {}).get("tags") or []):
-            notes.append(str(c["code"]))
-    if not morceaux or not (notes or any(avant.values())):      # sans Python : rien, un script n'est jamais vidé
-        return "".join(morceaux)
-    doc = _serena("notebook_core").docstring_markdown
-    texte = entete = ""
-    for i, morceau in enumerate(morceaux):
-        if avant[i]:
-            if i == 0:      # « #! » et encodage restent en première ligne
-                entete = re.match(r"(?:#!.*\n)?(?:#.*coding[:=].*\n)?", morceau)[0]
-                morceau = morceau[len(entete):]
-            else:
-                texte = texte.rstrip("\n") + "\n\n\n"
-            texte += doc(avant[i]) + "\n\n"
-        texte += morceau
-    if notes:
-        texte = texte.rstrip("\n") + "\n\n\n" + doc(notes) + "\n"
-    return entete + texte
+        genre = "code" if c.get("type") in (None, "code") else c.get("type")
+        meta = (c.get("meta") or {}).get("metadata") or {}
+        if genre in ("code", "markdown") and "remove_cell" not in (meta.get("tags") or []):
+            elements.append((genre, str(c.get("code", "")), meta))
+    return _serena("docstrings_cellules").script(elements)
 
 
 def _ouvrir_script(racine: str, fichier: str, texte) -> dict:
@@ -259,8 +226,23 @@ def _ouvrir_script(racine: str, fichier: str, texte) -> dict:
     empreinte = str(chemin.stat().st_mtime_ns)
     if not isinstance(texte, str):      # saisie en cours à l'écran, sinon le fichier enregistré
         texte = chemin.read_bytes().decode("utf-8-sig")
-    cellules = [{"type": "code", "code": source, "sorties": [], "numero": 0, "meta": {"metadata": {_APRES: fin}}}
-                for source, fin in cellules_du_script(texte.replace("\r\n", "\n"), chemin)]
+    cellules = []
+    ds = _serena("docstrings_cellules")
+
+    def poser(genre, code, meta):
+        cellules.append({"type": genre, "code": code, "sorties": [], "numero": 0, "meta": {"metadata": meta}})
+
+    for source, fin in cellules_du_script(texte.replace("\r\n", "\n"), chemin):
+        parts = ds.extraire(source)
+        if not parts:
+            poser("code", source, {_APRES: fin})
+        for i, (genre, code, extra) in enumerate(parts):
+            if i == len(parts) - 1:      # le dernier morceau porte l'espacement qui suivait le bloc
+                if genre == "code":
+                    extra = fin
+                else:
+                    extra = dict(extra, apres=fin)
+            poser(genre, code, {_APRES: extra} if genre == "code" else {ds.CLE: extra})
     return {"fichier": fichier, "empreinte": empreinte, "cellules": cellules, "garde": None}
 
 
@@ -353,7 +335,7 @@ def ouvrir(racine: str, fichier: str, rendre, texte=None) -> dict:
     if _serena("actions_fichier").est_python(fichier):
         return _ouvrir_script(racine, fichier, texte)
     chemin = _notebook(racine, fichier)
-    nb = _serena("notebook_core").load_notebook(chemin)
+    nb = _serena("docstrings_cellules").decouper_notebook(_serena("notebook_core").load_notebook(chemin))
     cellules = [{"type": cellule_page(c)[0], "code": cellule_page(c)[1], "sorties": rendre(c.get("outputs") or []),
                  "numero": c.get("execution_count") or 0,
                  "meta": {k: c[k] for k in ("id", "metadata", "attachments") if k in c}} for c in nb["cells"]]

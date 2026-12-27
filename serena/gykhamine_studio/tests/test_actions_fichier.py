@@ -85,8 +85,11 @@ class Notebook(unittest.TestCase):
         brut = json.loads(cible.read_text(encoding="utf-8"))
         self.assertEqual((brut["nbformat"], len(brut["cells"])), (4, n))
         nb = nbc.load_notebook(cible)
-        self.assertTrue(all(c["cell_type"] == "code" and c["outputs"] == [] for c in nb["cells"]))
-        self.assertTrue(nb["cells"][0]["source"].startswith("import os"))   # le parseur groupe les imports en un seul bloc : une seule cellule
+        codes = [c for c in nb["cells"] if c["cell_type"] == "code"]
+        self.assertTrue(all(c["outputs"] == [] for c in codes))
+        # les seules autres cellules sont les Markdown tirés des docstrings
+        self.assertTrue(all("serena_docstring" in c["metadata"] for c in nb["cells"] if c not in codes))
+        self.assertTrue(codes[0]["source"].startswith("import os"))   # le parseur groupe les imports en un seul bloc : une seule cellule
         self.assertEqual(self.py.read_text(encoding="utf-8"), SOURCE)   # le .py n'est pas touché
 
     def test_jamais_d_ecrasement(self):

@@ -14,6 +14,7 @@ from .. import notebook_core as nbc
 from ..config import enable_window_controls, set_margins, global_log, work_subdir
 from ..i18n import t, tf
 from ..ui_icons import icon_button
+from ..docstrings_cellules import decouper_notebook
 from ..autocomplete import installer as _installer_autocomplete  # mêmes moteurs que l'éditeur de blocs (block_card.py)
 from ..autoclose import installer as _installer_autoclose
 from .nocode.syntax_palette import colorier_tampon
@@ -167,6 +168,9 @@ class NbCell(Gtk.Box):
         self.prompt = Gtk.Label(xalign=0, width_chars=9); self.prompt.add_css_class("nb-in")
         head = Gtk.Box(spacing=2, halign=Gtk.Align.START)   # UNE seule rangée sous la cellule : invite In [ ] + Deeper + Exécuter + déplacer/insérer
         self.prompt.set_valign(Gtk.Align.CENTER); head.append(self.prompt)
+        origine = ((data.get("metadata") or {}).get("serena_docstring") or {}).get("dans")
+        if origine:      # Markdown tiré d'une docstring : la classe ou la fonction où il retournera
+            head.append(Gtk.Label(label=f"docstring : {origine}", css_classes=["dim-label"]))
         self.btn_run = icon_button("nb_cell_run", css_classes=["flat"]); self.btn_run.set_focus_on_click(False)
         self.btn_run.connect("clicked", lambda *_: view.run_cell_button(self))
         self.btn_deeper = icon_button("nb_cell_deeper", css_classes=["flat"]); self.btn_deeper.set_focus_on_click(False)
@@ -503,7 +507,7 @@ class NotebookView(Gtk.Box):
 
     def open_path(self, path: Path):
         try:
-            self.load_nb(nbc.load_notebook(path), path)
+            self.load_nb(decouper_notebook(nbc.load_notebook(path)), path)
             global_log(tf("widgets/notebook_view.py:log_open", str(path)))
         except Exception as e:
             self._toast(tf("widgets/notebook_view.py:open_fail", path.name, e))

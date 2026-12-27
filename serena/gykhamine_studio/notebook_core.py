@@ -822,22 +822,31 @@ def docstring_markdown(textes: list) -> str:
 
 
 def export_script(nb: dict, python_seul: bool = False) -> str:
-    """Notebook -> script Python au format « # %% » (VS Code, Spyder, Jupytext) : code tel quel, Markdown/brut en commentaires,
-    magics (%, !) commentées pour que le script reste exécutable avec python. Les cellules de commandes (%%bash) sont
-    toujours ignorées ; python_seul=True met le Markdown en docstrings et ignore le texte brut."""
-    out, notes = ["# -*- coding: utf-8 -*-"], []
+    """Notebook -> script Python au format « # %% » (VS Code, Spyder, Jupytext) : code tel quel, magics (%, !) commentées pour
+    que le script reste exécutable avec python. Le Markdown devient docstring : dans la classe ou la fonction d'où il vient,
+    sinon à la racine. Le texte brut est en commentaires (ignoré avec python_seul=True) ; les cellules %%bash sont ignorées."""
+    from .docstrings_cellules import replacer      # import tardif : ce module-là importe celui-ci
+    elements = []
     for c in nb["cells"]:
         k, src = c.get("cell_type"), c.get("source", "").rstrip("\n")
-        if python_seul and k == "markdown" and src.strip() and NO_EXPORT_TAG not in ((c.get("metadata") or {}).get("tags") or []):
+        meta = c.get("metadata") or {}
+        if not src.strip() or src.startswith("%%bash") or (python_seul and k == "raw"):
+            continue
+        if k == "markdown" and NO_EXPORT_TAG in (meta.get("tags") or []):
+            continue
+        elements.append((k, src, meta))
+    out, notes = ["# -*- coding: utf-8 -*-"], []
+    for k, src, _ in replacer(elements):
+        if k == "markdown":
             notes.append(src)
-        if not src.strip() or src.startswith("%%bash") or (python_seul and k != "code"): continue
+            continue
         if notes:
             out += ["", docstring_markdown(notes)]
             notes = []
         if k == "code":
             out += ["", "# %%"] + [("# " + l if l.lstrip().startswith(("%", "!")) else l) for l in src.split("\n")]
         else:
-            out += ["", "# %% [markdown]" if k == "markdown" else "# %% [raw]"] + [("# " + l).rstrip() for l in src.split("\n")]
+            out += ["", "# %% [raw]"] + [("# " + l).rstrip() for l in src.split("\n")]
     if notes:
         out += ["", docstring_markdown(notes)]
     return "\n".join(out) + "\n"

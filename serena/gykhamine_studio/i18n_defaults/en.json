@@ -9127,6 +9127,8 @@
   "git_server.py:set_danger": "Danger zone",
   "git_server.py:delete_help": "To permanently delete this repository, type its name: {0}",
   "git_server.py:delete": "Delete",
+  "git_server.py:copy_name": "Copy name",
+  "git_server.py:paste_name": "Paste",
   "git_server.py:account": "My account",
   "git_server.py:tokens": "Access tokens",
   "git_server.py:tokens_help": "A token replaces the password for git and for the API (git clone http://user:token@address/…).",

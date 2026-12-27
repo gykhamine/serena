@@ -156,9 +156,13 @@ function integrer(d,partout){
  const c=!partout&&(dernierClic?.isConnected&&dernierClic.closest("dialog,aside,details.carte")||document.querySelector("#sb.ouvert,#ma.ouvert"));
  d.classList.add("integre");if(c&&c!==d&&c.firstElementChild)c.firstElementChild.after(d);else $("w").after(d);d.show();d.scrollIntoView({block:"nearest"})}
 // demander(texte) : true ou false ; demander(texte,defaut) : texte saisi, ou null
-function demander(texte,defaut){return new Promise(fin=>{const saisie=defaut!==undefined,d=boite(""),p=creerEl("p",{textContent:texte});let v=saisie?null:false;p.style.whiteSpace="pre-wrap";d.append(p);
+function demander(texte,defaut,modele){return new Promise(fin=>{const saisie=defaut!==undefined,d=boite(""),p=creerEl("p",{textContent:texte});let v=saisie?null:false;p.style.whiteSpace="pre-wrap";d.append(p);
  const clore=x=>{v=x;d.close()};d.addEventListener("close",()=>fin(v));
- if(saisie){const f=creerEl("form"),s=creerEl("input",{value:defaut,autocomplete:"off",autocapitalize:"none",spellcheck:false});f.append(s,creerEl("button",{textContent:T.canal_valider}),bouton(T.fermer,()=>d.close()));f.onsubmit=e=>{e.preventDefault();clore(s.value)};d.append(f);integrer(d);s.focus()}
+ if(saisie){const f=creerEl("form"),s=creerEl("input",{value:defaut,autocomplete:"off",autocapitalize:"none",spellcheck:false});f.append(s,creerEl("button",{textContent:T.canal_valider}),bouton(T.fermer,()=>d.close()));f.onsubmit=e=>{e.preventDefault();clore(s.value)};
+  // nom à retaper pour confirmer : « Copier » le prend, « Coller » le pose au caractère près (aussi en HTTP, sans lire le presse-papiers)
+  if(modele){const coller=bouton(T.fp_coller,()=>{s.value=modele;s.focus()});coller.disabled=true;
+   f.prepend(bouton(T.fp_copier,async()=>{coller.disabled=false;noter(await copier(modele)?T.fp_copier+" : "+modele:T.echec)}),coller)}
+  d.append(f);integrer(d);s.focus()}
  else{d.append(bouton(T.canal_oui,()=>clore(true)),bouton(T.canal_non,()=>clore(false)));integrer(d)}})}
 const saisies=new Map();
 if($("cp")){const v=n=>$("cp_"+n)?$("cp_"+n).value.trim():"";
@@ -850,7 +854,7 @@ if($("fp")){let dossier="",ouvert=null,vise=null,lien=null;
   const agir=async(action,donnees)=>{try{const r=await fetch("/gestion?action="+action,{method:"POST",headers:{"X-Code":$("c").value.trim(),"X-Admin":encodeURIComponent($("pja")?$("pja").value.trim():"")},body:JSON.stringify(donnees||{})});
     if(!r.ok)throw await r.text()||T.echec;return await r.json()}catch(e){noter(String(e),false)}};
   $("pjo").onclick=async()=>{const p=courant();if(p&&await agir("ouvrir",{chemin:p.chemin}))location.reload()};
-  $("pjs").onclick=async()=>{const p=courant();if(!p)return;const nom=await demander(t.confirmer+" "+p.nom,"");if(nom!==null&&await agir("supprimer",{chemin:p.chemin,nom}))location.reload()};
+  $("pjs").onclick=async()=>{const p=courant();if(!p)return;const nom=await demander(t.confirmer+" "+p.nom,"",p.nom);if(nom!==null&&await agir("supprimer",{chemin:p.chemin,nom}))location.reload()};
   agir("etat").then(d=>{if(d){connus=d.projets;choisi()}})}
  fpEtat={lire:()=>({projet:q.value,dossier,ouverts:[...ouverts],fichier:ouvert&&ouvert.chemin,lien}),
   restaurer:async e=>{if(e&&[...q.options].some(o=>o.value==e.projet)){q.value=e.projet;publiable();dossier=e.dossier||"";ouverts.clear();(e.ouverts||[]).forEach(o=>ouverts.add(o))}

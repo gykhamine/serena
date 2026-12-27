@@ -9127,6 +9127,8 @@
   "git_server.py:set_danger": "Zone dangereuse",
   "git_server.py:delete_help": "Pour supprimer définitivement ce dépôt, tapez son nom : {0}",
   "git_server.py:delete": "Supprimer",
+  "git_server.py:copy_name": "Copier le nom",
+  "git_server.py:paste_name": "Coller",
   "git_server.py:account": "Mon compte",
   "git_server.py:tokens": "Jetons d'accès",
   "git_server.py:tokens_help": "Un jeton remplace le mot de passe pour git et pour l'API (git clone http://utilisateur:jeton@adresse/…).",

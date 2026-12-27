@@ -11,6 +11,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from . import notebook_core
+from .docstrings_cellules import decouper_notebook
 
 _PY = ("py", "pyw")
 _MD = ("md", "markdown")
@@ -47,6 +48,7 @@ def cellules(blocs) -> list[str]:
 def notebook_depuis_blocs(blocs) -> dict:
     nb = notebook_core.new_notebook()
     nb["cells"] = [notebook_core.new_cell("code", src) for src in cellules(blocs)]
+    decouper_notebook(nb)
     return nb
 
 

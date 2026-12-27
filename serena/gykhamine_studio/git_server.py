@@ -82,6 +82,11 @@ def languages():
     return sorted(p.stem for p in _I18N_DIR.glob("*.json")) if _I18N_DIR.is_dir() else []
 
 
+# copie aussi en HTTP (pas de navigator.clipboard hors HTTPS), puis active « Coller »
+_COPIER_NOM = ("function copierNom(b){const z=document.createElement('textarea');z.value=b.dataset.nom;document.body.append(z);"
+               "z.select();document.execCommand('copy');z.remove();b.nextElementSibling.disabled=false}")
+
+
 def tr(lang, key, *args):
     """Texte de `key` dans `lang`, sinon en français, sinon la clé elle-même (jamais d'exception)."""
     s = _catalog(lang).get(_PFX + key) or _catalog("fr").get(_PFX + key) or key
@@ -1317,7 +1322,10 @@ class Handler(BaseHTTPRequestHandler):
                 f"<h3>{esc(T('set_collab'))}</h3><table>{collabs}</table><form class='stack' method='post' style='margin-top:10px'><input type='hidden' name='action' value='collab_add'>"
                 f"<input name='user' placeholder='{esc(T('f_user'))}' required><select name='level'>{lv_opts}</select><button>{esc(T('add'))}</button></form>"
                 f"<h3>{esc(T('set_danger'))}</h3><form class='stack' method='post'><input type='hidden' name='action' value='delete'>"
-                f"<p class='mut'>{esc(T('delete_help', key.split('/')[1]))}</p><input name='confirm' placeholder='{esc(key.split('/')[1])}' autocomplete='off'><button class='danger'>{esc(T('delete'))}</button></form>")
+                f"<p class='mut'>{esc(T('delete_help', key.split('/')[1]))}</p><input name='confirm' placeholder='{esc(key.split('/')[1])}' autocomplete='off'>"
+                f"<button type='button' data-nom='{esc(key.split('/')[1])}' onclick='copierNom(this)'>{esc(T('copy_name'))}</button>"
+                f"<button type='button' disabled onclick='this.form.confirm.value=this.previousElementSibling.dataset.nom'>{esc(T('paste_name'))}</button>"
+                f"<script>{_COPIER_NOM}</script><button class='danger'>{esc(T('delete'))}</button></form>")
         self.page(T("tab_settings"), body)
 
     def w_account(self, method):

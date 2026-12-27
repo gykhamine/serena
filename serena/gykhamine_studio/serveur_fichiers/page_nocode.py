@@ -405,7 +405,8 @@ SCRIPT = SCRIPT[:-len("</script>")] + r"""
    v=c.vue=creerEl("div"),z=creerEl("textarea",{value:c.code,spellcheck:false,autocapitalize:"off",wrap:"off"});c.sortie=creerEl("div");
   v.style.cssText="border:1px solid #8886;border-radius:.6em;padding:.4em;margin:.5em 0;min-width:0";z.style.cssText="width:100%;box-sizing:border-box;font:calc(var(--z,14px)*var(--zi,1)) monospace";
   // en-tête : numéro, type et nombre de lignes, tenu à jour pendant la saisie
-  c.entete=()=>{const t=c.code.replace(/\n+$/,"");c.titre.textContent=(cellules.indexOf(c)+1)+" · "+(t?t.split("\n").length:0)+" l."};
+  c.entete=()=>{const t=c.code.replace(/\n+$/,"");const de=c.type=="markdown"&&c.meta?.metadata?.serena_docstring?.dans;
+   c.titre.textContent=(cellules.indexOf(c)+1)+" · "+(t?t.split("\n").length:0)+" l."+(de?" · docstring : "+de:"")};
   const taille=()=>{z.rows=Math.max(3,z.value.split("\n").length+1);c.entete()},poser=x=>{c.code=z.value=x;taille();garder()};z.oninput=()=>{c.code=z.value;taille();garder()};
   c.monter=()=>{if(c.type=="code"){editeurCode(z,"cellule.py",projet.value);
    z._avant=()=>cellules.slice(0,cellules.indexOf(c)).filter(x=>x.type=="code").map(x=>x.code.split("\n").filter(l=>!/^\s*[%!]/.test(l)).join("\n")+"\n").join("")}};
