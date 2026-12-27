@@ -6,10 +6,9 @@
 <header id="tete" data-serena-entete>
   <div id="av" hidden><svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><circle cx="12" cy="9" r="4.2"/><path d="M3.5 22c.6-4.8 4.1-7.5 8.5-7.5s7.9 2.7 8.5 7.5z"/></svg><img id="ph" alt="" hidden></div>
   <div id="qui" hidden><b id="qn"></b><span id="qd"></span></div>
-  <div id="barre"><button type="button" id="retour" hidden></button></div>
+  <div id="barre"><button type="button" id="retour" hidden></button><img class="serena" src="/logo.png" alt="Serena"></div>
 </header>
-<img src="/logo.png" alt="Serena">
-<div class="nom">@NAME@</div>
+<div class="nom serena">@NAME@</div>
 
 <details class="carte" open>
   <summary>Compétences</summary>
