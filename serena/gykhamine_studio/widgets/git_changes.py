@@ -24,7 +24,7 @@ from gi.repository import Gdk, GLib, Gtk, Pango
 
 from ..config import enable_window_controls, set_margins, work_subdir
 from ..i18n import t, tf
-from .. import git_support as gs
+from .. import maj_auto, git_support as gs
 
 _P = "widgets/git_changes.py:"
 _HINT = "widgets/control_panel/git_commands.py:hint:"   # aides déjà traduites pour les échecs réseau / authentification
@@ -551,7 +551,12 @@ class GitChanges:
         self.commit_btn.connect("clicked", self._commit)
         self.amend = Gtk.CheckButton(label=t(_P + "amend"), tooltip_text=t(_P + "amend_tip"))
         self.amend.connect("toggled", lambda *_: self._update_commit())
-        for w in (self.summary, dph, dsc, self.amend, self.commit_btn):
+        self.auto_box = Gtk.Box(spacing=8, visible=False, tooltip_text=t(_P + "auto_tip"))
+        self.auto_box.append(Gtk.Label(label=t(_P + "auto"), xalign=0, hexpand=True, wrap=True))
+        self.auto_switch = Gtk.Switch(valign=Gtk.Align.CENTER)
+        self.auto_switch.connect("notify::active", self._on_auto)
+        self.auto_box.append(self.auto_switch)
+        for w in (self.summary, dph, dsc, self.amend, self.auto_box, self.commit_btn):
             box.append(w)
         col.append(box)
         return col
@@ -919,6 +924,25 @@ class GitChanges:
             self._bg(lambda: gs.run(self.git, self.cwd, ["fetch", "--all", "--prune"], timeout=120, quiet=True), lambda _r: self._refresh(force=False))
         return True
 
+    def _sync_auto(self):
+        """Interrupteur « mise à jour automatique » : visible seulement pour un projet Serena."""
+        d = maj_auto.preparer(self.cwd)
+        self.auto_box.set_visible(d is not None)
+        if d is not None:
+            self._lock_auto = True
+            self.auto_switch.set_active(maj_auto.autorisee(d))
+            self._lock_auto = False
+
+    def _on_auto(self, sw, _p):
+        d = maj_auto.paquet(self.cwd)
+        if getattr(self, "_lock_auto", False) or d is None:
+            return
+        try:
+            maj_auto.regler(d, sw.get_active())
+        except OSError as e:
+            self._say(str(e), True)
+        self._refresh(force=True)
+
     def _refresh(self, force=False):
         if not self._alive or not self._is_repo():
             return
@@ -929,6 +953,7 @@ class GitChanges:
             self.stack.set_visible_child_name("norepo")
             return
         self.stack.set_visible_child_name("main")
+        self._sync_auto()
         st, stamps, remotes = r
         files = st["files"]
         paths = {f["path"] for f in files}

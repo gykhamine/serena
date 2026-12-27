@@ -34,6 +34,12 @@ class Alimentation(unittest.TestCase):
         self.assertEqual(self.lire(BAT0=bat("Discharging"), AC=prise("0")), {"secteur": False, "pourcent": 60, "etat": ""})
         self.assertFalse(self.lire(BAT0=bat("Discharging"))["secteur"])
 
+    def test_dans_etat_du_serveur(self):
+        textes = {c: c for c in es.CLES_SYSTEME}
+        with mock.patch.object(es, "texte_alimentation", return_value="SUR BATTERIE"):
+            cartes = es.rapport(textes, 0.01)["cartes"]
+        self.assertEqual(cartes[0]["lignes"][0]["nom"], "SUR BATTERIE")
+
 
 if __name__ == "__main__":
     unittest.main()

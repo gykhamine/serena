@@ -12150,5 +12150,17 @@
   "alimentation.secteur": "On mains power",
   "alimentation.batterie": "On battery only",
   "alimentation.charge": "charging",
-  "alimentation.pleine": "battery full"
+  "alimentation.pleine": "battery full",
+  "serena_veille.py:annonce_force": "It will be installed automatically in 10 minutes.",
+  "serena_veille.py:attente": "Automatic update waiting: {0}. Retrying in one minute.",
+  "serena_veille.py:raison_droits": "not enough write permissions",
+  "serena_veille.py:raison_git": "the Git repository state cannot be read",
+  "serena_veille.py:raison_travail_local": "local changes would be overwritten",
+  "serena_veille.py:raison_non_enregistre": "some changes are not saved",
+  "serena_veille.py:echec_force": "Serena automatic update failed: {0}",
+  "serena_veille.py:non_memorise": "Automatic update: the list of installed files could not be saved.",
+  "serena_veille.py:installee_redemarre": "Serena was updated automatically. Restarting.",
+  "serena_veille.py:installee": "Serena was updated automatically. Restart Serena to use it.",
+  "widgets/git_changes.py:auto": "Allow automatic update",
+  "widgets/git_changes.py:auto_tip": "On: this version is good; installations following this repository install it 10 minutes after reporting it. Off: it is only offered. Remember to commit and push."
 }

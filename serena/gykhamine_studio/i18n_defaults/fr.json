@@ -12150,5 +12150,17 @@
   "alimentation.secteur": "Sur secteur",
   "alimentation.batterie": "Sur batterie uniquement",
   "alimentation.charge": "en charge",
-  "alimentation.pleine": "batterie pleine"
+  "alimentation.pleine": "batterie pleine",
+  "serena_veille.py:annonce_force": "Elle sera installée automatiquement dans 10 minutes.",
+  "serena_veille.py:attente": "Mise à jour automatique en attente : {0}. Nouvel essai dans une minute.",
+  "serena_veille.py:raison_droits": "droits d'écriture insuffisants",
+  "serena_veille.py:raison_git": "état du dépôt Git illisible",
+  "serena_veille.py:raison_travail_local": "des modifications locales seraient écrasées",
+  "serena_veille.py:raison_non_enregistre": "des modifications ne sont pas enregistrées",
+  "serena_veille.py:echec_force": "La mise à jour automatique de Serena a échoué : {0}",
+  "serena_veille.py:non_memorise": "Mise à jour automatique : la liste des fichiers installés n'a pas pu être mémorisée.",
+  "serena_veille.py:installee_redemarre": "Serena a été mise à jour automatiquement. Redémarrage.",
+  "serena_veille.py:installee": "Serena a été mise à jour automatiquement. Redémarrez Serena pour l'utiliser.",
+  "widgets/git_changes.py:auto": "Autoriser la mise à jour automatique",
+  "widgets/git_changes.py:auto_tip": "Activé : cette version est bonne ; les installations qui suivent ce dépôt l'installent 10 minutes après l'avoir signalée. Désactivé : elle est seulement proposée. Pensez à valider puis envoyer."
 }

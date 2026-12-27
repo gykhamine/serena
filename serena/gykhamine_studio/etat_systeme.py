@@ -50,6 +50,17 @@ def alimentation() -> dict:
     return {"secteur": secteur, "pourcent": round(sum(p for _n, p, _e in bat) / len(bat)) if bat else None, "etat": etat if secteur else ""}
 
 
+def texte_alimentation() -> str:
+    """« Sur secteur » ou « Sur batterie uniquement » (et charge en cours), affiché dans la carte Batterie de l'état du serveur."""
+    try:
+        from .i18n import t
+    except ImportError:      # importé hors du paquet (tests)
+        from i18n import t
+    a = alimentation()
+    texte = t("alimentation.secteur" if a["secteur"] else "alimentation.batterie")
+    return texte + " — " + t("alimentation." + a["etat"]) if a["etat"] else texte
+
+
 def uptime() -> float:
     mots = _lire(PROC / "uptime").split()
     return float(mots[0]) if mots else 0.0
@@ -227,6 +238,7 @@ def rapport(t: dict, delai: float = 1.0) -> dict:
     etats = {"Charging": t["sys_charge"], "Discharging": t["sys_decharge"], "Full": t["sys_pleine"]}
     ligne = lambda nom, detail, plein=None: {"nom": nom, "detail": detail, "plein": plein}
     energie = [ligne(f"{p} %", etats.get(etat, ""), p) for _nom, p, etat in bat] or [ligne(t["sys_sans_batterie"], "")]
+    energie.insert(0, ligne(texte_alimentation(), ""))
     marche = [ligne(duree(actif), t["sys_depuis"] + " " + time.strftime("%d/%m/%Y %H:%M", time.localtime(time.time() - actif)))]
     info, degres, charges = infos_cpu(), temperature_cpu(), _lire(PROC / "loadavg").split()[:3]
     inactif, total_cpu = cpu_apres[0] - cpu_avant[0], cpu_apres[1] - cpu_avant[1]

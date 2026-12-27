@@ -751,6 +751,9 @@ def commande(cwd, key, text="", extra=(), git="git", quiet=False):
     steps, _ = build(key, text)
     if key in INIT_FIRST and not in_repo(cwd):
         steps.insert(0, ["init"])
+    if key in ("add_all", "commit", "commit_all"):
+        from . import maj_auto
+        maj_auto.preparer(cwd)   # projet Serena : .use/maj_auto existe avant le commit
     steps[-1] += list(extra)
     code, lignes = 0, []
     for args in steps:

@@ -15,7 +15,7 @@ SCRIPT = r"""<script>
  const appel=async d=>{const r=await fetch("/blackops",{method:"POST",headers:{"X-Code":$("c").value.trim()},body:JSON.stringify(d)});if(!r.ok)throw await r.text()||T.echec;return r.json()};
  const ou=creerEl("input",{type:"checkbox"}),lo=creerEl("label"),ot=creerEl("span"),adr=creerEl("a",{target:"_self"});ou.style.cssText="width:auto;margin-right:.5em";adr.style.cssText="display:block;overflow-wrap:anywhere";lo.append(ou,ot);
  const ouvrir=creerEl("button",{type:"button",textContent:T.fp_app_ouvrir,disabled:true,onclick:()=>location.href="/appli?nom=agentgy"});let aOuvrir=false;ouvrir.style.cssText="font-weight:bold";
- const alim=creerEl("p"),etatp=creerEl("p"),url=creerEl("small"),actions=creerEl("div"),port=creerEl("input",{type:"number",min:1,max:65535}),auto=creerEl("input",{type:"checkbox"}),ia=creerEl("input",{type:"checkbox"}),
+ const etatp=creerEl("p"),url=creerEl("small"),actions=creerEl("div"),port=creerEl("input",{type:"number",min:1,max:65535}),auto=creerEl("input",{type:"checkbox"}),ia=creerEl("input",{type:"checkbox"}),
   lp=creerEl("label"),la=creerEl("label"),li=creerEl("label"),ok=creerEl("button",{type:"button"}),titre=creerEl("b"),journal=creerEl("div",{id:"boj"}),boutons={};
  auto.style.cssText=ia.style.cssText="width:auto;margin-right:.5em";journal.style.cssText="overflow:auto;max-height:55vh;font-family:monospace";let vu="",entreesJ=[];
  const lt=creerEl("span"),at=creerEl("span"),it=creerEl("span");lp.append(lt,port);la.append(auto,at);li.append(ia,it);
@@ -43,11 +43,11 @@ SCRIPT = r"""<script>
  const dj=creerEl("div"),sortie=creerEl("pre",{hidden:true}),copieS=boutonCopie(()=>sortie.textContent),boutonsDj=[];
  sortie.style.cssText="overflow:auto;max-height:40vh;white-space:pre-wrap";copieS.hidden=true;
  for(const c of ["makemigrations","migrate","collectstatic"]){const b=creerEl("button",{type:"button",textContent:c,onclick:()=>agir({action:"django",commande:c},b)});b.style.cssText="width:auto;margin:.15em";boutonsDj.push(b);dj.append(b)}
- corps.append(etatp,alim,...(AGY?[ouvrir]:[]),url,actions,dj,sortie,copieS,lien,lp,la,li,...(AGY?[lo,adr]:[]),ok,titre,outils,barre,journal);
+ corps.append(etatp,...(AGY?[ouvrir]:[]),url,actions,dj,sortie,copieS,lien,lp,la,li,...(AGY?[lo,adr]:[]),ok,titre,outils,barre,journal);
  port.oninput=auto.onchange=ia.onchange=ou.onchange=()=>saisie=true;
  if(AGY){url.hidden=la.hidden=li.hidden=maj.hidden=true;lien.firstChild.textContent=T.fp_agy_code;installer.textContent=T.fp_agy_choisir}
  ok.onclick=()=>agir({action:"regler",port:port.value,auto:auto.checked,ia:ia.checked,ouvert:ou.checked},ok);
- function peindre(r){const T_=r.textes;alim.textContent=r.alim.texte;alim.style.color=r.alim.secteur?"":"#c98a10";etatp.textContent=r.present?(r.marche?(r.pret?"● "+T_.tip_marche:"◐ "+T_.etat_demarrage):"○ "+T_.tip_arrete):r.absent;etatp.style.color=r.marche?(r.pret?"#2a9d55":"#c98a10"):"";url.textContent=(r.marche&&r.pret?T_.ia_active+" — ":"")+r.url+(r.derniere?" — "+T_.derniere_maj+" "+r.derniere:"");
+ function peindre(r){const T_=r.textes;etatp.textContent=r.present?(r.marche?(r.pret?"● "+T_.tip_marche:"◐ "+T_.etat_demarrage):"○ "+T_.tip_arrete):r.absent;etatp.style.color=r.marche?(r.pret?"#2a9d55":"#c98a10"):"";url.textContent=(r.marche&&r.pret?T_.ia_active+" — ":"")+r.url+(r.derniere?" — "+T_.derniere_maj+" "+r.derniere:"");
   for(const a in boutons)boutons[a].textContent=T_[a];maj.textContent=T_.maj;copie.textContent=T_.copier_journal;vide.textContent=T_.vider_journal;vide.style.cssText="width:auto;margin:.15em";maj.disabled=!r.source;installer.disabled=AGY&&r.marche;lt.textContent=T_.port;at.textContent=T_.auto;it.textContent=T_.ia;ok.textContent=T_.enregistrer;titre.textContent=T_.journal;
   boutons.lancer.disabled=r.marche||!r.present;boutons.arreter.disabled=!r.marche;boutons.redemarrer.disabled=!r.marche||!r.present;
   ouvrir.disabled=!(r.marche&&r.pret);if(aOuvrir&&r.marche&&r.pret){aOuvrir=false;if(!zone.hidden)location.href="/appli?nom=agentgy"}
@@ -123,17 +123,6 @@ def vider(chemin, repere: str = "", rang: int = 0, liste=None) -> None:
             f.seek(0)
             f.write("".join(e for i, e in enumerate(toutes) if i not in retirees).encode("utf-8", "surrogateescape"))
             f.truncate()
-
-
-def alimentation() -> dict:
-    """Indicateur des statuts : la machine du serveur est-elle sur secteur ou seulement sur batterie ?"""
-    a, t = _serena("etat_systeme").alimentation(), _serena("i18n").t
-    texte = "⚡ " + t("alimentation.secteur") if a["secteur"] else "🔋 " + t("alimentation.batterie")
-    if a["etat"]:
-        texte += " — " + t("alimentation." + a["etat"])
-    if a["pourcent"] is not None:
-        texte += f" ({a['pourcent']} %)"
-    return {"secteur": a["secteur"], "texte": texte}
 
 
 class PageBlackOps:
@@ -274,7 +263,7 @@ class PageBlackOps:
             derniere = time.strftime("%d/%m %H:%M", time.localtime(src._etat(dossier).stat().st_mtime)) if src else ""
         except OSError:
             derniere = ""
-        reponse.update(pret=pret, derniere=derniere, alim=alimentation())
+        reponse.update(pret=pret, derniere=derniere)
         if execution:
             reponse.update(ok=execution[0], sortie=execution[1], message=execution[1].splitlines()[-1])
         if action == "installer" or (action == "maj" and suivi):

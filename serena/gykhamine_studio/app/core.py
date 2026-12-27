@@ -815,7 +815,7 @@ class GykhamineStudioApp(ServersMixin, ShellMixin, NetworkMixin, ProjectsMixin, 
         from .. import wifi_surveillance   # ensuite : surveille en continu l'arrivée d'un réseau Wi-Fi mémorisé
         wifi_surveillance.demarrer(self)
         from .. import serena_veille   # surveille le dépôt GitHub de Serena et signale toute mise à jour disponible (réglages serena_veille_*)
-        self._veille_serena = serena_veille.demarrer(self, self._veille_serena_signal)
+        self._veille_serena = serena_veille.demarrer(self, self._veille_serena_signal, self._veille_serena_forcee, self._veille_serena_occupe)
         from .. import automation   # automatisation de démarrage (éditeur no-code) : script généré, lancé une fois la fenêtre prête
         GLib.timeout_add_seconds(3, lambda: automation.startup(self) or False)
         GLib.timeout_add_seconds(4, self.control_panel._depot_reprendre)   # serveur de fichiers actif avant le redémarrage : repris

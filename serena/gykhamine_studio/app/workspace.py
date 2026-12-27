@@ -418,9 +418,43 @@ class WorkspaceMixin:
         """Signale la mise à jour (notification système + bouton qui ouvre la fenêtre de mise à jour de Serena) ; l'installation reste au choix de l'utilisateur."""
         from ..notifications import notifier
         msg = tf("serena_veille.py:disponible", resume["nouveaux"], resume["modifies"], resume["supprimes"])
+        if resume.get("auto"):
+            msg += " " + t("serena_veille.py:annonce_force")
         global_log(msg)
         notifier(msg, bouton=t("serena_veille.py:voir"), cb=self._open_serena_update)
         return False
+
+    def _serena_non_enregistre(self) -> str:
+        """Thread GTK : "non_enregistre" si l'éditeur ou un dialogue a des modifications à perdre, sinon ""."""
+        ev = getattr(self, "editor_view", None)
+        if ev is not None and (ev._modified or (ev._mono_mode and hasattr(ev, "_mono_buf") and ev._mono_buf.get_modified())):
+            return "non_enregistre"
+        for w in Gtk.Window.list_toplevels():
+            check = getattr(w, "has_unsaved_changes", None)
+            if w.get_visible() and callable(check) and check():
+                return "non_enregistre"
+        return ""
+
+    def _veille_serena_occupe(self) -> str:
+        """Appelé depuis le thread de veille. Sans réponse de l'interface, on attend."""
+        from ..project_update_server import _glib_call
+        reponse = _glib_call(self._serena_non_enregistre)
+        return "non_enregistre" if reponse is None else reponse
+
+    def _veille_serena_forcee(self, cible):
+        """Mise à jour forcée installée (thread de veille) : redémarrage si c'est l'installation en cours."""
+        def suite():
+            from ..notifications import notifier
+            from ..serena_update import est_installation_courante
+            redemarrer = est_installation_courante(cible) and not self._serena_non_enregistre()
+            msg = t("serena_veille.py:installee_redemarre" if redemarrer else "serena_veille.py:installee")
+            global_log(msg)
+            notifier(msg)
+            if redemarrer:
+                from ..widgets.serena_update_dialog import redemarrer_serena
+                GLib.timeout_add_seconds(3, lambda: redemarrer_serena(self))
+            return False
+        GLib.idle_add(suite)
 
     def _open_env_mount(self, *_):
         """Barre système : éditeur du dossier de travail et de la partition du .env de démarrage (widgets/env_mount_dialog.py)."""

@@ -9,6 +9,9 @@ Tant que Serena tourne et que la machine est connectée, un thread d'arrière-pl
 Hors ligne, dépôt inaccessible ou erreur passagère : aucune alerte, nouvelle tentative automatique (délai croissant, jamais plus long que
 l'intervalle réglé) ; le problème n'est journalisé qu'une fois, le retour à la normale aussi.
 
+Mise à jour forcée (maj_auto.py) : si le dépôt porte .use/maj_auto à « true », elle est installée 10 minutes après le signalement, dès que la
+connexion répond et que rien ne s'y oppose (nouvel essai chaque minute sinon).
+
 Réglages (config) : serena_veille_actif (True par défaut), serena_veille_intervalle (secondes entre deux regards, 900 par défaut).
 Lus à chaque tour : un changement s'applique sans redémarrer. Tous les messages passent par l'i18n (clés « serena_veille.py:… »)."""
 from __future__ import annotations
@@ -16,9 +19,10 @@ from __future__ import annotations
 import shutil
 import subprocess
 import threading
+import time
 from pathlib import Path
 
-from . import github_source, maj_choix, serena_update as maj
+from . import github_source, maj_auto, maj_choix, serena_update as maj
 from .i18n import t, tf
 
 K = "serena_veille.py:"
@@ -56,11 +60,15 @@ def _nombre_positif(valeur, defaut: float) -> float:
 
 class Veille(threading.Thread):
     """Regarde le dépôt en continu ; `on_update(resume: dict)` est appelé depuis ce thread (à l'appelant de revenir sur le thread GTK).
-    resume = {"sha", "nouveaux", "modifies", "supprimes"} (nombres de fichiers)."""
+    resume = {"sha", "nouveaux", "modifies", "supprimes" (nombres de fichiers), "auto" (installation forcée prévue)}.
+    Installation forcée seulement si `on_force(cible)` est fourni ; `occupe()` renvoie la raison d'attendre ("" : libre)."""
 
-    def __init__(self, app, on_update):
+    def __init__(self, app, on_update, on_force=None, occupe=None):
         super().__init__(daemon=True, name="serena-veille")
         self.app, self.on_update = app, on_update
+        self.on_force, self.occupe = on_force, occupe
+        self.delai = maj_auto.DELAI
+        self._echeance, self._attente_loggee = None, ""
         self._stop_evt = threading.Event()
         self._dernier = None        # dernier commit examiné pendant cette session
         self._echecs = 0
@@ -109,13 +117,18 @@ class Veille(threading.Thread):
     def _tour(self) -> None:
         if self._generation != maj.APPLIQUEES:   # mise à jour installée entre-temps : on réexamine
             self._dernier = None
+            self._echeance = None
             self.noter(None)
         src = self._source()
         if src is None:
             self._resume = None
+            self._echeance = None
             self._dernier = None   # réglages changés ou veille coupée : on repart d'un regard complet au retour
             return
         depot, branche, cible = src
+        if self._echeance is not None and time.monotonic() >= self._echeance:
+            self._forcer(depot, branche, cible)
+            return
         sha = tete_distante(depot, branche)
         if sha == self._dernier:
             return
@@ -125,18 +138,62 @@ class Veille(threading.Thread):
             plan = maj.analyser("git", depot, branche, Path(cible), deja, omis)
         except ValueError as e:   # source inutilisable tant que ce commit reste en tête (ex. .py cassé) : inutile de recloner en boucle
             self._dernier = sha
+            self._echeance = None
             self.noter(None)
             self._log(tf(K + "echec_analyse", e))
             return
         try:
-            resume = {"sha": sha, "nouveaux": len(plan.nouveaux), "modifies": len(plan.modifies), "supprimes": len(plan.supprimes)}
+            resume = {"sha": sha, "nouveaux": len(plan.nouveaux), "modifies": len(plan.modifies), "supprimes": len(plan.supprimes),
+                      "auto": self.on_force is not None and maj_auto.autorisee(plan.source)}
             disponible = not plan.vide
         finally:
             plan.nettoyer()
         self._dernier = sha
         self.noter(resume if disponible else None)
+        if not (disponible and resume["auto"]):
+            self._echeance = None
+        elif self._echeance is None:   # des commits rapprochés ne repoussent pas l'échéance déjà annoncée
+            self._echeance = time.monotonic() + self.delai
         if disponible:
             self.on_update(resume)
+
+    def _forcer(self, depot: str, branche: str, cible) -> None:
+        """Échéance atteinte. Une erreur de réseau remonte à run() : l'échéance reste, on réessaie."""
+        cfg = self._cfg()
+        plan = maj.analyser("git", depot, branche, Path(cible), list(cfg.get("serena_update_conserves") or []), maj_choix.omis_de(cfg, cible))
+        try:
+            if plan.vide or not maj_auto.autorisee(plan.source):   # déjà à jour, ou autorisation retirée entre-temps
+                self._echeance, self._dernier = None, None
+                return
+            ecrits = dict(cfg.get("serena_maj_auto_ecrits") or {})
+            raison = maj_auto.obstacle(plan, ecrits) or (self.occupe() if self.occupe else "")
+            if raison:
+                self._echeance = time.monotonic() + RETRAIT_BASE
+                if raison != self._attente_loggee:
+                    self._attente_loggee = raison
+                    self._log(tf(K + "attente", t(K + "raison_" + raison)))
+                return
+            self._echeance, self._attente_loggee = None, ""
+            try:
+                maj.appliquer(plan)
+            except Exception as e:   # échec d'écriture : pas de boucle, la mise à jour reste proposée
+                self._log(tf(K + "echec_force", str(e) or type(e).__name__))
+                return
+            ecrits.update({**plan.nouveaux, **plan.modifies})
+            self._retenir(ecrits)
+            self.noter(None)
+            self.on_force(plan.cible)
+        finally:
+            plan.nettoyer()
+
+    def _retenir(self, ecrits: dict) -> None:
+        try:
+            self._cfg()["serena_maj_auto_ecrits"] = ecrits
+            from .database import save_config
+            db = self._cfg().get("db_path")
+            save_config({"serena_maj_auto_ecrits": ecrits, **({"db_path": db} if db else {})})
+        except Exception:
+            self._log(t(K + "non_memorise"))
 
     def run(self) -> None:
         src = self._source()
@@ -161,10 +218,12 @@ class Veille(threading.Thread):
                 self._log(t(K + "reconnecte"))
             self._echecs = 0
             attente = self._intervalle()
+            if self._echeance is not None:
+                attente = min(attente, max(1.0, self._echeance - time.monotonic()))
 
 
-def demarrer(app, on_update) -> Veille:
+def demarrer(app, on_update, on_force=None, occupe=None) -> Veille:
     """Lance la veille (thread démon) et la renvoie (stop() pour l'arrêter)."""
-    v = Veille(app, on_update)
+    v = Veille(app, on_update, on_force, occupe)
     v.start()
     return v
