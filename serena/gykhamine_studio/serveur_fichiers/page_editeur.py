@@ -94,9 +94,9 @@ function editeurCode(ta,nom,projet){
  ta._zoomer();
  // « Tout sélectionner » et « Coller » sur chaque éditeur (pas sur les champs d'une ligne du no code)
  if(!ta.classList.contains("nc-ligne")){const groupe=creerEl("span",{className:"cc-pp"});
-  const inserer=t=>{if(!t||ta.readOnly||ta.disabled)return;ta.focus();
+  const inserer=t=>window.avecSpinner(t?.length||0,()=>{if(!t||ta.readOnly||ta.disabled)return;ta.focus();
    // execCommand garde « Annuler » (Ctrl+Z) ; l'indentation est collée telle quelle
-   if(!document.execCommand("insertText",false,t)){ta.setRangeText(t,ta.selectionStart,ta.selectionEnd,"end");ta.dispatchEvent(new Event("input",{bubbles:true}))}fermer()};
+   if(!document.execCommand("insertText",false,t)){ta.setRangeText(t,ta.selectionStart,ta.selectionEnd,"end");ta.dispatchEvent(new Event("input",{bubbles:true}))}fermer()});
   // lecture refusée (page en http, réglage du navigateur) : on colle à la main dans un pop-up, puis c'est inséré
   const aLaMain=()=>{const a=ta.selectionStart,f=ta.selectionEnd,d=boite(T.fp_coller),z=creerEl("textarea",{rows:6});z.style.width="100%";
    d.append(creerEl("p",{textContent:T.fp_coller_aide}),z,bouton(T.fp_coller,()=>{const t=z.value;d.close();ta.focus();ta.setSelectionRange(a,f);inserer(t)}),bouton(T.fermer,()=>d.close()));d.showModal();z.focus()};

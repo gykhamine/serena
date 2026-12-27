@@ -15,7 +15,8 @@ from urllib.parse import urlsplit
 from .reglages import (CONNEXIONS_MAX)
 from .session import (_uid_client, _uids_serveur)
 
-DECALAGE = {"agentgy": 2}      # port du relais = port de Serena + décalage
+# port du relais = port de Serena + décalage ; django0… : les serveurs de l'onglet « Serveurs Django » (serveurs_django.PLACES)
+DECALAGE = {"agentgy": 2, **{f"django{i}": 20 + i for i in range(8)}}
 DECALAGE_TOR = {"blackops": 11, "agentgy": 12}      # entrées des adresses .onion : boucle locale seulement
 _ENTETE_MAX = 65536
 

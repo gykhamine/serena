@@ -36,6 +36,7 @@ class Probleme(NamedTuple):
     detail: str         # message de l'analyseur (peut être vide : l'interface affiche alors un texte générique)
     fiable: bool        # True : erreur certaine (Python, JSON) ; False : analyseur approximatif (Tree-sitter, macros C...)
     regression: bool = False  # True : le contenu du disque était valide, le nouveau ne l'est plus
+    colonne: int = 0    # 1-indexée ; 0 = inconnue
 
 
 def concatenation_exacte(morceaux, original: str) -> bool:
@@ -47,17 +48,38 @@ def _ext(chemin) -> str:
     return Path(str(chemin or "")).suffix.lower()
 
 
-def _premiere_erreur_ts(root) -> int:
-    """Ligne (1-indexée) de la première erreur d'un arbre Tree-sitter ; 1 si introuvable."""
+def montrer(numero: int, texte: str, colonne: int = 0, largeur: int = 26) -> str:
+    """« 116 | contenu » puis « ^ » sous la faute. La ligne est recadrée pour tenir sur un téléphone."""
+    texte = (texte or "").rstrip("\r\n")
+    pos = len(texte[:max(colonne - 1, 0)].expandtabs(4))
+    texte, debut = texte.expandtabs(4), max(0, pos - largeur + 6)
+    coupe = "…" if debut else ""
+    marge = f"{numero} | "
+    vue = marge + coupe + texte[debut:debut + largeur] + ("…" if len(texte) > debut + largeur else "")
+    return vue + ("\n" + " " * (len(marge) + len(coupe) + pos - debut) + "^" if colonne > 0 else "")
+
+
+def montrer_exception(e: BaseException, source: str = "") -> str:
+    """Message, ligne, contenu et position d'une SyntaxError ("" si l'exception ne désigne aucune ligne)."""
+    numero = getattr(e, "lineno", None)
+    if not numero:
+        return ""
+    lignes = source.splitlines()
+    texte = getattr(e, "text", None) or (lignes[numero - 1] if numero <= len(lignes) else "")
+    return f"\n{type(e).__name__} : {e.msg}\n" + montrer(numero, texte, e.offset or 0)
+
+
+def _premiere_erreur_ts(root) -> tuple:
+    """(ligne 1-indexée, colonne en octets depuis 0) de la première erreur Tree-sitter ; (1, -1) si introuvable."""
     pile, vus = [root], 0
     while pile and vus < 200000:
         n = pile.pop()
         vus += 1
         if n.type == "ERROR" or n.is_missing:
-            return n.start_point.row + 1
+            return n.start_point.row + 1, n.start_point.column
         if n.has_error:
             pile.extend(reversed(n.children))
-    return 1
+    return 1, -1
 
 
 def diagnostiquer(contenu: str, chemin) -> Optional[Probleme]:
@@ -69,7 +91,7 @@ def diagnostiquer(contenu: str, chemin) -> Optional[Probleme]:
                 warnings.simplefilter("ignore")
                 compile(contenu, str(chemin or "<bloc>"), "exec", dont_inherit=True)
         except SyntaxError as e:  # IndentationError et TabError en héritent
-            return Probleme(e.lineno or 1, f"{type(e).__name__} : {e.msg}", True)
+            return Probleme(e.lineno or 1, f"{type(e).__name__} : {e.msg}", True, colonne=e.offset or 0)
         except (ValueError, RecursionError, MemoryError):
             return None
         return None
@@ -79,7 +101,7 @@ def diagnostiquer(contenu: str, chemin) -> Optional[Probleme]:
         try:
             json.loads(contenu)
         except json.JSONDecodeError as e:
-            return Probleme(e.lineno, e.msg, True)
+            return Probleme(e.lineno, e.msg, True, colonne=e.colno)
         except (RecursionError, MemoryError):
             return None
         return None
@@ -89,7 +111,10 @@ def diagnostiquer(contenu: str, chemin) -> Optional[Probleme]:
             from . import ts_core
             with ts_core.parse(lang, contenu.encode("utf-8")) as root:
                 if root is not None and root.has_error:
-                    return Probleme(_premiere_erreur_ts(root), "", False)
+                    ligne, octet = _premiere_erreur_ts(root)
+                    brut = contenu.encode("utf-8").split(b"\n")[ligne - 1]
+                    colonne = len(brut[:octet].decode("utf-8", "ignore")) + 1 if octet >= 0 else 0
+                    return Probleme(ligne, "", False, colonne=colonne)
         except Exception:  # API Tree-sitter inattendue : pas de verdict, jamais de fausse alerte
             journaliser_erreur()
     return None

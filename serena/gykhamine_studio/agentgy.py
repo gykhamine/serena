@@ -14,7 +14,7 @@ from pathlib import Path
 
 from gi.repository import GLib
 
-from . import venv_projet, journal_fichier
+from . import venv_projet, journal_fichier, serveurs_django
 from .config import work_subdir
 from .blackops import trouver_manage
 from .database import is_port_in_use
@@ -69,7 +69,7 @@ def orphelins() -> list[int]:
                 args = f.read().split(b"\0")
         except OSError:
             continue
-        if os.fsencode(str(manage)) in args and b"runserver" in args:
+        if os.fsencode(str(manage)) in args and b"runserver" in args and not serveurs_django.marque(pid):
             trouves.append(pid)
     return trouves
 

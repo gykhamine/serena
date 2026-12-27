@@ -216,7 +216,7 @@ async function parametres(appel,q,titre,parti){
  d.onclose=()=>d.remove();d.append(f);document.body.append(d);d.classList.add("saisie");integrer(d);cibler()}
 const lignes=new WeakMap();
 const TONS={vert:["#b","#ba","#fb","#fdl","#nb","#kb","#gc","#commit","#mga","a[download]","fp_telecharger","maj_valider","otp_valider"],violet:["#fex","canal_executer","canal_relancer","param_lancer"],
- ambre:["#fu","#push","#fm_git","#mgm","#sm","#sg","#frp","#frn","fp_renommer","fp_remplacer"],rouge:["#fsu","#lv","#exs","#lsu","#bosu","fp_supprimer","canal_supprimer","canal_arreter"],gris:["#cx","#sx","#fx","#mx","maj_annuler","param_fermer"]};
+ ambre:["#fu","#push","#fm_git","#mgm","#sm","#sg","#frp","#frn","fp_renommer","fp_remplacer"],rouge:["#fsu","#lv","#exs","#lsu","#bosu","[id^=sdu]","fp_supprimer","canal_supprimer","canal_arreter"],gris:["#cx","#sx","#fx","#mx","maj_annuler","param_fermer"]};
 function teindre(){for(const b of document.querySelectorAll("button,a.dl")){const texte=b.textContent.trim();
  const ton=Object.keys(TONS).find(n=>TONS[n].some(c=>c[0]=="#"||c[0]=="a"&&c[1]=="["?b.matches(c):T[c]===texte));if(ton&&b.dataset.ton!=ton)b.dataset.ton=ton;else if(!ton&&b.dataset.ton)delete b.dataset.ton}}
 new MutationObserver(teindre).observe(document.body,{childList:true,subtree:true,characterData:true});teindre();
@@ -245,7 +245,7 @@ function ligne(x){const p=document.createElement("p"),h=document.createElement("
  b.type="button";b.textContent=T.fp_copier;b.onclick=async()=>{b.textContent=await copier(x.texte)?T.fp_copie:T.echec;setTimeout(()=>b.textContent=T.fp_copier,1500)};
 
  const d=document.createElement("button");d.type="button";d.textContent=T.fp_supprimer;d.onclick=()=>{journal=journal.filter(j=>j!==x);p.remove();try{sessionStorage.setItem("log",JSON.stringify(journal))}catch(e){}garder()};
- const m=document.createElement("span");m.textContent=x.texte;
+ const m=document.createElement("span");m.textContent=x.texte;if(/^ *\\^$/m.test(x.texte))m.style.fontFamily="monospace";  // le ^ reste sous la faute
  const coche=creerEl("input",{type:"checkbox",className:"lc",entree:x});coche.style.cssText="display:inline;width:auto;margin-right:.6em";coche.setAttribute("aria-label",x.heure);
  h.append(coche,s,b,d);p.append(h,m,retours(x.fichiers));lignes.set(x,p);$("lj").prepend(p)}
 // sélection multiple dans le Log, comme pour les exécutions du Canal
@@ -1192,19 +1192,20 @@ parcourir(document.body)})()
 
 
 from .page_appareil import SCRIPT as _APPAREIL
+from .page_attente import SCRIPT as _ATTENTE
 from .page_dictee import SCRIPT as _DICTEE
 from .page_discussion import SCRIPT as _DISCUSSION
 from .page_editeur import SCRIPT as _EDITEUR
 from .page_menus import SCRIPT as _MENUS
 from .page_nocode import SCRIPT as _NOCODE
-from .page_blackops import SCRIPT as _BLACKOPS, SCRIPT_AGENTGY as _AGENTGY
+from .page_blackops import SCRIPT as _BLACKOPS, SCRIPT_AGENTGY as _AGENTGY, SCRIPT_SERVEURS as _SERVEURS
 from .page_recherche import SCRIPT as _RECHERCHE
 from .page_taches import SCRIPT as _TACHES
-_PAGE = _PAGE.replace("<script>", _RECHERCHE + _TACHES + "<script>", 1)
+_PAGE = _PAGE.replace("<script>", _ATTENTE + _RECHERCHE + _TACHES + "<script>", 1)
 # gestes signalés au serveur (au plus un par minute) ; page rechargée sur la connexion quand la session est libérée
 _ACTIVITE = """<script>(()=>{let dernier=0;
 const dire=async geste=>{try{const r=await fetch("/actif"+(geste?"?geste=1":""),{method:"POST"});if(r.status==401)location.reload()}catch(e){}};
 const geste=e=>{if(e.isTrusted&&Date.now()-dernier>60000){dernier=Date.now();dire(true)}};
 for(const t of ["pointerdown","keydown","input","wheel","touchmove"])addEventListener(t,geste,{capture:true,passive:true});
 setInterval(()=>dire(false),60000);document.addEventListener("visibilitychange",()=>{if(!document.hidden)dire(false)})})();</script>"""
-_PAGE = _PAGE.replace("</script></body></html>", "</script>" + _ACTIVITE + _APPAREIL + _DICTEE + _EDITEUR + _NOCODE + _DISCUSSION + _BLACKOPS + _AGENTGY + _MENUS + "</body></html>")
+_PAGE = _PAGE.replace("</script></body></html>", "</script>" + _ACTIVITE + _APPAREIL + _DICTEE + _EDITEUR + _NOCODE + _DISCUSSION + _BLACKOPS + _AGENTGY + _SERVEURS + _MENUS + "</body></html>")

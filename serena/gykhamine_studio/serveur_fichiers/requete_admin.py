@@ -331,7 +331,7 @@ class _Admin:
         try:
             d = json.loads(self.rfile.read(taille))
             d.pop("racine", None)      # le chemin vient du serveur, jamais de la page
-            if d.get("action") == "installer":
+            if d.get("action") in ("installer", "ajouter"):
                 d["racine"] = depot.cibles().get(str(d.get("projet")))
                 if d["racine"] is None:
                     return self._repondre(409, depot.textes["fp_refuse"].encode())

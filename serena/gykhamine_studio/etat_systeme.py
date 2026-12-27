@@ -38,6 +38,18 @@ def batteries() -> list[tuple[str, int, str]]:
     return trouvees
 
 
+def alimentation() -> dict:
+    """{"secteur": bool, "pourcent": % ou None, "etat": "charge" | "pleine" | ""} de la machine. Sans batterie : sur secteur."""
+    bat = batteries()
+    prises = [_lire(d / "online") for d in (SYS / "class/power_supply").glob("*")
+              if (_lire(d / "type") == "Mains" or _lire(d / "type").startswith("USB")) and _lire(d / "scope") != "Device"]
+    etats = [etat for _nom, _p, etat in bat]
+    # une prise branchée ; à défaut d'information sur les prises, aucune batterie ne se décharge
+    secteur = not bat or "1" in prises or (not prises and "Discharging" not in etats)
+    etat = "charge" if "Charging" in etats else "pleine" if etats and set(etats) == {"Full"} else ""
+    return {"secteur": secteur, "pourcent": round(sum(p for _n, p, _e in bat) / len(bat)) if bat else None, "etat": etat if secteur else ""}
+
+
 def uptime() -> float:
     mots = _lire(PROC / "uptime").split()
     return float(mots[0]) if mots else 0.0

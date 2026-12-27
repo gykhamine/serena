@@ -84,6 +84,17 @@ def assembler(chemin: Path, ancien: str, saisie: str, bloc: int | None = None, v
     return avant + saisie + apres
 
 
+def situer(chemin: Path, contenu: str) -> str:
+    """Détail, contenu et position de l'erreur de syntaxe, à la suite du message de refus."""
+    garde = _serena("code_guard")
+    pb = garde.diagnostiquer(contenu, chemin)
+    if pb is None:
+        return ""
+    lignes = contenu.split("\n")
+    texte = lignes[pb.ligne - 1] if 0 < pb.ligne <= len(lignes) else ""
+    return (f"\n{pb.detail}" if pb.detail else "") + "\n" + garde.montrer(pb.ligne, texte, pb.colonne)
+
+
 def erreur(chemin: Path, ancien: str, nouveau: str):
     """Ligne (1-indexée) de l'erreur de syntaxe qui interdit d'écrire, ou None.
     Python : jamais de fichier invalide. Autres langages : jamais de fichier valide rendu invalide."""

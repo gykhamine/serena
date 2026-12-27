@@ -15,7 +15,7 @@ SCRIPT = r"""<script>
  const appel=async d=>{const r=await fetch("/blackops",{method:"POST",headers:{"X-Code":$("c").value.trim()},body:JSON.stringify(d)});if(!r.ok)throw await r.text()||T.echec;return r.json()};
  const ou=creerEl("input",{type:"checkbox"}),lo=creerEl("label"),ot=creerEl("span"),adr=creerEl("a",{target:"_self"});ou.style.cssText="width:auto;margin-right:.5em";adr.style.cssText="display:block;overflow-wrap:anywhere";lo.append(ou,ot);
  const ouvrir=creerEl("button",{type:"button",textContent:T.fp_app_ouvrir,disabled:true,onclick:()=>location.href="/appli?nom=agentgy"});let aOuvrir=false;ouvrir.style.cssText="font-weight:bold";
- const etatp=creerEl("p"),url=creerEl("small"),actions=creerEl("div"),port=creerEl("input",{type:"number",min:1,max:65535}),auto=creerEl("input",{type:"checkbox"}),ia=creerEl("input",{type:"checkbox"}),
+ const alim=creerEl("p"),etatp=creerEl("p"),url=creerEl("small"),actions=creerEl("div"),port=creerEl("input",{type:"number",min:1,max:65535}),auto=creerEl("input",{type:"checkbox"}),ia=creerEl("input",{type:"checkbox"}),
   lp=creerEl("label"),la=creerEl("label"),li=creerEl("label"),ok=creerEl("button",{type:"button"}),titre=creerEl("b"),journal=creerEl("div",{id:"boj"}),boutons={};
  auto.style.cssText=ia.style.cssText="width:auto;margin-right:.5em";journal.style.cssText="overflow:auto;max-height:55vh;font-family:monospace";let vu="",entreesJ=[];
  const lt=creerEl("span"),at=creerEl("span"),it=creerEl("span");lp.append(lt,port);la.append(auto,at);li.append(ia,it);
@@ -43,11 +43,11 @@ SCRIPT = r"""<script>
  const dj=creerEl("div"),sortie=creerEl("pre",{hidden:true}),copieS=boutonCopie(()=>sortie.textContent),boutonsDj=[];
  sortie.style.cssText="overflow:auto;max-height:40vh;white-space:pre-wrap";copieS.hidden=true;
  for(const c of ["makemigrations","migrate","collectstatic"]){const b=creerEl("button",{type:"button",textContent:c,onclick:()=>agir({action:"django",commande:c},b)});b.style.cssText="width:auto;margin:.15em";boutonsDj.push(b);dj.append(b)}
- corps.append(etatp,...(AGY?[ouvrir]:[]),url,actions,dj,sortie,copieS,lien,lp,la,li,...(AGY?[lo,adr]:[]),ok,titre,outils,barre,journal);
+ corps.append(etatp,alim,...(AGY?[ouvrir]:[]),url,actions,dj,sortie,copieS,lien,lp,la,li,...(AGY?[lo,adr]:[]),ok,titre,outils,barre,journal);
  port.oninput=auto.onchange=ia.onchange=ou.onchange=()=>saisie=true;
  if(AGY){url.hidden=la.hidden=li.hidden=maj.hidden=true;lien.firstChild.textContent=T.fp_agy_code;installer.textContent=T.fp_agy_choisir}
  ok.onclick=()=>agir({action:"regler",port:port.value,auto:auto.checked,ia:ia.checked,ouvert:ou.checked},ok);
- function peindre(r){const T_=r.textes;etatp.textContent=r.present?(r.marche?(r.pret?"● "+T_.tip_marche:"◐ "+T_.etat_demarrage):"○ "+T_.tip_arrete):r.absent;etatp.style.color=r.marche?(r.pret?"#2a9d55":"#c98a10"):"";url.textContent=(r.marche&&r.pret?T_.ia_active+" — ":"")+r.url+(r.derniere?" — "+T_.derniere_maj+" "+r.derniere:"");
+ function peindre(r){const T_=r.textes;alim.textContent=r.alim.texte;alim.style.color=r.alim.secteur?"":"#c98a10";etatp.textContent=r.present?(r.marche?(r.pret?"● "+T_.tip_marche:"◐ "+T_.etat_demarrage):"○ "+T_.tip_arrete):r.absent;etatp.style.color=r.marche?(r.pret?"#2a9d55":"#c98a10"):"";url.textContent=(r.marche&&r.pret?T_.ia_active+" — ":"")+r.url+(r.derniere?" — "+T_.derniere_maj+" "+r.derniere:"");
   for(const a in boutons)boutons[a].textContent=T_[a];maj.textContent=T_.maj;copie.textContent=T_.copier_journal;vide.textContent=T_.vider_journal;vide.style.cssText="width:auto;margin:.15em";maj.disabled=!r.source;installer.disabled=AGY&&r.marche;lt.textContent=T_.port;at.textContent=T_.auto;it.textContent=T_.ia;ok.textContent=T_.enregistrer;titre.textContent=T_.journal;
   boutons.lancer.disabled=r.marche||!r.present;boutons.arreter.disabled=!r.marche;boutons.redemarrer.disabled=!r.marche||!r.present;
   ouvrir.disabled=!(r.marche&&r.pret);if(aOuvrir&&r.marche&&r.pret){aOuvrir=false;if(!zone.hidden)location.href="/appli?nom=agentgy"}
@@ -125,14 +125,35 @@ def vider(chemin, repere: str = "", rang: int = 0, liste=None) -> None:
             f.truncate()
 
 
+def alimentation() -> dict:
+    """Indicateur des statuts : la machine du serveur est-elle sur secteur ou seulement sur batterie ?"""
+    a, t = _serena("etat_systeme").alimentation(), _serena("i18n").t
+    texte = "⚡ " + t("alimentation.secteur") if a["secteur"] else "🔋 " + t("alimentation.batterie")
+    if a["etat"]:
+        texte += " — " + t("alimentation." + a["etat"])
+    if a["pourcent"] is not None:
+        texte += f" ({a['pourcent']} %)"
+    return {"secteur": a["secteur"], "texte": texte}
+
+
 class PageBlackOps:
     MODULE = "blackops"
 
     def __init__(self, app):
         self.app = app
 
+    def bo(self):
+        """Ce qui lance et arrête le serveur de cette page."""
+        return _serena(self.MODULE)
+
     def port_local(self) -> int:
-        return _serena(self.MODULE).port(self.app.config)
+        return self.bo().port(self.app.config)
+
+    def regler(self, bo, cfg, d: dict):
+        res = bo.regler(cfg, d.get("port"), bool(d.get("auto")), bool(d.get("ia")))
+        if res[0] and self.MODULE == "agentgy":
+            cfg["agentgy_ouvert"] = bool(d.get("ouvert"))
+        return res
 
     def ouvert(self) -> bool:
         """Case « autres appareils » : Agent GY seulement, décochée par défaut."""
@@ -158,7 +179,7 @@ class PageBlackOps:
 
     def agir(self, d: dict) -> dict:
         """action : etat, lancer, redemarrer, arreter, regler (port, auto, ia), django (commande) ou vider."""
-        bo, i18n = _serena(self.MODULE), _serena("i18n")
+        bo, i18n = self.bo(), _serena("i18n")
         cfg, action, res = self.app.config, d.get("action", "etat"), None
         suivi, execution = self.MODULE == "blackops", None
         journal_nom = f"{self.MODULE}.log"
@@ -173,10 +194,8 @@ class PageBlackOps:
         elif action == "arreter":
             res = bo.arreter()
         elif action == "regler":
-            res = bo.regler(cfg, d.get("port"), bool(d.get("auto")), bool(d.get("ia")))
+            res = self.regler(bo, cfg, d)
             if res[0]:
-                if self.MODULE == "agentgy":
-                    cfg["agentgy_ouvert"] = bool(d.get("ouvert"))
                 _serena("database").save_config(cfg)
         elif action == "django":
             execution = self.django(bo, cfg, str(d.get("commande", "")))
@@ -255,7 +274,7 @@ class PageBlackOps:
             derniere = time.strftime("%d/%m %H:%M", time.localtime(src._etat(dossier).stat().st_mtime)) if src else ""
         except OSError:
             derniere = ""
-        reponse.update(pret=pret, derniere=derniere)
+        reponse.update(pret=pret, derniere=derniere, alim=alimentation())
         if execution:
             reponse.update(ok=execution[0], sortie=execution[1], message=execution[1].splitlines()[-1])
         if action == "installer" or (action == "maj" and suivi):
@@ -273,3 +292,107 @@ class PageBlackOps:
 
 class PageAgentGy(PageBlackOps):
     MODULE = "agentgy"
+
+
+class PageServeur(PageBlackOps):
+    """Un des serveurs de l'onglet « Serveurs Django » : même page qu'Agent GY, la source étant fixée à l'ajout."""
+
+    def __init__(self, app, place: int):
+        super().__init__(app)
+        self.place, self.MODULE = place, f"django-{place}"
+
+    def bo(self):
+        return _serena("serveurs_django").Instance(self.place, self.app.config)
+
+    def _entree(self) -> dict:
+        return _serena("serveurs_django").entree(self.app.config, self.place) or {}
+
+    def ouvert(self) -> bool:
+        return bool(self._entree().get("ouvert"))
+
+    def titre(self) -> str:
+        return Path(self._entree().get("dossier") or "Django").name
+
+    def regler(self, bo, cfg, d: dict):
+        return bo.regler(cfg, d.get("port"), ouvert=bool(d.get("ouvert")))
+
+    def agir(self, d: dict) -> dict:
+        if not self._entree() or d.get("action") in ("installer", "maj", "detacher"):
+            raise ValueError(d.get("action"))
+        return super().agir(d)
+
+
+class PageServeursDjango:
+    """La liste des serveurs ; action : liste, ajouter, retirer, ou celles d'un serveur (avec `id`)."""
+
+    def __init__(self, app):
+        self.app = app
+
+    def porte(self, place: int) -> PageServeur:
+        return PageServeur(self.app, place)
+
+    def agir(self, d: dict) -> dict:
+        sd, i18n, cfg = _serena("serveurs_django"), _serena("i18n"), self.app.config
+        action, res = d.get("action", "liste"), None
+        if action == "ajouter":
+            res = sd.ajouter(cfg, d["racine"], d.get("port"))
+        elif action == "retirer":
+            res = sd.retirer(cfg, int(d["id"]))
+        elif action != "liste":
+            return self.porte(int(d["id"])).agir(d)
+        reponse = {"serveurs": [{"id": e["place"], "nom": Path(e["dossier"]).name, "port": e["port"],
+                                 "marche": sd.Instance(e["place"], cfg).en_marche()} for e in sd.liste(cfg)],
+                   "libre": sd.port_libre(cfg)}
+        if res:
+            ok, cle, args = res
+            reponse.update(ok=ok, message=i18n.tf(cle, *args) if args else i18n.t(cle))
+        return reponse
+
+
+def _adapter(script: str, remplacements) -> str:
+    for ancien, nouveau in remplacements:
+        if ancien not in script:
+            raise ValueError(ancien)      # le script commun a changé : à reprendre ici
+        script = script.replace(ancien, nouveau)
+    return script
+
+
+# le panneau d'Agent GY devenu une fonction, montée une fois par serveur de la liste
+_PANNEAU = _adapter(SCRIPT, (
+    ('(()=>{const AGY=false,zone=$("bkops");if(!zone)return;const corps=$("boc");', 'function monterServeur(zone,corps,idx){const AGY=true;'),
+    ("})();\n</script>", "}\n"),
+    ('"/blackops"', '"/serveurs"'),
+    ("JSON.stringify(d)})", "JSON.stringify({...d,id:idx})})"),
+    ('"/appli?nom=agentgy"', '"/appli?nom=django"+idx'),
+    ('id:"boj"', 'id:"sdj"+idx'), ('id:"bosu"', 'id:"sdu"+idx'),
+    ("(Number(location.port)||0)+2)", "(Number(location.port)||0)+20+idx)"),
+    ("T.fp_app_ouvrir", "T.fp_sd_ouvrir"),
+    ("&&r.ok)aOuvrir=true;", "&&r.ok)aOuvrir=false;"),      # pas de plein écran automatique : on administre plusieurs serveurs
+    ("lien.firstChild.textContent=T.fp_agy_code;installer.textContent=T.fp_agy_choisir", "projet.hidden=installer.hidden=true;lien.firstChild.textContent=T.fp_sd_source"),
+    ("if(!zone.hidden)minuteur=", "if(!zone.hidden&&corps.isConnected)minuteur="),
+    ('clearTimeout(minuteur);if(!zone.hidden)agir', 'clearTimeout(minuteur);if(!zone.hidden&&corps.isConnected)agir'),
+))
+
+SCRIPT_SERVEURS = _PANNEAU + r"""(()=>{const zone=$("srv");if(!zone)return;const corps=$("srvc"),montes=new Map();let minuteur=0,propose="";
+ const source=creerEl("select"),port=creerEl("input",{type:"number",min:1,max:65535}),ajouter=creerEl("button",{type:"button",textContent:T.fp_sd_ajouter}),
+  ls=creerEl("label",{textContent:T.fp_sd_source}),lp=creerEl("label",{textContent:T.fp_sd_port}),vide=creerEl("p",{textContent:T.fp_sd_vide}),boite=creerEl("div");
+ ls.append(source);lp.append(port);corps.append(ls,lp,ajouter,vide,boite);
+ const lister=()=>{const o=[...($("fq")?.options||[])],v=source.value;if(o.length!=source.options.length){source.replaceChildren(...o.map(x=>x.cloneNode(true)));if(v)source.value=v}};
+ source.onfocus=source.onpointerdown=lister;
+ ajouter.onclick=()=>{if(source.value)agir({action:"ajouter",projet:source.value,port:port.value},ajouter)};
+ function peindre(r){lister();vide.hidden=!!r.serveurs.length;if(port.value===""||port.value===propose)port.value=propose=String(r.libre);
+  const vus=new Set();
+  for(const s of r.serveurs){const cle=s.id+":"+s.nom;vus.add(cle);let m=montes.get(cle);
+   if(!m){const d=creerEl("details",{open:!montes.size}),titre=creerEl("summary"),dedans=creerEl("div"),retirer=creerEl("button",{type:"button",textContent:T.fp_sd_retirer});
+    retirer.onclick=async()=>{if(await demander(T.fp_sd_confirmer))agir({action:"retirer",id:s.id},retirer)};
+    d.append(titre,dedans,retirer);boite.append(d);montes.set(cle,m={d,titre});monterServeur(zone,dedans,s.id)}
+   m.titre.textContent=(s.marche?"● ":"○ ")+s.nom+" — "+s.port}
+  for(const [cle,m] of montes)if(!vus.has(cle)){m.d.remove();montes.delete(cle)}}
+ async function agir(d,b){clearTimeout(minuteur);if($("c").value.trim().length!=$("c").maxLength)return;if(b)b.disabled=true;
+  try{const x=await fetch("/serveurs",{method:"POST",headers:{"X-Code":$("c").value.trim()},body:JSON.stringify(d)});if(!x.ok)throw await x.text()||T.echec;const r=await x.json();peindre(r);if(r.message)noter(r.message,r.ok)}
+  catch(e){if(d.action!="liste")noter(typeof e=="string"?e:T.echec,false)}
+  if(b)b.disabled=false;if(!zone.hidden)minuteur=setTimeout(()=>agir({action:"liste"}),4000)}
+ new MutationObserver(()=>{clearTimeout(minuteur);if(!zone.hidden)agir({action:"liste"})}).observe(zone,{attributes:true,attributeFilter:["hidden"]});
+ if(!zone.hidden)agir({action:"liste"});$("c").addEventListener("input",()=>agir({action:"liste"}))})();
+</script>"""
+CARTE_SERVEURS = '<details class="carte" open id="srv" data-onglet="{0}"><summary>{0}</summary><div id="srvc"></div></details>'

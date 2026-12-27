@@ -26,7 +26,7 @@ def _profil(depot) -> tuple[str, str, str]:
         return "", "", ""
 
 
-def page(depot, adresse: str) -> str:
+def page(depot, adresse: str, titre: str = "Agent GY") -> str:
     # les styles de la page principale, repris tels quels : même en-tête, même logo, mêmes boutons
     styles = "".join(re.findall(r"<style>.*?</style>", depot.page(False), re.S))
     prenom, profession, photo = _profil(depot)
@@ -34,7 +34,7 @@ def page(depot, adresse: str) -> str:
     image = f'<img id="ph" alt="" src="{photo}" onerror="this.hidden=true">' if photo else ""
     logo = '<img class="serena" src="/logo.png" alt="Serena">' if LOGO.is_file() else ""
     return ('<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
-            f'<title>Agent GY</title>{styles}<style>html,body{{margin:0;padding:0;max-width:none;height:100%;overflow:hidden}}'
+            f'<title>{html.escape(titre)}</title>{styles}<style>html,body{{margin:0;padding:0;max-width:none;height:100%;overflow:hidden}}'
             'iframe#app{position:fixed;inset:0;width:100%;height:100%;border:0;margin:0;background:#fff}'
             # fond transparent : l'application reste visible et utilisable autour de la photo, du logo et du bouton
             '#haut{position:fixed;top:0;left:0;right:0;z-index:6;background:transparent;pointer-events:none}'
@@ -92,7 +92,8 @@ class _Appli:
         hote = urlsplit("//" + self.headers.get("Host", "")).hostname or "127.0.0.1"
         hote = f"[{hote}]" if ":" in hote else hote
         adresse = f"{'https' if depot.https else 'http'}://{hote}:{port}/"
-        return self._repondre(200, page(depot, adresse).encode(), "text/html; charset=utf-8")
+        titre = getattr(getattr(depot, nom), "titre", lambda: "Agent GY")()
+        return self._repondre(200, page(depot, adresse, titre).encode(), "text/html; charset=utf-8")
 
 
 def relayer(depot, nom: str) -> int:

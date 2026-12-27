@@ -33,7 +33,7 @@ from .connexion import (_CONNEXION)
 from .rendu import (_CSS_CHAMPS, _css_code, _css_types, _libelle_projet)
 from .page_modele import (_PAGE)
 from .carnet import carte as carte_carnet
-from .page_blackops import CARTE as CARTE_BLACKOPS, CARTE_AGENTGY
+from .page_blackops import CARTE as CARTE_BLACKOPS, CARTE_AGENTGY, CARTE_SERVEURS
 from .page_deeper import pop_up as pop_up_deeper
 from .requete import (_Requete)
 from .serveur import (_Serveur)
@@ -52,7 +52,7 @@ class ServeurDepot:
                  projet=lambda: None, appliquer=None, examiner=None, git=None,
                  serena_etat=lambda: "", code_admin: str = "",
                  code: str = "", serena=None, serena_git=lambda: False, serena_depot=lambda: False,
-                 projets=None, hub=None, ia=None, blackops=None, agentgy=None, sur_installe=lambda p: None, sur_modifie=lambda racine, fichier: None,
+                 projets=None, hub=None, ia=None, blackops=None, agentgy=None, serveurs=None, sur_installe=lambda p: None, sur_modifie=lambda racine, fichier: None,
                  langue=None, createur=None, comptes=None, gestion=None, types: dict | None = None, utilisateur=lambda: None, profil=None,
                  sur_deplace=lambda racine, ecrits, supprimes: None, hotes=lambda: (), session_unique: bool = False, tous_projets: bool = False, cloner=None, memoire=None, facteur=None, canal=None):
         self.hub, self.ia = hub, ia
@@ -84,6 +84,10 @@ class ServeurDepot:
         self.photo = ""
         self.blackops = blackops
         self.agentgy = agentgy
+        self.serveurs = serveurs
+        for nom, decalage in page_appli.DECALAGE.items():      # un relais par place : django0, django1…
+            if nom.startswith("django"):
+                setattr(self, nom, serveurs.porte(int(nom[6:])) if serveurs else None)
         self.createur, self.utilisateur = createur, utilisateur
         self.profil = profil
         self.langue = langue      # None (sans Serena) ou (lire() -> (choix, codes), changer(code), textes())
@@ -434,7 +438,7 @@ class ServeurDepot:
             + "".join(f'<button type="button" data-c="{c}" aria-pressed="{str(c == "commandes").lower()}">{html.escape(self.textes["inv_cat_" + c])}</button>'
                       for c in ("commandes", "modules", "paquets")) + '</div>'
             f'<input id="invq" type="search" placeholder="{html.escape(self.textes["inv_chercher"])}" aria-label="{html.escape(self.textes["inv_chercher"])}">'
-            f'<div id="invr" aria-live="polite"></div></details>' + carte_carnet(self.textes, self.cibles()) + (CARTE_BLACKOPS if self.blackops else "") + (CARTE_AGENTGY if self.agentgy else ""))))
+            f'<div id="invr" aria-live="polite"></div></details>' + carte_carnet(self.textes, self.cibles()) + (CARTE_BLACKOPS if self.blackops else "") + (CARTE_AGENTGY if self.agentgy else "") + (CARTE_SERVEURS.format(html.escape(self.textes["fp_sd_titre"])) if self.serveurs else ""))))
         d = {c: html.escape(self.textes["api_" + c]) for c in ("titre", "tout", "copier", "pour", "sommaire")}
         sections = list(enumerate(sections_api(self.textes), 1))
         sommaire = "".join(f'<button type="button" data-t="th{n}">{html.escape(titre)}</button>' for n, (titre, _) in sections)
@@ -550,7 +554,7 @@ class ServeurDepot:
         self.exposer_projets()
         # relais prêts dès le démarrage : les autres appareils n'attendent pas que quelqu'un ouvre la page
         for nom in page_appli.DECALAGE:
-            if getattr(self, nom) and not self.public:
+            if getattr(self, nom, None) and not self.public:
                 try:
                     self.relayer(nom)
                 except OSError as exc:

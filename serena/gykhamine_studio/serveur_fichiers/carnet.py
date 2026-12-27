@@ -440,6 +440,11 @@ def code_commande(commande: str) -> str:
             f"_commande({commande!r})\n")
 
 
+def _montrer(numero: int, texte: str, colonne: int) -> str:
+    from .edition import _serena
+    return _serena("code_guard").montrer(numero, texte, colonne)
+
+
 def code_a_executer(genre, code: str, textes: dict) -> str:
     """Code envoyé au noyau selon le type de la cellule. ValueError : ce type n'a pas le droit d'exécuter cela.
 
@@ -456,7 +461,7 @@ def code_a_executer(genre, code: str, textes: dict) -> str:
         if re.match(r"\s*[!%]|[^#]*=\s*[!%]", ligne):      # syntaxe de commande
             raise ValueError(f'{textes["fp_nb_pas_python"]} {numero}') from None
         # simple erreur de Python : le message de Python, rien n'est exécuté
-        raise ValueError(f'SyntaxError: {getattr(exc, "msg", exc)} (line {numero})') from None
+        raise ValueError(f'SyntaxError: {getattr(exc, "msg", exc)} (line {numero})\n' + _montrer(numero, ligne, getattr(exc, "offset", 0) or 0)) from None
     return code
 
 

@@ -302,7 +302,8 @@ def analyser(genre: str, valeur: str, branche: str = "", cible: Path = INSTALL_D
                 try:
                     compile((plan.source / rel).read_bytes(), rel, "exec")
                 except (SyntaxError, ValueError) as e:
-                    raise ValueError(tf("ui2.005", rel, e)) from None
+                    from .code_guard import montrer_exception
+                    raise ValueError(tf("ui2.005", rel, e) + montrer_exception(e)) from None
         return plan
     except BaseException:
         plan.nettoyer()

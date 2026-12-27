@@ -20,7 +20,7 @@ from ...canal import Canal
 from ... import annonce
 from ...page_hub import PageHub
 from ...page_ia import PageIA
-from ...serveur_fichiers.page_blackops import PageBlackOps, PageAgentGy
+from ...serveur_fichiers.page_blackops import PageBlackOps, PageAgentGy, PageServeursDjango
 from ...plugin_api_server import acces_interne
 from ... import certificat_ssl
 from ...serveur_fichiers import suppression_permise, code_valide, ServeurDepot, _origine_zip, TEXTES, PORT, LOGO, chemins_certificat, contexte_tls, dossier_personnel, telechargements, ZONES, lister, preparer_partage, ajouter_au_bac, exporter_projet, lire_etat, ecrire_etat, nouveau_code, synchroniser_git, HORS_LIGNE, _png_qr
@@ -34,6 +34,12 @@ from ... import agentgy, blackops
 _SERVICE_ONION = "serveur_fichiers"
 # (application, module qui la gère, service Tor, nom affiché, chemin de l'adresse)
 _PORTES = (("agentgy", agentgy, "agent_gy", "Agent GY", "/"), ("blackops", blackops, "black_ops", "Black Ops", "/v1"))
+def _ports_relais(port: int) -> list:
+    """Ports des relais ; ceux qui se suivent (serveurs Django) forment une plage : une seule règle de pare-feu."""
+    django = sorted(port + d for n, d in DECALAGE.items() if n.startswith("django"))
+    return [port + DECALAGE["agentgy"], f"{django[0]}-{django[-1]}"]
+
+
 _VERROU_PORTES = threading.Lock()      # Tor redémarre à chaque ajout : une porte à la fois
 
 _OUVRIR_FIREWALLD = """firewall-cmd --state >/dev/null 2>&1 || exit 3
@@ -598,6 +604,7 @@ class FileServerMixin:
                 ia=PageIA(self.app_principale),
                 blackops=PageBlackOps(self.app_principale),
                 agentgy=PageAgentGy(self.app_principale),
+                serveurs=PageServeursDjango(self.app_principale),
                 hub=PageHub(self.app_principale, work_subdir("conf") / "hub_sources.json", apres_maj=lambda d: GLib.idle_add(self._depot_hub_maj, d)),
                 serena_etat=self._depot_serena_etat,
                 code_admin=str(etat.get("code_admin") or nouveau_code()),
@@ -638,8 +645,8 @@ class FileServerMixin:
                     return
             try:
                 ouvert = self._depot_ouvrir_port(depot.port, reprise)
-                for decalage in DECALAGE.values():      # relais Agent GY (jamais en accès public)
-                    if not depot.public and (plus := self._depot_ouvrir_port(depot.port + decalage, reprise)):
+                for port in _ports_relais(depot.port):      # relais Agent GY et Django (jamais en accès public)
+                    if not depot.public and (plus := self._depot_ouvrir_port(port, reprise)):
                         ouvert = (plus[0], sorted({*plus[1], *(ouvert[1] if ouvert else [])}))
             except Exception:
                 signaler_erreur()
@@ -683,7 +690,7 @@ class FileServerMixin:
             zones = r.stdout.split()
             return ("firewalld", zones) if zones else None
         if shutil.which("ufw"):
-            r = self._depot_root(["sudo", "ufw", "allow", f"{port}/tcp"], silencieux)
+            r = self._depot_root(["sudo", "ufw", "allow", f"{str(port).replace('-', ':')}/tcp"], silencieux)
             if r.returncode != 0:
                 self._depot_log(tf("serveur_fichiers:parefeu_refus", port)); return None
             return None if "Skipping" in r.stdout else ("ufw", [])
@@ -1134,14 +1141,14 @@ class FileServerMixin:
         def _travail():
             try:
                 depot.arreter()
-                ports = [depot.port, depot.port + 1, *(depot.port + d for d in DECALAGE.values())]      # + 1 : ancien relais, refermé
+                ports = [depot.port, depot.port + 1, *_ports_relais(depot.port)]      # + 1 : ancien relais, refermé
                 if ouvert and ouvert[0] == "firewalld":
                     cmd = "; ".join(f"firewall-cmd -q --zone='{z}' --remove-port={p}/tcp; firewall-cmd -q --permanent --zone='{z}' --remove-port={p}/tcp"
                                     for p in ports for z in ouvert[1] if z.replace("-", "").replace("_", "").isalnum())
                     self._sudo_run(["sudo", "sh", "-c", cmd])
                 elif ouvert:
                     for p in ports:
-                        self._sudo_run(["sudo", "ufw", "delete", "allow", f"{p}/tcp"])
+                        self._sudo_run(["sudo", "ufw", "delete", "allow", f"{str(p).replace('-', ':')}/tcp"])
                 self._depot_log(_k("arrete"))
             except Exception:
                 signaler_erreur()

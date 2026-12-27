@@ -18,7 +18,7 @@ except ImportError:
 from .reglages import (BLOC, MARGE_DISQUE, MEMOIRE_MAJ, MEMOIRE_MAX)
 from .depot_git import (HORS_LIGNE, hors_ligne)
 from .rendu import (_colorer, decoder)
-from .edition import (assembler, blocs, erreur, fiche, livre, tableau)
+from .edition import (assembler, blocs, erreur, fiche, livre, situer, tableau)
 from .nocode import traiter
 from .explorateur import explorer, importer
 from .manuel import manuel
@@ -117,7 +117,8 @@ class _Projets:
             else:
                 res = traiter(q.get("chemin", ""), d["type"], d["code"], d.get("op"))
         except (ValueError, SyntaxError, KeyError, IndexError, TypeError) as exc:
-            return self._repondre(422, f'{depot.textes["fp_syntaxe"]} : {exc}'.encode())
+            situe = _serena("code_guard").montrer_exception(exc)
+            return self._repondre(422, f'{depot.textes["fp_syntaxe"]} : {exc}{situe}'.encode())
         except Exception as exc:
             depot.sur_erreur(exc)
             return self._repondre(500, str(exc).encode())
@@ -302,7 +303,7 @@ class _Projets:
                             return refuser(409, "conflit")
                         ligne = erreur(cible, unix, texte)
                         if ligne:
-                            return self._repondre(422, f'{depot.textes["fp_syntaxe"]} (ligne {ligne})'.encode())
+                            return self._repondre(422, f'{depot.textes["fp_syntaxe"]} (ligne {ligne}){situer(cible, texte)}'.encode())
                     if "\r\n" in ancien_texte:      # le navigateur rend des fins de ligne Unix
                         texte = texte.replace("\n", "\r\n")
                     try:
@@ -314,6 +315,7 @@ class _Projets:
                             compile(donnees if codec == "utf-8" else texte, nom, "exec")
                         except (SyntaxError, ValueError) as exc:
                             detail = f" (ligne {exc.lineno})" if getattr(exc, "lineno", None) else ""
+                            detail += _serena("code_guard").montrer_exception(exc, texte)
                             return self._repondre(422, (depot.textes["fp_python"] + detail).encode())
                     Path(temp).write_bytes(donnees)
                 if installee:
@@ -326,8 +328,9 @@ class _Projets:
                     if cible.suffix == ".py":      # un .py cassé empêcherait Serena de redémarrer
                         try:
                             compile(donnees, cible.name, "exec")
-                        except (SyntaxError, ValueError):
-                            return self._repondre(422, depot.textes["fp_python"].encode())
+                        except (SyntaxError, ValueError) as exc:
+                            detail = _serena("code_guard").montrer_exception(exc)
+                            return self._repondre(422, (depot.textes["fp_python"] + detail).encode())
                     ecrire_installee(racine, {cible.relative_to(racine.resolve()).as_posix(): donnees})
                     return json_({"nom": cible.name, "empreinte": empreinte(donnees) if mode == "editer" else ""})
                 if mode == "importer":
