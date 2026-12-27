@@ -1200,6 +1200,10 @@ from .page_menus import SCRIPT as _MENUS
 from .page_nocode import SCRIPT as _NOCODE
 from .page_blackops import SCRIPT as _BLACKOPS, SCRIPT_AGENTGY as _AGENTGY, SCRIPT_SERVEURS as _SERVEURS
 from .page_recherche import SCRIPT as _RECHERCHE
+from .page_superadmin import SCRIPT as _SUPERADMIN
+from .page_services import SCRIPT as _SERVICES
+from .page_ops import SCRIPT as _OPS
+from .page_cluster import SCRIPT as _CLUSTER
 from .page_taches import SCRIPT as _TACHES
 _PAGE = _PAGE.replace("<script>", _ATTENTE + _RECHERCHE + _TACHES + "<script>", 1)
 # gestes signalés au serveur (au plus un par minute) ; page rechargée sur la connexion quand la session est libérée
@@ -1208,4 +1212,4 @@ const dire=async geste=>{try{const r=await fetch("/actif"+(geste?"?geste=1":""),
 const geste=e=>{if(e.isTrusted&&Date.now()-dernier>60000){dernier=Date.now();dire(true)}};
 for(const t of ["pointerdown","keydown","input","wheel","touchmove"])addEventListener(t,geste,{capture:true,passive:true});
 setInterval(()=>dire(false),60000);document.addEventListener("visibilitychange",()=>{if(!document.hidden)dire(false)})})();</script>"""
-_PAGE = _PAGE.replace("</script></body></html>", "</script>" + _ACTIVITE + _APPAREIL + _DICTEE + _EDITEUR + _NOCODE + _DISCUSSION + _BLACKOPS + _AGENTGY + _SERVEURS + _MENUS + "</body></html>")
+_PAGE = _PAGE.replace("</script></body></html>", "</script>" + _ACTIVITE + _APPAREIL + _DICTEE + _EDITEUR + _NOCODE + _DISCUSSION + _BLACKOPS + _AGENTGY + _SERVEURS + _MENUS + _SUPERADMIN + _SERVICES + _OPS + _CLUSTER + "</body></html>")

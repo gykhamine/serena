@@ -43,6 +43,7 @@ from .installee import RACINE as RACINE_SERENA
 from .reseau import (adresse_locale)
 from .fichiers import (code_valide, ecrire_etat, lire_etat, lister, nouveau_code)
 from . import page_appli
+from .page_services import carte as carte_services
 
 
 class ServeurDepot:
@@ -53,10 +54,13 @@ class ServeurDepot:
                  serena_etat=lambda: "", code_admin: str = "",
                  code: str = "", serena=None, serena_git=lambda: False, serena_depot=lambda: False,
                  projets=None, hub=None, ia=None, blackops=None, agentgy=None, serveurs=None, sur_installe=lambda p: None, sur_modifie=lambda racine, fichier: None,
-                 langue=None, createur=None, comptes=None, gestion=None, types: dict | None = None, utilisateur=lambda: None, profil=None,
+                 langue=None, createur=None, comptes=None, gestion=None, superadmin=None, services=None, ops=None, types: dict | None = None, utilisateur=lambda: None, profil=None,
                  sur_deplace=lambda racine, ecrits, supprimes: None, hotes=lambda: (), session_unique: bool = False, tous_projets: bool = False, cloner=None, memoire=None, facteur=None, canal=None):
         self.hub, self.ia = hub, ia
         self.comptes, self.gestion = comptes, gestion
+        self.superadmin = superadmin
+        self.services = services
+        self.ops = ops
         self.canal = canal
         self.push = None
         if canal:
@@ -396,7 +400,7 @@ class ServeurDepot:
                 from ..page_hub import onglet as onglet_hub
             except ImportError:
                 from page_hub import onglet as onglet_hub
-        page = page.replace("__HUB__", (onglet_hub(self.textes) if self.hub and not public else "") + ("" if public else pop_up_deeper(self.textes)))
+        page = page.replace("__HUB__", (carte_services(self.textes) if self.services and not public else "") + (onglet_hub(self.textes) if self.hub and not public else "") + ("" if public else pop_up_deeper(self.textes)))
         bloc_ia = ""
         if self.ia and not public and (projets_ia := list(self.cibles())):
             try:
@@ -466,6 +470,7 @@ class ServeurDepot:
             p = {k[3:]: html.escape(v) for k, v in self.textes.items() if k.startswith("pj_")}
             admin = f'<label for="pja">{p["admin"]}</label><input id="pja" type="password" autocomplete="off">' if self.code_admin else ""
             gestion = (f'<div id="pj" hidden data-confirmer="{p["confirmer"]}"><p id="pje" hidden>{p["actif"]}</p><button id="pjo" type="button">{p["ouvrir"]}</button>'
+                       f'<button id="sau" type="button">{html.escape(self.textes["sa_titre"])}</button>'
                        f'<div id="pjg">{admin}<button id="pjs" type="button">{p["supprimer"]}</button></div></div>')
         page = page.replace("__FP__", "" if not noms and (public or not self.serena) else (
             f'<details class="carte" open id="fp" data-onglet="{x["titre"]}"><summary>{x["titre"]}</summary>'
@@ -498,7 +503,7 @@ class ServeurDepot:
                                                     "hors_ligne", "git_cours", "git_ok", "git_choisir", "serena_redemarre", "serena_maj", "serena_admin_seul", "depot_confirmer", "depot_public",
                                                     "installer_cours", "installer_ok", "installer_non_expose",
                                                     "creer_cours", "creer_ok", "creer_non_expose", "compte", "fermer", "liberer", "autres_adresses",
-                                                    *(k for k in self.textes if k.startswith(("fp_", "ia_", "canal_", "bac_", "notif_", "inv_", "majg_"))))}}).replace("<", "\\u003c")
+                                                    *(k for k in self.textes if k.startswith(("sa_", "ms_", "op_", "cl_", "fp_", "ia_", "canal_", "bac_", "notif_", "inv_", "majg_"))))}}).replace("<", "\\u003c")
         page = page.replace("__LOGO__", '<img class="serena" src="/logo.png" alt="Serena">' if LOGO.is_file() else "")
         if not self.code.isdigit():
             page = page.replace(' inputmode="numeric" maxlength="__LONGUEUR__"', ' autocapitalize="none" spellcheck="false" maxlength="__LONGUEUR__"')

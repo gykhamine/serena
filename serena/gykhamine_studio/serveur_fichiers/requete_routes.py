@@ -169,7 +169,7 @@ class _Routes:
                 except Exception as exc:
                     depot.sur_erreur(exc)
             return self._repondre(200, json.dumps(contenu).encode(), "application/json")
-        if url.path not in ("/push", "/inventaire", "/envoi", "/maj", "/comparer", "/git", "/serena", "/hub", "/ia", "/installer", "/creer", "/cloner", "/colorer", "/completer", "/fichiers", "/lire", "/ecrire", "/nocode", "/nb", "/memoire", "/otp", "/executer", "/canal", "/competences", "/langue", "/profil", "/systeme", "/comptes", "/gestion", "/liberer", "/blackops", "/agentgy", "/serveurs", "/tache", "/transcrire"):
+        if url.path not in ("/push", "/inventaire", "/envoi", "/maj", "/comparer", "/git", "/serena", "/hub", "/ia", "/installer", "/creer", "/cloner", "/colorer", "/completer", "/fichiers", "/lire", "/ecrire", "/nocode", "/nb", "/memoire", "/otp", "/executer", "/canal", "/competences", "/langue", "/profil", "/systeme", "/comptes", "/gestion", "/superadmin", "/services", "/ops", "/liberer", "/blackops", "/agentgy", "/serveurs", "/tache", "/transcrire"):
             return self._repondre(404)
         try:
             taille = int(self.headers.get("Content-Length", ""))
@@ -219,6 +219,12 @@ class _Routes:
             return self._inventaire({k: v[0] for k, v in parse_qs(url.query).items()})
         if url.path == "/gestion":
             return self._gestion(taille, parse_qs(url.query).get("action", [""])[0])
+        if url.path == "/ops":
+            return self._ops(taille)
+        if url.path == "/services":
+            return self._services(taille)
+        if url.path == "/superadmin":
+            return self._superadmin(taille)
         if url.path == "/comptes":
             return self._comptes(taille, parse_qs(url.query).get("action", [""])[0])
         if url.path in ("/executer", "/canal", "/competences"):

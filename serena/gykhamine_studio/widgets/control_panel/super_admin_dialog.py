@@ -34,7 +34,7 @@ class SuperAdminMixin:
                 def _fin():
                     box.set_sensitive(True)
                     err = rep.get("erreur")
-                    etat.set_text(tf(_P + "erreur", t(_P + "dernier") if err == "dernier" else err) if err else "")
+                    etat.set_text(tf(_P + "erreur", t(_P + err) if err in ("dernier", "base_injoignable") else err) if err else "")
                     if not err: apres(rep)
                     return False
                 GLib.idle_add(_fin)

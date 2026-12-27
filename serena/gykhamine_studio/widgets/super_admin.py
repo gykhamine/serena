@@ -93,6 +93,14 @@ print("@@SERENA_SA@@" + json.dumps(reponse))
 '''
 
 
+def _signaler_base(reponse: dict) -> dict:
+    """Serveur de base de données arrêté ou injoignable : code « base_injoignable » traduit par l'interface."""
+    texte = str(reponse.get("erreur", ""))
+    if any(x in texte for x in ("Connection refused", "could not connect to server", "Can't connect to")):
+        return {"erreur": "base_injoignable"}
+    return reponse
+
+
 def appeler(python: str, manage, demande: dict, delai: int = 120) -> dict:
     """Exécute la demande dans le projet ; renvoie toujours un dictionnaire ({"erreur": …} en cas d'échec)."""
     try:
@@ -102,6 +110,17 @@ def appeler(python: str, manage, demande: dict, delai: int = 120) -> dict:
         return {"erreur": str(e) if isinstance(e, OSError) else f"timeout {delai} s"}
     for ligne in reversed(r.stdout.splitlines()):
         if ligne.startswith(MARQUE):
-            return json.loads(ligne[len(MARQUE):])
+            return _signaler_base(json.loads(ligne[len(MARQUE):]))
     lignes = (r.stderr or r.stdout).strip().splitlines()
-    return {"erreur": lignes[-1] if lignes else f"code {r.returncode}"}
+    return _signaler_base({"erreur": "\n".join(lignes[-4:]) if lignes else f"code {r.returncode}"})
+
+
+def migrer(python: str, manage, base: str, delai: int = 600) -> dict:
+    """Applique les migrations (crée les tables des comptes) et attend la fin."""
+    try:
+        r = subprocess.run([python, str(manage), "migrate", "--noinput", f"--database={base}"], cwd=str(manage.parent),
+                           stdin=subprocess.DEVNULL, capture_output=True, text=True, errors="replace", timeout=delai)
+    except (OSError, subprocess.TimeoutExpired) as e:
+        return {"erreur": str(e) if isinstance(e, OSError) else f"timeout {delai} s"}
+    lignes = (r.stderr or r.stdout).strip().splitlines()
+    return {"nom": base} if r.returncode == 0 else _signaler_base({"erreur": "\n".join(lignes[-4:]) if lignes else f"code {r.returncode}"})

@@ -23,6 +23,8 @@ from .model_rotation_ui import ModelRotationMixin
 from .django_commands import DjangoCommandsMixin
 from .assistance_django import AssistanceDjangoMixin
 from .super_admin_dialog import SuperAdminMixin
+from .web_ops import WebOpsMixin
+from .web_cluster import WebClusterMixin
 from .docker_commands import DockerCommandsMixin
 from .gnome_shell_commands import GnomeShellCommandsMixin
 from .git_commands import GitCommandsMixin
@@ -65,7 +67,7 @@ class _RevealingTerminal:
         return self._term._log(*args, **kwargs)
 
 
-class ControlPanel(ServiceStateMixin, LaunchersMixin, SearchMixin, AiServicesMixin, ModelRotationMixin, DjangoCommandsMixin, AssistanceDjangoMixin, SuperAdminMixin, DockerCommandsMixin, GitCommandsMixin, GitServerMixin, GnomeShellCommandsMixin, ServersMixin, SystemNetworkMixin, SystemDnsHostsMixin, SystemTorMixin, SystemPackagesMixin, PostgresMixin, RedisServiceMixin, CoturnServiceMixin, FileServerMixin, ClusterDnsDhcpMixin, NginxSshMixin, NfsServerMixin, NfsReplicationMixin, VenvAntimicroxMixin, PluginsMixin, DbArchivesMixin, DashboardMixin, WebkitDashboardMixin, Gtk.Box):
+class ControlPanel(ServiceStateMixin, LaunchersMixin, SearchMixin, AiServicesMixin, ModelRotationMixin, DjangoCommandsMixin, AssistanceDjangoMixin, SuperAdminMixin, WebOpsMixin, WebClusterMixin, DockerCommandsMixin, GitCommandsMixin, GitServerMixin, GnomeShellCommandsMixin, ServersMixin, SystemNetworkMixin, SystemDnsHostsMixin, SystemTorMixin, SystemPackagesMixin, PostgresMixin, RedisServiceMixin, CoturnServiceMixin, FileServerMixin, ClusterDnsDhcpMixin, NginxSshMixin, NfsServerMixin, NfsReplicationMixin, VenvAntimicroxMixin, PluginsMixin, DbArchivesMixin, DashboardMixin, WebkitDashboardMixin, Gtk.Box):
     def __init__(self, get_project_root, get_config, show_toast, terminal_panel, on_export_gyboard=None, on_open_gyboard=None, on_save_gyboard=None, on_recent_changed=None, on_open_in_editor=None, on_load_project=None, ai_engine=None, on_show_ip_qr=None, on_open_wifi=None, on_open_dashboard=None, on_open_update=None, on_open_crypto=None, on_open_console=None, on_open_wallpaper=None, on_reveal_terminal=None):
         super().__init__(orientation=Gtk.Orientation.VERTICAL, spacing=6)
         self.set_hexpand(True)

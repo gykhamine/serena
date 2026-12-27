@@ -17,6 +17,7 @@ from ... import i18n
 from ...i18n import t, tf
 from urllib.parse import quote
 from ...canal import Canal
+from .. import mini_services, super_admin
 from ... import annonce
 from ...page_hub import PageHub
 from ...page_ia import PageIA
@@ -27,8 +28,9 @@ from ...serveur_fichiers import suppression_permise, code_valide, ServeurDepot, 
 from ...config import set_margins, enable_window_controls, get_graphical_session_user, work_subdir
 from ...database import save_config, get_recent_projects, get_recent_projects_full, delete_recent_project
 from ...ui_icons import tab_label_box
-from .. import tor_hidden_service_dialog as tor
+from .. import super_admin, tor_hidden_service_dialog as tor
 from ...serveur_fichiers.relais import DECALAGE
+from .. import super_admin
 from ... import agentgy, blackops
 
 _SERVICE_ONION = "serveur_fichiers"
@@ -610,6 +612,9 @@ class FileServerMixin:
                 code_admin=str(etat.get("code_admin") or nouveau_code()),
                 comptes=self._depot_comptes,
                 gestion=self._depot_gestion,
+                superadmin=self._depot_superadmin,
+                ops=self._depot_ops,
+                services=lambda action, nom: {"services": mini_services.etats(self.get_config())} if action == "etat" else mini_services.agir(nom, action, self.get_config()),
                 serena_git=lambda: _source_serena(self.app_principale.config) is not None,
                 serena_depot=lambda: bool((self.app_principale.config.get("serena_update_repo") or "").strip()),
                 projet=lambda: Path(r) if (r := self.get_project_root()) else None,
@@ -891,6 +896,16 @@ class FileServerMixin:
             if nom.endswith(".zip") and Path(_origine_zip(partage / nom) or "/").resolve() == cible:
                 (partage / nom).unlink(missing_ok=True)
         return {}
+
+    def _depot_superadmin(self, racine, d):
+        """Super administrateurs d'un projet Django, depuis la page (fil du serveur)."""
+        manage = next((m for m in (Path(racine) / "manage.py", *sorted(Path(racine).glob("*/manage.py"))) if m.is_file()), None)
+        if manage is None:
+            return {"erreur": "manage.py ?"}
+        python = venv_projet.python_projet(Path(racine), self.get_config())
+        if d["action"] == "migrer":
+            return super_admin.migrer(python, manage, str(d.get("base") or "default"))
+        return super_admin.appeler(python, manage, d)
 
     def _depot_comptes(self, action, d):
         """Identifiants changés depuis la page (fil du serveur). Les jetons ne sont jamais renvoyés."""

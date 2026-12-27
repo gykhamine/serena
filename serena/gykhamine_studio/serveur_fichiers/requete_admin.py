@@ -102,6 +102,63 @@ class _Admin:
             depot.sur_erreur(exc)
             self._repondre(500, str(exc).encode())
 
+    def _services(self, taille: int):
+        """PostgreSQL, Redis, NFS. Jamais en accès public ; depuis la machine elle-même ou avec le code administrateur."""
+        depot = self.server.depot
+        if self._restreint() or not depot.services or taille > 1_000:
+            self._vider(taille)
+            return self._repondre(409, depot.textes["git_refuse"].encode())
+        brut = self.rfile.read(taille)
+        if not self._proprietaire():
+            return self._repondre(403, depot.textes["sys_refus"].encode())
+        try:
+            d = json.loads(brut or b"{}")
+            self._repondre(200, json.dumps(depot.services(str(d.get("action", "")), str(d.get("service", "")))).encode(), "application/json")
+        except (ValueError, AttributeError):
+            self._repondre(422, depot.textes["echec"].encode())
+        except Exception as exc:
+            depot.sur_erreur(exc)
+            self._repondre(500, depot.textes["echec"].encode())
+
+    def _ops(self, taille: int):
+        """Réplication et venv. Jamais en accès public ; depuis la machine elle-même ou avec le code administrateur."""
+        depot = self.server.depot
+        if self._restreint() or not depot.ops or taille > 100_000:
+            self._vider(taille)
+            return self._repondre(409, depot.textes["git_refuse"].encode())
+        brut = self.rfile.read(taille)
+        if not self._proprietaire():
+            return self._repondre(403, depot.textes["sys_refus"].encode())
+        try:
+            d = json.loads(brut or b"{}")
+            self._repondre(200, json.dumps(depot.ops(str(d.get("action", "")), d)).encode(), "application/json")
+        except (ValueError, AttributeError, TypeError):
+            self._repondre(422, depot.textes["echec"].encode())
+        except Exception as exc:
+            depot.sur_erreur(exc)
+            self._repondre(500, depot.textes["echec"].encode())
+
+    def _superadmin(self, taille: int):
+        """Super administrateurs d'un projet. Jamais en accès public ; depuis la machine elle-même ou avec le code administrateur."""
+        depot = self.server.depot
+        if self._restreint() or not depot.superadmin or taille > 10_000:
+            self._vider(taille)
+            return self._repondre(409, depot.textes["git_refuse"].encode())
+        brut = self.rfile.read(taille)
+        if not self._proprietaire():
+            return self._repondre(403, depot.textes["sys_refus"].encode())
+        try:
+            d = json.loads(brut or b"{}")
+            racine = depot.cibles()[str(d.pop("projet", ""))]      # seuls les projets exposés : jamais un chemin libre
+            if d.get("action") not in ("infos", "creer", "modifier", "mot_de_passe", "supprimer", "migrer"):
+                raise ValueError("action")
+            self._repondre(200, json.dumps(depot.superadmin(racine, d)).encode(), "application/json")
+        except (ValueError, KeyError, AttributeError):
+            self._repondre(422, depot.textes["echec"].encode())
+        except Exception as exc:
+            depot.sur_erreur(exc)
+            self._repondre(500, depot.textes["echec"].encode())
+
     def _serena(self, action: str, source: str = "", taille: int = 0):
         """Vérifie ou met à jour Serena. Jamais en accès public ; une seule opération à la fois.
         `source` vide : dépôt réglé dans Serena ; "git", "zip" ou "dossier" : choisie sur la page. Elle apporte le code que
