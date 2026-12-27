@@ -170,6 +170,16 @@ for ligne in entree:
 '''
 
 
+def imports_seuls(code: str) -> bool:
+    """La cellule ne contient que des importations (commentaires et docstrings mis à part)."""
+    try:
+        corps = ast.parse(textwrap.dedent(code)).body
+    except (SyntaxError, ValueError):
+        return False
+    utiles = [n for n in corps if not (isinstance(n, ast.Expr) and isinstance(n.value, ast.Constant) and isinstance(n.value.value, str))]
+    return bool(utiles) and all(isinstance(n, (ast.Import, ast.ImportFrom)) for n in utiles)
+
+
 class _Simple:
     def __init__(self, cwd):
         self.p = subprocess.Popen([sys.executable, "-u", "-c", _BOUCLE], cwd=cwd, text=True, encoding="utf-8",
@@ -225,12 +235,13 @@ class _Session:
         self.noyau, self.sorties, self.cours, self.numero, self.message = None, [], False, 0, "Python"
         self.id_canal, self.retour = None, None
         self.affichages, self.journal = {}, None
+        self.echec_import = "Import"
 
-    def demarrer(self, code, cwd, canal=None, projet="", fichier=""):
+    def demarrer(self, code, cwd, canal=None, projet="", fichier="", imports=()):
         """À appeler sous _VERROU, session libre."""
         self.cours, self.sorties, self.numero, self.id_canal = True, [], self.numero + 1, None
         self.retour, self.affichages, self.journal = None, {}, None
-        threading.Thread(target=self.travail, args=(code, cwd, canal, projet, fichier), daemon=True).start()
+        threading.Thread(target=self.travail, args=(code, cwd, canal, projet, fichier, imports), daemon=True).start()
 
     def recevoir(self, genre, v):
         if genre == "clear":
@@ -272,7 +283,26 @@ class _Session:
             time.sleep(0.1)
         raise ValueError("occupé")
 
-    def travail(self, code, cwd, canal=None, projet="", fichier=""):
+    def importer(self, noyau, imports, textes_echec="Import") -> bool:
+        """Lance les cellules d'imports pas encore faites sur ce noyau. False : interrompu, la cellule ne doit pas partir."""
+        faits = noyau.__dict__.setdefault("importes", set())
+        for code in imports:
+            if code in faits:
+                continue
+            erreurs = []
+            noyau.execute(code, lambda genre, v: erreurs.append(v) if genre == "output" and v.get("output_type") == "error" else None)
+            if not noyau.vivant() or any("KeyboardInterrupt" in (str(e.get("ename")) + str(e.get("evalue"))) for e in erreurs):
+                for e in erreurs:
+                    self.recevoir("output", e)
+                return False
+            if erreurs:      # signalé sans bloquer : la cellule demandée n'en a peut-être pas besoin
+                detail = _serena("notebook_core").strip_ansi(str(erreurs[0].get("evalue") or erreurs[0].get("ename")))
+                self.recevoir("output", {"output_type": "stream", "name": "stderr", "text": f"{textes_echec} : {detail}\n"})
+            else:
+                faits.add(code)
+        return True
+
+    def travail(self, code, cwd, canal=None, projet="", fichier="", imports=()):
         retour = etat = None
         try:
             if not (self.noyau and self.noyau.vivant()):
@@ -287,7 +317,12 @@ class _Session:
                                                   lambda: self.relancer(code, cwd, canal, projet, fichier))
                 self.journal = retour / "journal.txt"
                 noyau.execute(avant, lambda genre, v: self.recevoir(genre, v) if genre == "output" and v.get("output_type") == "error" else None)
-            noyau.execute(code, self.recevoir)
+            if self.importer(noyau, imports, self.echec_import):
+                if canal:
+                    noyau.execute(carnet_projet.copies_natives(code), lambda *a: None)
+                noyau.execute(code, self.recevoir)
+            if canal and noyau.vivant():
+                noyau.execute(carnet_projet.APRES_CELLULE, lambda *a: None)
         except Exception as exc:
             self.recevoir("output", {"output_type": "error", "ename": type(exc).__name__, "evalue": str(exc), "traceback": [str(exc)]})
         finally:
@@ -457,7 +492,9 @@ def carnet(projet: str, cwd: str, d: dict, message: str = "Python", canal=None, 
         s.message = message
         if action == "executer" and not s.cours:
             code = code_a_executer(d.get("type"), str(d["code"]), textes)
-            s.demarrer(code, cwd, canal, projet, str(d.get("fichier") or ""))
+            autres = [str(x) for x in d.get("imports") or []] if d.get("type") == "code" else []
+            s.echec_import = (textes or {}).get("fp_nb_import_echec", "Import")
+            s.demarrer(code, cwd, canal, projet, str(d.get("fichier") or ""), [x for x in autres if imports_seuls(x)])
         elif action == "executer":
             raise ValueError("occupé")
         elif action == "repondre":      # réponse à un input() en attente

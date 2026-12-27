@@ -109,12 +109,14 @@ const canalAppel=async(q,corps)=>{const r=await fetch("/canal?"+new URLSearchPar
 // téléversement seulement quand on demande un fichier à lire, pas un dossier ni un emplacement d'enregistrement
 const demandeFichier=t=>/fichier|file|photo|image|logo|document|pdf|csv|excel|zip|vid[ée]o|audio/i.test(t)&&
  !/dossier|r[ée]pertoire|folder|director|emplacement|destination|sortie|output|enregistr|sauvegard|export/i.test(t);
+// referme l'exploration sans rien choisir (bouton en haut et en bas : la liste peut être longue)
+function fermable(bloc){const b=()=>bouton(T.fp_fermer_arbre,()=>bloc.replaceChildren());bloc.prepend(b());bloc.append(b())}
 function zoneFichier(projet,choisi,libelle=""){const z=creerEl("div"),arbre=creerEl("div"),envoi=creerEl("input",{type:"file"}),chemin=creerEl("input",{autocomplete:"off",autocapitalize:"none",spellcheck:false});
  z.append(bouton(T.canal_arbre,async()=>{try{const d=await canalAppel({action:"arbre",projet}),dossiers=new Map([["",arbre]]);arbre.replaceChildren();
    for(const f of d.fichiers){const parties=f.split("/");let cle="",parent=arbre;
     for(const nom of parties.slice(0,-1)){cle+=nom+"/";let n=dossiers.get(cle);if(!n){n=creerEl("details");n.style.marginLeft=".8em";n.append(creerEl("summary",{textContent:""+nom}));parent.append(n);dossiers.set(cle,n)}parent=n}
     parent.append(bouton(""+parties.at(-1),()=>choisi(f)))}
-   arbre.prepend(filtreArbre(arbre,"button"))}catch(e){noter(String(e),false)}}),arbre,
+   arbre.prepend(filtreArbre(arbre,"button"));fermable(arbre)}catch(e){noter(String(e),false)}}),arbre,
   ...(demandeFichier(libelle)?[creerEl("label",{textContent:T.canal_appareil}),envoi]:[]),creerEl("label",{textContent:T.canal_chemin}),chemin,bouton(T.canal_valider,()=>{if(chemin.value.trim())choisi(chemin.value.trim())}));
  // parcours du serveur depuis « / » : un arbre, chaque dossier se déplie sur place
  arbre.className="arbre-fs";
@@ -131,7 +133,7 @@ function zoneFichier(projet,choisi,libelle=""){const z=creerEl("div"),arbre=cree
    const fichiers=d.fichiers.map(n=>{const b=bouton("📄 "+n,()=>choisi(sous(n)));b.dataset.nom=n;b.style.display="block";return b});
    dans.replaceChildren(bouton(T.fp_choisir_dossier,()=>choisi(d.chemin)),...dossiers,...fichiers,
      ...(d.plus?[creerEl("small",{textContent:T.fp_liste_coupee})]:[]));filtre.oninput()};
- z.append(bouton(T.fp_parcourir,async()=>{try{const vise=chemin.value.trim();await remplir("/",corpsFs);racine.replaceChildren(filtre,corpsFs);
+ z.append(bouton(T.fp_parcourir,async()=>{try{const vise=chemin.value.trim();await remplir("/",corpsFs);racine.replaceChildren(filtre,corpsFs);fermable(racine);
    let bloc=corpsFs;// un chemin déjà saisi est déplié jusqu'à lui
    for(const nom of vise.startsWith("/")?vise.split("/").filter(Boolean):[]){const p=[...bloc.children].find(x=>x.tagName=="DETAILS"&&x.dataset.nom==nom);
      if(!p)break;await p.charger();p.open=true;bloc=p.lastChild}}catch(e){noter(String(e),false)}}),racine);

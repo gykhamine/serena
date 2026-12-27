@@ -87,7 +87,32 @@ def preparer(canal, projet: str, racine: str, fichier: str):
             # le noyau est lancé avec « -f connexion.json » : un script qui lit sys.argv le prendrait pour ses arguments
             f"if 'ipykernel' in _sys.argv[0] and _sys.argv[1:2] == ['-f']:\n    del _sys.argv[1:]\n"
             f"if '_serena_pret' not in globals():\n    exec({fonctions!r}, globals())\n    _serena_pret = True\n")
+    # ajouts (noyau_projet.py) : venv du projet, lecture depuis la racine, rechargement des modules modifiés
+    module = str(Path(__file__).resolve().parent / "noyau_projet.py")
+    try:
+        python = str(canal.python(racine))
+    except Exception as exc:
+        canal.sur_erreur(exc)
+        python = ""
+    code += (f"if '_serena_noyau' not in globals():\n"
+             f"    import importlib.util as _iu\n"
+             f"    _spec = _iu.spec_from_file_location('_serena_noyau_projet', {module!r})\n"
+             f"    _serena_noyau = _iu.module_from_spec(_spec)\n"
+             f"    _spec.loader.exec_module(_serena_noyau)\n"
+             f"    _serena_noyau.ouvrir(globals())\n"
+             f"_serena_noyau.chemins[:] = {chemins!r}\n"
+             f"_serena_noyau.venv({python!r})\n"
+             f"_serena_noyau.recharger(globals())\n")
     return retour, code
+
+
+# après la cellule : retient la version chargée des modules du projet qu'elle a importés
+APRES_CELLULE = "if '_serena_noyau' in globals():\n    _serena_noyau.noter()\n    _serena_noyau.retirer()\n"
+
+
+def copies_natives(code: str) -> str:
+    """À exécuter juste avant la cellule : copies lisibles par les bibliothèques natives (noyau_projet.poser)."""
+    return f"if '_serena_noyau' in globals():\n    _serena_noyau.poser({code!r})\n"
 
 
 def ouvrir_suivi(canal, retour: Path, projet: str, fichier: str, racine: str, pid, relancer) -> dict:

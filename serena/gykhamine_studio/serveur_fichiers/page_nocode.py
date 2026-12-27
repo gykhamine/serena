@@ -343,7 +343,7 @@ SCRIPT = SCRIPT[:-len("</script>")] + r"""
   // les boutons du retour sur une rangée, comme ceux de la cellule
   const actions=creerEl("div",{className:"nb-actions"});actions.style.cssText="display:flex;flex-wrap:wrap;align-items:center";
   if(c!=cellules[cellules.length-1]&&c.brut.length&&c.brut.some(o=>/NameError/.test(o.ename||texte(o.text)||(o.traceback||[]).join(""))||/NameError/.test(o.rendu||"")))
-   actions.append(btn("▶▶ "+T.fp_nb_jusquici,async()=>{for(const x of cellules.slice(0,cellules.indexOf(c)+1))if(!await lancer(x))break}));
+   actions.append(btn("▶▶ "+T.fp_nb_jusquici,()=>enchainer(cellules.slice(0,cellules.indexOf(c)+1))));
   if(c.brut.length||(c.liens||[]).length)actions.append(btn("✕ "+T.fp_nb_effacer_un,()=>{if(actif==c)return noter(T.occupe,false);c.brut=[];c.liens=[];c.fichiers=null;c.canal=null;c.numero=0;retours(c);garder()}));
   if(c.brut.length)actions.append(boutonCopie(()=>[...c.sortie.querySelectorAll("pre,table")].map(p=>p.textContent).join("\n")));
   if(c.brut.length){const pas=f=>{zoomer(c,(c.meta?.gs_zoom_retour||1)*f);garder()};
@@ -380,6 +380,7 @@ SCRIPT = SCRIPT[:-len("</script>")] + r"""
    lire:async()=>({fini:actif!==c,demande:c.demandeAppareil}),envoyer:async(nom,blob)=>(await canalAppel({action:"envoyer",projet:projet.value,nom},blob)).chemin,
    repondre:(n,valeur)=>requete("/nb",{},JSON.stringify({action:"repondre",n,valeur}))})}
   if(c.question?.n==q.n)return;c.question?.d.close();const d=boite(q.invite||T.canal_question);c.question={n:q.n,d};
+  d.append(commandes());
   const repondre=async v=>{try{await requete("/nb",{},JSON.stringify({action:"repondre",n:q.n,valeur:v}));d.close()}catch(e){noter(typeof e=="string"?e:T.echec,false)}};
   if(q.genre=="oui_non")d.append(bouton(T.canal_oui,()=>repondre(q.oui)),bouton(T.canal_non,()=>repondre(q.non)));
   else if(q.genre=="chemin")d.append(zoneFichier(projet.value,repondre,q.invite||""));
@@ -387,19 +388,36 @@ SCRIPT = SCRIPT[:-len("</script>")] + r"""
   // téléphone : le panneau couvre les cellules, on le referme pour laisser voir la question
   if(matchMedia("(max-width:55.99em)").matches){$("nbk").classList.remove("nb-cote");$("nbvolet")?.setAttribute("aria-expanded",false)}
   d.classList.add("integre");c.vue.append(d);d.show();d.scrollIntoView({block:"nearest"})}
+ // cellule en cours : laquelle, la voir, la sauter, ou tout arrêter
+ let chaine=null;
+ const interrompre=()=>requete("/nb",{},JSON.stringify({action:"interrompre"})).catch(()=>{});
+ function sauter(){if(!actif)return;actif.saut=true;actif.question?.d.close();interrompre()}
+ function toutArreter(){if(chaine)chaine.stop=true;sauter()}
+ const commandes=()=>{const z=creerEl("div");z.style.cssText="display:flex;flex-wrap:wrap;gap:.4em";z.append(btn("⏭ "+T.fp_nb_sauter,sauter),btn("⏹ "+T.fp_nb_tout_arreter,toutArreter));return z};
+ let suivi=null,suivie=null;
+ function montrerSuivi(c){if(!suivi){suivi=creerEl("div",{id:"nbsuivi",hidden:true});
+    suivi.style.cssText="position:fixed;top:var(--nbhaut,0px);left:.5em;right:.5em;margin:0 auto;max-width:34em;z-index:4;background:Canvas;color:CanvasText;border:1.5px solid rgb(88,128,184);border-radius:.8em;padding:.4em .6em;box-shadow:0 4px 14px #0006";
+    const texte=creerEl("b"),z=commandes();z.prepend(btn(T.fp_nb_voir,()=>suivie?.vue.scrollIntoView({block:"center"})));suivi.append(texte,z);$("nbk").append(suivi)}
+  if(suivie)suivie.vue.style.outline="";suivie=c;suivi.hidden=!c;
+  if(c){suivi.firstChild.textContent=T.canal_cours+" : "+T.fp_nb_cellule+" "+(cellules.indexOf(c)+1)+" / "+cellules.length;c.vue.style.outline="2px solid rgb(88,128,184)"}}
+ async function enchainer(liste){if(actif||chaine)return noter(T.occupe,false);const moi=chaine={stop:false};
+  try{for(const x of liste){if(moi.stop||!await lancer(x))break}}finally{chaine=null}}
  async function lancer(c){c.liens=[];if(c.type=="markdown"&&c.code.trim()&&c.apercu.hidden)await apercu(c);if(!["code","commande"].includes(c.type)||!c.code.trim())return true;if(actif)return false;actif=c;c.canal=null;
    // même spinner et même barre que les autres traitements de la page
-   const w=attente(T.canal_cours+" : "+(nomf.value||"Notebook")+" · "+(cellules.indexOf(c)+1));w.executer();w.arretable(()=>requete("/nb",{},JSON.stringify({action:"interrompre"})));
-  try{await sauver();let r=await requete("/nb",{},JSON.stringify({action:"executer",type:c.type,code:c.code,fichier:nomf.value}));
+   const w=attente(T.canal_cours+" : "+(nomf.value||"Notebook")+" · "+(cellules.indexOf(c)+1));w.executer();w.arretable(toutArreter);
+   c.saut=false;montrerSuivi(c);
+  try{await sauver();if(c.saut){c.sortie.textContent=T.fp_nb_sautee;return !chaine?.stop}let r=await requete("/nb",{},JSON.stringify({action:"executer",type:c.type,code:c.code,fichier:nomf.value,
+     imports:cellules.filter(x=>x!==c&&x.type=="code"&&x.code.trim()).map(x=>x.code)}));
    window.suivreCanal?.();      // la cellule apparaît dans le canal dès son départ
-   for(;;){window.SerenaVoix?.attendre(r.canal);c.numero=r.numero;c.brut=r.brut;retours(c);if(!r.cours)break;if(r.demande)questionnerCellule(c,r.demande);c.sortie.prepend(creerEl("small",{textContent:T.attente+" "}));
+   for(;;){window.SerenaVoix?.attendre(r.canal);c.numero=r.numero;c.brut=r.brut;retours(c);if(!r.cours)break;if(c.saut)interrompre();else if(r.demande)questionnerCellule(c,r.demande);c.sortie.prepend(creerEl("small",{textContent:T.attente+" "}));
     await new Promise(f=>setTimeout(f,600));r=await requete("/nb",{},JSON.stringify({action:"etat"}))}
    window.SerenaVoix?.attendre(r.canal);c.canal=r.canal;c.fichiers=r.fichiers;c.liens=r.liens;retours(c);await sauver();
+   if(c.saut){c.sortie.prepend(creerEl("small",{textContent:T.fp_nb_sautee}));return !chaine?.stop}      // sautée : la suite continue
    const page=(c.fichiers||[]).find(f=>f[0].endsWith(".page.html"));
    if(page){garder();location.assign(page[1]+"&page=1")}      // envoyer_page() : ouverte directement
    else if(c.canal)window.suivreCanal?.();      // pour parler()
    return !r.sorties.some(o=>o.erreur)}
-  catch(e){c.sortie.textContent=typeof e=="string"?e:T.echec+" : "+(e?.message||e);return false}finally{w.fin();actif=null;c.question?.d.close();c.question=null}}
+  catch(e){c.sortie.textContent=typeof e=="string"?e:T.echec+" : "+(e?.message||e);return false}finally{w.fin();actif=null;c.question?.d.close();c.question=null;montrerSuivi(null)}}
  const dessiner=()=>{zone.replaceChildren(...cellules.map(c=>c.vue));cellules.forEach(c=>c.entete());cellules.forEach(c=>c.monter());cellules.forEach((c,i)=>c.debut.style.display=i==cellules.length-1?"inline-block":"none")};
  function ajouter(d={},rang=cellules.length){const c={type:d.type||"code",code:d.code||"",brut:d.sorties||[],numero:d.numero||0,meta:d.meta,canal:d.canal,fichiers:d.fichiers,liens:d.liens},
    v=c.vue=creerEl("div"),z=creerEl("textarea",{value:c.code,spellcheck:false,autocapitalize:"off",wrap:"off"});c.sortie=creerEl("div");
@@ -432,7 +450,7 @@ SCRIPT = SCRIPT[:-len("</script>")] + r"""
    btn("▲",()=>bouger(-1),T.fp_nc_monter),btn("▼",()=>bouger(1),T.fp_nc_descendre),btn("+",()=>{ajouter({},cellules.indexOf(c)+1).focus()},T.fp_nc_ajouter),boutonCopie(()=>c.code),
    btn(T.fp_supprimer,()=>{cellules.splice(cellules.indexOf(c),1);dessiner();garder()},T.fp_supprimer),...zoomCarte(v));
   if(c.type=="code"&&document.getElementById("ia"))outils.prepend(btn("✨ "+T.ia_generer,()=>iaCellule(c,z,poser,outils)));
-  c.debut=btn("▶▶ "+T.fp_nb_jusquici,async()=>{for(const x of cellules.slice(0,cellules.indexOf(c)+1))if(!await lancer(x))break});outils.append(c.debut);
+  c.debut=btn("▶▶ "+T.fp_nb_jusquici,()=>enchainer(cellules.slice(0,cellules.indexOf(c)+1)));outils.append(c.debut);
   cellules.splice(rang,0,c);dessiner();taille();retours(c);return z}
  // génération par l'IA : les cellules précédentes (commandes comprises) partent en contexte
  function iaCellule(c,z,poser,outils){const d=boite(T.ia_generer),q=creerEl("textarea",{rows:4}),etat=creerEl("p",{role:"status"});
@@ -467,7 +485,7 @@ SCRIPT = SCRIPT[:-len("</script>")] + r"""
  $("nba").onclick=()=>ajouter().focus();
  $("nbr").onclick=()=>requete("/nb",{},JSON.stringify({action:"redemarrer"})).then(()=>noter(T.fp_nb_redemarrer),e=>noter(String(e),false));
  $("nbe").textContent="↓ .ipynb";$("nbe").onclick=()=>exporter("ipynb");
- $("nbe").after(btn("+ Markdown",()=>ajouter({type:"markdown"}).focus()),btn("▶▶ "+T.fp_nb_tout,async()=>{for(const c of [...cellules])if(!await lancer(c))break}),
+ $("nbe").after(btn("+ Markdown",()=>ajouter({type:"markdown"}).focus()),btn("▶▶ "+T.fp_nb_tout,()=>enchainer([...cellules])),
   btn(T.fp_nb_effacer,()=>{cellules.forEach(c=>{c.brut=[];c.numero=0;retours(c)});garder()}),caseCode(),btn("↓ PDF",()=>exporter("pdf")),btn("↓ Word",()=>exporter("docx")),btn("↓ "+T.fp_nb_script,()=>exporter("py")),
   btn(T.fp_nb_script_projet,()=>ecrireScript()),btn(T.fp_nb_carnet_projet,()=>sauver(true)),
   btn(T.fp_nb_nouveau,()=>{cellules=[];nomf.value="";empreinte="";garde=null;script=scriptE="";montrerGarde();ajouter();garder()}));
