@@ -68,7 +68,8 @@ def _ecrire(texte):
         pass
     except OSError:
         return   # dossier de travail absent (disque pas monté…) : pas de journal sur disque, et surtout pas de dossier ~/Gykhamine en mémoire vive
-    with open(chemin, "a", encoding="utf-8") as fichier:
+    from .journal_fichier import ouvrir
+    with ouvrir(chemin) as fichier:
         fichier.write(f"[{datetime.now().strftime('%Y-%m-%d %H:%M:%S')}] {texte}\n")
 
 

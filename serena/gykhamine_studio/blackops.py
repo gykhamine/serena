@@ -17,7 +17,7 @@ from pathlib import Path
 
 from gi.repository import GLib
 
-from . import blackops_source, venv_projet
+from . import blackops_source, venv_projet, journal_fichier
 from .config import work_subdir
 from .database import is_port_in_use
 from .net_dualstack import hostport
@@ -149,7 +149,7 @@ def lancer(cfg):
         cmd = [py, str(manage), "runserver", "--noreload", hostport("127.0.0.1", p)]
         env = {**os.environ, "PYTHONUNBUFFERED": "1", "PYTHONDONTWRITEBYTECODE": "1", "DJANGO_COLORS": "nocolor"}
         try:
-            journal = open(work_subdir("logs") / "blackops.log", "ab")
+            journal = journal_fichier.ouvrir(work_subdir("logs") / "blackops.log", "ab")
         except OSError:
             journal = subprocess.DEVNULL
         try:

@@ -9,6 +9,7 @@ Fichiers : <dossier de travail>/automation/ (étapes .json, script .py, journal 
 Les méthodes (boutons de l'interface) s'exécutent sur le thread GTK, sur l'instance déjà vivante de leur classe."""
 from __future__ import annotations
 from .i18n import t
+from . import journal_fichier
 from .erreurs import journaliser_erreur, signaler_erreur
 import ast, importlib, inspect, json, os, re, socket, subprocess, sys, threading, time, urllib.error, urllib.request
 from pathlib import Path
@@ -758,7 +759,7 @@ def _log(msg: str) -> None:
         lp.parent.mkdir(parents=True, exist_ok=True)
         if lp.exists() and lp.stat().st_size > 1_000_000:
             lp.replace(lp.with_suffix(".log.1"))
-        with lp.open("a", encoding="utf-8") as f:
+        with journal_fichier.ouvrir(lp) as f:
             f.write(f"{time.strftime('%Y-%m-%d %H:%M:%S')} {msg}\n")
     except OSError:
         signaler_erreur()

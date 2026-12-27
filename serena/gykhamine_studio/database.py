@@ -21,6 +21,7 @@ est ajoutée à côté de la fonction synchrone (jamais supprimée : elle
 reste utilisée telle quelle par _ensure_whisper_server dans ai_engine.py,
 déjà appelée depuis un thread d'arrière-plan, donc pas concernée)."""
 from .erreurs import signaler_erreur
+from . import journal_fichier
 import sqlite3
 import json
 import hashlib
@@ -669,7 +670,7 @@ def _get_log_path(config: dict) -> Path:
 
 def log_to_file(config: dict, message: str):
     try:
-        with open(_get_log_path(config), "a", encoding="utf-8") as f:
+        with journal_fichier.ouvrir(_get_log_path(config)) as f:
             f.write(f"[{datetime.now().strftime('%Y-%m-%d %H:%M:%S')}] {message}\n")
     except FileNotFoundError:
         return   # dossier de travail absent : pas de journal sur disque (et pas de rebond vers global_log)
@@ -1193,7 +1194,7 @@ def clear_log_file(config: dict) -> bool:
     try:
         p = _get_log_path(config)
         p.parent.mkdir(parents=True, exist_ok=True)
-        with open(p, "w", encoding="utf-8"): pass
+        with journal_fichier.ouvrir(p, "w"): pass
         return True
     except Exception as e:
         global_log(tf("database.py:log:1080:19", e))

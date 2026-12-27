@@ -7,6 +7,7 @@ from datetime import datetime
 # et config.disable_recent_files_tracking
 from ..config import ensure_root_session_env, disable_recent_files_tracking, force_software_renderer_workaround, force_no_vulkan, force_wayland_backend, force_in_process_dialogs, force_webkit_sans_gel
 from .. import i18n
+from .. import journal_fichier
 from ..i18n import t, tf
 force_software_renderer_workaround()
 force_no_vulkan()   # Vulkan interdit partout (voir config.force_no_vulkan)
@@ -27,7 +28,7 @@ try:
         # dossier ~/Gykhamine fabriqué à sa place.
         _crash_log = Path(DEFAULT_CONFIG["log_file_path"]).parent / "crash_stderr.log"
         _crash_log.parent.mkdir(exist_ok=True)
-        _f = open(_crash_log, "a", buffering=1, encoding="utf-8")
+        _f = journal_fichier.ouvrir(_crash_log, buffering=1)
         _f.write("\n===== lancement %s =====\n" % datetime.now().isoformat(timespec="seconds"))
         os.dup2(_f.fileno(), 2)
         faulthandler.enable(file=_f, all_threads=True)
