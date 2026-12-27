@@ -3,6 +3,10 @@ import os, sys, subprocess, threading, socket, tempfile, re, shutil
 from pathlib import Path
 from datetime import datetime
 
+# Root dès le démarrage (plus de « Permission denied ») : voir droits.py
+from ..droits import prendre_les_droits
+prendre_les_droits()
+
 # Doit tourner AVANT tout import gi/GTK/GIO : voir config.ensure_root_session_env
 # et config.disable_recent_files_tracking
 from ..config import ensure_root_session_env, disable_recent_files_tracking, force_software_renderer_workaround, force_no_vulkan, force_wayland_backend, force_in_process_dialogs, force_webkit_sans_gel
