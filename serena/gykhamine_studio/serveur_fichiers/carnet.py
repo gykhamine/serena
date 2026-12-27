@@ -6,6 +6,7 @@ import ast
 import atexit
 import base64
 import tempfile
+import textwrap
 from pathlib import Path
 import json
 import re
@@ -203,6 +204,7 @@ class _Noyau:
     def __init__(self, nbc, cwd):
         self.k = nbc.KernelSession(cwd=cwd)
         self.k.start()
+        self.k.execute("get_ipython().magics_manager.auto_magic = False", lambda *a: None)
         self.pid = getattr(getattr(self.k.km, "provisioner", None), "pid", None)
 
     def execute(self, code, sur):
@@ -403,6 +405,21 @@ def code_commande(commande: str) -> str:
             f"_commande({commande!r})\n")
 
 
+def code_a_executer(genre, code: str, textes: dict) -> str:
+    """Code envoyé au noyau selon le type de la cellule. ValueError : ce type n'a pas le droit d'exécuter cela.
+
+    « commande » : shell. « code » : Python seulement (ni !commande, ni %magie, ni %%bash). Tout autre type : rien."""
+    if genre == "commande":
+        return code_commande(code)
+    if genre != "code":
+        raise ValueError(textes["fp_nb_pas_executable"])
+    try:
+        ast.parse(textwrap.dedent(code))
+    except (SyntaxError, ValueError) as exc:
+        raise ValueError(f'{textes["fp_nb_pas_python"]} ({getattr(exc, "lineno", None) or 1})') from None
+    return code
+
+
 def carnet(projet: str, cwd: str, d: dict, message: str = "Python", canal=None, textes=None) -> dict:
     action = d["action"]
     if action == "exporter":
@@ -434,7 +451,7 @@ def carnet(projet: str, cwd: str, d: dict, message: str = "Python", canal=None, 
         s = _SESSIONS.setdefault(projet, _Session())
         s.message = message
         if action == "executer" and not s.cours:
-            code = code_commande(str(d["code"])) if d.get("type") == "commande" else str(d["code"])
+            code = code_a_executer(d.get("type"), str(d["code"]), textes)
             s.demarrer(code, cwd, canal, projet, str(d.get("fichier") or ""))
         elif action == "executer":
             raise ValueError("occupé")

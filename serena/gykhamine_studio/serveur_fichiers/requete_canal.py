@@ -189,6 +189,9 @@ class _Canal:
                     e["fichiers"] = [x for x in e["fichiers"] if not x[0].endswith(".voix.txt")]
                     e["fichiers"] = [(n, t, f"/c?id={e['id']}&nom={quote(n, safe='', errors='surrogateescape')}"
                                            f"&j={depot.jeton('c:' + e['id'], n)}") for n, t in e["fichiers"]]
+                # les cellules du Notebook restent dans le Notebook : le canal ne les montre pas, la page reçoit seulement leur voix
+                donnees["voix"] = [{k: e[k] for k in ("id", "etat", "paroles")} for e in donnees["executions"] if e.get("notebook")]
+                donnees["executions"] = [e for e in donnees["executions"] if not e.get("notebook")]
         except ValueError:
             return refuser()
         except OSError as exc:

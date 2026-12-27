@@ -117,6 +117,8 @@ class _Routes:
         url = urlsplit(self.path)
         if not self._local():
             return self._repondre(403)
+        if url.path == "/actif":
+            return self._activite(url.query == "geste=1")
         if url.path == "/connexion":
             if self._occupe():
                 return self._repondre(423, depot.textes["occupe"].encode())

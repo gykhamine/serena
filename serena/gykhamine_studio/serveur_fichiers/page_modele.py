@@ -883,7 +883,7 @@ if($("exe")){let minuteur=0,dernier="";
  const versLog=e=>sortie(e.id,titre(e)+(e.journal?"\\n"+e.journal:""),!["echec","arrete"].includes(e.etat),e.fichiers);
  const suivre=async(action="liste",id="")=>{clearTimeout(minuteur);if($("c").value.trim().length!=$("c").maxLength)return;let encours=false;
   try{const r=await fetch("/canal?"+new URLSearchParams({action,id}),{method:"POST",headers:{"X-Code":$("c").value.trim()}});
-   if(!r.ok)return spinner([]);const d=await r.json(),brut=JSON.stringify(d);encours=d.executions.some(e=>e.etat=="cours"||e.ressources);spinner(d.executions);SerenaVoix.entendre(d.executions);
+   if(!r.ok)return spinner([]);const d=await r.json(),brut=JSON.stringify(d);encours=d.executions.some(e=>e.etat=="cours"||e.ressources)||(d.voix||[]).some(e=>e.etat=="cours");spinner(d.executions);SerenaVoix.entendre([...d.executions,...(d.voix||[])]);
    if(brut!=dernier){dernier=brut;for(const e of d.executions)if(journal.some(x=>x.id==e.id))versLog(e);afficher(d.executions)}
    for(const e of d.executions)questionner(e,suivre)}
   catch(e){encours=true}
@@ -1190,4 +1190,10 @@ from .page_blackops import SCRIPT as _BLACKOPS
 from .page_recherche import SCRIPT as _RECHERCHE
 from .page_taches import SCRIPT as _TACHES
 _PAGE = _PAGE.replace("<script>", _RECHERCHE + _TACHES + "<script>", 1)
-_PAGE = _PAGE.replace("</script></body></html>", "</script>" + _APPAREIL + _DICTEE + _EDITEUR + _NOCODE + _DISCUSSION + _BLACKOPS + _MENUS + "</body></html>")
+# gestes signalés au serveur (au plus un par minute) ; page rechargée sur la connexion quand la session est libérée
+_ACTIVITE = """<script>(()=>{let dernier=0;
+const dire=async geste=>{try{const r=await fetch("/actif"+(geste?"?geste=1":""),{method:"POST"});if(r.status==401)location.reload()}catch(e){}};
+const geste=e=>{if(e.isTrusted&&Date.now()-dernier>60000){dernier=Date.now();dire(true)}};
+for(const t of ["pointerdown","keydown","input","wheel","touchmove"])addEventListener(t,geste,{capture:true,passive:true});
+setInterval(()=>dire(false),60000);document.addEventListener("visibilitychange",()=>{if(!document.hidden)dire(false)})})();</script>"""
+_PAGE = _PAGE.replace("</script></body></html>", "</script>" + _ACTIVITE + _APPAREIL + _DICTEE + _EDITEUR + _NOCODE + _DISCUSSION + _BLACKOPS + _MENUS + "</body></html>")

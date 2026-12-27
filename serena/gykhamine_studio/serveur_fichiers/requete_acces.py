@@ -6,7 +6,7 @@ import ipaddress
 import secrets
 import time
 from urllib.parse import urlsplit
-from .reglages import (SESSIONS_MAX)
+from .reglages import (SESSIONS_MAX, SESSION_INACTIVE)
 from .rendu import (_AJUSTE_TEXTE)
 from .session import (_uid_client, _uids_serveur)
 
@@ -47,8 +47,31 @@ class _Acces:
 
     nouveau_cookie = cookie_connexion = ""
 
+    def _expirer(self):
+        """Libère les sessions restées SESSION_INACTIVE sans geste de l'utilisateur ; leur code sera redemandé."""
+        depot, maintenant = self.server.depot, time.time()
+        with depot.verrou_session:
+            vieilles = {j for j in depot.sessions
+                        if maintenant - depot.appareils.get(j, {}).get("actif", maintenant) > SESSION_INACTIVE}
+            depot.sessions -= vieilles
+            depot.rendues |= vieilles
+            depot.fermees |= vieilles
+
+    def _activite(self, geste: bool):
+        """Appel de la page : note un geste de l'utilisateur ; 401 si sa session a été libérée."""
+        self._expirer()
+        depot, jetons = self.server.depot, self._jetons_session()
+        if depot.fermees.intersection(jetons):
+            return self._repondre(401)
+        if geste:
+            with depot.verrou_session:
+                for jeton in depot.sessions.intersection(jetons):
+                    depot.appareils.setdefault(jeton, {"debut": time.time()})["actif"] = time.time()
+        return self._repondre(200)
+
     def _connecte(self) -> bool:
         """Cet appareil s'est déjà connecté (cookie lié au code et à ce démarrage du serveur) et garde la session."""
+        self._expirer()
         depot = self.server.depot
         nom = f"serena_auth_{depot.port}="
         recus = [c.strip()[len(nom):] for c in self.headers.get("Cookie", "").split(";") if c.strip().startswith(nom)]
@@ -75,6 +98,7 @@ class _Acces:
 
     def _occupe(self) -> bool:
         """Vrai si toutes les places sont prises et que la requête ne vient pas d'un appareil déjà admis."""
+        self._expirer()
         depot = self.server.depot
         if len(depot.sessions) < SESSIONS_MAX or self._du_serveur():
             return False
@@ -109,6 +133,9 @@ class _Acces:
         ip, maintenant = self.client_address[0].split("%")[0].removeprefix("::ffff:"), time.time()
         relais = self._boucle()      # Tor ou proxy local : l'adresse de la connexion n'est pas celle de l'appareil
         info = self.server.depot.appareils.setdefault(jeton, {"debut": maintenant})
+        info.setdefault("actif", maintenant)      # ensuite, seuls les gestes de l'utilisateur la repoussent
+        if urlsplit(self.path).path == "/connexion":
+            info["actif"] = maintenant
         info.update(ip=ip, vu=maintenant, navigateur=self.headers.get("User-Agent", "")[:300], tor=self._par_tor(),
                     # annoncée par le proxy : indicative, jamais utilisée pour donner un droit
                     relayee=self.headers.get("X-Forwarded-For", "").split(",")[0].strip()[:45] if relais else "")

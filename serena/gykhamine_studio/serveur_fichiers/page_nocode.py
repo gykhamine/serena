@@ -371,11 +371,10 @@ SCRIPT = SCRIPT[:-len("</script>")] + r"""
   catch(e){if((e==T.fp_existe||e==T.fp_conflit)&&!remplacer){if(await demander(cible+" : "+e+". "+T.fp_remplacer+" ?"))await ecrireScript(true,cible)}
    else noter(typeof e=="string"?e:T.echec,false,12000)}}
  // retours de l'API : page, fichiers du canal, journal
- function api(c,actions){if(!c.canal)return;const voir=async()=>{window.attendrePage?.(c.canal);await window.suivreCanal?.()};
+ function api(c,actions){if(!c.canal)return;
   const page=(c.fichiers||[]).find(f=>f[0].endsWith(".page.html"));
   c.sortie.append(...(c.fichiers||[]).filter(f=>f!=page).map(f=>fichierRendu(c,f)));
-  actions.append(...(page?[btn(T.fp_nb_page,()=>{garder();location.assign(page[1]+"&page=1")})]:[]),
-   btn(T.fp_nb_canal,()=>{window.suivreCanal?.();onglet(cartes.findIndex(x=>x.id=="exe"))}),btn(T.fp_nb_journal,voir))}
+  if(page)actions.append(btn(T.fp_nb_page,()=>{garder();location.assign(page[1]+"&page=1")}))}
  // input() de la cellule : texte, oui/non, ou fichier (arbre du projet, envoi depuis l'appareil, chemin) comme dans le canal
  function questionnerCellule(c,q){if(q.genre=="appareil"){c.demandeAppareil=q;return SerenaAppareil.ouvrir(q,{cle:"nb"+c.numero,
    lire:async()=>({fini:actif!==c,demande:c.demandeAppareil}),envoyer:async(nom,blob)=>(await canalAppel({action:"envoyer",projet:projet.value,nom},blob)).chemin,
@@ -394,8 +393,9 @@ SCRIPT = SCRIPT[:-len("</script>")] + r"""
    for(;;){window.SerenaVoix?.attendre(r.canal);c.numero=r.numero;c.brut=r.brut;retours(c);if(!r.cours)break;if(r.demande)questionnerCellule(c,r.demande);c.sortie.prepend(creerEl("small",{textContent:T.attente+" "}));
     await new Promise(f=>setTimeout(f,600));r=await requete("/nb",{},JSON.stringify({action:"etat"}))}
    window.SerenaVoix?.attendre(r.canal);c.canal=r.canal;c.fichiers=r.fichiers;c.liens=r.liens;retours(c);await sauver();
-   if((c.fichiers||[]).some(f=>f[0].endsWith(".page.html"))){window.attendrePage?.(c.canal);await window.suivreCanal?.()}
-   else if(c.canal)window.suivreCanal?.();
+   const page=(c.fichiers||[]).find(f=>f[0].endsWith(".page.html"));
+   if(page){garder();location.assign(page[1]+"&page=1")}      // envoyer_page() : ouverte directement
+   else if(c.canal)window.suivreCanal?.();      // pour parler()
    return !r.sorties.some(o=>o.erreur)}
   catch(e){c.sortie.textContent=typeof e=="string"?e:T.echec+" : "+(e?.message||e);return false}finally{w.fin();actif=null;c.question?.d.close();c.question=null}}
  const dessiner=()=>{zone.replaceChildren(...cellules.map(c=>c.vue));cellules.forEach(c=>c.entete());cellules.forEach(c=>c.monter());cellules.forEach((c,i)=>c.debut.style.display=i==cellules.length-1?"inline-block":"none")};
