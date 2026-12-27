@@ -12162,5 +12162,6 @@
   "serena_veille.py:installee_redemarre": "Serena a été mise à jour automatiquement. Redémarrage.",
   "serena_veille.py:installee": "Serena a été mise à jour automatiquement. Redémarrez Serena pour l'utiliser.",
   "widgets/git_changes.py:auto": "Autoriser la mise à jour automatique",
-  "widgets/git_changes.py:auto_tip": "Activé : cette version est bonne ; les installations qui suivent ce dépôt l'installent 10 minutes après l'avoir signalée. Désactivé : elle est seulement proposée. Pensez à valider puis envoyer."
+  "widgets/git_changes.py:auto_tip": "Activé : cette version est bonne ; les installations qui suivent ce dépôt l'installent 10 minutes après l'avoir signalée. Désactivé : elle est seulement proposée. Pensez à valider puis envoyer.",
+  "ports.reserve": "Le port {0} est réservé à {1} : refusé."
 }

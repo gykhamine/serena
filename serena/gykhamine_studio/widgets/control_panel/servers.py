@@ -12,6 +12,7 @@ from gi.repository import Gtk, GLib, Gdk, Gio
 from ...config import set_margins, enable_window_controls, work_subdir
 from ..responsive import buttons_as_list
 from ...database import save_config, is_port_in_use, find_free_port, kill_process_on_port
+from ... import ports_reserves
 from ... import certificat_ssl
 from ..tor_hidden_service_dialog import (
     expose_service_on_tor, read_onion_address_sync, _slugify, get_onion_port_for_service,
@@ -146,8 +147,19 @@ class ServersMixin:
             self.terminal._log(tf("widgets/control_panel/servers.py:r:142:31", e))
             self.show_toast(t("widgets/control_panel/servers.py:folder:open_fail"))
 
+    def _port_reserve(self, port) -> bool:
+        """Vrai (et dit pourquoi) si ce port est celui d'Agent GY, de Black Ops ou d'un serveur Django : lancement refusé."""
+        nom = ports_reserves.proprietaire(self.get_config(), port)
+        if nom:
+            self.terminal._log(tf("ports.reserve", port, nom))
+            self.show_toast(tf("ports.reserve", port, nom))
+        return bool(nom)
+
     def _get_free_port(self, preferred_port=None):
         cfg = self.get_config()
+        libre = lambda p: not ports_reserves.proprietaire(cfg, p) and not is_port_in_use(p)
+        if preferred_port and ports_reserves.proprietaire(cfg, preferred_port):
+            self.terminal._log(tf("ports.reserve", preferred_port, ports_reserves.proprietaire(cfg, preferred_port)))
         if cfg.get("auto_find_free_port", True):
             try:
                 pr_start = int(cfg.get("default_port_range_start") or 8000)
@@ -157,9 +169,11 @@ class ServersMixin:
                 pr_end = int(cfg.get("default_port_range_end") or 8010)
             except (TypeError, ValueError):
                 pr_end = 8010
-            port = find_free_port(pr_start, pr_end)
+            port = next((p for p in range(pr_start, pr_end + 1) if libre(p)), None)
             if port: return port
-        return preferred_port if preferred_port and not is_port_in_use(preferred_port) else None
+        if preferred_port and libre(preferred_port):
+            return preferred_port
+        return next((p for p in range(8000, 8101) if libre(p)), None) if ports_reserves.proprietaire(cfg, preferred_port) else None
 
     def _start_devserver(self, *_):
         session = self._get_or_create_session()
@@ -168,7 +182,7 @@ class ServersMixin:
         if not mp: return
         _run = self.processes.get(f"runserver_{session.dev_port}") if session.dev_port else None
         if _run is not None and _run.poll() is None: return self.terminal._log(tf("widgets/control_panel/servers.py:r:166:79", session.dev_port))
-        free_port = self._get_free_port(session.dev_port or 8000) or find_free_port(8000, 8100)  # un autre projet peut déjà tenir 8000
+        free_port = self._get_free_port(session.dev_port or 8000) or next((p for p in range(8000, 8101) if not ports_reserves.proprietaire(self.get_config(), p) and not is_port_in_use(p)), None)  # un autre projet peut déjà tenir 8000
         if not free_port: return self.terminal._log(t("ui.058"))
         session.dev_port = free_port; self.dev_port_label.set_text(tf("widgets/control_panel.py:1541:69", free_port))
         self._record_active_server(session.project_root, free_port, kind="Dev Server",
@@ -240,6 +254,8 @@ class ServersMixin:
         if lb_ports:
             self.terminal._log(tf("widgets/control_panel/servers.py:240:25", len(lb_ports), lb_ports))
             for port in lb_ports:
+                if self._port_reserve(port):
+                    continue
                 self._record_active_server(session.project_root, port, kind="Gunicorn",
                                             url=f"{scheme}://127.0.0.1:{port}")
                 self._run_cmd([*self._outil_projet("gunicorn"), "--bind", hostport(any_host(), port), "--workers", "2", wsgi] + ssl_args,
@@ -259,6 +275,8 @@ class ServersMixin:
             self.gunicorn_port_label.set_text(tf("widgets/control_panel.py:1562:48", bind_addr))
 
         bind_addr = to_dual_stack_bind(bind_addr)  # "0.0.0.0:p" (réglage historique) → "[::]:p"
+        if self._port_reserve(bind_addr.rsplit(":", 1)[-1]):
+            return
 
         if ":80" in bind_addr or ":443" in bind_addr:
             self.terminal._log(t("ui.059"))
@@ -310,6 +328,8 @@ class ServersMixin:
         if lb_ports:
             self.terminal._log(tf("widgets/control_panel/servers.py:310:25", len(lb_ports), lb_ports))
             for port in lb_ports:
+                if self._port_reserve(port):
+                    continue
                 self._record_active_server(session.project_root, port, kind="Uvicorn",
                                             url=f"{scheme}://127.0.0.1:{port}")
                 self._run_cmd([*self._outil_projet("uvicorn"), asgi, "--host", any_host(), "--port", str(port)] + ssl_args,

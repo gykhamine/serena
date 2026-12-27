@@ -17,6 +17,7 @@ from pathlib import Path
 
 from gi.repository import GLib
 
+from . import ports_reserves
 from . import blackops_source, venv_projet, journal_fichier
 from . import serveurs_django
 from .config import work_subdir
@@ -214,6 +215,9 @@ def regler(cfg, numero, auto: bool, ia: bool):
             raise ValueError
     except ValueError:
         return False, P + "port_invalide", ()
+    autre = ports_reserves.proprietaire(cfg, p, CLE_PORT)
+    if autre:
+        return False, "ports.reserve", (p, autre)
     ancienne = url_api(port(cfg))
     cfg[CLE_PORT], cfg[CLE_AUTO], cfg[CLE_IA] = p, auto, ia
     if ia:

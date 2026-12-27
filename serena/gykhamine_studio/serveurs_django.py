@@ -12,7 +12,7 @@ import subprocess
 import threading
 from pathlib import Path
 
-from . import journal_fichier, serveurs_projet, venv_projet
+from . import journal_fichier, ports_reserves, serveurs_projet, venv_projet
 from .config import work_subdir
 from .database import is_port_in_use, save_config
 from .net_dualstack import hostport
@@ -53,8 +53,7 @@ def entree(cfg, place: int) -> dict | None:
 
 def _port_pris(cfg, port: int, sauf: int = -1) -> bool:
     """Port déjà réservé par un autre serveur de la liste, par Agent GY ou par Black Ops."""
-    autres = {_port_valide(cfg.get(c)) for c in ("agentgy_port", "blackops_port")}
-    return port in autres or any(e["port"] == port and e["place"] != sauf for e in liste(cfg))
+    return bool(ports_reserves.proprietaire(cfg, port, f"django:{sauf}"))
 
 
 def port_libre(cfg, depart: int = 8001) -> int:

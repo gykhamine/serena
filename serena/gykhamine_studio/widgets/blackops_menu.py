@@ -10,7 +10,7 @@ import gi
 gi.require_version("Gtk", "4.0")
 from gi.repository import Gtk, GLib
 
-from .. import blackops
+from .. import blackops, ports_reserves
 from ..async_utils import run_async
 from ..config import set_margins, enable_window_controls, start_in_work_dir
 from ..database import save_config
@@ -126,6 +126,9 @@ class BlackOpsMenu:
             except ValueError:
                 self._toast(t(P + "port_invalide")); return
             c = self._cfg()
+            autre = ports_reserves.proprietaire(c, p, blackops.CLE_PORT)
+            if autre:
+                self._toast(tf("ports.reserve", p, autre)); return
             ancienne = blackops.url_api(blackops.port(c)).rstrip("/")   # avant de changer le port
             c[blackops.CLE_PORT] = p
             c[blackops.CLE_AUTO] = sw.get_active()

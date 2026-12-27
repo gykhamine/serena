@@ -12162,5 +12162,6 @@
   "serena_veille.py:installee_redemarre": "Serena was updated automatically. Restarting.",
   "serena_veille.py:installee": "Serena was updated automatically. Restart Serena to use it.",
   "widgets/git_changes.py:auto": "Allow automatic update",
-  "widgets/git_changes.py:auto_tip": "On: this version is good; installations following this repository install it 10 minutes after reporting it. Off: it is only offered. Remember to commit and push."
+  "widgets/git_changes.py:auto_tip": "On: this version is good; installations following this repository install it 10 minutes after reporting it. Off: it is only offered. Remember to commit and push.",
+  "ports.reserve": "Port {0} is reserved for {1}: refused."
 }
