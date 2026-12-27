@@ -8,32 +8,33 @@ from pathlib import Path
 
 import serena
 from commun import envoyer_au_canal, etape
+from textes import t
 
 
 def titre(texte):
     print(f"\n== {texte} ==")
 
 
-etape("Démonstration")
+etape(t("demonstration"))
 
-titre("1. Lire une valeur de l'application : .lire()")
-print("Projet ouvert :", serena.app.project_root.lire())
+titre(t("titre1"))
+print(t("projet_ouvert"), serena.app.project_root.lire())
 
-titre("2. Appeler une méthode, avec un argument")
-print("Dossier de travail :", serena.app.config.get("work_dir"))
+titre(t("titre2"))
+print(t("dossier_travail"), serena.app.config.get("work_dir"))
 
-titre("3. Appeler n'importe quel module de Serena : serena.<module>")
+titre(t("titre3"))
 profil = serena.authors.charger()                      # un dictionnaire revient tel quel
-print("Utilisateur :", serena.authors.nom_complet(profil) or serena.authors.identifiant())
+print(t("utilisateur"), serena.authors.nom_complet(profil) or serena.authors.identifiant())
 
-titre("4. Découvrir ce qui est disponible : .liste()")
+titre(t("titre4"))
 actions = [n for n in serena.panneau.liste() if n.startswith("_run_")]
-print(len(actions), "actions du Control Panel, par exemple :")
+print(len(actions), t("actions_panneau"))
 for nom in actions[:10]:
     print("  serena.panneau." + nom + "()")
 # Appeler l'une d'elles équivaut au clic sur son bouton : serena.panneau._run_pg_rundb()
 
-titre("5. Renvoyer une image à la page")
+titre(t("titre5"))
 envoyer_au_canal(Path(__file__).resolve().parents[1] / "images" / "exemple.png")
 
-etape("Démonstration", "fait")
+etape(t("demonstration"), "fait")

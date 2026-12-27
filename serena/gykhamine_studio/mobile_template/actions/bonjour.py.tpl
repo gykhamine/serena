@@ -1,7 +1,9 @@
 # bonjour.py — COMPÉTENCE
 """Bouton « bonjour » : chaque input() revient sous forme de formulaire sur le téléphone."""
-nom = input("Votre nom : ").strip() or "vous"
-if input("Continuer ? (o/n) ") == "o":
-    print(f"Bonjour {nom}, bienvenue dans @NAME@ !")
+from textes import t
+
+nom = input(t("votre_nom")).strip() or t("vous")
+if input(t("continuer")) == t("reponse_oui"):
+    print(t("salut", nom))
 else:
-    print("Annulé.")
+    print(t("annule"))

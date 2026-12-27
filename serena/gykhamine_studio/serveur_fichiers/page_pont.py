@@ -13,7 +13,7 @@ async function appel(route,q,corps){const r=await fetch(route+"?"+new URLSearchP
  if(!r.ok)throw new Error(await r.text()||"HTTP "+r.status);return r.json()}
 function echec(e){clearTimeout(minuteur);occupe=false;id=null;dire({etat:"refuse",journal:String(e.message||e)})}
 async function suivre(){try{const e=(await appel("/canal",{action:"liste"})).executions.find(x=>x.id===id);
- if(!e)throw new Error("Exécution introuvable");
+ if(!e)throw new Error(C.introuvable);
  question=e.demande||null;const fini=e.etat!=="cours";
  if(question?.genre=="appareil"){const ident=e.id;SerenaAppareil.ouvrir(question,{cle:ident,
   lire:async()=>{const x=(await appel("/canal",{action:"liste"})).executions.find(y=>y.id===ident);return {fini:!x||x.etat!=="cours",demande:x?.demande}},
@@ -31,7 +31,7 @@ async function suivre(){try{const e=(await appel("/canal",{action:"liste"})).exe
 addEventListener("message",async ev=>{if(ev.source!==cadre.contentWindow)return;const m=ev.data||{};
  try{
   if(m.serena==="lancer"){if(occupe)return;
-   if(!C.scripts.includes(m.script))throw new Error("Script non exposé : "+m.script);
+   if(!C.scripts.includes(m.script))throw new Error(C.nonExpose+m.script);
    occupe=true;script=m.script;question=null;zone.replaceChildren();dire({});
    id=(await appel("/executer",{projet:C.projet,competence:"@"+C.boite+"/"+script})).id;suivre()}
   else if(m.serena==="repondre"&&id&&question){const n=question.n;question=null;
@@ -42,7 +42,8 @@ addEventListener("message",async ev=>{if(ev.source!==cadre.contentWindow)return;
 
 
 def script_pont(code: str, projet: str, boite: str, scripts: list[str], fermer: str, textes: dict | None = None) -> str:
-    conf = json.dumps({"code": code, "projet": projet, "boite": boite, "scripts": scripts, "fermer": fermer})
+    conf = json.dumps({"code": code, "projet": projet, "boite": boite, "scripts": scripts, "fermer": fermer,
+                       "introuvable": (textes or {}).get("fp_pont_introuvable", ""), "nonExpose": (textes or {}).get("fp_pont_non_expose", "")})
     t = {k: v for k, v in (textes or {}).items() if k.startswith("ap_")}
     libelles = json.dumps({**t, "fermer": fermer}).replace("<", "\\u003c")
     return (f"<script>window.APPAREIL_T={libelles}</script>" + _APPAREIL

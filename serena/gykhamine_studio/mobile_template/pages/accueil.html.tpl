@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<html lang="{{lang}}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -11,14 +11,14 @@
 <div class="nom serena">@NAME@</div>
 
 <details class="carte" open>
-  <summary>Compétences</summary>
+  <summary>{{competences}}</summary>
   <p>@DESC@</p>
-  <!-- Ajouter un bouton : créer actions/nom.py, puis copier une ligne ci-dessous. -->
+  <!-- Ajouter un bouton : créer actions/nom.py, copier une ligne ci-dessous et ajouter son texte dans i18n/fr.json et i18n/en.json. -->
   <div class="actions" id="boutons">
-    <button type="button" data-script="actions/bonjour.py">Dire bonjour</button>
-    <button type="button" data-script="actions/infos.py">Voir le projet ouvert</button>
-    <button type="button" data-script="actions/recuperer.py">Télécharger un fichier</button>
-    <button type="button" data-script="actions/demo_serena.py">Découvrir le module Serena</button>
+    <button type="button" data-script="actions/bonjour.py">{{bonjour}}</button>
+    <button type="button" data-script="actions/infos.py">{{infos}}</button>
+    <button type="button" data-script="actions/recuperer.py">{{recuperer}}</button>
+    <button type="button" data-script="actions/demo_serena.py">{{demo}}</button>
   </div>
 </details>
 
@@ -27,13 +27,13 @@
   <form id="question" hidden>
     <label id="invite" for="reponse"></label>
     <input id="reponse" type="text" autocomplete="off">
-    <button id="envoyer">Envoyer</button>
+    <button id="envoyer">{{envoyer}}</button>
     <div class="actions">
-      <button type="button" id="oui" data-ton="vert">Oui</button>
-      <button type="button" id="non" data-ton="rouge">Non</button>
+      <button type="button" id="oui" data-ton="vert">{{oui}}</button>
+      <button type="button" id="non" data-ton="rouge">{{non}}</button>
     </div>
   </form>
-  <button type="button" id="arreter" data-ton="rouge" hidden>Arrêter</button>
+  <button type="button" id="arreter" data-ton="rouge" hidden>{{arreter}}</button>
   <div id="lj" role="log"><p id="journal" hidden></p></div>
 </details>
 
@@ -41,7 +41,7 @@
 const $ = id => document.getElementById(id);
 const serena = message => parent.postMessage(message, "*");
 const boutons = [...document.querySelectorAll("[data-script]")];
-const libelles = {cours: "En cours…", reussi: "Terminé", echec: "Échec", arrete: "Arrêté", refuse: "Impossible de lancer"};
+const libelles = {{libelles}};
 let question = null;
 
 boutons.forEach(b => b.onclick = () => serena({serena: "lancer", script: b.dataset.script}));

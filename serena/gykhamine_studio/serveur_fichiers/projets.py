@@ -72,7 +72,8 @@ def _copier_projet(racine: Path, copie: Path, interdits: set[Path]) -> None:
         shutil.copytree(racine, copie, symlinks=True, ignore=ignorer, copy_function=copier)
     except shutil.Error as exc:      # un projet incomplet n'est pas livré
         source, _cible, motif = exc.args[0][0]
-        raise OSError(f"{source} : {motif} ({len(exc.args[0])} fichier(s) non copié(s))") from exc
+        from .edition import _serena
+        raise OSError(_serena("i18n").tf("serveur_fichiers:page_fp_copie_incomplete", source, motif, len(exc.args[0]))) from exc
 
 
 def _zipper(copie: Path, sortie: str, origine: str) -> None:
@@ -384,6 +385,7 @@ def completer_zip(donnees: bytes, identiques: dict) -> bytes:
         for nom, (fichier, crc) in identiques.items():
             contenu = fichier.read_bytes()
             if zlib.crc32(contenu) != crc:
-                raise ValueError(f"{nom} : fichier modifié pendant l'envoi, recommencez")
+                from .edition import _serena
+                raise ValueError(_serena("i18n").tf("serveur_fichiers:page_fp_modifie_envoi", nom))
             z.writestr(nom, contenu)
     return tampon.getvalue()

@@ -512,7 +512,7 @@ class _Projets:
             if jeton:
                 attendu, identiques = (depot.comparaisons.get if examen else depot.comparaisons.pop)(nom, ("", {}))
                 if jeton != attendu:
-                    raise ValueError("Comparaison périmée, recommencez")
+                    raise ValueError(depot.textes["fp_comparaison_perimee"])
                 donnees = completer_zip(donnees, identiques)
             resultat = (depot.examiner if examen else depot.appliquer)(projet, donnees)
             if not examen:      # présélectionné aux prochains chargements, sur tous les appareils

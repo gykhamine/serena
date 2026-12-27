@@ -226,7 +226,8 @@ def traiter(nom: str, genre: str, code: str, op: dict | None = None) -> dict:
         return _traiter_py(d, code, op)
     ouvert = d and _ouvrir(d, code)
     if not ouvert:
-        raise ValueError("no code indisponible pour ce bloc")
+        from .edition import _serena
+        raise ValueError(_serena("i18n").t("serveur_fichiers:page_fp_nocode_indisponible"))
     noeuds, rendre, fabriquer = ouvert
     if op:
         liste = noeuds

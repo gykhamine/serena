@@ -4,7 +4,7 @@ SCRIPT = r"""<script>
 function boutonCopie(texte,libelle){const b=creerEl("button",{type:"button",textContent:libelle||T.fp_copier});b.style.cssText="width:auto;margin:.15em";
  b.onclick=async()=>{b.textContent=await copier(texte())?T.fp_copie:T.echec;setTimeout(()=>b.textContent=libelle||T.fp_copier,1500)};return b}
 // jumeau de widgets/logic_editor_widget.py : mêmes entrées de menu, mêmes formulaires
-const PY_AJOUTS=[["Si / Sinon si / Sinon", "if"], ["Boucle Pour", "for"], ["Boucle Tant que", "while"], ["Essayer / Sauf / Finalement", "try"], ["Selon / Cas", "match"], ["Définir une fonction", "def"], ["Définir une fonction asynchrone", "async_def"], ["Définir une classe", "class"], ["Avec contexte (with open(...) as f)", "with"], ["Avec contexte asynchrone (async with)", "async_with"], ["Affecter (nom = valeur)", "assign"], ["Affecter avec annotation (nom: type = valeur)", "ann_assign"], ["Affecter en combinant (+=, -=, ...)", "aug_assign"], ["Retourner (return)", "return"], ["Lever une exception (raise)", "raise"], ["Vérifier une condition (assert)", "assert"], ["Supprimer (del)", "delete"], ["Rendre une variable globale", "global"], ["Rendre une variable non locale", "nonlocal"], ["Produire une valeur (yield)", "yield"], ["Produire depuis un itérable (yield from)", "yield_from"], ["Sortir de la boucle (break)", "break_stmt"], ["Passer à l'itération suivante (continue)", "continue_stmt"], ["Ne rien faire (pass)", "pass_stmt"], ["Instruction Python simple (appel, autre...)", "leaf"]];
+const PY_AJOUTS=[[T.fp_aj_if, "if"], [T.fp_aj_for, "for"], [T.fp_aj_while, "while"], [T.fp_aj_try, "try"], [T.fp_aj_match, "match"], [T.fp_aj_def, "def"], [T.fp_aj_async_def, "async_def"], [T.fp_aj_class, "class"], [T.fp_aj_with, "with"], [T.fp_aj_async_with, "async_with"], [T.fp_aj_assign, "assign"], [T.fp_aj_ann_assign, "ann_assign"], [T.fp_aj_aug_assign, "aug_assign"], [T.fp_aj_return, "return"], [T.fp_aj_raise, "raise"], [T.fp_aj_assert, "assert"], [T.fp_aj_delete, "delete"], [T.fp_aj_global, "global"], [T.fp_aj_nonlocal, "nonlocal"], [T.fp_aj_yield, "yield"], [T.fp_aj_yield_from, "yield_from"], [T.fp_aj_break_stmt, "break_stmt"], [T.fp_aj_continue_stmt, "continue_stmt"], [T.fp_aj_pass_stmt, "pass_stmt"], [T.fp_aj_leaf, "leaf"]];
 // rangée de champs propre au genre ; null : le champ libre reste
 function formulairePy(x,poser){const v=x.valeur,g=x.genre,l=creerEl("div");l.style.cssText="display:flex;flex-wrap:wrap;gap:.3em;align-items:center";let m,champs,modele;
  if(v.includes("\n"))return null;   // plusieurs lignes : montrées telles quelles
@@ -13,8 +13,8 @@ function formulairePy(x,poser){const v=x.valeur,g=x.genre,l=creerEl("div");l.sty
  else if(g=="def"&&(m=v.match(/^([\w]+)\s*\(([\s\S]*)\)\s*(?:->\s*([\s\S]*?))?:?$/)))champs=["def",m[1],"(",m[2],") →",m[3]||""],modele=(n,p,r)=>n+"("+p+")"+(r?" -> "+r:"");
  else if(g=="class"&&(m=v.match(/^([\w]+)\s*(?:\(([\s\S]*)\))?:?$/)))champs=["class",m[1],"(",m[2]||"",")"],modele=(n,b)=>b?n+"("+b+")":n;
  else if(g=="with"&&(m=v.match(/^([\s\S]*?)(?: as (\w+))?$/))&&!m[1].includes(" as "))champs=["AVEC",m[1],"COMME",m[2]||""],modele=(a,b)=>b?a+" as "+b:a;
- else if(g=="leaf"&&(m=v.match(/^(return|raise)(?: ([^\n]+))?$/)))champs=[m[1]=="raise"?"Lever":"Retourner",m[2]||""],modele=a=>a?m[1]+" "+a:m[1];
- else if(g=="leaf"&&(m=v.match(/^([A-Za-z_][\w.]*) = ([^\n]+)$/)))champs=["Affecter",m[1],"=",m[2]],modele=(a,b)=>a+" = "+b;
+ else if(g=="leaf"&&(m=v.match(/^(return|raise)(?: ([^\n]+))?$/)))champs=[m[1]=="raise"?T.fp_nc_lever:T.fp_nc_retourner,m[2]||""],modele=a=>a?m[1]+" "+a:m[1];
+ else if(g=="leaf"&&(m=v.match(/^([A-Za-z_][\w.]*) = ([^\n]+)$/)))champs=[T.fp_nc_affecter,m[1],"=",m[2]],modele=(a,b)=>a+" = "+b;
  else return null;
  const saisies=[];champs.forEach((c,i)=>{if(i%2==0){l.append(creerEl("b",{textContent:c}));return}
   const z=creerEl("textarea",{value:c,rows:1,spellcheck:false,autocapitalize:"off",wrap:"off",className:"nc-ligne"});z.style.cssText="font:calc(max(16px,var(--z,16px))*var(--zi,1)) monospace";
@@ -23,14 +23,14 @@ function formulairePy(x,poser){const v=x.valeur,g=x.genre,l=creerEl("div");l.sty
  return l}
 // pastilles et calculatrice : la forme de NoCodeExpressionField (GTK)
 function calculatrice(champ,info,utiliser){
- const d=boite(champ.libelle||"Calculer"),rangs=creerEl("div"),termes=[],joins=[...champ.joins];d.style.width="min(40em,96vw)";d.className="nc-forme";d.append(...zoomCarte(d,"calculatrice"));
+ const d=boite(champ.libelle||T.fp_nc_calculer),rangs=creerEl("div"),termes=[],joins=[...champ.joins];d.style.width="min(40em,96vw)";d.className="nc-forme";d.append(...zoomCarte(d,"calculatrice"));
  const liste=(paires,v)=>{const s=creerEl("select");s.append(...paires.map(([a,b])=>new Option(b,a)));if(v!=null)s.value=v;return s};
- const operande=([genre,v]=["lit",""])=>{const c=creerEl("div"),noms=Object.entries(info.variables),sorte=liste([["lit","Valeur"],...(noms.length?[["var","Variable"]]:[])],genre),
+ const operande=([genre,v]=["lit",""])=>{const c=creerEl("div"),noms=Object.entries(info.variables),sorte=liste([["lit",T.fp_nc_valeur],...(noms.length?[["var",T.fp_nc_variable]]:[])],genre),
    lit=creerEl("textarea",{value:genre=="lit"?v:"",rows:genre=="lit"?v.split("\n").length:1,spellcheck:false,wrap:"off"}),vari=liste(noms,genre=="var"?v:null);
   lit.style.cssText="width:100%;min-height:0;overflow-y:hidden;font-family:monospace";lit.oninput=()=>lit.rows=lit.value.split("\n").length;
   (sorte.onchange=()=>{lit.hidden=sorte.value!="lit";vari.hidden=!lit.hidden})();c.append(sorte,lit,vari);return {c,texte:()=>(sorte.value=="lit"?lit.value:vari.value).trim()}};
- const terme=([non,g,op,dr]=[false,undefined,null,null])=>{const c=creerEl("div"),ng=creerEl("input",{type:"checkbox",checked:non}),l=creerEl("label",{textContent:"NON "}),
-   a=operande(g||undefined),o=liste([["","(aucun opérateur)"],...info.operateurs],op||""),b=operande(dr||undefined);
+ const terme=([non,g,op,dr]=[false,undefined,null,null])=>{const c=creerEl("div"),ng=creerEl("input",{type:"checkbox",checked:non}),l=creerEl("label",{textContent:T.fp_nc_non}),
+   a=operande(g||undefined),o=liste([["",T.fp_nc_aucun_op],...info.operateurs],op||""),b=operande(dr||undefined);
   if(termes.length){const j=liste([["and","ET"],["or","OU"]],joins[termes.length-1]||"and");c.append(j);termes[termes.length-1].suite=j}
   c.style.cssText="border:1px solid #8886;border-radius:.6em;padding:.4em;margin:.4em 0";l.prepend(ng);(o.onchange=()=>b.c.hidden=!o.value)();c.append(l,a.c,o,b.c);rangs.append(c);
   termes.push({texte:()=>(ng.checked?"not ":"")+a.texte()+(o.value?" "+o.value+" "+b.texte():"")})};
@@ -47,7 +47,7 @@ function formulaireGTK(x,info,poser){const l=creerEl("div",{className:"nc-forme"
   else{const v=creerEl("div"),p=creerEl("div");v.style.cssText="max-width:100%;min-width:0";p.style.cssText="display:flex;flex-wrap:wrap;gap:.25em";
    for(const [texte,genre] of c.puces){const s=creerEl("span",{textContent:texte});
     s.style.cssText="padding:.2em .6em;border-radius:1em;max-width:100%;overflow:auto;white-space:pre;background:"+({variable:"#2a7de140",operator:"#d9822b40",connector:"#8a4fd040",modifier:"#d3333340"}[genre]||"#8883");p.append(s)}
-   v.append(p,bouton("Calculer",()=>calculatrice(c,info,t=>poser(c.nom,t))));l.append(v)}}
+   v.append(p,bouton(T.fp_nc_calculer,()=>calculatrice(c,info,t=>poser(c.nom,t))));l.append(v)}}
  return l}
 function arbreNoCode(bloc,appel,change,imports){
  const colorer=()=>{const ext={py:"py",js:"js",c:"c",sh:"sh",css:"css",html:"html"}[famille]||"py",onglet=$("nbk")&&!$("nbk").hidden?$("nbp"):$("q");window.extCode=ext;
@@ -79,7 +79,7 @@ function arbreNoCode(bloc,appel,change,imports){
   const rang=(...e)=>{const r=creerEl("div");r.style.cssText="display:flex;gap:.3em;align-items:center;margin:.2em 0";r.append(...e);return r};
   const cat=info.catalogue||{balises:{},globaux:[]},nom=champ(x.balise,"balise",Object.keys(cat.balises)),paires=x.attrs.map(a=>[...a]);
   const poser=()=>agir("balise",{balise:nom.value,attrs:paires});
-  nom.onchange=poser;c.append(s,rang("<",nom,">"),creerEl("small",{textContent:"Attributs"}));
+  nom.onchange=poser;c.append(s,rang("<",nom,">"),creerEl("small",{textContent:T.fp_nc_attributs}));
   const propositions=[...new Set([...(cat.balises[x.balise]||[]),...cat.globaux])],attributs=creerEl("div");
   const ligne=p=>{const a=champ(p[0],"nom",propositions),v=champ(p[1],"valeur");a.onchange=()=>{p[0]=a.value;poser()};v.onchange=()=>{p[1]=v.value;poser()};
     attributs.append(rang(a,"=",v,btn("✕",T.fp_supprimer,()=>{paires.splice(paires.indexOf(p),1);poser()})))};
@@ -87,7 +87,7 @@ function arbreNoCode(bloc,appel,change,imports){
   c.append(attributs,btn("+ Attribut",T.fp_nc_ajouter,()=>{const p=["",""];paires.push(p);ligne(p)}));
   if(x.brut!==undefined){const z=creerEl("textarea",{value:x.brut,rows:Math.min(20,x.brut.split("\n").length+1),spellcheck:false,wrap:"off"});
     z.dataset.nom=x.balise=="style"?"bloc.css":"bloc.js";z.style.cssText="width:100%;box-sizing:border-box;font-family:monospace";z.onchange=()=>agir("balise",{brut:z.value});c.append(z)}
-  else if(!x.vide){c.append(creerEl("small",{textContent:"Contenu",style:"display:block"}));
+  else if(!x.vide){c.append(creerEl("small",{textContent:T.fp_nc_contenu,style:"display:block"}));
     for(const l of x.listes){const sous=creerEl("div");sous.style.cssText="margin-left:.3em;border-left:2px solid #2a7de1;padding-left:.4em";sous.append(niveau(l.noeuds,[...liste,[i,l.cle]],genres));c.append(sous)}}
   return c}
  function niveau(noeuds,liste,genres){const n=creerEl("div");
@@ -106,7 +106,7 @@ function arbreNoCode(bloc,appel,change,imports){
      const z=creerEl("textarea",{value:v,rows:1,spellcheck:false,autocapitalize:"off",wrap:"off",className:"nc-ligne"});
      z.style.cssText="width:100%;min-height:0;overflow-y:hidden";z.onkeydown=e=>{if(e.key=="Enter"){e.preventDefault();z.blur()}};
      z.onchange=()=>agir("modifier",{valeur:saisies[0].value+(css?": ":" ")+saisies[1].value});
-     c.append(creerEl("small",{textContent:(css?["Propriété","Valeur"]:["Nom de la balise","Attributs"])[n],style:"display:block"}),z);return z})}
+     c.append(creerEl("small",{textContent:(css?[T.fp_nc_propriete,T.fp_nc_valeur]:[T.fp_nc_balise,T.fp_nc_attributs])[n],style:"display:block"}),z);return z})}
    else if(x.genre!="try"&&x.genre!="match"){const z=creerEl("textarea",{value:x.valeur,rows:x.valeur.split("\n").length+1,spellcheck:false});
     z.style.cssText="width:100%;box-sizing:border-box;overflow-y:hidden;font:calc(max(16px,var(--z,16px))*var(--zi,1)) monospace";z.onchange=()=>agir("modifier",{valeur:z.value});c.append(z)}
    actions.append(...zoomCarte(c,JSON.stringify([bloc.nom,liste,i]),"--zn"));
@@ -503,7 +503,7 @@ SCRIPT = SCRIPT[:-len("</script>")] + r"""
   const aller=h=>{d.scrollTop+=h.getBoundingClientRect().top-d.getBoundingClientRect().top-d.clientTop-entete.offsetHeight-8};
   const toutCopier=boutonCopie(()=>sections.map(([t,p])=>t+"\n\n"+p).join("\n\n"),T.fp_doc_nb_tout);toutCopier.style.cssText="";
   popup("☰ "+T.fp_doc_nb_sommaire,T.fp_doc_nb_sommaire,sections.map(([t],i)=>bouton(t,()=>requestAnimationFrame(()=>aller(titres[i])))));
-  popup("⋯","Actions",[toutCopier,bouton(T.fermer,()=>d.close())]);
+  popup("⋯",T.fp_nc_actions,[toutCopier,bouton(T.fermer,()=>d.close())]);
   d.append(entete);
   for(const [t,p] of sections){const pre=creerEl("pre",{textContent:p});pre.style.cssText="white-space:pre-wrap;overflow-wrap:anywhere";// titre et bouton dans leur propre rangée : un seul bouton par rangée, la page ne les regroupe pas sous « ⋯ »
    const tete=creerEl("div"),h=creerEl("h3",{textContent:t});tete.style.cssText="display:flex;gap:.5em;align-items:center;justify-content:space-between;margin-top:1em";h.style.cssText="margin:0;min-width:0";

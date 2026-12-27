@@ -16,7 +16,10 @@ def creer(projets, nom: str, description: str = "") -> Path:
         raise ValueError(nom)
     dest = Path(projets) / nom
     dest.mkdir(parents=True)
-    ctx = {"NAME": nom, "DESC": description.strip() or "Application mobile Serena"}
+    from ..i18n import current_language      # fiches et description par défaut : langue de Serena à la création
+    code = "fr" if (current_language() or "fr").startswith("fr") else "en"
+    textes = json.loads((TEMPLATE / "i18n" / f"{code}.json").read_text(encoding="utf-8"))
+    ctx = {"NAME": nom, "DESC": description.strip() or textes["description"]}
     try:
         for src in TEMPLATE.rglob("*"):
             if src.is_dir() or "__pycache__" in src.parts:
@@ -29,6 +32,8 @@ def creer(projets, nom: str, description: str = "") -> Path:
             texte = src.read_text(encoding="utf-8")
             for cle, valeur in ctx.items():
                 texte = texte.replace(f"@{cle}@", json.dumps(valeur, ensure_ascii=False)[1:-1] if cible.suffix == ".json" else html.escape(valeur) if cible.suffix == ".html" else valeur)
+            if src.suffix == ".txt" and src.parent.name == "actions":
+                texte = textes.get(f"info_{src.stem}", texte.strip()) + "\n"
             cible.write_text(texte, encoding="utf-8")
         (dest / "commun.py").write_text('"""Fonctions fournies par Serena à ses scripts."""\n' + FONCTION, encoding="utf-8")
     except BaseException:

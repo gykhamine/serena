@@ -730,18 +730,18 @@ if($("fp")){let dossier="",ouvert=null,vise=null,lien=null;
     await garderSaisie(chemin,c.empreinte,code,{bloc:i,vue:vue()});
     if(imports.length){const f=await appel("/lire",{chemin}),r=await appel("/nocode",{chemin},JSON.stringify({imports,code:f.texte.replace(/\\r\\n/g,"\\n")}));await garderSaisie(chemin,f.empreinte,r.code,{})}dire(T.ia_ecrit+" : "+chemin);await montrer(dossier);await decouper(chemin)})));
    if($("ia")){const r=bouton(T.fp_regenerer,()=>modifierIA(chemin,{numero:i,nom:b.nom,empreinte:c.empreinte,vue:vue()}));r.className="dep-ia";d.append(r)}
-   if(b.etendre)d.append(bouton("⤵ Étendre",()=>revoir(()=>vueB.e.push(b.etendre))));
+   if(b.etendre)d.append(bouton(T.fp_etendre,()=>revoir(()=>vueB.e.push(b.etendre))));
    for(const [cle,nom] of b.replis)d.append(bouton("⤴ Replier "+nom,()=>revoir(()=>vueB.e=vueB.e.filter(x=>x!=cle))));
    const rang=document.createElement("div");rang.style.cssText="display:flex;flex-wrap:wrap;gap:.3em;align-items:center";rang.append(...d.querySelectorAll(":scope>button"));d.append(rang);
    return d}));
   if(!c.blocs.length)$("fg").textContent=T.fp_vide;
   const barre=document.createElement("div");barre.className="actions";
-  barre.append(filtreBlocs($("fg")),bouton(vueB.c?"Découpage normal":"Découpage compact",()=>revoir(()=>vueB={c:vueB.c?0:1,e:[]})),bouton(T.fp_statistiques,()=>statistiques(chemin,c.blocs)));$("fg").prepend(barre)};
+  barre.append(filtreBlocs($("fg")),bouton(vueB.c?T.fp_decoupage_normal:T.fp_decoupage_compact,()=>revoir(()=>vueB={c:vueB.c?0:1,e:[]})),bouton(T.fp_statistiques,()=>statistiques(chemin,c.blocs)));$("fg").prepend(barre)};
  // statistiques du fichier, comme sur le bureau : blocs, lignes, répartition par type
  const statistiques=window.statistiques=(chemin,blocs,cellules,detail,aller)=>{const d=boite(T.fp_statistiques),el=(n,css,texte)=>{const x=document.createElement(n);x.style.cssText=css;if(texte!==undefined)x.textContent=texte;return x};
   const total=blocs.reduce((n,b)=>n+b.lignes,0),types={};for(const b of blocs){const t=types[b.type||"other"]||={n:0,l:0};t.n++;t.l+=b.lignes}
   const tuiles=el("div","display:grid;grid-template-columns:1fr 1fr;gap:.6em;margin:.8em 0");
-  for(const [valeur,nom] of [[blocs.length,cellules?T.fp_nb_cellules:T.fp_stats_blocs],[total+(total>1000?" (élevé)":""),T.fp_lignes]]){const t=el("div","border:1px solid #8886;border-radius:.8em;padding:.7em;text-align:center;background:#2a7de11a");
+  for(const [valeur,nom] of [[blocs.length,cellules?T.fp_nb_cellules:T.fp_stats_blocs],[total+(total>1000?T.fp_eleve:""),T.fp_lignes]]){const t=el("div","border:1px solid #8886;border-radius:.8em;padding:.7em;text-align:center;background:#2a7de11a");
    t.append(el("div","font-size:1.8em;font-weight:bold",valeur),el("small","opacity:.7",nom));tuiles.append(t)}
   d.append(el("p","margin:.4em 0;opacity:.7;overflow-wrap:anywhere",chemin),tuiles);
   for(const [type,t] of Object.entries(types).sort((x,y)=>y[1].l-x[1].l)){const rang=el("div","margin:.6em 0"),tete=el("div","display:flex;justify-content:space-between;gap:.6em"),fond=el("div","height:.55em;border-radius:1em;background:#8883;overflow:hidden;margin-top:.25em");
@@ -830,7 +830,7 @@ if($("fp")){let dossier="",ouvert=null,vise=null,lien=null;
   try{for(const f of [...$("fi").files]){const ext=await extension(f.name);if(ext===null)continue;const c=await appel("/ecrire",{chemin:joindre(f.name),mode:"importer",ext},f);noms.push(c.nom)}}
   finally{await montrer(dossier)}dire(T.fp_importe+" : "+noms.join(", "))});
  // un projet (.zip) extrait dans le dossier ouvert, jamais par-dessus : « nom (2) »
- if(!$("fbz")){const b=bouton("Importer un projet (.zip) ici",()=>{const i=document.createElement("input");i.type="file";i.accept=".zip";
+ if(!$("fbz")){const b=bouton(T.fp_importer_zip_ici,()=>{const i=document.createElement("input");i.type="file";i.accept=".zip";
   i.onchange=()=>essayer(async()=>{const f=i.files[0],projet=q.value,dans=dossier;if(!f)return;const w=attente(f.name);
    try{const r=await fetch("/installer?"+new URLSearchParams({projet,dans,nom:f.name.replace(/\\.zip$/i,"")}),{method:"POST",headers:{"X-Code":$("c").value.trim()},body:f});
     if(!r.ok)return dire(await r.text()||T.echec,false);const d=await r.json();dire(T.fp_importe+" : "+(dans?dans+"/":"")+d.nom);if(q.value==projet)await montrer(dossier)}finally{w.fin()}});i.click()});
