@@ -116,6 +116,8 @@ TEXTES.update({
     "fp_bo_installer_projet": "Installer depuis ce projet",
     "fp_bo_detacher": "Ne plus suivre",
     "fp_bo_code": "Code de Black Ops",
+    "fp_agy_code": "Projet Agent GY",
+    "fp_agy_choisir": "Utiliser ce projet",
     "fp_bo_suit": "Suit le projet : ",
     "fp_bo_aucun": "Aucun projet suivi.",
     "fp_bo_installation": " — Installation : ",

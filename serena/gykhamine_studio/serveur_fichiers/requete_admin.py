@@ -322,10 +322,10 @@ class _Admin:
             return self._repondre(500, str(exc).encode(errors="replace"))
         self._repondre(200, json.dumps(donnees).encode(errors="replace"), "application/json")
 
-    def _blackops(self, taille: int):
-        """Lancer, régler, redémarrer, arrêter le serveur Black Ops (page_blackops.py). Jamais en accès public."""
+    def _blackops(self, taille: int, nom: str = "blackops"):
+        """Lancer, régler, arrêter et gérer (Django) les serveurs Black Ops et Agent GY (page_blackops.py). Jamais en accès public."""
         depot = self.server.depot
-        if self._restreint() or not depot.blackops or taille > 10_000:
+        if self._restreint() or not getattr(depot, nom) or taille > 10_000:
             self._vider(taille)
             return self._repondre(409, depot.textes["fp_refuse"].encode())
         try:
@@ -335,7 +335,7 @@ class _Admin:
                 d["racine"] = depot.cibles().get(str(d.get("projet")))
                 if d["racine"] is None:
                     return self._repondre(409, depot.textes["fp_refuse"].encode())
-            res = depot.blackops.agir(d)
+            res = getattr(depot, nom).agir(d)
         except (ValueError, TypeError, AttributeError) as exc:
             return self._repondre(422, str(exc).encode())
         except Exception as exc:

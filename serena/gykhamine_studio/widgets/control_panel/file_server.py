@@ -20,7 +20,7 @@ from ...canal import Canal
 from ... import annonce
 from ...page_hub import PageHub
 from ...page_ia import PageIA
-from ...serveur_fichiers.page_blackops import PageBlackOps
+from ...serveur_fichiers.page_blackops import PageBlackOps, PageAgentGy
 from ...plugin_api_server import acces_interne
 from ... import certificat_ssl
 from ...serveur_fichiers import suppression_permise, code_valide, ServeurDepot, _origine_zip, TEXTES, PORT, LOGO, chemins_certificat, contexte_tls, dossier_personnel, telechargements, ZONES, lister, preparer_partage, ajouter_au_bac, exporter_projet, lire_etat, ecrire_etat, nouveau_code, synchroniser_git, HORS_LIGNE, _png_qr
@@ -592,6 +592,7 @@ class FileServerMixin:
                 serena=self._depot_serena,
                 ia=PageIA(self.app_principale),
                 blackops=PageBlackOps(self.app_principale),
+                agentgy=PageAgentGy(self.app_principale),
                 hub=PageHub(self.app_principale, work_subdir("conf") / "hub_sources.json", apres_maj=lambda d: GLib.idle_add(self._depot_hub_maj, d)),
                 serena_etat=self._depot_serena_etat,
                 code_admin=str(etat.get("code_admin") or nouveau_code()),

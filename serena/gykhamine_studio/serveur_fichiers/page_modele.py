@@ -1197,7 +1197,7 @@ from .page_discussion import SCRIPT as _DISCUSSION
 from .page_editeur import SCRIPT as _EDITEUR
 from .page_menus import SCRIPT as _MENUS
 from .page_nocode import SCRIPT as _NOCODE
-from .page_blackops import SCRIPT as _BLACKOPS
+from .page_blackops import SCRIPT as _BLACKOPS, SCRIPT_AGENTGY as _AGENTGY
 from .page_recherche import SCRIPT as _RECHERCHE
 from .page_taches import SCRIPT as _TACHES
 _PAGE = _PAGE.replace("<script>", _RECHERCHE + _TACHES + "<script>", 1)
@@ -1207,4 +1207,4 @@ const dire=async geste=>{try{const r=await fetch("/actif"+(geste?"?geste=1":""),
 const geste=e=>{if(e.isTrusted&&Date.now()-dernier>60000){dernier=Date.now();dire(true)}};
 for(const t of ["pointerdown","keydown","input","wheel","touchmove"])addEventListener(t,geste,{capture:true,passive:true});
 setInterval(()=>dire(false),60000);document.addEventListener("visibilitychange",()=>{if(!document.hidden)dire(false)})})();</script>"""
-_PAGE = _PAGE.replace("</script></body></html>", "</script>" + _ACTIVITE + _APPAREIL + _DICTEE + _EDITEUR + _NOCODE + _DISCUSSION + _BLACKOPS + _MENUS + "</body></html>")
+_PAGE = _PAGE.replace("</script></body></html>", "</script>" + _ACTIVITE + _APPAREIL + _DICTEE + _EDITEUR + _NOCODE + _DISCUSSION + _BLACKOPS + _AGENTGY + _MENUS + "</body></html>")

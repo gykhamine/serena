@@ -2,13 +2,16 @@
 from __future__ import annotations
 
 import hashlib
+import os
 import socket
+import subprocess
 import time
+from pathlib import Path
 
 from .edition import _serena
 
 SCRIPT = r"""<script>
-(()=>{const zone=$("bkops");if(!zone)return;const corps=$("boc");let minuteur=0,saisie=false;
+(()=>{const AGY=false,zone=$("bkops");if(!zone)return;const corps=$("boc");let minuteur=0,saisie=false;
  const appel=async d=>{const r=await fetch("/blackops",{method:"POST",headers:{"X-Code":$("c").value.trim()},body:JSON.stringify(d)});if(!r.ok)throw await r.text()||T.echec;return r.json()};
  const etatp=creerEl("p"),url=creerEl("small"),actions=creerEl("div"),port=creerEl("input",{type:"number",min:1,max:65535}),auto=creerEl("input",{type:"checkbox"}),ia=creerEl("input",{type:"checkbox"}),
   lp=creerEl("label"),la=creerEl("label"),li=creerEl("label"),ok=creerEl("button",{type:"button"}),titre=creerEl("b"),journal=creerEl("div",{id:"boj"}),boutons={};
@@ -34,15 +37,21 @@ SCRIPT = r"""<script>
   choisies.clear();compter();agir(complet?{action:"vider"}:{action:"vider",liste},effacer)};
  etatp.style.fontWeight="700";outils.append(copie,vide);
  lien.append(creerEl("b",{textContent:T.fp_bo_code}),suivi,projet,installer,maj,detacher);
- corps.append(etatp,url,actions,lien,lp,la,li,ok,titre,outils,barre,journal);
+ // boutons de gestion Django, les mêmes que sous « Mise à jour »
+ const dj=creerEl("div"),sortie=creerEl("pre",{hidden:true}),copieS=boutonCopie(()=>sortie.textContent),boutonsDj=[];
+ sortie.style.cssText="overflow:auto;max-height:40vh;white-space:pre-wrap";copieS.hidden=true;
+ for(const c of ["makemigrations","migrate","collectstatic"]){const b=creerEl("button",{type:"button",textContent:c,onclick:()=>agir({action:"django",commande:c},b)});b.style.cssText="width:auto;margin:.15em";boutonsDj.push(b);dj.append(b)}
+ corps.append(etatp,url,actions,dj,sortie,copieS,lien,lp,la,li,ok,titre,outils,barre,journal);
  port.oninput=auto.onchange=ia.onchange=()=>saisie=true;
+ if(AGY){la.hidden=li.hidden=maj.hidden=true;lien.firstChild.textContent=T.fp_agy_code;installer.textContent=T.fp_agy_choisir}
  ok.onclick=()=>agir({action:"regler",port:port.value,auto:auto.checked,ia:ia.checked},ok);
  function peindre(r){const T_=r.textes;etatp.textContent=r.present?(r.marche?(r.pret?"● "+T_.tip_marche:"◐ "+T_.etat_demarrage):"○ "+T_.tip_arrete):r.absent;etatp.style.color=r.marche?(r.pret?"#2a9d55":"#c98a10"):"";url.textContent=(r.marche&&r.pret?T_.ia_active+" — ":"")+r.url+(r.derniere?" — "+T_.derniere_maj+" "+r.derniere:"");
-  for(const a in boutons)boutons[a].textContent=T_[a];maj.textContent=T_.maj;copie.textContent=T_.copier_journal;vide.textContent=T_.vider_journal;vide.style.cssText="width:auto;margin:.15em";maj.disabled=!r.source;lt.textContent=T_.port;at.textContent=T_.auto;it.textContent=T_.ia;ok.textContent=T_.enregistrer;titre.textContent=T_.journal;
+  for(const a in boutons)boutons[a].textContent=T_[a];maj.textContent=T_.maj;copie.textContent=T_.copier_journal;vide.textContent=T_.vider_journal;vide.style.cssText="width:auto;margin:.15em";maj.disabled=!r.source;installer.disabled=AGY&&r.marche;lt.textContent=T_.port;at.textContent=T_.auto;it.textContent=T_.ia;ok.textContent=T_.enregistrer;titre.textContent=T_.journal;
   boutons.lancer.disabled=r.marche||!r.present;boutons.arreter.disabled=!r.marche;boutons.redemarrer.disabled=!r.marche||!r.present;
   if(!saisie){port.value=r.port;auto.checked=r.auto;ia.checked=r.ia}
-  lister();detacher.hidden=!r.source;
-  suivi.textContent=(r.source?T.fp_bo_suit+r.source:T.fp_bo_aucun)+T.fp_bo_installation+r.chemin+(r.erreur?T.fp_bo_refus+r.erreur:"");
+  lister();detacher.hidden=!r.source;for(const b of boutonsDj)b.disabled=!r.present;
+  if(r.sortie!==undefined){sortie.textContent=r.sortie;sortie.hidden=copieS.hidden=false}
+  suivi.textContent=AGY?r.chemin:(r.source?T.fp_bo_suit+r.source:T.fp_bo_aucun)+T.fp_bo_installation+r.chemin+(r.erreur?T.fp_bo_refus+r.erreur:"");
   entreesJ=r.entrees;const cle=JSON.stringify(r.entrees);if(cle!=vu){vu=cle;const la_=new Set(r.entrees.map(cleE));for(const k of choisies)if(!la_.has(k))choisies.delete(k);journal.replaceChildren(...r.entrees.map(entree))}compter()}
  // une entrée, comme dans le Log : son texte, Copier et Supprimer
  function entree([repere,rang,texte]){const p=creerEl("p"),h=creerEl("small"),s=creerEl("span",{textContent:""}),m=creerEl("span",{textContent:texte}),
@@ -58,6 +67,9 @@ SCRIPT = r"""<script>
  if(!zone.hidden)agir({action:"etat"});$("c").addEventListener("input",()=>agir({action:"etat"}))})();
 </script>"""
 
+SCRIPT_AGENTGY = (SCRIPT.replace("const AGY=false", "const AGY=true").replace('$("bkops")', '$("agy")').replace('$("boc")', '$("agc")')
+                  .replace('id:"boj"', 'id:"agj"').replace('id:"bosu"', 'id:"agsu"').replace('"/blackops"', '"/agentgy"'))
+CARTE_AGENTGY = '<details class="carte" open id="agy" data-onglet="Agent GY"><summary>Agent GY</summary><div id="agc"></div></details>'
 CARTE = '<details class="carte" open id="bkops" data-onglet="Black Ops"><summary>Black Ops</summary><div id="boc"></div></details>'
 CLES = ("lancer", "redemarrer", "arreter", "port", "auto", "ia", "enregistrer", "tip_marche", "tip_arrete", "journal", "maj", "copier_journal", "etat_demarrage", "ia_active", "derniere_maj", "vider_journal")
 
@@ -110,13 +122,36 @@ def vider(chemin, repere: str = "", rang: int = 0, liste=None) -> None:
 
 
 class PageBlackOps:
+    MODULE = "blackops"
+
     def __init__(self, app):
         self.app = app
 
+    def django(self, bo, cfg, commande: str) -> tuple[bool, str]:
+        """makemigrations / migrate / collectstatic sur le projet du serveur, avec le Python du projet."""
+        if commande not in _serena("serveurs_projet").COMMANDES_DJANGO:
+            raise ValueError(commande)
+        dossier = bo.dossier(cfg)
+        manage = bo.trouver_manage(dossier)
+        if manage is None:
+            return False, _serena("i18n").tf(bo.P + "manage_introuvable", str(dossier))
+        python = _serena("venv_projet").python_projet(manage.parent, cfg)
+        try:
+            r = subprocess.run([python, str(manage), commande, "--noinput"], cwd=manage.parent, stdin=subprocess.DEVNULL,
+                               stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace", timeout=600,
+                               env={**os.environ, "DJANGO_COLORS": "nocolor", "PYTHONDONTWRITEBYTECODE": "1"})
+        except (OSError, subprocess.TimeoutExpired) as e:
+            return False, str(e)
+        fin = f"{'✓' if r.returncode == 0 else '✗'} manage.py {commande} ({r.returncode})"
+        return r.returncode == 0, "\n".join([f"▶ manage.py {commande}", *r.stdout.splitlines()[-200:], fin])
+
     def agir(self, d: dict) -> dict:
-        """action : etat, lancer, redemarrer, arreter ou regler (port, auto, ia)."""
-        bo, i18n = _serena("blackops"), _serena("i18n")
+        """action : etat, lancer, redemarrer, arreter, regler (port, auto, ia), django (commande) ou vider."""
+        bo, i18n = _serena(self.MODULE), _serena("i18n")
         cfg, action, res = self.app.config, d.get("action", "etat"), None
+        suivi, execution = self.MODULE == "blackops", None
+        journal_nom = f"{self.MODULE}.log"
+        bo.dossier(cfg)
         if action == "lancer":
             res = bo.lancer(cfg)
         elif action == "redemarrer":
@@ -127,7 +162,19 @@ class PageBlackOps:
             res = bo.regler(cfg, d.get("port"), bool(d.get("auto")), bool(d.get("ia")))
             if res[0]:
                 _serena("database").save_config(cfg)
-        elif action == "maj":      # lancer la mise à jour depuis le projet suivi, ou constater qu'elle est déjà faite
+        elif action == "django":
+            execution = self.django(bo, cfg, str(d.get("commande", "")))
+        elif action == "installer" and not suivi:      # Agent GY : le serveur tourne directement depuis le projet choisi
+            if bo.en_marche():
+                message, reussi = i18n.t(bo.P + "deja"), False
+            elif bo.trouver_manage(Path(d["racine"])) is None:
+                message, reussi = i18n.tf(bo.P + "manage_introuvable", str(d["racine"])), False
+            else:
+                cfg[bo.CLE_DOSSIER] = str(d["racine"])
+                _serena("database").save_config(cfg)
+                bo.dossier(cfg)
+                message, reussi = i18n.t(bo.P + "enregistre"), True
+        elif action == "maj" and suivi:      # lancer la mise à jour depuis le projet suivi, ou constater qu'elle est déjà faite
             src = _serena("blackops_source")
             try:
                 if not src.lire(bo.dossier(cfg)).get("projet"):
@@ -139,7 +186,7 @@ class PageBlackOps:
                     message, reussi = (i18n.tf(bo.P + "maj_faite", n) if n else i18n.t(bo.P + "maj_ajour")), True
             except (OSError, ValueError) as e:
                 message, reussi = str(e), False
-        elif action in ("installer", "detacher"):
+        elif action in ("installer", "detacher") and suivi:
             src = _serena("blackops_source")
             bo.suivre_source(cfg)
             if action == "detacher":
@@ -155,14 +202,14 @@ class PageBlackOps:
                     message, reussi = str(e), False
         elif action == "vider":
             try:
-                vider(_serena("config").work_subdir("logs") / "blackops.log", str(d.get("repere", "")), int(d.get("rang", 0)), d.get("liste"))
+                vider(_serena("config").work_subdir("logs") / journal_nom, str(d.get("repere", "")), int(d.get("rang", 0)), d.get("liste"))
             except FileNotFoundError:
                 pass
         elif action != "etat":
             raise ValueError(action)
         dossier, port = bo.dossier(cfg), bo.port(cfg)
         try:
-            with open(_serena("config").work_subdir("logs") / "blackops.log", "rb") as f:
+            with open(_serena("config").work_subdir("logs") / journal_nom, "rb") as f:
                 f.seek(max(0, f.seek(0, 2) - 8000))
                 journal = f.read().decode("utf-8", "replace")
         except OSError:
@@ -177,9 +224,9 @@ class PageBlackOps:
         reponse = {"entrees": liste[:150], "marche": bo.en_marche(), "present": bo.trouver_manage(dossier) is not None, "port": port, "url": bo.url_api(port),
                    "auto": bool(cfg.get(bo.CLE_AUTO, True)), "ia": bool(cfg.get(bo.CLE_IA, False)), "journal": journal,
                    "absent": i18n.tf(bo.P + "manage_introuvable", str(dossier)), "textes": {c: i18n.t(bo.P + c) for c in CLES}}
-        src = _serena("blackops_source")
-        lie = src.lire(dossier).get("projet", "")
-        reponse.update(source=lie, erreur=src.erreur, chemin=str(dossier))
+        src = _serena("blackops_source") if suivi else None
+        lie = src.lire(dossier).get("projet", "") if src else ""
+        reponse.update(source=lie, erreur=src.erreur if src else "", chemin=str(dossier))
         marche, pret = reponse["marche"], False
         if marche:
             try:
@@ -188,11 +235,13 @@ class PageBlackOps:
             except OSError:
                 pass
         try:
-            derniere = time.strftime("%d/%m %H:%M", time.localtime(src._etat(dossier).stat().st_mtime))
+            derniere = time.strftime("%d/%m %H:%M", time.localtime(src._etat(dossier).stat().st_mtime)) if src else ""
         except OSError:
             derniere = ""
         reponse.update(pret=pret, derniere=derniere)
-        if action in ("installer", "maj"):
+        if execution:
+            reponse.update(ok=execution[0], sortie=execution[1], message=execution[1].splitlines()[-1])
+        if action == "installer" or (action == "maj" and suivi):
             reponse.update(ok=reussi, message=message)
         elif action == "detacher":
             reponse.update(ok=True, message=message)
@@ -200,3 +249,7 @@ class PageBlackOps:
             ok, cle, args = res
             reponse.update(ok=ok, message=i18n.tf(cle, *args) if args else i18n.t(cle))
         return reponse
+
+
+class PageAgentGy(PageBlackOps):
+    MODULE = "agentgy"
