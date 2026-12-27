@@ -384,6 +384,8 @@ SCRIPT = SCRIPT[:-len("</script>")] + r"""
   if(q.genre=="oui_non")d.append(bouton(T.canal_oui,()=>repondre(q.oui)),bouton(T.canal_non,()=>repondre(q.non)));
   else if(q.genre=="chemin")d.append(zoneFichier(projet.value,repondre,q.invite||""));
   else{const f=creerEl("form"),s=creerEl("input",{type:q.secret?"password":"text",autocomplete:"off",autocapitalize:"none",spellcheck:false});f.append(s,creerEl("button",{textContent:T.canal_valider}));f.onsubmit=e=>{e.preventDefault();repondre(s.value)};d.append(f)}
+  // téléphone : le panneau couvre les cellules, on le referme pour laisser voir la question
+  if(matchMedia("(max-width:55.99em)").matches){$("nbk").classList.remove("nb-cote");$("nbvolet")?.setAttribute("aria-expanded",false)}
   d.classList.add("integre");c.vue.append(d);d.show();d.scrollIntoView({block:"nearest"})}
  async function lancer(c){c.liens=[];if(c.type=="markdown"&&c.code.trim()&&c.apercu.hidden)await apercu(c);if(!["code","commande"].includes(c.type)||!c.code.trim())return true;if(actif)return false;actif=c;c.canal=null;
    // même spinner et même barre que les autres traitements de la page

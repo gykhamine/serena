@@ -54,6 +54,8 @@ dialog.integre{position:static;display:block;box-sizing:border-box;width:auto!im
 #tete:has(#c[type=text]:not([hidden])) #qui{display:none}#tete #c[type=text]{flex:1 1 9em}
 __CSS_CHAMPS__#tete #c{margin:0;padding:.5em .7em;background:linear-gradient(135deg,rgba(var(--t),.13),rgba(var(--t),.04)),Canvas}
 #qui:not([hidden]){background:Canvas;border-radius:.6em;padding:.2em .5em}
+/* photo, nom et profession : encadrés du même bleu que les boutons de la barre */
+#av,#qui:not([hidden]){border:1.5px solid rgba(88,128,184,.5);box-shadow:0 2px 6px rgba(88,128,184,.14)}
 #tete #qui{flex:none;max-width:7em}#tete #qui b{display:block;white-space:nowrap}#tete #c{min-width:4em}
 #tete>button,#barre>button{background:linear-gradient(135deg,rgba(var(--t),.20),rgba(var(--t),.08)),Canvas!important}
 #tete>button:active,#barre>button:active{background:linear-gradient(rgba(var(--t),.45),rgba(var(--t),.45)),Canvas!important}
@@ -148,7 +150,10 @@ function questionner(e,suite,forcer){if(e.demande?.genre=="appareil")return Sere
  viser(d,q.genre=="oui_non"?null:d.querySelector("input:not([type=file]),button"))}
 let dernierClic=null;addEventListener("click",e=>{dernierClic=e.target},true);
 // tout s'affiche dans la page, à côté de ce qui l'a demandé ; partout=true : en tête de page
-function integrer(d,partout){const c=!partout&&(dernierClic?.isConnected&&dernierClic.closest("dialog,aside,details.carte")||document.querySelector("#sb.ouvert,#ma.ouvert"));
+function integrer(d,partout){
+ // panneau du notebook ouvert : une fenêtre dans la page passerait derrière lui, elle s'ouvre donc au premier plan
+ if($("nbcote")?.getClientRects().length){d.classList.remove("integre");d.showModal();return}
+ const c=!partout&&(dernierClic?.isConnected&&dernierClic.closest("dialog,aside,details.carte")||document.querySelector("#sb.ouvert,#ma.ouvert"));
  d.classList.add("integre");if(c&&c!==d&&c.firstElementChild)c.firstElementChild.after(d);else $("w").after(d);d.show();d.scrollIntoView({block:"nearest"})}
 // demander(texte) : true ou false ; demander(texte,defaut) : texte saisi, ou null
 function demander(texte,defaut){return new Promise(fin=>{const saisie=defaut!==undefined,d=boite(""),p=creerEl("p",{textContent:texte});let v=saisie?null:false;p.style.whiteSpace="pre-wrap";d.append(p);
