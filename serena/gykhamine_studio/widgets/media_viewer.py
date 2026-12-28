@@ -172,18 +172,33 @@ class AudioEngine:
         self._th = threading.Thread(target=self._run, daemon=True)
         self._th.start()
 
+    speed = 1.0
+
     def _run(self):
+        try:
+            self._lire()
+        finally:
+            self._liberer()
+
+    def _lire(self):
         while not self._stop:
             if not self._play.wait(0.2):
                 continue
+            if self._stop:
+                break
             with self._lock:
                 pos, gen = self._pos, self._gen
             try:
-                chunk = self.src.read(pos, _BLOCK)
+                v = self.speed
+                chunk = self.src.read(pos, int(_BLOCK * v))
+                lus = len(chunk)
                 if not len(chunk):
                     self.ended = True
                     self._play.clear()
                     continue
+                if v != 1.0:
+                    np = _import("numpy")
+                    chunk = np.ascontiguousarray(chunk[(np.arange(int(lus / v)) * v).astype(int)])
                 if self.volume < 0.999:
                     chunk = (chunk.astype("float32") * self.volume).astype("int16")
                 self._stream.write(chunk)
@@ -192,7 +207,7 @@ class AudioEngine:
                 continue
             with self._lock:
                 if gen == self._gen:
-                    self._pos = pos + len(chunk)
+                    self._pos = pos + lus
 
     def play(self):
         self.ended = False
@@ -211,14 +226,17 @@ class AudioEngine:
             return max(self._pos / self.src.rate - (self._stream.latency if self._play.is_set() else 0.0), 0.0)
 
     def close(self):
+        # Ne touche pas au flux ici : le fil de lecture peut être dans write() (PortAudio planterait tout le processus).
         self._stop = True
         self._play.set()
-        getattr(self.src, "close", lambda: None)()
-        try:
-            self._stream.abort()
-            self._stream.close()
-        except Exception:
-            pass
+
+    def _liberer(self):
+        """Appelé par le fil de lecture lui-même, une fois sorti de sa boucle."""
+        for fermer in (self._stream.abort, self._stream.close, getattr(self.src, "close", lambda: None)):
+            try:
+                fermer()
+            except Exception:
+                pass
 
 
 # ── widget ───────────────────────────────────────────────────────────
@@ -253,7 +271,8 @@ class MediaViewer(Gtk.Box):
         self._scroll.add_controller(wheel)
 
         self._wave = Gtk.DrawingArea()
-        self._wave.set_vexpand(True)
+        self._wave.set_content_height(120)
+        self._wave.set_valign(Gtk.Align.START)
         self._wave.set_hexpand(True)
         self._wave.set_draw_func(self._draw_wave)
         click = Gtk.GestureClick()
@@ -263,7 +282,7 @@ class MediaViewer(Gtk.Box):
         self._msg = Gtk.Label(wrap=True, justify=Gtk.Justification.CENTER, vexpand=True, hexpand=True)
         self._msg.add_css_class("dim-label")
 
-        self._stack = Gtk.Stack()
+        self._stack = Gtk.Stack(vhomogeneous=False)
         self._stack.set_vexpand(True)
         for name, w in (("image", self._scroll), ("wave", self._wave), ("msg", self._msg)):
             self._stack.add_named(w, name)
@@ -305,6 +324,18 @@ class MediaViewer(Gtk.Box):
         self._info.add_css_class("dim-label")
         self._bar.append(self._info)
         self.append(self._bar)
+        self._nav = Gtk.Box(spacing=12, halign=Gtk.Align.CENTER, margin_bottom=6, visible=False)
+        for icone, action in (("media-skip-backward-symbolic", lambda: self._voisin(-1)),
+                              ("media-seek-backward-symbolic", lambda: self.seek(self._clock() - 10)),
+                              ("media-seek-forward-symbolic", lambda: self.seek(self._clock() + 10)),
+                              ("media-skip-forward-symbolic", lambda: self._voisin(1))):
+            b = Gtk.Button(icon_name=icone)
+            b.connect("clicked", lambda _b, a=action: a())
+            self._nav.append(b)
+        self._btn_speed = Gtk.Button(label="1×")
+        self._btn_speed.connect("clicked", self._on_speed)
+        self._nav.append(self._btn_speed)
+        self.append(self._nav)
 
     # ── ouverture ────────────────────────────────────────────────────
     def open(self, path: Path):
@@ -315,6 +346,12 @@ class MediaViewer(Gtk.Box):
         tok, self._kind = self._tok, media_kind(path)
         for w in self._media_ctl:
             w.set_visible(self._kind in ("audio", "video"))
+        audio, self._path = self._kind == "audio", Path(path)
+        self._nav.set_visible(audio)
+        self._stack.set_vexpand(not audio)
+        if audio:      # son : spectre compact, commandes juste dessous
+            self.reorder_child_after(self._bar, self._stack)
+            self.reorder_child_after(self._nav, self._bar)
         for w in self._zoom_ctl:
             w.set_visible(self._kind == "image")
         self._info.set_text("")
@@ -514,6 +551,8 @@ class MediaViewer(Gtk.Box):
                 return self._message(tf(_P + "unreadable", f"{Path(path).name} ({res})"))
             self._duration = res.duration
             self._peaks = waveform_peaks(res.samples)
+            self._btn_speed.set_label("1×")
+            self._info.set_tooltip_text(Path(path).name)
             if _import("sounddevice") is not None:
                 try:
                     self._engine = AudioEngine(res, self._vol.get_value())
@@ -531,6 +570,22 @@ class MediaViewer(Gtk.Box):
                 self.play()
         _run_thread(work, done)
 
+    def _voisin(self, pas):
+        """Morceau précédent / suivant : les fichiers audio du même dossier forment la liste de lecture."""
+        liste = sorted((p for p in self._path.parent.iterdir() if media_kind(p) == "audio"), key=lambda p: p.name.lower())
+        i = liste.index(self._path) + pas if self._path in liste else -1
+        if 0 <= i < len(liste):
+            self.open(liste[i])
+            return True
+        return False
+
+    def _on_speed(self, bouton):
+        vitesses = (1.0, 1.25, 1.5, 2.0, 0.75)
+        if self._engine:
+            v = vitesses[(vitesses.index(self._engine.speed) + 1) % len(vitesses)]
+            self._engine.speed = v
+            bouton.set_label(f"{v:g}×")
+
     def _audio_tick(self):
         if self._engine is None:
             self._tick_src = 0
@@ -540,6 +595,11 @@ class MediaViewer(Gtk.Box):
         if self._playing and self._engine.ended:
             self.pause()
             self._sync_ui(self._duration)
+            self._tick_src = 0
+            if self._voisin(1):      # enchaîne le morceau suivant
+                return False
+            self._relancer_minuteur()
+            return False
         return True
 
     def _draw_wave(self, _a, cr, w, h):

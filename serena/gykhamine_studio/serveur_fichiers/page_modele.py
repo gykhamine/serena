@@ -201,7 +201,7 @@ async function parametres(appel,q,titre,parti){
    if(!c.secret&&c.genre!="choix"&&c.genre!="bascule"&&["fichier","file","chemin","path","dossier","répertoire","folder","directory","emplacement"].some(x=>(c.nom+" "+c.aide).toLowerCase().includes(x))){
     const champ=w;bloc.append(bouton(""+T.canal_choisir,()=>{const b=boite(c.nom);b.append(zoneFichier(q.projet,v=>{const p=v.includes(" ")?"'"+v+"'":v;champ.value=c.multiple||c.repeter?(champ.value+" "+(c.multiple||c.repeter?p:v)).trim():v;b.close()},c.nom+" "+c.aide),bouton(T.fermer,()=>b.close()));integrer(b)}))}}
   lecteurs.push([k,c,()=>c.genre=="drapeau"?w.checked:w.value]);lignes.push([c,bloc]);f.append(bloc)}
- const extra=el("input",{value:m.extra,autocomplete:"off",autocapitalize:"none"}),ok=el("button",{textContent:T.param_lancer}),non=el("button",{type:"button",textContent:T.param_fermer,onclick:()=>d.close()});
+ const extra=el("input",{value:m.extra,autocomplete:"off",autocapitalize:"none"}),ok=el("button",{textContent:T.param_lancer}),non=el("button",{type:"button",textContent:T.fermer,onclick:()=>d.close()});
  f.append(el("label",{textContent:T.param_libres}),extra,erreur,ok,non);
  const filtrer=()=>{for(const[c,b]of lignes)b.hidden=c.commande!==null&&c.commande!==menu?.value};
  if(menu)menu.onchange=filtrer;filtrer();
@@ -507,13 +507,13 @@ async function git(action){const q=$("gq"),projet=q.value;if(!projet)return note
  try{const r=await fetch("/git?action="+action+"&projet="+encodeURIComponent(projet),{method:"POST",headers:{"X-Code":$("c").value.trim()},body:$("gm").value});
   const texte=await r.text();if(r.status==202)consigner(projet+" — "+action+" : "+T.hors_ligne+"\\n"+texte);else noter(projet+" — "+action+" : "+(r.status==403?T.refus:(r.ok?T.git_ok:T.echec)+"\\n"+texte),r.ok,r.ok?5000:12000)
  }catch(e){noter(projet+" — "+action+" : "+T.echec,false,12000)}w.fin();q.disabled=$("gd").disabled=$("commit").disabled=$("push").disabled=$("fm_git").disabled=false}
-if($("zz")){const q=$("q"),voir=()=>{const o=q.selectedOptions[0];$("zz").hidden=!q.value;$("zg").hidden=!o.dataset.sansgit;$("zf").hidden=true;$("zr").hidden=!o.dataset.serveur;$("zj").hidden=!o.dataset.django;
+if($("zz")){const q=$("q"),voir=()=>{const o=q.selectedOptions[0];$("zz").hidden=!q.value;$("zg").hidden=!o.dataset.sansgit;$("zf").hidden=true;
   if($("zn"))$("zn").value=q.value.replace(/[^A-Za-z0-9._-]+/g,"-").replace(/^[-.]+|[-.]+$/g,"")};
  const demander=async(action,corps,bouton)=>{bouton.disabled=q.disabled=true;const w=attente(q.value),nom=q.value+" — "+action+" : ";let ok=false;
   try{const r=await fetch("/git?action="+action+"&projet="+encodeURIComponent(q.value),{method:"POST",headers:{"X-Code":$("c").value.trim()},body:corps});
    ok=r.ok;noter(nom+(r.status==403?T.refus:await r.text()||T.echec),ok,ok?5000:12000)
   }catch(e){noter(nom+T.echec,false,12000)}w.fin();bouton.disabled=q.disabled=false;return ok};
- q.addEventListener("change",voir);voir();$("zo").onclick=()=>{$("zf").hidden=!$("zf").hidden};$("zy").onclick=()=>demander("deploy","",$("zy"));$("zr").onclick=()=>demander("restart","",$("zr"));for(const b of $("zj").children)b.onclick=()=>demander(b.dataset.dj,"",b);
+ q.addEventListener("change",voir);voir();$("zo").onclick=()=>{$("zf").hidden=!$("zf").hidden};$("zy").onclick=()=>demander("deploy","",$("zy"));
  if($("zb"))$("zb").onclick=async()=>{const nom=$("zn").value.trim(),prive=$("zp").checked;if(!nom)return $("zn").focus();
   if(!await demander(T.depot_confirmer+"\\n"+$("zh").value+" / "+nom+(prive?"":" ("+T.depot_public+")")))return;
   if(await demander("creer_depot",JSON.stringify({nom,prive,hote:$("zh").value,description:$("ze").value.trim()}),$("zb"))){delete q.selectedOptions[0].dataset.sansgit;$("zg").hidden=true}}}
@@ -640,7 +640,7 @@ async function veiller(oui){if(oui!==undefined)veille=oui;if(!veille||!$("s")||d
  try{const r=await fetch("/serena?action=etat",{method:"POST",headers:{"X-Code":$("c").value.trim()}});
   if(!r.ok){veille=false;return}signaler((await r.json()).maj)}catch(e){}}
 setInterval(veiller,60000);document.addEventListener("visibilitychange",()=>veiller());
-if($("sl"))$("sl").onclick=()=>{$("sd").hidden=false;const a=$("sad");
+if($("sl"))$("sl").onclick=()=>{$("sd").hidden=false;const a=$("cp_admin");
  if(a&&!a.value){noter(T.serena_admin_seul,true,8000);a.focus()}else serena("maj","")};
 async function serena(action,source=$("ss")?$("ss").value:""){
  let corps,q="/serena?action="+action;
@@ -648,7 +648,7 @@ async function serena(action,source=$("ss")?$("ss").value:""){
   if(!v){noter(T.serena_source_vide,false);return}
   corps=zip||JSON.stringify({valeur:v,branche:source=="git"?$("smb").value.trim():""});q+="&source="+source}
  if(action=="maj"&&!await demander(T.serena_maj+" ?"))return;const b=[$("sv"),$("sm"),$("sl")];b.forEach(x=>x.disabled=true);const w=attente(T.git_cours);
- try{const r=await fetch(q,{method:"POST",body:corps,headers:{"X-Code":$("c").value.trim(),"X-Admin":$("sad")?encodeURIComponent($("sad").value.trim()):""}});
+ try{const r=await fetch(q,{method:"POST",body:corps,headers:{"X-Code":$("c").value.trim(),"X-Admin":$("cp_admin")?encodeURIComponent($("cp_admin").value.trim()):""}});
   if(r.status==403)throw T.refus;const d=await r.json();if(r.status==202)consigner(d.texte);else noter(d.texte,r.ok,12000);
   if(r.ok){memoire($("c").value.trim());
    if(source=="git"&&!$("su").value.includes("@"))try{localStorage.setItem("serena_maj_url",$("su").value.trim())}catch(e){}}
@@ -672,7 +672,7 @@ if($("fp")){let dossier="",ouvert=null,vise=null,lien=null;
   if(["/fichiers","/lire","/ecrire"].includes(route))params={...params,...avecCaches()};
   const w=attente(T.attente+" "+(params.chemin||q.value));
   const entetes={"X-Code":$("c").value.trim()};
-  if(q.value=="@serena"&&$("sad"))entetes["X-Admin"]=encodeURIComponent($("sad").value.trim());
+  if(q.value=="@serena"&&$("cp_admin"))entetes["X-Admin"]=encodeURIComponent($("cp_admin").value.trim());
   try{const r=await fetch(route+"?"+new URLSearchParams({projet:q.value,...params}),{method:"POST",headers:entetes,body:corps});
    if(!r.ok)throw r.status==403?T.refus:await r.text()||T.echec;memoire($("c").value.trim());return await r.json()}finally{w.fin()}}
  $("fo").onclick=()=>lateral(true);$("sx").onclick=$("vo").onclick=()=>lateral(false);menu($("fa"),$("fm"));
@@ -846,14 +846,14 @@ if($("fp")){let dossier="",ouvert=null,vise=null,lien=null;
   }catch(e){noter(titre+(typeof e=="string"?e:T.echec),false,12000)}w?.fin();$("fu").disabled=q.disabled=false};
  q.onchange=()=>{$("fur").textContent="";fermer();ouverts.clear();publiable();if($("fbz"))$("fbz").hidden=q.value=="@serena";montrer();choisi()};
  // bouton de l'onglet Serena : la Serena qui tourne, ouverte dans « Fichiers du projet »
- if($("so"))$("so").onclick=()=>{const a=$("sad");if(a&&!a.value){noter(T.serena_admin_requis,false,8000);a.focus();return}
+ if($("so"))$("so").onclick=()=>{const a=$("cp_admin");if(a&&!a.value){noter(T.serena_admin_requis,false,8000);a.focus();return}
   if(![...q.options].some(o=>o.value=="@serena"))q.add(new Option(T.serena_installee,"@serena"));
   q.value="@serena";dossier="";onglet(cartes.indexOf($("fp")));q.onchange();lateral(true)};
  // ouvrir ou supprimer le projet du sélecteur
  let connus=[];const courant=()=>connus.find(p=>p.cle==q.value);
  function choisi(){if(!$("pj"))return;const p=courant();$("pj").hidden=!p;if(p){$("pje").hidden=!p.actif;$("pjg").hidden=p.actif}}
  if($("pj")){const t=$("pj").dataset;
-  const agir=async(action,donnees)=>{try{const r=await fetch("/gestion?action="+action,{method:"POST",headers:{"X-Code":$("c").value.trim(),"X-Admin":encodeURIComponent($("pja")?$("pja").value.trim():"")},body:JSON.stringify(donnees||{})});
+  const agir=async(action,donnees)=>{try{const r=await fetch("/gestion?action="+action,{method:"POST",headers:{"X-Code":$("c").value.trim(),"X-Admin":encodeURIComponent($("cp_admin")?$("cp_admin").value.trim():"")},body:JSON.stringify(donnees||{})});
     if(!r.ok)throw await r.text()||T.echec;return await r.json()}catch(e){noter(String(e),false)}};
   $("pjo").onclick=async()=>{const p=courant();if(p&&await agir("ouvrir",{chemin:p.chemin}))location.reload()};
   $("pjs").onclick=async()=>{const p=courant();if(!p)return;const nom=await demander(t.confirmer+" "+p.nom,"",p.nom);if(nom!==null&&await agir("supprimer",{chemin:p.chemin,nom}))location.reload()};
@@ -1169,8 +1169,8 @@ b.onclick=async()=>{const p=document.createElement("dialog"),h=document.createEl
  const n=(q,x)=>{const e=document.createElement(q);if(x!==undefined)e.textContent=x;return e};
  const carte=c=>{const s=n("section");s.append(n("h4",c.titre),...c.lignes.map(l=>{const d=n("div");d.append(n("b",l.nom),n("small",l.detail));if(l.action){const x=n("button",l.action.libelle);x.type="button";x.onclick=()=>agir(l.action);d.append(x)}if(l.plein!==null){const m=n("progress");m.max=100;m.value=l.plein;d.append(m)}return d}));return s};
  const agir=async a=>{if(!await demander(a.confirmer+(a.params.port?" "+a.params.port+"/"+a.params.proto:"")))return;
-  const r=await fetch("/systeme?"+new URLSearchParams(a.params),{method:"POST",headers:{"X-Code":c.value.trim(),"X-Admin":encodeURIComponent(adm.value.trim())}});msg.textContent=await r.text()};
- while(p.open){const j=await lire("tout");if(j){libelle(j);if(j.admin){lad.hidden=false;if(!lad.firstChild)lad.append(j.admin,adm)}t.replaceChildren(...j.cartes.map(carte))}await new Promise(ok=>setTimeout(ok,j?2000:5000))}}})();
+  const r=await fetch("/systeme?"+new URLSearchParams(a.params),{method:"POST",headers:{"X-Code":c.value.trim(),"X-Admin":encodeURIComponent((document.getElementById("cp_admin")?.value||"").trim())}});msg.textContent=await r.text()};
+ while(p.open){const j=await lire("tout");if(j){libelle(j);t.replaceChildren(...j.cartes.map(carte))}await new Promise(ok=>setTimeout(ok,j?2000:5000))}}})();
 // Toute URL affichée devient un lien : logs, retours, descriptions, code. Le texte lui-même ne change pas.
 (()=>{const URL_=/(?:https?:\\/\\/|www\\.)[^\\s<>"'`]+/gi,HORS="a,button,textarea,input,select,option,script,style,[contenteditable]",LOCAL=["127.0.0.1","0.0.0.0","localhost","[::1]","[::]"];
 const couper=u=>{for(;;){const f=u.slice(-1),o={")":"(","]":"[","}":"{"}[f];if(".,;:!?…»".includes(f)||o&&u.split(o).length<u.split(f).length)u=u.slice(0,-1);else return u}};

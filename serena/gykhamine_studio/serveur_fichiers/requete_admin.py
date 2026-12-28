@@ -131,8 +131,11 @@ class _Admin:
             return self._repondre(403, depot.textes["sys_refus"].encode())
         try:
             d = json.loads(brut or b"{}")
+            d.pop("racine", None)      # jamais un chemin venu de la page
+            if d.get("action") == "tor_onglet":
+                d["racine"] = str(depot.racine_django(str(d.get("onglet", ""))))
             self._repondre(200, json.dumps(depot.ops(str(d.get("action", "")), d)).encode(), "application/json")
-        except (ValueError, AttributeError, TypeError):
+        except (ValueError, KeyError, AttributeError, TypeError):
             self._repondre(422, depot.textes["echec"].encode())
         except Exception as exc:
             depot.sur_erreur(exc)
@@ -149,7 +152,7 @@ class _Admin:
             return self._repondre(403, depot.textes["sys_refus"].encode())
         try:
             d = json.loads(brut or b"{}")
-            racine = depot.cibles()[str(d.pop("projet", ""))]      # seuls les projets exposés : jamais un chemin libre
+            racine = depot.racine_django(str(d.pop("projet", "")))      # projet exposé ou onglet serveur : jamais un chemin libre
             if d.get("action") not in ("infos", "creer", "modifier", "mot_de_passe", "supprimer", "migrer"):
                 raise ValueError("action")
             self._repondre(200, json.dumps(depot.superadmin(racine, d)).encode(), "application/json")

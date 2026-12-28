@@ -7,7 +7,7 @@ tete.append(creerEl("summary",{textContent:T.cl_titre}),voyant,corps,vivant,etat
 let minuteur=0,restant=0,saisies={},lignes=[],services={},modifie=false;
 corps.addEventListener("input",()=>modifie=true);
 const appel=async(action,plus={})=>{if($("c").value.trim().length!=$("c").maxLength)return;
- try{const r=await fetch("/ops",{method:"POST",headers:{"X-Code":$("c").value.trim(),"X-Admin":encodeURIComponent($("msa").value.trim())},body:JSON.stringify({...plus,action})});
+ try{const r=await fetch("/ops",{method:"POST",headers:{"X-Code":$("c").value.trim(),"X-Admin":encodeURIComponent(($("cp_admin")?.value.trim()||""))},body:JSON.stringify({...plus,action})});
   if(!r.ok)throw await r.text()||T.echec;const d=await r.json();
   if(d.erreur=="dhcp"){if(await confirmer(T.cl_alerte_dhcp,"DHCP"))return appel(action,{...plus,confirme:true});return}
   if(d.erreur){etat.textContent=(T["cl_err_"+d.erreur]||d.erreur)+(d.champ?" : "+d.champ:"");return}

@@ -193,6 +193,20 @@ class ServeurDepot:
                 trouves[nom[:-4]] = Path(origine)
         return trouves
 
+    def racine_django(self, cle: str) -> Path:
+        """Dossier du projet d'un des trois onglets (@blackops, @agentgy, @django-N) ou d'un projet exposé."""
+        if not cle.startswith("@"):
+            return self.cibles()[cle]
+        if cle.startswith("@django-"):
+            page = self.serveurs.porte(int(cle[8:]))
+        else:
+            page = {"@blackops": self.blackops, "@agentgy": self.agentgy}[cle]
+        bo = page.bo()
+        manage = bo.trouver_manage(bo.dossier(page.app.config))
+        if manage is None:
+            raise KeyError(cle)
+        return Path(manage).parent
+
     def versions_serena(self) -> dict[str, Path]:
         """Projets exposés qui contiennent Serena (à la racine ou un à deux niveaux plus bas), sauf l'installation en cours :
         sources possibles de la mise à jour."""
@@ -237,8 +251,6 @@ class ServeurDepot:
             f'<button id="zb" type="button">{x["bouton"]}</button>')
         return (f'<div id="zz" hidden><button id="zy" type="button">{html.escape(self.textes["git_deploy"])}</button>'
                 f'<div id="zg" hidden><button id="zo" type="button">{html.escape(self.textes["git_init"])}</button><div id="zf" hidden>{formulaire}</div></div>'
-                f'<button id="zr" type="button" hidden>{html.escape(self.textes["git_restart"])}</button>'
-                '<div id="zj" hidden>' + "".join(f'<button type="button" data-dj="{c}">{c}</button>' for c in serveurs_projet.COMMANDES_DJANGO) + '</div>'
                 '</div>')
 
     def _bloc_depot(self) -> str:
@@ -360,7 +372,7 @@ class ServeurDepot:
             bascule = "" if git or not self.serena_depot() else f'<button id="sg" type="button">{x["basculer"]}</button>'
             a = {k: html.escape(self.textes["serena_" + k]) for k in ("dispo", "admin")}
             veilleuse = f'<button id="sl" type="button" hidden><i></i><b>{a["dispo"]}</b></button><p id="sd" role="status" hidden></p>'
-            admin = f'<label for="sad">{a["admin"]}</label><input id="sad" type="password" autocomplete="off">' if self.code_admin else ""
+            admin = ""      # code administrateur : saisi dans le Profil seulement
             reglee = f'<option value="">{x["src_reglee"]}</option>' if git else ""
             brut = 'autocapitalize="none" autocorrect="off" spellcheck="false"'
             versions = "".join(f'<option value="{html.escape(n)}">{html.escape(n)}</option>' for n in self.versions_serena())
@@ -387,8 +399,10 @@ class ServeurDepot:
                        + champ("hote", valeur="github.com") + champ("utilisateur") + champ("jeton", "password") + valider("git") + '<div id="cpl"></div>'
                        + champ("nom") + champ("email", "email") + valider("identite")
                        + champ("api", "password") + valider("api")
+                       # changement des codes : bloc à part, pour ne pas le confondre avec le code administrateur d'identification (en haut)
+                       + f'<details id="cpc"><summary>{x["codes"]}</summary>'
                        + champ("code", "password") + valider("code")
-                       + champ("code_admin", "password") + valider("admin") + '</details>')
+                       + champ("code_admin", "password") + valider("admin") + '</details></details>')
         if public or not self.profil:
             onglet += comptes_bloc
         if not public:
@@ -468,9 +482,8 @@ class ServeurDepot:
         gestion = ""
         if self.gestion and not public:
             p = {k[3:]: html.escape(v) for k, v in self.textes.items() if k.startswith("pj_")}
-            admin = f'<label for="pja">{p["admin"]}</label><input id="pja" type="password" autocomplete="off">' if self.code_admin else ""
+            admin = ""      # code administrateur : saisi dans le Profil seulement
             gestion = (f'<div id="pj" hidden data-confirmer="{p["confirmer"]}"><p id="pje" hidden>{p["actif"]}</p><button id="pjo" type="button">{p["ouvrir"]}</button>'
-                       f'<button id="sau" type="button">{html.escape(self.textes["sa_titre"])}</button>'
                        f'<div id="pjg">{admin}<button id="pjs" type="button">{p["supprimer"]}</button></div></div>')
         page = page.replace("__FP__", "" if not noms and (public or not self.serena) else (
             f'<details class="carte" open id="fp" data-onglet="{x["titre"]}"><summary>{x["titre"]}</summary>'

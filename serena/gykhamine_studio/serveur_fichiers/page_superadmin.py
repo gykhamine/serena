@@ -1,9 +1,8 @@
 """page_superadmin — page web : super administrateurs du projet choisi (route /superadmin, logique widgets/super_admin.py)."""
 
-SCRIPT = r"""<script>(()=>{const ouvrir=$("sau");if(!ouvrir)return;
-ouvrir.onclick=()=>{const projet=$("fq").value;if(!projet)return;
- const d=boite(T.sa_titre+" — "+projet),etat=creerEl("p",{role:"status"}),zone=creerEl("div"),fermer=bouton(T.fermer,()=>d.close());
- const admin=creerEl("input",{type:"password",autocomplete:"off",placeholder:T.sa_code_admin,value:$("pja")?$("pja").value:""});
+SCRIPT = r"""<script>window.superAdmin=(projet,nom)=>{
+ const d=boite(T.sa_titre+" — "+nom),etat=creerEl("p",{role:"status"}),zone=creerEl("div"),fermer=bouton(T.fermer,()=>d.close());
+ const admin=$("cp_admin")||{value:""};
  let base="default";
  const champ=(parent,texte,w)=>{const l=creerEl("label",{textContent:texte});l.style.display="block";if(w.type=="checkbox")l.prepend(w);else{w.style.cssText="display:block;width:100%;box-sizing:border-box";l.append(w)}parent.append(l);return w};
  const appel=async demande=>{etat.textContent=T.sa_patientez;zone.inert=true;
@@ -33,6 +32,5 @@ ouvrir.onclick=()=>{const projet=$("fq").value;if(!projet)return;
   zone.append(creation(infos),creerEl("h4",{textContent:T.sa_existants}));
   if(!infos.admins.length)zone.append(creerEl("p",{textContent:T.sa_aucun}));
   zone.append(...infos.admins.map(fiche))}
- champ(d,T.sa_code_admin,admin);
  d.append(bouton(T.sa_actualiser,charger),bouton(T.sa_migrer,async()=>{if(await appel({action:"migrer"})){await charger();etat.textContent=T.sa_migre}}),etat,zone,fermer);
- d.showModal();charger()}})()</script>"""
+ d.showModal();charger()}</script>"""

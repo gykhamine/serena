@@ -43,6 +43,11 @@ SCRIPT = r"""<script>
  const dj=creerEl("div"),sortie=creerEl("pre",{hidden:true}),copieS=boutonCopie(()=>sortie.textContent),boutonsDj=[];
  sortie.style.cssText="overflow:auto;max-height:40vh;white-space:pre-wrap";copieS.hidden=true;
  for(const c of ["makemigrations","migrate","collectstatic"]){const b=creerEl("button",{type:"button",textContent:c,onclick:()=>agir({action:"django",commande:c},b)});b.style.cssText="width:auto;margin:.15em";boutonsDj.push(b);dj.append(b)}
+ {const b=creerEl("button",{type:"button",textContent:T.sa_titre,onclick:()=>superAdmin(AGY?(typeof idx=="number"?"@django-"+idx:"@agentgy"):"@blackops",T.sa_titre)});b.style.cssText="width:auto;margin:.15em";boutonsDj.push(b);dj.append(b)}
+ for(const s of["gunicorn","uvicorn"]){const b=creerEl("button",{type:"button",textContent:T["op_a_tor_"+s],onclick:async()=>{b.disabled=true;
+  try{const r=await fetch("/ops",{method:"POST",headers:{"X-Code":$("c").value.trim(),"X-Admin":encodeURIComponent($("cp_admin")?.value.trim()||"")},body:JSON.stringify({action:"tor_onglet",serveur:s,onglet:AGY?(typeof idx=="number"?"@django-"+idx:"@agentgy"):"@blackops"})});
+   if(!r.ok)throw await r.text()||T.echec;const d=await r.json();if(d.erreur)throw d.erreur;noter(T["op_a_tor_"+s],true,4000)}catch(e){noter(String(e),false,12000)}finally{b.disabled=false}}});
+  b.style.cssText="width:auto;margin:.15em";dj.append(b)}
  corps.append(etatp,...(AGY?[ouvrir]:[]),url,actions,dj,sortie,copieS,lien,lp,la,li,...(AGY?[lo,adr]:[]),ok,titre,outils,barre,journal);
  port.oninput=auto.onchange=ia.onchange=ou.onchange=()=>saisie=true;
  if(AGY){url.hidden=la.hidden=li.hidden=maj.hidden=true;lien.firstChild.textContent=T.fp_agy_code;installer.textContent=T.fp_agy_choisir}
