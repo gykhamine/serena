@@ -84,7 +84,9 @@ class RedisServiceMixin:
                 GLib.idle_add(self._set_dot, "redis", False)
                 GLib.idle_add(self.terminal._log, f"❌ Exception: {e}")
         
-        threading.Thread(target=_thread, daemon=True).start()
+        fil = threading.Thread(target=_thread, daemon=True)
+        fil.start()
+        return fil
 
     def _run_redis_stop(self, *_):
         cfg = self.get_config()
@@ -109,7 +111,9 @@ class RedisServiceMixin:
                     GLib.idle_add(self.terminal._log, "=== STOPPED ===")
             except Exception as e:
                 GLib.idle_add(self.terminal._log, f"❌ Exception: {e}")
-        threading.Thread(target=_thread, daemon=True).start()
+        fil = threading.Thread(target=_thread, daemon=True)
+        fil.start()
+        return fil
 
     def _redis_cli_base(self, cfg):
         """Args redis-cli de base pour parler à CETTE instance locale."""

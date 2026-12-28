@@ -125,6 +125,29 @@ def _utilisateur() -> dict:
             "photo": p.get("photo", "")}
 
 
+def _sur_principal(fonction):
+    """Exécute `fonction` sur le fil GTK depuis un fil du serveur web et renvoie son résultat."""
+    if threading.current_thread() is threading.main_thread():
+        return fonction()
+    fini, boite = threading.Event(), {}
+
+    def executer():
+        try:
+            boite["valeur"] = fonction()
+        except Exception as exc:
+            boite["erreur"] = exc
+        finally:
+            fini.set()
+        return False
+
+    GLib.idle_add(executer)
+    if not fini.wait(30):
+        raise OSError("GTK")
+    if "erreur" in boite:
+        raise boite["erreur"]
+    return boite.get("valeur")
+
+
 class FileServerMixin:
     """Méthodes de ControlPanel : serveur de fichiers (activer / arrêter, dossier de destination, pare-feu)."""
 
@@ -614,7 +637,7 @@ class FileServerMixin:
                 gestion=self._depot_gestion,
                 superadmin=self._depot_superadmin,
                 ops=self._depot_ops,
-                services=lambda action, nom: {"services": mini_services.etats(self.get_config())} if action == "etat" else mini_services.agir(nom, action, self.get_config()),
+                services=lambda action, nom: {"services": mini_services.etats(self.get_config())} if action == "etat" else mini_services.agir(nom, action, self, _sur_principal),
                 serena_git=lambda: _source_serena(self.app_principale.config) is not None,
                 serena_depot=lambda: bool((self.app_principale.config.get("serena_update_repo") or "").strip()),
                 projet=lambda: Path(r) if (r := self.get_project_root()) else None,

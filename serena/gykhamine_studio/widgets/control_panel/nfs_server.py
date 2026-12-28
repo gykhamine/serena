@@ -97,7 +97,9 @@ class NfsServerMixin:
                 GLib.idle_add(self._set_dot, "nfs_server", False)
                 GLib.idle_add(self.terminal._log, f"❌ Exception: {e}")
         
-        threading.Thread(target=_thread, daemon=True).start()
+        fil = threading.Thread(target=_thread, daemon=True)
+        fil.start()
+        return fil
 
     def _run_nfs_server_stop(self, *_):
         cfg = self.get_config()
@@ -127,7 +129,9 @@ class NfsServerMixin:
                     GLib.idle_add(self.terminal._log, "=== STOPPED ===")
             except Exception as e:
                 GLib.idle_add(self.terminal._log, f"❌ Exception: {e}")
-        threading.Thread(target=_thread, daemon=True).start()
+        fil = threading.Thread(target=_thread, daemon=True)
+        fil.start()
+        return fil
 
     def _run_nfs_client_mount(self, *_):
         cfg = self.get_config()

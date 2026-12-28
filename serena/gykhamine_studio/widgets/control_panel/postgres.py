@@ -214,7 +214,9 @@ class PostgresMixin:
             except Exception as e:
                 GLib.idle_add(self.terminal._log, f"❌ Exception: {e}")
         
-        threading.Thread(target=_thread, daemon=True).start()
+        fil = threading.Thread(target=_thread, daemon=True)
+        fil.start()
+        return fil
 
     def _run_pg_stopdb(self, *_):
         cfg = self.get_config()
@@ -237,7 +239,9 @@ class PostgresMixin:
                 GLib.idle_add(self.show_toast, t("widgets/control_panel/postgres.py:r:236:47"))
             except Exception as e:
                 GLib.idle_add(self.terminal._log, f"❌ Exception: {e}")
-        threading.Thread(target=_thread, daemon=True).start()
+        fil = threading.Thread(target=_thread, daemon=True)
+        fil.start()
+        return fil
 
     def _run_pg_backup(self, *_):
         cfg = self.get_config()

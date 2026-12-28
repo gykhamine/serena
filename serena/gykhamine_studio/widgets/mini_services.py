@@ -1,11 +1,12 @@
-"""mini_services — état, démarrage, arrêt et redémarrage de PostgreSQL, Redis et NFS (sans GTK ; page web, route /services).
+"""mini_services — PostgreSQL, Redis et NFS depuis la page web /services (sans GTK).
 
-Avec systemd : l'unité présente. Sans unité, ou quand Serena a son propre dossier de données PostgreSQL : pg_ctl / redis-server."""
+Démarrer / arrêter appelle la MÊME méthode que le bouton du Control Panel : mêmes commandes, réglages et effets.
+Ce module n'ajoute que l'état affiché par la page et le retour du journal."""
 import os
 import shutil
 import socket
 import subprocess
-from pathlib import Path
+import threading
 
 UNITES = {"postgresql": ("postgresql", "postgresql-17", "postgresql-16", "postgresql-15"),
           "redis": ("redis", "redis-server", "valkey"), "nfs": ("nfs-server", "nfs-kernel-server")}
@@ -35,12 +36,6 @@ def _unite(nom):
     return next((u for u in UNITES[nom] if _lancer(["systemctl", "cat", u + ".service"]).returncode == 0), None)
 
 
-def _pgdata(cfg):
-    d = Path(cfg.get("pg_mount_point") or "/var/lib/pgsql/data")
-    r = _lancer(["test", "-f", str(d / "PG_VERSION")], root=True)
-    return str(d) if r.returncode == 0 and shutil.which("pg_ctl") and shutil.which("runuser") else None
-
-
 def _port(nom, cfg):
     return {"postgresql": 5432, "redis": cfg.get("redis_port") or 6379, "nfs": 2049}[nom]
 
@@ -57,36 +52,43 @@ def etats(cfg) -> list:
     return [etat(n, cfg) for n in UNITES]
 
 
-def _commande(nom, action, cfg):
-    """(argv, root) pour l'action « start » ou « stop » ; None si rien n'est installé."""
-    unite = _unite(nom)
-    if nom == "postgresql" and (data := _pgdata(cfg)):
-        return ["runuser", "-u", "postgres", "--", "pg_ctl", "-D", data, "-w", "-l", str(Path(data) / "serena.log"),
-                *(["-m", "fast"] if action == "stop" else []), action], True
-    if nom == "redis":
-        port = str(_port(nom, cfg))
-        if action == "stop" and shutil.which("redis-cli") and not (unite and _lancer(["systemctl", "is-active", "--quiet", unite]).returncode == 0):
-            return ["redis-cli", "-p", port, "shutdown"], False      # lancé à la main (ou par Serena), hors systemd
-        if action == "start" and not unite and shutil.which("redis-server"):
-            return ["redis-server", "--bind", "127.0.0.1", "--port", port, "--daemonize", "yes"], False
-    return (["systemctl", action, unite + ".service"], True) if unite else None
+BOUTONS = {"postgresql": {"start": "_run_pg_rundb", "stop": "_run_pg_stopdb"},
+           "redis": {"start": "_run_redis_start", "stop": "_run_redis_stop"},
+           "nfs": {"start": "_run_nfs_server_start", "stop": "_run_nfs_server_stop"}}
+
+_VERROU = threading.Lock()      # une action web à la fois : le journal capté reste celui de cette action
 
 
-def agir(nom, action, cfg) -> dict:
-    if nom not in UNITES or action not in ("start", "stop", "restart"):
+def _cliquer(panneau, methode, sur_principal, delai):
+    """Exécute le bouton du panneau et attend la fin. Renvoie "" si le panneau annonce la réussite (« === … »), sinon la fin du journal."""
+    journal, terminal = [], panneau.terminal
+    propre = "_log" in vars(terminal)
+    origine = terminal._log
+
+    def espion(message, *reste):
+        journal.append(str(message))
+        return origine(message, *reste)
+
+    sur_principal(lambda: setattr(terminal, "_log", espion))
+    try:
+        fil = sur_principal(getattr(panneau, methode))
+        if fil is not None:
+            fil.join(delai)
+        sur_principal(lambda: None)      # laisse passer les lignes encore en file
+    finally:
+        sur_principal(lambda: setattr(terminal, "_log", origine) if propre else delattr(terminal, "_log"))
+    if any(ligne.startswith("=== ") for ligne in journal):
+        return ""
+    return "\n".join(journal[-4:]) or methode
+
+
+def agir(nom, action, panneau, sur_principal, delai=120) -> dict:
+    if nom not in BOUTONS or action not in ("start", "stop", "restart"):
         return {"erreur": "action"}
     erreur = ""
-    for pas in (("stop", "start") if action == "restart" else (action,)):
-        if pas == "stop" and not etat(nom, cfg)["actif"]:
-            continue
-        if pas == "start" and etat(nom, cfg)["actif"]:
-            continue
-        cmd = _commande(nom, pas, cfg)
-        if cmd is None:
-            return {"erreur": "absent"}
-        r = _lancer(cmd[0], root=cmd[1])
-        if r.returncode:
-            lignes = (r.stderr or r.stdout).strip().splitlines()
-            erreur = "\n".join(lignes[-4:]) or f"code {r.returncode}"
-            break
-    return {"erreur": erreur, "services": etats(cfg)}
+    with _VERROU:
+        for pas in (("stop", "start") if action == "restart" else (action,)):
+            erreur = _cliquer(panneau, BOUTONS[nom][pas], sur_principal, delai)
+            if erreur:
+                break
+    return {"erreur": erreur, "services": etats(panneau.get_config())}

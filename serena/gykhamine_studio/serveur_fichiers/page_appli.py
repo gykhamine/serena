@@ -9,8 +9,7 @@ from urllib.parse import urlsplit
 
 from .relais import (DECALAGE, DECALAGE_TOR, Relais)
 from .reglages import (LOGO)
-from .page_modele import (_PAGE)
-from .rendu import (_IMAGES, _css_code, _css_types, _CSS_CHAMPS)
+from .rendu import (_IMAGES)
 
 
 def _profil(depot) -> tuple[str, str, str]:
@@ -29,8 +28,7 @@ def _profil(depot) -> tuple[str, str, str]:
 
 def page(depot, adresse: str, titre: str = "Agent GY") -> str:
     # les styles de la page principale, repris tels quels : même en-tête, même logo, mêmes boutons
-    modele = _PAGE.replace("__CSS_CODE__", _css_code() + _css_types()).replace("__CSS_CHAMPS__", _CSS_CHAMPS)
-    styles = "".join(re.findall(r"<style>.*?</style>", modele, re.S))
+    styles = "".join(re.findall(r"<style>.*?</style>", depot.page(False), re.S))
     prenom, profession, photo = _profil(depot)
     cache = "" if prenom else " hidden"
     image = f'<img id="ph" alt="" src="{photo}" onerror="this.hidden=true">' if photo else ""
