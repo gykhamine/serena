@@ -16,7 +16,7 @@ const appel=async(action,plus={})=>{if($("c").value.trim().length!=$("c").maxLen
   if(d.erreur){signaler((T["op_err_"+d.erreur]||d.erreur)+(d.champ?" : "+d.champ:""));return}
   montrer(d,action=="etat"&&!plus.remplir);return d}catch(e){signaler(String(e))}};
 const suivre=()=>{clearTimeout(minuteur);if(restant-->0)minuteur=setTimeout(async()=>{await appel("etat");suivre()},2000)};
-const lancer=async(action,plus)=>{opsNouvelle();if(await appel(action,plus)){restant=150;suivre()}};
+const lancer=async(action,plus)=>{opsNouvelle(!/^(venv_|disque$|pg_auto$|regler$)/.test(action));if(await appel(action,plus)){restant=150;suivre()}};
 let auto,archives;
 const options=(s,l)=>{const v=s.value;s.replaceChildren(...l.map(([v,t])=>new Option(t,v)));if(l.some(x=>x[0]==v))s.value=v};
 const montrer=(d,garder)=>{dernier=d;
@@ -59,7 +59,12 @@ for(const[s,nom,champs,actions]of[
 const bd=bloc(T.op_disques),disques=liste(bd,T.op_disques);
 bd.append(bouton(T.op_disques_lister,()=>appel("disques")),bouton(T.op_disques_monter,async()=>{opsNouvelle();if(disques.value&&await appel("disque",{chemin:disques.value})){restant=5;suivre()}}));
 let autresFaits=false;
-const autres=l=>{if(autresFaits)return;autresFaits=true;for(const g of l){const b=bloc(g.titre),w={};
+const ports=b=>{const n=creerEl("input",{type:"text",inputMode:"numeric",maxLength:5,placeholder:T.op_port}),p=creerEl("select");n.setAttribute("aria-label",T.op_port);p.setAttribute("aria-label","TCP / UDP");
+ p.add(new Option("tcp"));p.add(new Option("udp"));n.style.cssText=p.style.cssText="display:block;width:100%;box-sizing:border-box";
+ const agir=ouvrir=>lancer("ufw_port",{port:n.value.trim(),proto:p.value,ouvrir});
+ // fermer demande de retaper le port : fermer celui de la page couperait l'accès
+ b.append(n,p,bouton(T.op_port_ouvrir,()=>agir(true)),bouton(T.op_port_fermer,async()=>{const v=n.value.trim();if(v&&await confirmer(T.op_port_fermer+" : "+v+"/"+p.value,v))agir(false)}))};
+const autres=l=>{if(autresFaits)return;autresFaits=true;for(const g of l){const b=bloc(g.titre),w={};if(g.titre=="UFW")ports(b);
  for(const[c,v]of Object.entries(g.reglages)){const e=creerEl("label",{textContent:c}),i=creerEl("input",{type:/password|secret/.test(c)?"password":"text",value:v,autocomplete:"off",autocapitalize:"off"});e.style.display="block";i.style.cssText="display:block;width:100%;box-sizing:border-box";e.append(i);b.append(e);w[c]=i}
  for(const n of g.actions){const texte=T["op_a_"+n]||n.replaceAll("_"," ");b.append(bouton(texte,async()=>{if(/arreter|desactiver|disable|enable|dns_|stop|reset|restaurer/.test(n)&&!await confirmer(texte,g.titre))return;
   lancer("autre",{titre:g.titre,nom:n,reglages:Object.fromEntries(Object.entries(w).map(([c,i])=>[c,i.value.trim()]))})}))}}};

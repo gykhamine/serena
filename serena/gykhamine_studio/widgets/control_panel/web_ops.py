@@ -176,6 +176,12 @@ class WebOpsMixin:
                 self.app_principale._open_project_path(cible, silent=True)      # le Control Panel lance le projet ouvert
             journal.clear()
             getattr(self, methodes[d["serveur"]])()
+        elif action == "ufw_port":      # ouvrir / fermer un port : mêmes méthodes que les boutons du bureau
+            port, proto = str(d.get("port") or ""), str(d.get("proto") or "")
+            if not re.fullmatch(r"[0-9]{1,5}", port) or not 0 < int(port) < 65536 or proto not in ("tcp", "udp"):
+                return {"erreur": "invalide", "champ": "port"}
+            journal.clear()
+            (self._ufw_allow_port if d.get("ouvrir") else self._ufw_deny_port)(port, proto)
         elif action == "autre":
             prefixes, actions = AUTRES.get(str(d.get("titre")), ((), {}))
             if d.get("nom") not in actions:
