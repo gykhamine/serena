@@ -28,7 +28,7 @@ function filtreArbre(racine,fichiers){const i=champ(T.fp_chercher);
  return i}
 // recherche par texte ou nom parmi les blocs découpés d'un fichier
 function filtreBlocs(zone){const i=champ(T.fp_chercher_bloc);
- i.oninput=()=>{const q=normer(i.value.trim());const cartes=[...zone.querySelectorAll(":scope>.carte")],n=/^#?[0-9]+$/.test(q)&&cartes.find(d=>d.dataset.num==q.replace("#",""));// « 12 » ou « #12 » : ce bloc seul
+ i.oninput=()=>{const q=normer(i.value.trim());const cartes=[...zone.querySelectorAll(":scope>.carte")],n=/^#?[0-9]+([.][0-9]+)*$/.test(q)&&cartes.find(d=>d.dataset.num==q.replace("#",""));// « 12 » ou « #12 » : ce bloc seul
   for(const d of cartes)d.hidden=n?d!=n:!!q&&!normer(d.textContent).includes(q)};
  return i}
 // ligne trouvée : amenée au milieu de l'écran et surlignée dans la marge

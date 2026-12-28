@@ -1,21 +1,20 @@
 """page_cluster — page web : DNS + DHCP et cluster (route /ops, actions « cl_ », logique widgets/control_panel/web_cluster.py)."""
 
 SCRIPT = r"""<script>(()=>{const carte=$("msc"),racine=$("clz");if(!racine)return;
-const tete=creerEl("details"),etat=creerEl("p",{role:"status"}),voyant=creerEl("p"),corps=creerEl("div"),journal=creerEl("pre"),vivant=creerEl("div");
-journal.style.cssText="white-space:pre-wrap;overflow-wrap:anywhere;max-height:20em;overflow:auto";
-tete.append(creerEl("summary",{textContent:T.cl_titre}),voyant,corps,vivant,etat,journal);racine.append(tete);
+const tete=creerEl("details"),voyant=creerEl("p"),corps=creerEl("div"),vivant=creerEl("div");
+tete.append(creerEl("summary",{textContent:T.cl_titre}),voyant,corps,vivant);tete.dataset.svcAuto="1";window.carteService(T.cl_titre).conf.append(tete);
 let minuteur=0,restant=0,saisies={},lignes=[],services={},modifie=false;
 corps.addEventListener("input",()=>modifie=true);
 const appel=async(action,plus={})=>{if($("c").value.trim().length!=$("c").maxLength)return;
  try{const r=await fetch("/ops",{method:"POST",headers:{"X-Code":$("c").value.trim(),"X-Admin":encodeURIComponent(($("cp_admin")?.value.trim()||""))},body:JSON.stringify({...plus,action})});
   if(!r.ok)throw await r.text()||T.echec;const d=await r.json();
   if(d.erreur=="dhcp"){if(await confirmer(T.cl_alerte_dhcp,"DHCP"))return appel(action,{...plus,confirme:true});return}
-  if(d.erreur){etat.textContent=(T["cl_err_"+d.erreur]||d.erreur)+(d.champ?" : "+d.champ:"");return}
-  etat.textContent="";return d}catch(e){etat.textContent=String(e)}};
+  if(d.erreur){opsSignaler((T["cl_err_"+d.erreur]||d.erreur)+(d.champ?" : "+d.champ:""));return}
+  if(action!="cl_etat")opsNouvelle(true);opsJournal(d.journal);return d}catch(e){opsSignaler(String(e))}};
 const confirmer=(texte,attendu)=>new Promise(ok=>{const d=boite(texte),w=creerEl("input",{type:"text",autocapitalize:"off",placeholder:attendu});let oui=false;
  w.style.cssText="display:block;width:100%;box-sizing:border-box";d.append(creerEl("p",{textContent:T.op_retaper+" « "+attendu+" »"}),w,bouton(T.op_confirmer,()=>{if(w.value.trim()==attendu){oui=true;d.close()}}),bouton(T.fermer,()=>d.close()));
  d.addEventListener("close",()=>ok(oui));d.showModal()});
-const suivre=()=>{clearTimeout(minuteur);if(restant-->0&&!carte.hidden&&tete.open)minuteur=setTimeout(async()=>{const d=await appel("cl_etat");if(d)rafraichir(d);suivre()},3000)};
+const suivre=()=>{clearTimeout(minuteur);if(restant-->0)minuteur=setTimeout(async()=>{const d=await appel("cl_etat");if(d)rafraichir(d);suivre()},3000)};
 const lancer=async(action,plus,redessiner)=>{const d=await appel(action,plus);if(!d)return;if(redessiner){modifie=false;dessiner(d)}else rafraichir(d);restant=300;suivre()};
 const bloc=titre=>{const d=creerEl("details");d.append(creerEl("summary",{textContent:titre}));corps.append(d);return d};
 const champ=(parent,texte,w)=>{const l=creerEl("label",{textContent:texte});l.style.display="block";if(w.type=="checkbox")l.prepend(w);else{w.style.cssText="display:block;width:100%;box-sizing:border-box";l.append(w)}parent.append(l);return w};
@@ -23,7 +22,7 @@ const liste=(valeurs,v)=>{const s=creerEl("select");for(const x of valeurs)s.add
 const saisie=(c,v,choix)=>choix?liste(choix,v):typeof v=="boolean"?creerEl("input",{type:"checkbox",checked:v}):creerEl("input",{type:"text",value:v,autocapitalize:"off",autocomplete:"off"});
 const lire=w=>w.type=="checkbox"?w.checked:w.value.trim();
 const enregistrer=()=>lancer("cl_enregistrer",{reglages:Object.fromEntries(Object.entries(saisies).map(([c,w])=>[c,lire(w)])),noeuds:lignes.map(l=>Object.fromEntries(Object.entries(l).map(([c,w])=>[c,w.value.trim()])))},true);
-const rafraichir=d=>{voyant.textContent=!d.installe?T.cl_dnsmasq_absent:"DNS / DHCP : "+(d.actif?T.ms_actif:T.ms_arrete);journal.textContent=d.journal;journal.scrollTop=journal.scrollHeight;
+const rafraichir=d=>{voyant.textContent=!d.installe?T.cl_dnsmasq_absent:"DNS / DHCP : "+(d.actif?T.ms_actif:T.ms_arrete);
  const morceaux=[];for(const s of d.sante)morceaux.push(creerEl("p",{textContent:(s.ok===true?"OK":s.ok===false?"--":"?")+"  "+s.nom+"  "+s.role+"  "+Object.entries(s.ports).map(([p,v])=>p+(v?" ok":" --")).join("  ")}));
  morceaux.push(creerEl("b",{textContent:T.cl_baux}));if(!d.baux.length)morceaux.push(creerEl("p",{textContent:T.cl_aucun_bail}));
  for(const b of d.baux){const p=creerEl("p",{textContent:b.ip+"  "+b.mac+"  "+(b.nom||"—")+" "});if(b.inconnu)p.append(bouton(T.cl_ajouter,()=>{ajouter(b.propose,d.roles);modifie=true}));morceaux.push(p)}vivant.replaceChildren(...morceaux)};

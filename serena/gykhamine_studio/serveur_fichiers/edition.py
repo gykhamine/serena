@@ -56,13 +56,40 @@ def decouper(texte: str, nom: str, vue: str = "") -> list[dict]:
     return liste
 
 
+def _rangs(liste: list[dict]) -> list[tuple[str, int]]:
+    """(numéro, niveau de décalage) de chaque bloc, comme BlockEditorView._flat_items sur le bureau : 3 -> 3.1, 3.2 ;
+    l'en-tête d'un bloc étendu reste au niveau de son parent. Un bloc vide n'a pas de numéro."""
+    etiquettes: dict = {}
+    compteurs: dict = {}
+    sortie = []
+
+    def suivant(parent):
+        compteurs[parent] = compteurs.get(parent, 0) + 1
+        prefixe = etiquette(parent) if parent else ""
+        return f"{prefixe}.{compteurs[parent]}" if prefixe else str(compteurs[parent])
+
+    def etiquette(chemin):
+        if chemin not in etiquettes:
+            etiquettes[chemin] = suivant(chemin[:-1])
+        return etiquettes[chemin]
+
+    for b in liste:
+        if not b["code"].strip():
+            sortie.append(("", 0))
+            continue
+        chemin = tuple(b.get("_xpath") or ())
+        sortie.append((suivant(chemin), len(chemin) - (1 if chemin and b.get("_xhead") else 0)))
+    return sortie
+
+
 def blocs(texte: str, nom: str, vue: str = "") -> list[dict]:
     """Blocs du fichier, dans l'ordre : mis bout à bout, ils redonnent exactement le texte."""
     from .nocode import disponible
-    return [{"nom": str(b.get("name") or b.get("type") or ""), "texte": b["code"], "html": _colorer(b["code"], nom),
+    liste = decouper(texte, nom, vue)
+    return [{"num": num, "niveau": niveau, "nom": str(b.get("name") or b.get("type") or ""), "texte": b["code"], "html": _colorer(b["code"], nom),
              "type": b.get("type", ""), "lignes": len(b["code"].splitlines()), "nc": disponible(b.get("type", ""), nom),
              "etendre": b["_etendre"], "replis": b["_replis"]}
-            for b in decouper(texte, nom, vue)]
+            for b, (num, niveau) in zip(liste, _rangs(liste))]
 
 
 def assembler(chemin: Path, ancien: str, saisie: str, bloc: int | None = None, vue: str = "") -> str:

@@ -76,6 +76,9 @@ AUTRES = {
 }
 
 
+IA = ("Llama", "Whisper", "CrispASR")
+
+
 def _cles(prefixes, cfg):
     return sorted(k for k in {*DEFAULT_CONFIG, *cfg} if k.startswith(prefixes)
                   and isinstance(cfg.get(k, DEFAULT_CONFIG.get(k)), (str, int))) if prefixes else []
@@ -124,7 +127,7 @@ class WebOpsMixin:
             if secret(k) and isinstance(v, str) and len(v) > 3:
                 lignes = lignes.replace(v, "***")
         autres = [{"titre": titre, "actions": list(actions), "reglages": {k: "" if secret(k) else str(cfg.get(k, DEFAULT_CONFIG.get(k)))
-                   for k in _cles(prefixes, cfg)}} for titre, (prefixes, actions) in AUTRES.items()]
+                   for k in _cles(prefixes, cfg)}} for titre, (prefixes, actions) in AUTRES.items() if titre not in IA]   # les IA se pilotent dans « IA Serena »
         return {"erreur": "", "disques": block_devices._list_block_devices(), "autres": autres, "journal": lignes, "auto": bool(cfg.get("pg_auto_backup_enabled")),
                 "sauvegardes": sorted((p.name for p in dossier.glob("*.zip")), reverse=True) if dossier.is_dir() else [],
                 "reglages": {c: ("" if c.endswith("password") else str(int(cfg.get(c, d == "1"))) if c in _BOOLS and not isinstance(cfg.get(c), str)
