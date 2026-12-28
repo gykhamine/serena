@@ -38,6 +38,7 @@
   "description": "Application mobile Serena",
   "info_bonjour": "Pose des questions en cours d'exécution (texte puis oui/non).",
   "info_demo_serena": "Démontre comment exploiter le module serena (lecture seule).",
+  "info_echange": "Reçoit le formulaire de la page et lui répond.",
   "info_infos": "Affiche le projet ouvert dans Serena (API et module serena).",
   "info_page": "Ouvre la page de l’application.",
   "info_recuperer": "Demande un fichier et le propose au téléchargement."

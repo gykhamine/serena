@@ -47,7 +47,7 @@ class _Canal:
             self._repondre(409, depot.textes["fp_refuse"].encode())
 
         envoi = route == "/canal" and q.get("action") == "envoyer"
-        if self._restreint() or not depot.canal or taille > (50_000_000 if envoi else 1_000_000 if route == "/competences" else 10_000):
+        if self._restreint() or not depot.canal or taille > (50_000_000 if envoi else 1_000_000 if route == "/competences" or route == "/executer" and q.get("donnees") else 10_000):
             self._vider(taille)
             return refuser()
         try:
@@ -139,6 +139,10 @@ class _Canal:
                     if cible is None or cible.suffix != ".py" or not cible.is_file():
                         return refuser()
                 etape = q.get("formulaire")
+                envoi_page = None
+                if q.get("donnees"):      # le corps est le JSON de la page, pas une ligne d'arguments
+                    json.loads(corps)
+                    envoi_page, corps, etape = corps.encode(), "", None
                 if etape == "champs":       # même analyse que le formulaire GTK ; None : rien à demander
                     infos = analyser(cible)
                     for c in infos["champs"] if infos else ():
@@ -153,7 +157,7 @@ class _Canal:
                         except ValueError as exc:
                             code, nom = exc.args[0]
                             return self._repondre(422, depot.textes["param_" + code].replace("{0}", nom).encode())
-                    donnees = {"id": depot.canal.lancer(projet, racine.resolve(), cible, corps)}
+                    donnees = {"id": depot.canal.lancer(projet, racine.resolve(), cible, corps, envoi_page)}
             else:
                 action = q.get("action", "")
                 if action == "parcourir":

@@ -20,6 +20,15 @@
     <button type="button" data-script="actions/recuperer.py">{{recuperer}}</button>
     <button type="button" data-script="actions/demo_serena.py">{{demo}}</button>
   </div>
+  <!-- Échange de données : la page envoie « donnees », le script répond avec repondre_page(). -->
+  <form id="echange">
+    <label for="nom">{{votre_nom}}</label>
+    <input id="nom" type="text" autocomplete="off">
+    <input id="pieces" type="file" multiple>
+    <button>{{envoyer}}</button>
+  </form>
+  <div id="recus"></div>
+  <p id="retour_script" role="status"></p>
 </details>
 
 <details class="carte" open id="suivi" hidden>
@@ -43,8 +52,16 @@ const serena = message => parent.postMessage(message, "*");
 const boutons = [...document.querySelectorAll("[data-script]")];
 const libelles = {{libelles}};
 let question = null;
+const demandes = new Set();
 
 boutons.forEach(b => b.onclick = () => serena({serena: "lancer", script: b.dataset.script}));
+$("echange").onsubmit = e => {
+  e.preventDefault();
+  $("retour_script").textContent = "";
+  $("recus").replaceChildren();
+  demandes.clear();
+  serena({serena: "lancer", script: "actions/echange.py", donnees: {nom: $("nom").value}, fichiers: [...$("pieces").files]});
+};
 $("arreter").onclick = () => serena({serena: "arreter"});
 
 function repondre(valeur) {
@@ -60,6 +77,15 @@ serena({serena: "entete"});   // demande à Serena la photo, le prénom et le li
 
 addEventListener("message", e => {
   const m = e.data;
+  if (e.source === parent && m?.serena === "fichier") {   // le contenu d'un fichier rendu par le script
+    if (!m.blob) return;
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(m.blob);
+    a.download = m.nom;
+    a.textContent = "↓ " + m.nom;
+    $("recus").append(a, document.createElement("br"));
+    return;
+  }
   if (e.source === parent && m?.serena === "entete") {
     $("qn").textContent = m.prenom; $("qd").textContent = m.profession;
     $("qui").hidden = !(m.prenom || m.profession);
@@ -74,6 +100,9 @@ addEventListener("message", e => {
   $("arreter").hidden = !cours;
   $("statut").textContent = libelles[m.etat] || m.etat;
   $("suivi").hidden = false;
+  if (m.script === "actions/echange.py" && m.resultat) $("retour_script").textContent = m.resultat.message;
+  if (m.script === "actions/echange.py" && m.etat === "reussi")
+    for (const nom of m.fichiers) if (!demandes.has(nom)) { demandes.add(nom); serena({serena: "fichier", nom}); }
   $("journal").textContent = m.journal;
   $("journal").hidden = !m.journal;
   $("journal").className = m.etat === "echec" || m.etat === "refuse" ? "err" : "";

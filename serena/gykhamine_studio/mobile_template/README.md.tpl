@@ -16,6 +16,12 @@ Application mobile Serena : chaque script de `actions/` est un bouton (« Compé
 ## Boutons dans la page
 `pages/accueil.html` contient des boutons qui lancent les scripts de `actions/`. Pour en ajouter un : créer `actions/nom.py`, puis `<button data-script="actions/nom.py">Texte</button>`. Les questions `input()`, le journal et l'arrêt sont gérés dans la page. Ouvrez-la avec le bouton « page » ; seuls les scripts listés par `skill/skill.json` sont autorisés.
 
+## Échanger des données entre la page et un script
+- Page vers script : `parent.postMessage({serena: "lancer", script: "actions/x.py", donnees: {...}}, "*")`, puis `donnees({})` dans le script.
+- Script vers page : `repondre_page({...})` ; la page le lit dans `e.data.resultat`.
+- Fichiers : ajoutez `fichiers: [...input.files]` au message « lancer » ; le script reçoit leurs chemins dans `donnees()["fichiers"]` (50 Mo au plus par fichier). Au retour, `envoyer_au_canal()` ; la page demande `{serena: "fichier", nom}` et reçoit `e.data.blob`.
+- Exemple complet : `actions/echange.py` et le formulaire de `pages/accueil.html`. JSON uniquement, 1 Mo au plus à l'envoi.
+
 ## Module Serena (le pont `import serena`)
 Un bouton peut piloter Serena : l'appel s'exécute dans Serena, sur son ordinateur, pas sur le téléphone.
 

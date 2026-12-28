@@ -62,6 +62,27 @@ def envoyer_page(source, titre="page"):
     return cible
 
 
+def donnees(defaut=None):
+    """Ce que la page a envoyé avec serena({serena: "lancer", script, donnees}) ; `defaut` sans données."""
+    import json, os
+    chemin = os.environ.get("SERENA_DONNEES")
+    if not chemin or not os.path.isfile(chemin):
+        return defaut
+    with open(chemin, encoding="utf-8") as f:
+        return json.load(f)
+
+
+def repondre_page(valeur):
+    """Envoie une valeur JSON (dict, liste, texte, nombre) à la page, qui la reçoit dans message.resultat."""
+    import json, os
+    canal = os.environ.get("SERENA_CANAL") or os.path.abspath("canal_serena")
+    os.makedirs(canal, exist_ok=True)
+    cible = os.path.join(canal, ".resultat.json")
+    with open(cible + ".part", "w", encoding="utf-8") as f:
+        json.dump(valeur, f, ensure_ascii=False, allow_nan=False)
+    os.replace(cible + ".part", cible)
+
+
 def parler(texte, voix=""):
     """Serena dit ce texte à voix haute sur l'appareil de la personne qui a lancé le script (voix CrispASR du serveur).
     Aucun fichier à télécharger : la page reçoit le son et le joue."""
@@ -188,7 +209,7 @@ _IGNORES = {"__pycache__", "node_modules", "venv", "env"}
 
 
 # Compétence = signature en première ligne (« # nom.py — COMPÉTENCE ») ; à défaut, un script qui se sert de l'API Serena.
-_USAGE_API = re.compile(r"""\bSERENA_(API_URL|API_TOKEN|CANAL|PROJET|ETAPES|DEMANDE)\b|^\s*(import serena\b|from serena\b|from commun import)"""
+_USAGE_API = re.compile(r"""\bSERENA_(API_URL|API_TOKEN|CANAL|PROJET|ETAPES|DEMANDE|DONNEES)\b|^\s*(import serena\b|from serena\b|from commun import)"""
                         r"""|\b(envoyer_au_canal|envoyer_page|projet_ouvert)\s*\(|\bapi\(\s*f?["']/""", re.M)
 
 
@@ -729,7 +750,7 @@ class Canal:
         temp.write_text(json.dumps(etat), encoding="utf-8")
         os.replace(temp, dossier / "etat.json")
 
-    def lancer(self, projet: str, racine: Path, script: Path, arguments: str = "") -> str:
+    def lancer(self, projet: str, racine: Path, script: Path, arguments: str = "", donnees: bytes | None = None) -> str:
         args = shlex.split(arguments)      # ValueError si guillemet non fermé : rien n'est créé
         with _VERROU:
             ident = str(time.time_ns())
@@ -743,6 +764,10 @@ class Canal:
                    SERENA_ETAPES=str((dossier / "etapes.jsonl").resolve()),
                    SERENA_DEMANDE=str((dossier / "demande.json").resolve()), PYTHONIOENCODING="utf-8",
                    PYTHONUNBUFFERED="1", PYTHONPATH=os.pathsep.join(filter(None, [str(Path(__file__).resolve().parent / "pont_saisie"), str(Path(__file__).resolve().parent / "pont"), *paquets, str(racine), origine and str(origine[1]), os.environ.get("PYTHONPATH")])))
+        env.pop("SERENA_DONNEES", None)
+        if donnees is not None:      # envoyées par la page : un fichier, sans limite de ligne de commande
+            (dossier / "donnees.json").write_bytes(donnees)
+            env["SERENA_DONNEES"] = str((dossier / "donnees.json").resolve())
         try:
             env.update(self.env())      # accès à l'API interne ; en cas d'échec le script tourne quand même
         except Exception as exc:
@@ -816,6 +841,8 @@ class Canal:
         if lancement is None or not lancement[2].is_file():
             raise ValueError(ident)
         projet, _, script, arguments = lancement
+        envoi = self._exec(ident) / "donnees.json"
+        donnees = envoi.read_bytes() if envoi.is_file() else None
         p = _PROCESSUS.get(ident)
         try:
             self.arreter(ident)
@@ -823,7 +850,7 @@ class Canal:
             pass
         if p:
             p.wait(timeout=5)       # ports et fichiers libérés avant de repartir
-        return self.lancer(projet, racine, script, arguments)
+        return self.lancer(projet, racine, script, arguments, donnees)
 
     def liste(self, limite: int | None = None) -> list[dict]:
         trouves = []
@@ -845,6 +872,10 @@ class Canal:
                     etat["demande"] = json.loads((dossier / "demande.json").read_text(encoding="utf-8"))
                 except (OSError, ValueError):
                     pass
+            try:
+                etat["resultat"] = json.loads((dossier / "fichiers" / ".resultat.json").read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                pass
             etat["relancable"] = dossier.name in _LANCEMENTS
             trouves.append(etat)
         self._suivre(trouves)

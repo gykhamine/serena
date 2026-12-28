@@ -1,13 +1,14 @@
 """Pont entre la page d'un script (iframe isolée) et le serveur : ses boutons lancent les compétences de son projet.
 
-La page envoie à son parent {serena: "lancer", script} | {serena: "repondre", valeur} | {serena: "arreter"} et reçoit
-{serena: "etat", script, etat, journal, demande, fichiers}. Le code d'accès reste dans la page de Serena."""
+La page envoie à son parent {serena: "lancer", script, donnees?, fichiers?} | {serena: "fichier", nom} | {serena: "repondre", valeur} | {serena: "arreter"} et reçoit
+{serena: "etat", script, etat, journal, demande, fichiers, resultat}. Le code d'accès reste dans la page de Serena."""
 import json
 
 from .page_appareil import SCRIPT as _APPAREIL
 
 SCRIPT = r"""<script>(()=>{const C=__CONF__,cadre=document.querySelector("iframe"),zone=document.getElementById("rendus");
 let id=null,script="",question=null,occupe=false,minuteur=null;
+const rendus=new Map();      // fichiers de la dernière exécution : la page les demande par leur nom
 const dire=m=>cadre.contentWindow.postMessage({serena:"etat",script,etat:"cours",journal:"",demande:null,fichiers:[],...m},"*");
 async function appel(route,q,corps){const r=await fetch(route+"?"+new URLSearchParams(q),{method:"POST",headers:{"X-Code":C.code},body:corps||""});
  if(!r.ok)throw new Error(await r.text()||"HTTP "+r.status);return r.json()}
@@ -19,7 +20,8 @@ async function suivre(){try{const e=(await appel("/canal",{action:"liste"})).exe
   lire:async()=>{const x=(await appel("/canal",{action:"liste"})).executions.find(y=>y.id===ident);return {fini:!x||x.etat!=="cours",demande:x?.demande}},
   envoyer:async(nom,blob)=>(await appel("/canal",{action:"envoyer",projet:C.projet,nom},blob)).chemin,
   repondre:(n,v)=>appel("/canal",{action:"repondre",id:ident,n},v)});question=null}
- dire({etat:e.etat,journal:e.journal,demande:question,fichiers:e.fichiers.map(f=>f[0])});
+ for(const [nom,,url] of e.fichiers)rendus.set(nom,url);
+ dire({etat:e.etat,journal:e.journal,resultat:e.resultat,demande:question,fichiers:e.fichiers.map(f=>f[0])});
  if(!fini){minuteur=setTimeout(suivre,700);return}
  occupe=false;id=null;
  if(e.fichiers.length){const x=document.createElement("button");x.type="button";x.textContent=C.fermer;x.onclick=()=>zone.replaceChildren();zone.append(x)}
@@ -32,8 +34,16 @@ addEventListener("message",async ev=>{if(ev.source!==cadre.contentWindow)return;
  try{
   if(m.serena==="lancer"){if(occupe)return;
    if(!C.scripts.includes(m.script))throw new Error(C.nonExpose+m.script);
-   occupe=true;script=m.script;question=null;zone.replaceChildren();dire({});
-   id=(await appel("/executer",{projet:C.projet,competence:"@"+C.boite+"/"+script})).id;suivre()}
+   occupe=true;script=m.script;question=null;rendus.clear();zone.replaceChildren();dire({});
+   let donnees=m.donnees;
+   if(m.fichiers?.length){const chemins=[];      // la page donne des File : ils partent d'abord sur le serveur
+    for(const x of m.fichiers)chemins.push((await appel("/canal",{action:"envoyer",projet:C.projet,nom:x.name},x)).chemin);
+    donnees={...donnees,fichiers:chemins}}
+   const q={projet:C.projet,competence:"@"+C.boite+"/"+script},envoi=donnees===undefined?"":JSON.stringify(donnees);if(envoi)q.donnees="1";
+   id=(await appel("/executer",q,envoi)).id;suivre()}
+  else if(m.serena==="fichier"){const url=rendus.get(m.nom);let blob=null;      // ne doit pas arrêter le suivi
+   if(url){const x=await fetch(url).catch(()=>null);if(x?.ok)blob=await x.blob().catch(()=>null)}
+   cadre.contentWindow.postMessage({serena:"fichier",nom:m.nom,blob},"*")}
   else if(m.serena==="repondre"&&id&&question){const n=question.n;question=null;
    await appel("/canal",{action:"repondre",id,n},String(m.valeur))}
   else if(m.serena==="arreter"&&id)await appel("/canal",{action:"arreter",id});
