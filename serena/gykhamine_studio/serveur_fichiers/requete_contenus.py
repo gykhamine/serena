@@ -165,7 +165,7 @@ class _Contenus:
                  '#rendus img,#rendus video,#rendus audio{display:block;max-width:100%;margin:.4em auto}#rendus img,#rendus video{max-height:30vh;object-fit:contain}#rendus audio{width:100%}'
                  'iframe{flex:1;border:0;width:100%;background:#fff}</style></head><body>'
                  f'<header><img class="serena" src="/logo.png" alt=""><b class="serena">Serena</b><a href="/" onclick="document.cookie=\'serena_page_{self.server.depot.port}=; Path=/; Max-Age=0\'">&#8592; {html.escape(self.server.depot.textes["page_retour"])}</a>{photo}</header>'
-                 f'<iframe sandbox="allow-scripts allow-forms allow-popups allow-modals" srcdoc="{html.escape(contenu)}"></iframe><div id="rendus"></div>{pont}</body></html>')
+                 f'<iframe sandbox="allow-scripts allow-forms allow-popups allow-modals allow-downloads" srcdoc="{html.escape(contenu)}"></iframe><div id="rendus"></div>{pont}</body></html>')
         if "data-serena-entete" in contenu:      # la page a son propre en-tête : pas de seconde barre
             debut = corps.index('<header>'); fin = corps.index('</header>') + len('</header>')
             # à la place de la barre, avant l'iframe : son écouteur doit exister quand la page demande son en-tête

@@ -76,6 +76,33 @@ api.wrap(obj, "method", f)
 api.add_css(css), api.timeout(ms, cb), api.run_async(work, on_done), api.toast(text), api.log(text)
 api.storage (persistent JSON), api.path (extension folder), api.config
 api.window, api.editor, api.files, api.control_panel, api.app""",
+    'boutons': r"""<input type="file" id="choix" multiple>
+<button id="lancer">OK</button>
+<div id="liens"></div>
+<script>
+const serena = m => parent.postMessage(m, "*");
+lancer.onclick = () => serena({serena: "lancer", script: "actions/x.py",
+  donnees: {titre: "CV"}, fichiers: [...choix.files]});
+addEventListener("message", e => {
+  if (e.source !== parent) return;
+  const m = e.data;
+  if (m.serena === "etat" && m.etat === "reussi") {
+    liens.replaceChildren();
+    m.fichiers.forEach(nom => serena({serena: "fichier", nom}));
+  }
+  if (m.serena === "fichier" && m.blob) {
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(m.blob);
+    a.download = m.nom;
+    a.textContent = m.nom;
+    liens.append(a, document.createElement("br"));
+  }
+});
+</script>""",
+    'script_page': r"""d = donnees({})
+for chemin in d.get("fichiers", []):
+    envoyer_au_canal(chemin)
+repondre_page({"titre": d.get("titre")})""",
     'page': r"""from commun import envoyer_page
 envoyer_page("pages/home.html", "Home")""",
     'appareil': r"""audio = demander_appareil("micro", "Note")            # WAV
@@ -103,7 +130,7 @@ TEXTES = {
 - Il s'exécute sur l'ordinateur de Serena : dossier courant = racine du projet, aucun bac à sable, droits de Serena, pas de saisie au clavier (sauf applications mobiles, section 14).
 - Les arguments de ligne de commande sont facultatifs (sys.argv).
 - Les print() apparaissent dans l'onglet Log. Code de sortie 0 = réussite, autre = échec.
-- Les fichiers rendus avec envoyer_au_canal() (section 2) se téléchargent depuis l'onglet Canal.
+- Les fichiers rendus avec envoyer_au_canal() (section 2) se téléchargent depuis l'onglet Canal, ou depuis la page qui a lancé le script (section 15).
 - Variables d'environnement : SERENA_PROJET (racine du projet), SERENA_CANAL (dossier des fichiers rendus), SERENA_API_URL, SERENA_API_TOKEN.
 - L'API interne fonctionne même si le serveur API des plugins est éteint. Serena doit être en marche.
 - N'utilise que la bibliothèque standard. N'affiche et n'enregistre jamais SERENA_API_TOKEN.""",
@@ -253,7 +280,24 @@ Pour piloter Serena depuis un bouton : import serena (sections 8 et 9).""",
 [page]
 
 La page doit tenir en un seul fichier (CSS, JS et images intégrés) : les liens relatifs ne marchent pas.
-Elle est isolée : elle ne peut lire ni la page de Serena, ni son code d'accès, ni son API. 5 Mo au maximum.""",
+Elle est isolée : elle ne peut lire ni la page de Serena, ni son code d'accès, ni son API. 5 Mo au maximum.
+
+Boutons d'une page : la page rendue par une compétence peut lancer les compétences de son projet et échanger des données et des fichiers avec elles. Définis serena() comme ci-dessous.
+
+[boutons]
+
+Côté script (donnees et repondre_page font partie des fonctions de base, section 2) :
+
+[script_page]
+
+Messages envoyés par la page :
+- {serena: "lancer", script, donnees, fichiers} : lance la compétence ; donnees (1 Mo au maximum) et fichiers (50 Mo au maximum chacun) sont facultatifs. Ignoré tant qu'une exécution est en cours. Avec des fichiers, donnees doit être un objet : leurs chemins arrivent dans donnees()["fichiers"].
+- {serena: "fichier", nom} : demande un fichier rendu par la dernière exécution ; réponse {serena: "fichier", nom, blob}, blob null s'il n'est pas disponible.
+- {serena: "repondre", valeur} : répond à la question posée par input().
+- {serena: "arreter"} : arrête l'exécution. Une saisie en attente peut alors lever EOFError.
+
+Message reçu pendant l'exécution : {serena: "etat", script, etat, journal, demande, fichiers, resultat}. etat : cours, reussi, echec, arrete ou refuse. demande : la question en attente, ou null. fichiers : les noms rendus. resultat : la valeur de repondre_page.
+Les fichiers rendus restent aussi affichés sous la page. Un téléchargement part d'un lien que la personne touche.""",
     'api_sommaire': 'Sommaire',
     'api_pour': r"""Copier pour l'IA, selon ce que je veux construire :""",
     'api_but_script': r"""Script""",
