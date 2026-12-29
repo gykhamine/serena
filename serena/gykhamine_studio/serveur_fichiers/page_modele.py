@@ -618,8 +618,9 @@ function carte(f){const el=(t,c,x)=>{const e=document.createElement(t);e.classNa
  const a=el("a","dl"),v=el("span","vg"),n=el("span","dn"),ext=f.nom.includes(".")?f.nom.split(".").pop().slice(0,4).toUpperCase():"—";
  a.href=f.url;a.download=f.nom;v.textContent=ext;if(f.type)a.classList.add("t-"+f.type);const g=GENRES.find(x=>x[1].test(f.nom));if(g)v.style.background=g[0];
  if(/\\.(png|jpe?g|gif|webp|bmp)$/i.test(f.nom)&&f.taille<8388608){const i=el("img","");i.alt="";i.loading="lazy";i.onerror=()=>i.remove();i.src=f.url;v.append(i)}
- if(f.url.startsWith("/f/projets/")){let pret=false,cours=false;a.onclick=async e=>{if(pret){pret=false;return}e.preventDefault();if(cours)return;cours=true;
-  const w=attente(f.nom);try{const r=await fetch(f.url+"&pret=1");if(!r.ok)throw 0;pret=true;a.click()}catch(x){noter(f.nom+" : "+T.echec,false)}finally{w.fin();cours=false}}}
+ if(f.url.startsWith("/f/projets/")){let direct=false,cours=false;a.onclick=async e=>{if(direct){direct=false;return}e.preventDefault();if(cours)return;cours=true;
+  try{const r=await fetch(f.url+"&canal=1");if(r.status==202){const id=await r.text();window.attendrePage?.(id);sortie(id,T.canal_cours+" : "+f.nom);montrerLog(id);await window.suivreCanal?.()}
+   else if(r.ok){direct=true;a.click()}else throw 0}catch(x){noter(f.nom+" : "+T.echec,false)}finally{cours=false}}}
  n.append(el("b","",f.nom),el("small","",[poids(f.taille),f.type,f.detail].filter(Boolean).join(" · ")));a.append(v,n,el("span","fl","↓"));return a}
 function secondCode(){
  const el=(t,c,x)=>{const e=document.createElement(t);e.className=c;if(x)e.textContent=x;return e};

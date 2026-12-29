@@ -1,6 +1,11 @@
 """Requêtes HTTP : méthodes _telecharger à _profil."""
 from __future__ import annotations
 
+import subprocess
+import tempfile
+import time
+import threading
+import shutil
 import base64
 import html
 import json
@@ -39,16 +44,58 @@ class _Contenus:
         if dossier is None or nom not in {n for n, _taille in lister(dossier)}:
             return self._repondre(404)
         origine = _origine_zip(Path(dossier) / nom) if zone == "projets" and nom.endswith(".zip") else ""
+        if os.path.isabs(origine) and "canal" in parse_qs(url.query):    # le ZIP part dans le canal, sans téléchargement ici
+            if self._restreint() or not depot.canal:
+                return self._repondre(403)
+            return self._repondre(202, self._zip_vers_canal(origine, dossier, nom).encode())
         if os.path.isabs(origine):   # export d'un projet : ZIP construit à la demande
             try:
                 frais = preparer_zip(origine, dossier, depot.prets)
             except OSError as exc:
                 depot.sur_erreur(exc)
                 return self._repondre(500, str(exc).encode("utf-8", errors="replace"))
-            if "pret" in parse_qs(url.query):      # la page attend ici, puis lance le téléchargement du navigateur
-                return self._repondre(204)
             return self._envoyer_fichier(frais, nom)
         self._envoyer_fichier(Path(dossier) / nom, nom)
+
+    def _zip_vers_canal(self, origine: str, dossier, nom: str, ident: str = "") -> str:
+        """Zippe le projet dans un processus à part (« Arrêter » du canal le tue) et pose le ZIP dans le canal."""
+        depot = self.server.depot
+        canal, ident = depot.canal, ident or str(time.time_ns())
+        sortie = canal.dossier / ident
+        (sortie / "fichiers").mkdir(parents=True, exist_ok=True)
+        etat = {"id": ident, "projet": nom[:-4], "script": nom, "etat": "cours", "code": None,
+                "debut": time.strftime("%Y-%m-%d %H:%M:%S")}
+        travail = Path(tempfile.mkdtemp(prefix="serena-export-", dir=depot.prets)).resolve()
+        partiel = sortie / "fichiers" / ("." + nom + ".part")
+        code = ("import sys; from pathlib import Path; sys.path.insert(0, sys.argv[1]); "
+                f"from {__package__}.projets import _copier_projet, _zipper; "
+                "racine, copie, dossier, partiel = map(Path, sys.argv[2:6]); "
+                "_copier_projet(racine, copie, {copie.parent, dossier}); _zipper(copie, str(partiel), sys.argv[6])")
+        processus = subprocess.Popen(
+            [sys.executable, "-c", code, str(Path(__file__).resolve().parents[len(__package__.split("."))]),
+             str(Path(origine).resolve()), str(travail / (Path(origine).name or "projet")),
+             str(Path(dossier).resolve()), str(partiel.resolve()), origine],
+            stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, start_new_session=True)
+
+        def attendre():
+            erreur = processus.communicate()[1].decode(errors="replace")[-2000:]
+            fin, numero = "arrete" if processus.returncode < 0 else "echec", processus.returncode
+            try:
+                if numero == 0:
+                    os.replace(partiel, sortie / "fichiers" / nom)
+                    fin = "reussi"
+                else:
+                    partiel.unlink(missing_ok=True)
+                canal.fermer_execution(sortie, {**etat, "etat": fin, "code": numero}, erreur)
+            except OSError as exc:
+                depot.sur_erreur(exc)
+            finally:
+                shutil.rmtree(travail, ignore_errors=True)
+
+        canal.ouvrir_execution(sortie, etat, origine, processus.pid,
+                               lambda: self._zip_vers_canal(origine, dossier, nom, ident))
+        threading.Thread(target=attendre, daemon=True).start()
+        return ident
 
     def _telecharger_projet(self):
         """GET /p?projet=&chemin=&j=<jeton> : n'importe quel fichier visible d'un projet exposé. Jamais en accès public."""
