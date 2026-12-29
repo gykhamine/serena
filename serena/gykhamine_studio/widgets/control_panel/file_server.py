@@ -19,6 +19,7 @@ from urllib.parse import quote
 from ...canal import Canal
 from .. import mini_services, super_admin
 from ... import annonce
+from ... import journal_fichier
 from ...page_hub import PageHub
 from ...page_ia import PageIA
 from ...serveur_fichiers.page_blackops import PageBlackOps, PageAgentGy, PageServeursDjango
@@ -416,9 +417,17 @@ class FileServerMixin:
             self._depot_ui["exporter"].set_sensitive(True)
         return False
 
+    def _depot_journal(self, ligne: str):
+        """Suivi des téléchargements : terminal de Serena et <dossier de travail>/logs/telechargements.log."""
+        with journal_fichier.ouvrir(work_subdir("logs") / "telechargements.log", "ab") as journal:
+            journal.write(f"{time.strftime('%Y-%m-%d %H:%M:%S')} {ligne}\n".encode("utf-8", errors="replace"))
+        GLib.idle_add(self.terminal._log, ligne)
+
     def _depot_disponible(self, chemin):
         message = tf("serveur_fichiers:disponible", Path(chemin).name)
         self.show_toast(message); self.terminal._log(message)
+        if self._depot:
+            self._depot.actualiser()   # export ou réexport depuis le PC : le ZIP est refait
         self._depot_lister()
         return False
 
@@ -644,6 +653,7 @@ class FileServerMixin:
                 appliquer=self._depot_appliquer,
                 examiner=lambda racine, data: examiner_update(self.app_principale, racine, data),
                 sur_modifie=self._depot_modifie,
+                sur_journal=self._depot_journal,
                 sur_deplace=self._depot_deplace,
                 projets=work_subdir("projects"),
                 createur=self._depot_creer,

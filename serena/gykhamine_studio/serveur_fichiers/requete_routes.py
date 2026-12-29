@@ -8,9 +8,11 @@ import re
 import secrets
 import shutil
 import tempfile
+import time
 from pathlib import Path
 from urllib.parse import parse_qs
 from urllib.parse import quote
+from urllib.parse import unquote
 from urllib.parse import urlsplit
 try:
     from .. import certificat_ssl
@@ -23,6 +25,22 @@ from .requete_taches import FOND
 
 
 class _Routes:
+    def _suivre(self, texte: str):
+        """Une ligne par étape d'un téléchargement (/f/) : terminal et journal. Jamais le jeton du lien."""
+        url = urlsplit(self.path)
+        if not url.path.startswith("/f/"):
+            return
+        try:
+            self.server.depot.sur_journal(
+                f"[téléchargement] {unquote(url.path[3:])} · {self.client_address[0]} · {texte} · "
+                f"{self.headers.get('User-Agent', '?')[-90:]}")
+        except Exception as exc:
+            self.server.depot.sur_erreur(exc)
+
+    def send_response(self, code, message=None):
+        super().send_response(code, message)
+        self._suivre(f"réponse {code}, Range={self.headers.get('Range', '-')}")
+
     def _envoyer_fichier(self, chemin: Path, nom: str, voir: bool = False):
         try:
             fichier = os.fdopen(os.open(chemin, os.O_RDONLY | os.O_NOFOLLOW), "rb")
@@ -63,12 +81,22 @@ class _Routes:
             self.end_headers()
             fichier.seek(premier)
             reste = dernier - premier + 1
-            while reste > 0:
-                bloc = fichier.read(min(BLOC, reste))
-                if not bloc:
-                    break
-                self.wfile.write(bloc)
-                reste -= len(bloc)
+            a_envoyer, debut = reste, time.monotonic()
+            try:
+                while reste > 0:
+                    bloc = fichier.read(min(BLOC, reste))
+                    if not bloc:
+                        break
+                    self.wfile.write(bloc)
+                    reste -= len(bloc)
+                self.wfile.flush()
+            except OSError as exc:
+                self._suivre(f"COUPÉ après {a_envoyer - reste} / {a_envoyer} octets en {time.monotonic() - debut:.1f} s : "
+                             f"{type(exc).__name__} {exc}")
+                self.close_connection = True
+                return
+            self._suivre(f"{'envoi terminé' if not reste else 'INCOMPLET'} : {a_envoyer - reste} / {a_envoyer} octets "
+                         f"en {time.monotonic() - debut:.1f} s")
 
     def do_GET(self):
         if not self._local():
@@ -121,6 +149,13 @@ class _Routes:
         self._repondre(200, page.encode(), "text/html; charset=utf-8")
 
     def do_POST(self):
+        try:
+            self._post()
+        finally:          # seules les routes qui peuvent mettre un projet à jour refont son ZIP
+            if urlsplit(self.path).path in ("/maj", "/installer", "/git", "/ecrire", "/creer", "/cloner", "/hub", "/nocode", "/serena"):
+                self.server.depot.actualiser()
+
+    def _post(self):
         depot = self.server.depot
         url = urlsplit(self.path)
         if not self._local():

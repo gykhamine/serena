@@ -56,7 +56,7 @@ class ServeurDepot:
                  projet=lambda: None, appliquer=None, examiner=None, git=None,
                  serena_etat=lambda: "", code_admin: str = "",
                  code: str = "", serena=None, serena_git=lambda: False, serena_depot=lambda: False,
-                 projets=None, hub=None, ia=None, blackops=None, agentgy=None, serveurs=None, sur_installe=lambda p: None, sur_modifie=lambda racine, fichier: None,
+                 projets=None, hub=None, ia=None, blackops=None, agentgy=None, serveurs=None, sur_installe=lambda p: None, sur_journal=lambda ligne: None, sur_modifie=lambda racine, fichier: None,
                  langue=None, createur=None, comptes=None, gestion=None, superadmin=None, services=None, ops=None, types: dict | None = None, utilisateur=lambda: None, profil=None,
                  sur_deplace=lambda racine, ecrits, supprimes: None, hotes=lambda: (), session_unique: bool = False, tous_projets: bool = False, cloner=None, memoire=None, facteur=None, canal=None):
         self.hub, self.ia = hub, ia
@@ -99,6 +99,7 @@ class ServeurDepot:
         self.profil = profil
         self.langue = langue      # None (sans Serena) ou (lire() -> (choix, codes), changer(code), textes())
         self.types = dict(types) if createur and types else {"dossier": ()}
+        self.sur_journal = sur_journal
         self.sur_modifie, self.ecriture = sur_modifie, threading.Lock()
         self.comparaisons = {}
         self.projets, self.sur_installe = projets, sur_installe
@@ -120,7 +121,7 @@ class ServeurDepot:
         self.onions: dict = {}      # « Agent GY », « Black Ops » -> adresse .onion
         self.relais: dict = {}      # relais vers Agent GY et Black Ops, ouverts à la demande
         self.partages = {z: Path(d) for z, d in (partages or {}).items() if z in ZONES}
-        self.prets, self._fin_prets = _dossier_prets(), threading.Event()   # ZIP des projets, construits d'avance
+        self.prets, self._fin_prets, self._a_refaire = _dossier_prets(), threading.Event(), threading.Event()   # ZIP construits d'avance
         self._secret = secrets.token_bytes(32)     # signe les liens de téléchargement, jusqu'à l'arrêt du serveur
         self._cle_connexion = _cle_durable(memoire) if memoire else self._secret
         self.code = code if code_valide(code) else nouveau_code()
@@ -589,6 +590,7 @@ class ServeurDepot:
         self.exposer_projets()
         if "projets" in self.partages:
             threading.Thread(target=self._tenir_prets, daemon=True).start()
+            self.actualiser()
         # relais prêts dès le démarrage : les autres appareils n'attendent pas que quelqu'un ouvre la page
         for nom in page_appli.DECALAGE:
             if getattr(self, nom, None) and not self.public:
@@ -597,18 +599,25 @@ class ServeurDepot:
                 except OSError as exc:
                     self.sur_erreur(exc)
 
-    def _tenir_prets(self, pause: float = 15):
-        """En arrière-plan : chaque projet exposé qui a changé (mise à jour) a son ZIP refait avant qu'on le demande."""
-        while not self._fin_prets.is_set():
+    def actualiser(self):
+        """À appeler après une mise à jour : les ZIP des projets qui ont changé sont refaits en arrière-plan."""
+        self._a_refaire.set()
+
+    def _tenir_prets(self):
+        """Sans surveillance : ne travaille qu'au démarrage, puis à chaque appel d'actualiser()."""
+        while True:
+            self._a_refaire.wait()
+            self._a_refaire.clear()
+            if self._fin_prets.is_set():
+                return
             for racine in self.cibles().values():
                 if self._fin_prets.is_set():
-                    break
+                    return
                 try:
                     preparer_zip(str(racine), self.partages["projets"], self.prets)
                 except Exception as exc:          # un projet illisible n'arrête pas les autres
                     if not self._fin_prets.is_set():
                         self.sur_erreur(exc)
-            self._fin_prets.wait(pause)
 
     def relayer(self, nom: str) -> int:
         return page_appli.relayer(self, nom)
@@ -627,6 +636,7 @@ class ServeurDepot:
 
     def arreter(self):
         self._fin_prets.set()
+        self._a_refaire.set()
         shutil.rmtree(self.prets, ignore_errors=True)
         self._fermer_relais()
         self._http.shutdown()
