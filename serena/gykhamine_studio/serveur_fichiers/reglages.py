@@ -139,6 +139,7 @@ TEXTES.update({
     "fp_decoupage_compact": "Découpage compact",
     "fp_eleve": " (élevé)",
     "fp_importer_zip_ici": "Importer un projet (.zip) ici",
+    "fp_zip_preparer": "Préparer le ZIP",
     "fp_aj_if": "Si / Sinon si / Sinon",
     "fp_aj_for": "Boucle Pour",
     "fp_aj_while": "Boucle Tant que",

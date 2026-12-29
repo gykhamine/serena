@@ -190,7 +190,7 @@ def _zip_pret(origine: str) -> Path | None:
         return Path(entree[1]) if entree and os.path.exists(entree[1]) else None
 
 
-def _garder_zip(origine: str, duree: int = 600) -> None:
+def _garder_zip(origine: str, duree: int = 3600) -> None:
     """Laisse au navigateur le temps de prendre le ZIP préparé (fenêtre « Télécharger ? », second toucher)."""
     with _verrou_cache:
         entree = _cache_zip.get(origine)

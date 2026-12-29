@@ -618,13 +618,17 @@ function carte(f){const el=(t,c,x)=>{const e=document.createElement(t);e.classNa
  const a=el("a","dl"),v=el("span","vg"),n=el("span","dn"),ext=f.nom.includes(".")?f.nom.split(".").pop().slice(0,4).toUpperCase():"—";
  a.href=f.url;a.download=f.nom;v.textContent=ext;if(f.type)a.classList.add("t-"+f.type);const g=GENRES.find(x=>x[1].test(f.nom));if(g)v.style.background=g[0];
  if(/\\.(png|jpe?g|gif|webp|bmp)$/i.test(f.nom)&&f.taille<8388608){const i=el("img","");i.alt="";i.loading="lazy";i.onerror=()=>i.remove();i.src=f.url;v.append(i)}
- if(f.url.startsWith("/f/projets/"))a.onclick=async e=>{if(a.dataset.pret)return;e.preventDefault();if(a.dataset.cours)return;a.dataset.cours=1;
-  const w=attente(T.fp_telecharger+" : "+f.nom);
-  try{const r=await fetch(f.url+"&preparer=1");
-   if(!r.ok)noter(f.nom+" : "+(await r.text()||T.echec),false,15000);
-   else{if(r.status!=204)await r.body.cancel();a.href=f.url+"&pret=1";a.dataset.pret=1;a.querySelector("small").textContent="✓ "+T.fp_telecharger+" ↓";a.click()}
-  }catch(x){noter(f.nom+" : "+T.echec,false)}w.fin();delete a.dataset.cours};
- n.append(el("b","",f.nom),el("small","",[poids(f.taille),f.type,f.detail].filter(Boolean).join(" · ")));a.append(v,n,el("span","fl","↓"));return a}
+ n.append(el("b","",f.nom),el("small","",[poids(f.taille),f.type,f.detail].filter(Boolean).join(" · ")));a.append(v,n,el("span","fl","↓"));
+ if(!(f.type&&f.url.startsWith("/f/projets/")))return a;
+ // projet : un bouton prépare le ZIP, un lien ordinaire le télécharge — rien ne part tout seul
+ a.removeAttribute("href");a.querySelector(".fl").remove();
+ const bloc=el("div",""),p=el("button","",T.fp_zip_preparer),lien=el("a","dl",T.fp_telecharger);p.type="button";lien.style.display="none";lien.download=f.nom;lien.style.justifyContent="center";
+ p.onclick=async()=>{p.disabled=true;lien.style.display="none";const w=attente(T.fp_zip_preparer+" : "+f.nom);
+  try{const r=await fetch(f.url+"&preparer=1"),texte=await r.text();
+   if(!r.ok)noter(f.nom+" : "+(texte||T.echec),false,15000);
+   else{lien.href=f.url+"&pret=1";lien.textContent=T.fp_telecharger+" ("+poids(+texte)+")";lien.style.display="flex"}
+  }catch(x){noter(f.nom+" : "+T.echec,false)}w.fin();p.disabled=false};
+ bloc.append(a,p,lien);return bloc}
 function secondCode(){
  const el=(t,c,x)=>{const e=document.createElement(t);e.className=c;if(x)e.textContent=x;return e};
  const champ=el("input",""),bouton=el("button","",T.otp_valider);champ.inputMode="numeric";champ.maxLength=6;champ.autocomplete="one-time-code";champ.dataset.otp=1;

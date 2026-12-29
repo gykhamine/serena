@@ -12054,6 +12054,7 @@
   "serveur_fichiers:page_fp_decoupage_normal": "Découpage normal",
   "serveur_fichiers:page_fp_decoupage_compact": "Découpage compact",
   "serveur_fichiers:page_fp_eleve": " (élevé)",
+  "serveur_fichiers:page_fp_zip_preparer": "Préparer le ZIP",
   "serveur_fichiers:page_fp_importer_zip_ici": "Importer un projet (.zip) ici",
   "serveur_fichiers:page_fp_aj_if": "Si / Sinon si / Sinon",
   "serveur_fichiers:page_fp_aj_for": "Boucle Pour",

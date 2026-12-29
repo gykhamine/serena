@@ -12054,6 +12054,7 @@
   "serveur_fichiers:page_fp_decoupage_normal": "Normal split",
   "serveur_fichiers:page_fp_decoupage_compact": "Compact split",
   "serveur_fichiers:page_fp_eleve": " (high)",
+  "serveur_fichiers:page_fp_zip_preparer": "Prepare the ZIP",
   "serveur_fichiers:page_fp_importer_zip_ici": "Import a project (.zip) here",
   "serveur_fichiers:page_fp_aj_if": "If / Else if / Else",
   "serveur_fichiers:page_fp_aj_for": "For loop",
