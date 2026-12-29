@@ -183,7 +183,7 @@ class ServeurDepot:
     def contenu(self) -> dict:
         """Ce qui est téléchargeable maintenant (relu à chaque demande : le bac se remplit à tout moment)."""
         return {z: [{"nom": n, "taille": taille, "url": f"/f/{z}/{quote(n, safe='')}?j={self.jeton(z, n)}",
-                     **({"type": self._type(n)} if z == "projets" else {})}
+                     **({"type": self._type(n), "export": os.path.isabs(_origine_zip(self.partages[z] / n)) if n.endswith(".zip") else False} if z == "projets" else {})}
                     for n, taille in (lister(self.partages[z]) if z in self.partages else [])]
                 for z in ZONES}
 

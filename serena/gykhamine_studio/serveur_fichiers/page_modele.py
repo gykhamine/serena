@@ -274,7 +274,7 @@ const appelPush=async(action,corps)=>{const r=await fetch("/push?action="+action
 // certificat non reconnu : le service worker est refusé ; un seul message, avec le certificat à installer
 let avisFait=false;
 function avisCertificat(){if(avisFait)return;avisFait=true;const a=document.createElement("a");
- a.href="/ac.crt";a.download="serena-ac.crt";a.textContent=T.notif_ac;a.className="dl";$("bnotif").after(a);consigner(T.notif_certificat,false,true)}
+ a.href="/ac.crt";a.target="_blank";a.rel="noopener";a.textContent=T.notif_ac;a.className="dl";$("bnotif").after(a);consigner(T.notif_certificat,false,true)}
 const preparerSW=()=>swPret||=navigator.serviceWorker?navigator.serviceWorker.register("/sw.js").then(()=>navigator.serviceWorker.ready).catch(e=>{if(e.name=="SecurityError")avisCertificat();return null}):Promise.resolve(null);
 async function abonnerPush(){if(!window.PushManager)throw"Push API";const r=await preparerSW();if(!r)throw"Service Worker";
  const{cle}=await appelPush("cle");
@@ -616,11 +616,11 @@ function qui(u){if(!u)return;$("qui").dataset.compte=u.compte;      // avatar et
 function poids(n){const u=["o","Ko","Mo","Go"];let i=0;while(n>=1024&&i<3){n/=1024;i++}return (i?n.toFixed(1):n)+" "+u[i]}
 function carte(f){const el=(t,c,x)=>{const e=document.createElement(t);e.className=c;if(x)e.textContent=x;return e};
  const a=el("a","dl"),v=el("span","vg"),n=el("span","dn"),ext=f.nom.includes(".")?f.nom.split(".").pop().slice(0,4).toUpperCase():"—";
- a.href=f.url;a.download=f.nom;v.textContent=ext;if(f.type)a.classList.add("t-"+f.type);const g=GENRES.find(x=>x[1].test(f.nom));if(g)v.style.background=g[0];
+ a.href=f.url;a.target="_blank";a.rel="noopener";v.textContent=ext;if(f.type)a.classList.add("t-"+f.type);const g=GENRES.find(x=>x[1].test(f.nom));if(g)v.style.background=g[0];
  if(/\\.(png|jpe?g|gif|webp|bmp)$/i.test(f.nom)&&f.taille<8388608){const i=el("img","");i.alt="";i.loading="lazy";i.onerror=()=>i.remove();i.src=f.url;v.append(i)}
- if(f.url.startsWith("/f/projets/")){let direct=false,cours=false;a.onclick=async e=>{if(direct){direct=false;return}e.preventDefault();if(cours)return;cours=true;
-  try{const r=await fetch(f.url+"&canal=1");if(r.status==202){const id=await r.text();window.attendrePage?.(id);sortie(id,T.canal_cours+" : "+f.nom);montrerLog(id);await window.suivreCanal?.()}
-   else if(r.ok){direct=true;a.click()}else throw 0}catch(x){noter(f.nom+" : "+T.echec,false)}finally{cours=false}}}
+ if(f.export){let cours=false;a.onclick=async e=>{e.preventDefault();if(cours)return;cours=true;
+  try{const r=await fetch(f.url+"&canal=1");if(r.status!=202)throw 0;const id=await r.text();window.attendrePage?.(id);sortie(id,T.canal_cours+" : "+f.nom);montrerLog(id);await window.suivreCanal?.()}
+  catch(x){noter(f.nom+" : "+T.echec,false)}finally{cours=false}}}
  n.append(el("b","",f.nom),el("small","",[poids(f.taille),f.type,f.detail].filter(Boolean).join(" · ")));a.append(v,n,el("span","fl","↓"));return a}
 function secondCode(){
  const el=(t,c,x)=>{const e=document.createElement(t);e.className=c;if(x)e.textContent=x;return e};
@@ -703,7 +703,7 @@ if($("fp")){let dossier="",ouvert=null,vise=null,lien=null;
    boite.append(sous);if(ouverts.has(chemin)){b.textContent=b.textContent.replace("▸","▾");await niveau(chemin,sous,prof+1)}}
   const ouvrir=(n,url)=>{if(n.endsWith(".ipynb")&&window.ouvrirNotebook)return window.ouvrirNotebook(q.value,pre+n);fermer();vise=pre+n;lien=[url,n];editer(pre+n)};
   const actions=(n,url)=>[...(n.endsWith(".py")?[[T.bac_signer,()=>essayer(async()=>{await appel("/competences",{action:"signer",projet:q.value,nom:pre+n});noter(T.bac_signe+" : "+pre+n);await niveau(d,boite,prof)})]]:[]),...($("exe")&&n.endsWith(".py")?[[T.canal_executer,()=>executer(pre+n)]]:[]),...($("ia")?[[T.fp_ia,()=>modifierIA(pre+n)]]:[]),...(window.rangerCompetence?[[T.bac_ranger,()=>window.rangerCompetence(q.value,pre+n)]]:[]),...(window.convertirNotebook&&/\\.pyw?$/i.test(n)?[[T.fp_nb_ouvrir,()=>{fermer();window.convertirNotebook(q.value,pre+n)}]]:[]),[T.fp_renommer,()=>renommer(pre+n)],[T.fp_remplacer,()=>{fermer();vise=pre+n;$("fr").value="";$("fr").click()}],
-    [T.fp_telecharger,()=>{const a=document.createElement("a");a.href=url;a.download=n;a.click()}],[T.fp_supprimer,()=>supprimer(pre+n)]];
+    [T.fp_telecharger,()=>{const a=document.createElement("a");a.href=url;a.target="_blank";a.rel="noopener";a.click()}],[T.fp_supprimer,()=>supprimer(pre+n)]];
   for(const [n,,url] of c.fichiers){
    ligne(""+n,m.has(n)?"M":"",()=>ouvrir(n,url),actions(n,url)).dataset.chemin=pre+n}
   if(!boite.children.length)boite.textContent=T.fp_vide};
@@ -794,7 +794,7 @@ if($("fp")){let dossier="",ouvert=null,vise=null,lien=null;
  const editer=chemin=>essayer(async()=>{const c=await appel("/lire",{chemin});vueEntiere();$("fe").scrollTo(0,0);
   ouvert={chemin,texte:c.texte};$("fex").hidden=!($("exe")&&chemin.endsWith(".py"));$("fia").hidden=!$("ia");if($("fnbk"))$("fnbk").hidden=!(window.convertirNotebook&&/\\.pyw?$/i.test(chemin));if($("fbc")){$("fbc").hidden=false;$("fbc").dataset.c=chemin}numeroter($("fe"),c.html,$("ft"),chemin);$("fz").hidden=false;lateral(false);$("fz").scrollIntoView();garder()});
   $("fx").onclick=fermer;
- $("fdl").onclick=()=>{const a=document.createElement("a");a.href=lien[0];a.download=lien[1];a.click()};
+ $("fdl").onclick=()=>{const a=document.createElement("a");a.href=lien[0];a.target="_blank";a.rel="noopener";a.click()};
  $("frp").onclick=()=>{$("fr").value="";$("fr").click()};
  $("fcp").onclick=async()=>{const sel=getSelection(),choix=$("fe").contains(sel.anchorNode)?sel.toString():"";
   try{await navigator.clipboard.writeText(choix||ouvert.texte)}catch(e){if(!choix)sel.selectAllChildren($("fe"));if(!document.execCommand("copy"))return dire(T.echec,false)}dire(T.fp_copie)};
