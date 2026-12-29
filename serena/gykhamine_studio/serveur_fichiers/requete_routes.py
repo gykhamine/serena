@@ -29,11 +29,14 @@ class _Routes:
         except OSError:
             return self._repondre(404)
         with fichier:
-            total = os.fstat(fichier.fileno()).st_size
+            infos = os.fstat(fichier.fileno())
+            total = infos.st_size
+            marque = f'"{total:x}-{infos.st_mtime_ns:x}"'   # le même fichier : une reprise recolle les bons morceaux
             type_, premier, dernier, statut = "application/octet-stream", 0, total - 1, 200
             if voir:
                 type_ = _type_lecture(nom, fichier.read(4096))
-                # les lecteurs audio et vidéo demandent le fichier par morceaux
+            # par morceaux : lecteurs audio et vidéo, et reprise d'un téléchargement suspendu ou coupé
+            if self.headers.get("If-Range", marque) == marque:
                 plage = re.fullmatch(r"bytes=(\d*)-(\d*)", self.headers.get("Range", ""))
                 if plage and any(plage.groups()):
                     a, b = plage.groups()
@@ -45,10 +48,11 @@ class _Routes:
             self.send_response(statut)
             self.send_header("Content-Type", type_)
             self.send_header("Content-Length", str(dernier - premier + 1))
+            self.send_header("Accept-Ranges", "bytes")
+            self.send_header("ETag", marque)
+            if statut == 206:
+                self.send_header("Content-Range", f"bytes {premier}-{dernier}/{total}")
             if voir:
-                self.send_header("Accept-Ranges", "bytes")
-                if statut == 206:
-                    self.send_header("Content-Range", f"bytes {premier}-{dernier}/{total}")
                 if type_ == "image/svg+xml":        # un SVG peut porter du script : isolé de la page
                     self.send_header("Content-Security-Policy", "sandbox")
             self.send_header("Content-Disposition", ("inline" if voir and type_ != "application/octet-stream" else "attachment")

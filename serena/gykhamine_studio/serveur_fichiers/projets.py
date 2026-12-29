@@ -183,23 +183,44 @@ def _zip_en_cache(origine: str, dossier) -> Path:
     return Path(temp)
 
 
-def _zip_pret(origine: str) -> Path | None:
-    """ZIP encore en cache pour ce projet, sans le recalculer."""
-    with _verrou_cache:
-        entree = _cache_zip.get(origine)
-        return Path(entree[1]) if entree and os.path.exists(entree[1]) else None
+_prets: dict[str, tuple] = {}            # origine -> (empreinte, ZIP prêt) ; tenu à jour en arrière-plan
+_verrou_prets = threading.Lock()         # une construction à la fois
 
 
-def _garder_zip(origine: str, duree: int = 3600) -> None:
-    """Laisse au navigateur le temps de prendre le ZIP préparé (fenêtre « Télécharger ? », second toucher)."""
-    with _verrou_cache:
-        entree = _cache_zip.get(origine)
-        if entree:
-            entree[2].cancel()
-            minuterie = threading.Timer(duree, _oublier_zip, (origine, entree[1]))
-            minuterie.daemon = True
-            minuterie.start()
-            _cache_zip[origine] = (entree[0], entree[1], minuterie)
+def _dossier_prets() -> str:
+    return tempfile.mkdtemp(prefix="serena-prets-", dir="/var/tmp" if os.path.isdir("/var/tmp") else None)   # sur disque, pas en mémoire
+
+
+def preparer_zip(origine: str, dossier, prets: str) -> Path:
+    """ZIP à jour du projet dans `prets` : reconstruit seulement si le projet a changé ; l'ancien reste servi pendant ce temps."""
+    racine = Path(origine).resolve()
+    if not racine.is_dir():
+        raise NotADirectoryError(str(racine))
+    with _verrou_prets:
+        etat, ancien = _etat_projet(racine), _prets.get(origine)
+        if ancien and ancien[0] == etat and os.path.exists(ancien[1]):
+            return Path(ancien[1])
+        fd, temp = tempfile.mkstemp(suffix=".zip", dir=prets)
+        os.close(fd)
+        try:
+            with tempfile.TemporaryDirectory(prefix="serena-export-", dir=prets) as travail:
+                travail = Path(travail).resolve()
+                copie = travail / (Path(origine).name or "projet")
+                _copier_projet(racine, copie, {travail, Path(dossier).resolve()})
+                _zipper(copie, temp, origine)
+        except BaseException:
+            os.unlink(temp)
+            raise
+        _prets[origine] = (etat, temp)
+        if ancien and os.path.exists(ancien[1]):
+            os.unlink(ancien[1])          # un téléchargement en cours garde son fichier ouvert
+        return Path(temp)
+
+
+def zip_pret(origine: str) -> Path | None:
+    """Le ZIP déjà prêt, sans rien vérifier ni attendre."""
+    entree = _prets.get(origine)
+    return Path(entree[1]) if entree and os.path.exists(entree[1]) else None
 
 
 def installer_projet(archive, projets, nom: str = "", secours: str = "projet") -> Path:

@@ -8,6 +8,7 @@ import html
 import json
 import os
 import secrets
+import shutil
 import time
 import threading
 from pathlib import Path
@@ -40,7 +41,7 @@ from .page_deeper import pop_up as pop_up_deeper
 from .requete import (_Requete)
 from .serveur import (_Serveur)
 from .session import (_cle_durable)
-from .projets import (_origine_zip, exporter_projet)
+from .projets import (_origine_zip, exporter_projet, preparer_zip, _dossier_prets)
 from .installee import RACINE as RACINE_SERENA
 from .reseau import (adresse_locale)
 from .fichiers import (code_valide, ecrire_etat, lire_etat, lister, nouveau_code)
@@ -119,6 +120,7 @@ class ServeurDepot:
         self.onions: dict = {}      # « Agent GY », « Black Ops » -> adresse .onion
         self.relais: dict = {}      # relais vers Agent GY et Black Ops, ouverts à la demande
         self.partages = {z: Path(d) for z, d in (partages or {}).items() if z in ZONES}
+        self.prets, self._fin_prets = _dossier_prets(), threading.Event()   # ZIP des projets, construits d'avance
         self._secret = secrets.token_bytes(32)     # signe les liens de téléchargement, jusqu'à l'arrêt du serveur
         self._cle_connexion = _cle_durable(memoire) if memoire else self._secret
         self.code = code if code_valide(code) else nouveau_code()
@@ -585,6 +587,8 @@ class ServeurDepot:
     def demarrer(self):
         threading.Thread(target=self._http.serve_forever, daemon=True).start()
         self.exposer_projets()
+        if "projets" in self.partages:
+            threading.Thread(target=self._tenir_prets, daemon=True).start()
         # relais prêts dès le démarrage : les autres appareils n'attendent pas que quelqu'un ouvre la page
         for nom in page_appli.DECALAGE:
             if getattr(self, nom, None) and not self.public:
@@ -592,6 +596,19 @@ class ServeurDepot:
                     self.relayer(nom)
                 except OSError as exc:
                     self.sur_erreur(exc)
+
+    def _tenir_prets(self, pause: float = 15):
+        """En arrière-plan : chaque projet exposé qui a changé (mise à jour) a son ZIP refait avant qu'on le demande."""
+        while not self._fin_prets.is_set():
+            for racine in self.cibles().values():
+                if self._fin_prets.is_set():
+                    break
+                try:
+                    preparer_zip(str(racine), self.partages["projets"], self.prets)
+                except Exception as exc:          # un projet illisible n'arrête pas les autres
+                    if not self._fin_prets.is_set():
+                        self.sur_erreur(exc)
+            self._fin_prets.wait(pause)
 
     def relayer(self, nom: str) -> int:
         return page_appli.relayer(self, nom)
@@ -609,6 +626,8 @@ class ServeurDepot:
         self._http.server_close()      # jamais démarré : libère seulement le port
 
     def arreter(self):
+        self._fin_prets.set()
+        shutil.rmtree(self.prets, ignore_errors=True)
         self._fermer_relais()
         self._http.shutdown()
         self._http.server_close()
