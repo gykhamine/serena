@@ -19,7 +19,7 @@ gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
 from gi.repository import Adw, Gdk, GLib, Gtk, Pango
 
-from .. import github_source, hub_installes as hi, serena_hub as hub, serena_update as maj
+from .. import github_source, hub_cache as cache, hub_installes as hi, serena_hub as hub, serena_update as maj
 from ..async_utils import run_async
 from ..config import enable_window_controls, get_projects_root, set_margins, work_subdir
 from ..erreurs import signaler_erreur
@@ -32,7 +32,7 @@ K = "widgets/serena_hub_dialog.py:"
 class SerenaHubDialog(Gtk.Window):
     def __init__(self, app):
         super().__init__()
-        self.app, self.noms, self.page, self.fiches, self.courant, self._jeton = app, [], 0, {}, None, 0
+        self.app, self.noms, self.page, self.affichees, self.courant, self._jeton, self._vu = app, [], 0, [], None, 0, 0
         self.set_default_size(820, 640)
         if app.win:
             self.set_transient_for(app.win)
@@ -53,8 +53,10 @@ class SerenaHubDialog(Gtk.Window):
         for w in (haut, *self._barre_sources(), self.stack, self.etat):
             root.append(w)
         self.set_child(root)
-        btn_actu.connect("clicked", lambda *_: (hub.oublier_clones(), self._charger()))
+        btn_actu.connect("clicked", lambda *_: (hub.oublier_clones(), self._charger(True)))
         self._charger()
+        veille = GLib.timeout_add_seconds(5, self._veiller)
+        self.connect("close-request", lambda *_: GLib.source_remove(veille) and False)
 
     # ── source : fournisseur et compte ──────────────────────────────────────────────────────────────────────────
     @property
@@ -137,27 +139,51 @@ class SerenaHubDialog(Gtk.Window):
         page.append(nav)
         return page
 
-    def _charger(self):
+    def _charger(self, force=False):
+        tor, jeton, src, page = self.tor.get_active(), self._nouveau_jeton(), self.source, self.page if force else 0
+        if not force:
+            self.noms = []
+            self._afficher([])
+            self.btn_prec.set_sensitive(False); self.btn_suiv.set_sensitive(False)
         self.etat.set_text(t(K + "chargement"))
-        self.fiches, self.noms = {}, []
-        self._afficher([])
-        self.btn_prec.set_sensitive(False); self.btn_suiv.set_sensitive(False)
-        self.etat.set_text(t(K + "chargement"))
-        tor, jeton, src = self.tor.get_active(), self._nouveau_jeton(), self.source
-        run_async(lambda: hub.depots(tor, src), lambda n: jeton == self._jeton and (setattr(self, "noms", n), self._aller(0)), self._erreur)
 
-    def _aller(self, page):
+        def fini(n):
+            if jeton == self._jeton:
+                self.noms = n
+                self._aller(page, force)
+        run_async(lambda: cache.depots(tor, src, force), fini, self._erreur)
+
+    def _lot(self):
+        return self.noms[self.page * hub.PAR_PAGE:(self.page + 1) * hub.PAR_PAGE]
+
+    def _aller(self, page, force=False):
         self.page = max(0, min(page, (len(self.noms) - 1) // hub.PAR_PAGE))
-        lot = self.noms[self.page * hub.PAR_PAGE:(self.page + 1) * hub.PAR_PAGE]
+        lot = self._lot()
         self.lbl_page.set_text(tf(K + "page", self.page + 1, max(1, -(-len(self.noms) // hub.PAR_PAGE))))
         self.btn_prec.set_sensitive(self.page > 0)
         self.btn_suiv.set_sensitive((self.page + 1) * hub.PAR_PAGE < len(self.noms))
+        tor, jeton, src = self.tor.get_active(), self._nouveau_jeton(), self.source
+        self._vu = cache.version(src)
+        connues = [cache.fiche_en_cache(src, n) for n in lot]
+        if not force and all(connues):
+            return self._afficher(connues)   # tout est en cache : affichage immédiat
         self.etat.set_text(t(K + "chargement"))
-        tor, jeton, src, fiches = self.tor.get_active(), self._nouveau_jeton(), self.source, self.fiches
-        run_async(lambda: [fiches.get(n) or fiches.setdefault(n, hub.fiche(n, tor, src)) for n in lot],
-                  lambda f: jeton == self._jeton and self._afficher(f), self._erreur)
+        run_async(lambda: cache.fiches(lot, tor, src, force), lambda f: jeton == self._jeton and self._afficher(f), self._erreur)
+
+    def _veiller(self):
+        """Redessine la page seulement si la vérification en arrière-plan a changé ce qui est à l'écran."""
+        src = self.source
+        if self.stack.get_visible_child_name() == "cartes" and self.noms and cache.version(src) != self._vu:
+            self._vu = cache.version(src)
+            noms = cache.depots(self.tor.get_active(), src)
+            lot = noms[self.page * hub.PAR_PAGE:(self.page + 1) * hub.PAR_PAGE]
+            if noms != self.noms or [cache.fiche_en_cache(src, n) for n in lot] != self.affichees:
+                self.noms = noms
+                self._aller(self.page)
+        return True
 
     def _afficher(self, fiches):
+        self.affichees = fiches
         while (c := self.cartes.get_first_child()):
             self.cartes.remove(c)
         for f in fiches:
@@ -226,7 +252,7 @@ class SerenaHubDialog(Gtk.Window):
         def fini(txt):
             if jeton == self._jeton:
                 self.md.set_markdown(txt or t(K + "sans_readme"), hub.base_brute(f["depot"], f["source"])); self.etat.set_text("")
-        run_async(lambda: hub.readme(f["depot"], tor, f["source"]), fini, self._erreur)
+        run_async(lambda: cache.readme(f["depot"], tor, f["source"]), fini, self._erreur)
 
         def montrer(images):
             if jeton != self._jeton or not images:
@@ -237,7 +263,7 @@ class SerenaHubDialog(Gtk.Window):
                 self.galerie.append(img)
             self.vitrine.set_visible(True)
         if f["captures"]:
-            run_async(lambda: hub.captures(f["depot"], f["captures"], tor, f["source"]), montrer, self._erreur)
+            run_async(lambda: cache.captures(f["depot"], f["captures"], tor, f["source"]), montrer, self._erreur)
 
     # ── bouton unique : Installer -> (installé) Vérifier la mise à jour -> (différences) Mettre à jour ───────────────
     def _cabler(self, f, statut, action):

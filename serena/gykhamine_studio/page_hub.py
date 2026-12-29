@@ -15,7 +15,7 @@ import unicodedata
 from pathlib import Path
 from types import SimpleNamespace
 
-from . import github_source, hub_installes as hi, serena_hub as hub
+from . import github_source, hub_cache as cache, hub_installes as hi, serena_hub as hub
 
 ACTIONS = ("sources", "ajouter", "retirer", "cartes", "lire", "installer", "verifier", "maj")
 
@@ -38,7 +38,7 @@ def _normer(texte) -> str:
 class PageHub:
     def __init__(self, app, fichier_sources, apres_maj=lambda dossier: None):
         self.app, self.fichier, self.apres_maj = app, Path(fichier_sources), apres_maj
-        self.noms, self.fiches, self.mises, self.proposes = {}, {}, {}, {}
+        self.noms, self.mises, self.proposes = {}, {}, {}
         self.verrou = threading.Lock()     # une installation ou mise à jour à la fois
 
     @property
@@ -69,25 +69,24 @@ class PageHub:
         if nom == "cartes":
             if i != choisie:
                 hub.sources_enregistrer(self.fichier, liste, i)
-            if d.get("actualiser"):
+            force = bool(d.get("actualiser"))
+            if force:
                 hub.oublier_clones()
-                self.noms.pop(src, None)
-                self.fiches = {k: v for k, v in self.fiches.items() if k[0] != src}
-            noms = self.noms.get(src) or self.noms.setdefault(src, hub.depots(tor, src))
+            noms = self.noms[src] = cache.depots(tor, src, force)
             mots = _normer(d.get("q") or "").split()
             if mots:     # toutes les pages : nom du dépôt, plus la fiche si elle a déjà été lue (aucune requête de plus)
                 noms = [n for n in noms if all(m in self._texte_recherche(src, n) for m in mots)]
             pages = max(1, -(-len(noms) // hub.PAR_PAGE))
             page = max(0, min(int(d.get("page", 0)), pages - 1))
-            cartes = [self._carte(self._fiche(src, n, tor)) for n in noms[page * hub.PAR_PAGE:(page + 1) * hub.PAR_PAGE]]
+            cartes = [self._carte(f) for f in cache.fiches(noms[page * hub.PAR_PAGE:(page + 1) * hub.PAR_PAGE], tor, src, force)]
             return {"cartes": cartes, "page": page, "pages": pages, "total": len(noms)}
         depot = str(d.get("depot"))
         if depot not in self.noms.get(src, ()):      # seuls les dépôts listés : jamais un nom libre venu de la page
             raise ValueError(textes["hub_recharger"])
-        f = self._fiche(src, depot, tor)
+        f = cache.fiche(depot, tor, src)
         if nom == "lire":
-            return {"texte": hub.readme(depot, tor, src) or textes["hub_sans_readme"],
-                    "captures": [x for x in map(_image, hub.captures(depot, f["captures"], tor, src)) if x]}
+            return {"texte": cache.readme(depot, tor, src) or textes["hub_sans_readme"],
+                    "captures": [x for x in map(_image, cache.captures(depot, f["captures"], tor, src)) if x]}
         if f["type"] == "serena":
             raise ValueError(textes["hub_serena"])
         if not src.officielle and nom != "verifier" and not d.get("tiers"):
@@ -106,12 +105,8 @@ class PageHub:
     def _sources(liste, choisie):
         return {"sources": [s.libelle() for s in liste], "choisie": choisie}
 
-    def _fiche(self, src, depot, tor):
-        k = (src, depot)
-        return self.fiches.get(k) or self.fiches.setdefault(k, hub.fiche(depot, tor, src))
-
     def _texte_recherche(self, src, depot):
-        f = self.fiches.get((src, depot)) or {}
+        f = cache.fiche_en_cache(src, depot) or {}
         return _normer(" ".join([depot, *(str(f.get(k) or "") for k in ("nom", "type", "developpeur", "compte", "description"))]))
 
     def _carte(self, f):
@@ -273,10 +268,12 @@ _ONGLET = r"""<details class="carte" open id="hb" data-onglet="Serena Hub"><summ
 <input id="hbq" type="search" placeholder="__chercher__" aria-label="__chercher__" autocomplete="off" autocapitalize="none">
 <div id="hbl"></div><div><button id="hbp" type="button" hidden>◀</button> <span id="hbn"></span> <button id="hbx" type="button" hidden>▶</button></div></details>
 <script>(()=>{const L=__JSON__,h=i=>document.getElementById(i),el=(n,p={})=>Object.assign(document.createElement(n),p);let page=0,charge=false,tour=0,delai;
-async function appel(action,d={}){const w=attente(L.cours);try{const r=await fetch("/hub?action="+action,{method:"POST",headers:{"X-Code":h("c").value.trim()},body:JSON.stringify({s:+h("hbs").value||0,tor:h("hbt").checked,...d})});
-const j=await r.json().catch(()=>({}));if(!r.ok||r.status==202){noter(j.texte||L.echec+" ("+r.status+")",false);return null}return j}catch(e){noter(String(e),false);return null}finally{w.fin()}}
+let vu="";
+async function appel(action,d={},muet=false){const w=muet?{fin(){}}:attente(L.cours);try{const r=await fetch("/hub?action="+action,{method:"POST",headers:{"X-Code":h("c").value.trim()},body:JSON.stringify({s:+h("hbs").value||0,tor:h("hbt").checked,...d})});
+const j=await r.json().catch(()=>({}));if(!r.ok||r.status==202){muet||noter(j.texte||L.echec+" ("+r.status+")",false);return null}return j}catch(e){muet||noter(String(e),false);return null}finally{w.fin()}}
 function sources(j){h("hbs").replaceChildren(...j.sources.map((t,i)=>new Option(t,i)));h("hbs").value=j.choisie;h("hbr").disabled=!j.choisie}
-async function cartes(n=0,actualiser=false){const t=++tour,j=await appel("cartes",{page:n,actualiser,q:h("hbq").value.trim()});if(!j||t!=tour)return;charge=true;page=j.page;h("hbl").replaceChildren(...j.cartes.map(carte));
+async function cartes(n=0,actualiser=false){const t=++tour,j=await appel("cartes",{page:n,actualiser,q:h("hbq").value.trim()});if(!j||t!=tour)return;charge=true;page=j.page;vu=JSON.stringify(j);dessiner(j)}
+function dessiner(j){h("hbl").replaceChildren(...j.cartes.map(carte));
 h("hbn").textContent=(page+1)+" / "+j.pages+" · "+j.total;h("hbp").hidden=!page;h("hbx").hidden=page+1>=j.pages}
 function carte(f){const c=el("div",{className:"carte t-"+f.type});if(f.logo)c.append(el("img",{src:f.logo,alt:"",style:"width:6em;height:6em;object-fit:contain"}));
 c.append(el("h3",{textContent:f.nom}),el("p",{textContent:[f.type,f.version,f.date,f.developpeur,f.compte].filter(Boolean).join(" · ")}),el("p",{textContent:f.description}));
@@ -292,6 +289,8 @@ b.onclick=async()=>{if(mode=="maj"&&!await demander(L.maj+" ?"))return;b.disable
 while(j&&j.confirmer){const oui=await demander(j.texte);if(j.confirmer=="tiers"){if(!oui){j=null;break}d.tiers=true}else d.meme=oui?"oui":"non";j=await appel(mode,d)}
 if(j){etat.textContent=[j.texte,...(j.fichiers||[])].join("\n");noter(j.texte);mode=j.maj?"maj":j.installe?"verifier":"installer";nommer();if(j.projet)liste()}b.disabled=false};c.append(b)}
 c.append(etat,zone);return c}
+setInterval(async()=>{if(!charge||document.hidden||h("hbl").querySelector("dialog[open],button:disabled"))return;const t=tour,j=await appel("cartes",{page,q:h("hbq").value.trim()},true);
+if(j&&t==tour&&JSON.stringify(j)!=vu){vu=JSON.stringify(j);page=j.page;dessiner(j)}},60000);
 h("hbq").oninput=()=>{clearTimeout(delai);delai=setTimeout(async()=>{if(!h("hbs").options.length){const j=await appel("sources");if(!j)return;sources(j)}cartes()},400)};
 h("hbs").onchange=()=>{h("hbr").disabled=!+h("hbs").value;cartes()};
 h("hbv").onclick=async()=>{if(!h("hbs").options.length){const j=await appel("sources");if(!j)return;sources(j)}cartes(page,charge)};

@@ -13,6 +13,11 @@ from .edition import _serena
 SCRIPT = r"""<script>
 (()=>{const AGY=false,zone=$("bkops");if(!zone)return;const corps=$("boc");let minuteur=0,saisie=false;
  const appel=async d=>{const r=await fetch("/blackops",{method:"POST",headers:{"X-Code":$("c").value.trim()},body:JSON.stringify(d)});if(!r.ok)throw await r.text()||T.echec;return r.json()};
+ // copie sans les dates : runserver, Gunicorn, Daphne et journaux Django
+ const sansDate=t=>t.replace(/^(January|February|March|April|May|June|July|August|September|October|November|December) \d{1,2}, \d{4} - \d\d:\d\d:\d\d\n?/gm,"")
+  .replace(/^\[?\d{4}-\d\d-\d\d[ T]\d\d:\d\d:\d\d(?:[.,]\d+)?(?: ?(?:Z|[+-]\d\d:?\d\d))?\]?[ \t]*/gm,"")
+  .replace(/^\[\d{1,2}\/[A-Za-z]{3}\/\d{4}[ :]\d\d:\d\d:\d\d[^\]\n]*\][ \t]*/gm,"")
+  .replace(/ \[\d\d\/[A-Za-z]{3}\/\d{4}:\d\d:\d\d:\d\d [+-]\d{4}\]/g,"");
  const ou=creerEl("input",{type:"checkbox"}),lo=creerEl("label"),ot=creerEl("span"),adr=creerEl("a",{target:"_self"});ou.style.cssText="width:auto;margin-right:.5em";adr.style.cssText="display:block;overflow-wrap:anywhere";lo.append(ou,ot);
  const ouvrir=creerEl("button",{type:"button",textContent:T.fp_app_ouvrir,disabled:true,onclick:()=>location.href="/appli?nom=agentgy"});let aOuvrir=false;ouvrir.style.cssText="font-weight:bold";
  const etatp=creerEl("p"),url=creerEl("small"),actions=creerEl("div"),port=creerEl("input",{type:"number",min:1,max:65535}),auto=creerEl("input",{type:"checkbox"}),ia=creerEl("input",{type:"checkbox"}),
@@ -26,7 +31,7 @@ SCRIPT = r"""<script>
  projet.onfocus=projet.onpointerdown=lister;
  installer.onclick=()=>{if(projet.value)agir({action:"installer",projet:projet.value},installer)};
  detacher.onclick=()=>agir({action:"detacher"},detacher);
- const maj=creerEl("button",{type:"button",onclick:()=>agir({action:"maj"},maj)}),copie=boutonCopie(()=>[...entreesJ].reverse().map(x=>x[2]).join("\n"),"…"),vide=creerEl("button",{type:"button",onclick:async()=>{if(await demander(vide.textContent+" ?"))agir({action:"vider"},vide)}}),outils=creerEl("div");
+ const maj=creerEl("button",{type:"button",onclick:()=>agir({action:"maj"},maj)}),copie=boutonCopie(()=>sansDate([...entreesJ].reverse().map(x=>x[2]).join("\n")),"…"),vide=creerEl("button",{type:"button",onclick:async()=>{if(await demander(vide.textContent+" ?"))agir({action:"vider"},vide)}}),outils=creerEl("div");
  // sélection multiple, comme dans le Log ; les coches survivent à la relecture du journal
  const choisies=new Set(),barre=creerEl("div",{hidden:true}),tout=creerEl("input",{type:"checkbox"}),et=creerEl("label"),effacer=creerEl("button",{type:"button",id:"bosu"});
  const cleE=x=>x[0]+":"+x[1];tout.style.cssText="width:auto;margin-right:.5em";et.append(tout,T.canal_tout);effacer.style.cssText="width:auto;margin:.15em";barre.append(et,effacer);
@@ -40,15 +45,14 @@ SCRIPT = r"""<script>
  etatp.style.fontWeight="700";outils.append(copie,vide);
  lien.append(creerEl("b",{textContent:T.fp_bo_code}),suivi,projet,installer,maj,detacher);
  // boutons de gestion Django, les mêmes que sous « Mise à jour »
- const dj=creerEl("div"),sortie=creerEl("pre",{hidden:true}),copieS=boutonCopie(()=>sortie.textContent),boutonsDj=[];
- sortie.style.cssText="overflow:auto;max-height:40vh;white-space:pre-wrap";copieS.hidden=true;
+ const dj=creerEl("div"),boutonsDj=[];
  for(const c of ["makemigrations","migrate","collectstatic"]){const b=creerEl("button",{type:"button",textContent:c,onclick:()=>agir({action:"django",commande:c},b)});b.style.cssText="width:auto;margin:.15em";boutonsDj.push(b);dj.append(b)}
  {const b=creerEl("button",{type:"button",textContent:T.sa_titre,onclick:()=>superAdmin(AGY?(typeof idx=="number"?"@django-"+idx:"@agentgy"):"@blackops",T.sa_titre)});b.style.cssText="width:auto;margin:.15em";boutonsDj.push(b);dj.append(b)}
  for(const s of["gunicorn","uvicorn"]){const b=creerEl("button",{type:"button",textContent:T["op_a_tor_"+s],onclick:async()=>{b.disabled=true;
   try{const r=await fetch("/ops",{method:"POST",headers:{"X-Code":$("c").value.trim(),"X-Admin":encodeURIComponent($("cp_admin")?.value.trim()||"")},body:JSON.stringify({action:"tor_onglet",serveur:s,onglet:AGY?(typeof idx=="number"?"@django-"+idx:"@agentgy"):"@blackops"})});
    if(!r.ok)throw await r.text()||T.echec;const d=await r.json();if(d.erreur)throw d.erreur;noter(T["op_a_tor_"+s],true,4000)}catch(e){noter(String(e),false,12000)}finally{b.disabled=false}}});
   b.style.cssText="width:auto;margin:.15em";dj.append(b)}
- corps.append(etatp,...(AGY?[ouvrir]:[]),url,actions,dj,sortie,copieS,lien,lp,la,li,...(AGY?[lo,adr]:[]),ok,titre,outils,barre,journal);
+ corps.append(etatp,...(AGY?[ouvrir]:[]),url,actions,dj,lien,lp,la,li,...(AGY?[lo,adr]:[]),ok,titre,outils,barre,journal);
  port.oninput=auto.onchange=ia.onchange=ou.onchange=()=>saisie=true;
  if(AGY){url.hidden=la.hidden=li.hidden=maj.hidden=true;lien.firstChild.textContent=T.fp_agy_code;installer.textContent=T.fp_agy_choisir}
  ok.onclick=()=>agir({action:"regler",port:port.value,auto:auto.checked,ia:ia.checked,ouvert:ou.checked},ok);
@@ -59,14 +63,13 @@ SCRIPT = r"""<script>
   ot.textContent=T.fp_app_partage;adr.hidden=!r.ouvert;adr.textContent=adr.href=location.protocol+"//"+location.hostname+":"+((Number(location.port)||0)+2)+"/";
   if(!saisie){port.value=r.port;auto.checked=r.auto;ia.checked=r.ia;ou.checked=r.ouvert}
   lister();detacher.hidden=!r.source;for(const b of boutonsDj)b.disabled=!r.present;
-  if(r.sortie!==undefined){sortie.textContent=r.sortie;sortie.hidden=copieS.hidden=false}
   suivi.textContent=AGY?r.chemin:(r.source?T.fp_bo_suit+r.source:T.fp_bo_aucun)+T.fp_bo_installation+r.chemin+(r.erreur?T.fp_bo_refus+r.erreur:"");
   entreesJ=r.entrees;const cle=JSON.stringify(r.entrees);if(cle!=vu){vu=cle;const la_=new Set(r.entrees.map(cleE));for(const k of choisies)if(!la_.has(k))choisies.delete(k);journal.replaceChildren(...r.entrees.map(entree))}compter()}
  // une entrée, comme dans le Log : son texte, Copier et Supprimer
  function entree([repere,rang,texte]){const p=creerEl("p"),h=creerEl("small"),s=creerEl("span",{textContent:""}),m=creerEl("span",{textContent:texte}),
    d=creerEl("button",{type:"button",textContent:T.fp_supprimer,onclick:()=>agir({action:"vider",repere,rang},d)});
-  if(/Traceback|Error|" [45]\d\d /.test(texte))p.className="err";const coche=creerEl("input",{type:"checkbox",checked:choisies.has(repere+":"+rang)});coche.style.cssText="width:auto;margin-right:.5em";coche.setAttribute("aria-label",texte.slice(0,80));
-  coche.onchange=()=>{coche.checked?choisies.add(repere+":"+rang):choisies.delete(repere+":"+rang);compter()};h.append(coche,s,boutonCopie(()=>texte),d);p.append(h,m);return p}
+  if(/Traceback|Error|^✗|\n✗|" [45]\d\d /.test(texte))p.className="err";const coche=creerEl("input",{type:"checkbox",checked:choisies.has(repere+":"+rang)});coche.style.cssText="width:auto;margin-right:.5em";coche.setAttribute("aria-label",texte.slice(0,80));
+  coche.onchange=()=>{coche.checked?choisies.add(repere+":"+rang):choisies.delete(repere+":"+rang);compter()};h.append(coche,s,boutonCopie(()=>sansDate(texte)),d);p.append(h,m);return p}
  async function agir(d,b){clearTimeout(minuteur);if($("c").value.trim().length!=$("c").maxLength)return;if(b)b.disabled=true;
   try{const r=await appel(d);if(d.action=="regler"&&r.ok)saisie=false;if(b)b.disabled=false;if((d.action=="lancer"||d.action=="redemarrer")&&r.ok)aOuvrir=true;if(d.action=="arreter")aOuvrir=false;peindre(r);if(r.message)noter(r.message,r.ok)}
   catch(e){if(b){b.disabled=false;noter(typeof e=="string"?e:T.echec,false)}}
@@ -85,8 +88,16 @@ CLES = ("lancer", "redemarrer", "arreter", "port", "auto", "ia", "enregistrer", 
 
 def entrees(texte: str) -> list[str]:
     """Journal découpé en entrées, comme le Log : une ligne par entrée, une trace Python restant d'un seul tenant."""
-    res, trace = [], False
+    res, trace, commande = [], False, False
     for ligne in texte.splitlines(keepends=True):
+        if commande:                    # sortie d'une commande manage.py : une seule entrée, jusqu'à son bilan
+            res[-1] += ligne
+            commande = not ligne.startswith(("✓ manage.py ", "✗ manage.py "))
+            continue
+        if ligne.startswith("▶ manage.py "):
+            res.append(ligne)
+            commande, trace = True, False
+            continue
         suite = bool(res) and (ligne[:1] in " \t" or trace)
         if suite:
             res[-1] += ligne
@@ -160,16 +171,25 @@ class PageBlackOps:
         dossier = bo.dossier(cfg)
         manage = bo.trouver_manage(dossier)
         if manage is None:
-            return False, _serena("i18n").tf(bo.P + "manage_introuvable", str(dossier))
+            return False, self.consigner(_serena("i18n").tf(bo.P + "manage_introuvable", str(dossier)))
         python = _serena("venv_projet").python_projet(manage.parent, cfg)
         try:
             r = subprocess.run([python, str(manage), commande, "--noinput"], cwd=manage.parent, stdin=subprocess.DEVNULL,
                                stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace", timeout=600,
                                env={**os.environ, "DJANGO_COLORS": "nocolor", "PYTHONDONTWRITEBYTECODE": "1"})
         except (OSError, subprocess.TimeoutExpired) as e:
-            return False, str(e)
+            return False, self.consigner(f"▶ manage.py {commande}\n{e}\n✗ manage.py {commande}").splitlines()[-1]
         fin = f"{'✓' if r.returncode == 0 else '✗'} manage.py {commande} ({r.returncode})"
-        return r.returncode == 0, "\n".join([f"▶ manage.py {commande}", *r.stdout.splitlines()[-200:], fin])
+        return r.returncode == 0, self.consigner("\n".join([f"▶ manage.py {commande}", *r.stdout.splitlines()[-200:], fin]))
+
+    def consigner(self, texte: str) -> str:
+        """Ajoute le texte au journal de CE serveur et le renvoie ; un journal inaccessible n'empêche pas l'action."""
+        try:
+            with _serena("journal_fichier").ouvrir(_serena("config").work_subdir("logs") / f"{self.MODULE}.log", "a") as f:
+                f.write(texte + "\n")
+        except OSError:
+            pass
+        return texte
 
     def agir(self, d: dict) -> dict:
         """action : etat, lancer, redemarrer, arreter, regler (port, auto, ia), django (commande) ou vider."""
@@ -239,7 +259,7 @@ class PageBlackOps:
         dossier, port = bo.dossier(cfg), bo.port(cfg)
         try:
             with open(_serena("config").work_subdir("logs") / journal_nom, "rb") as f:
-                f.seek(max(0, f.seek(0, 2) - 8000))
+                f.seek(max(0, f.seek(0, 2) - 32000))
                 journal = f.read().decode("utf-8", "replace")
         except OSError:
             journal = ""
@@ -270,7 +290,7 @@ class PageBlackOps:
             derniere = ""
         reponse.update(pret=pret, derniere=derniere)
         if execution:
-            reponse.update(ok=execution[0], sortie=execution[1], message=execution[1].splitlines()[-1])
+            reponse.update(ok=execution[0], message=execution[1].splitlines()[-1])
         if action == "installer" or (action == "maj" and suivi):
             reponse.update(ok=reussi, message=message)
         elif action == "detacher":

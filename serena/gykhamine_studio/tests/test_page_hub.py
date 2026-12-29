@@ -10,6 +10,7 @@ PKG = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(PKG.parent))
 sf = importlib.import_module(PKG.name + ".serveur_fichiers")
 ph = importlib.import_module(PKG.name + ".page_hub")
+ph.cache.ARRIERE_PLAN = False
 
 
 class Onglet(unittest.TestCase):
