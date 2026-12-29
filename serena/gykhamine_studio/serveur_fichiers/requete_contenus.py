@@ -17,7 +17,7 @@ try:
 except ImportError:
     import inventaire
 from .rendu import (_IMAGES)
-from .projets import (_origine_zip, dans_projet, preparer_zip, zip_pret)
+from .projets import (_origine_zip, dans_projet, preparer_zip)
 from .fichiers import (lister)
 from .page_pont import script_pont
 
@@ -39,12 +39,14 @@ class _Contenus:
         if dossier is None or nom not in {n for n, _taille in lister(dossier)}:
             return self._repondre(404)
         origine = _origine_zip(Path(dossier) / nom) if zone == "projets" and nom.endswith(".zip") else ""
-        if os.path.isabs(origine):   # export d'un projet : ZIP déjà prêt (construit ici la toute première fois)
+        if os.path.isabs(origine):   # export d'un projet : ZIP construit à la demande
             try:
-                frais = zip_pret(origine) or preparer_zip(origine, dossier, depot.prets)
+                frais = preparer_zip(origine, dossier, depot.prets)
             except OSError as exc:
                 depot.sur_erreur(exc)
                 return self._repondre(500, str(exc).encode("utf-8", errors="replace"))
+            if "pret" in parse_qs(url.query):      # la page attend ici, puis lance le téléchargement du navigateur
+                return self._repondre(204)
             return self._envoyer_fichier(frais, nom)
         self._envoyer_fichier(Path(dossier) / nom, nom)
 

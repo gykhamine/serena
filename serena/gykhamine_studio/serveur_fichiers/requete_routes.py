@@ -149,11 +149,7 @@ class _Routes:
         self._repondre(200, page.encode(), "text/html; charset=utf-8")
 
     def do_POST(self):
-        try:
-            self._post()
-        finally:          # seules les routes qui peuvent mettre un projet à jour refont son ZIP
-            if urlsplit(self.path).path in ("/maj", "/installer", "/git", "/ecrire", "/creer", "/cloner", "/hub", "/nocode", "/serena"):
-                self.server.depot.actualiser()
+        self._post()
 
     def _post(self):
         depot = self.server.depot

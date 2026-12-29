@@ -426,8 +426,6 @@ class FileServerMixin:
     def _depot_disponible(self, chemin):
         message = tf("serveur_fichiers:disponible", Path(chemin).name)
         self.show_toast(message); self.terminal._log(message)
-        if self._depot:
-            self._depot.actualiser()   # export ou réexport depuis le PC : le ZIP est refait
         self._depot_lister()
         return False
 

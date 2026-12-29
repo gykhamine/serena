@@ -121,7 +121,7 @@ class ServeurDepot:
         self.onions: dict = {}      # « Agent GY », « Black Ops » -> adresse .onion
         self.relais: dict = {}      # relais vers Agent GY et Black Ops, ouverts à la demande
         self.partages = {z: Path(d) for z, d in (partages or {}).items() if z in ZONES}
-        self.prets, self._fin_prets, self._a_refaire = _dossier_prets(), threading.Event(), threading.Event()   # ZIP construits d'avance
+        self.prets = _dossier_prets()      # ZIP construits au clic
         self._secret = secrets.token_bytes(32)     # signe les liens de téléchargement, jusqu'à l'arrêt du serveur
         self._cle_connexion = _cle_durable(memoire) if memoire else self._secret
         self.code = code if code_valide(code) else nouveau_code()
@@ -588,9 +588,6 @@ class ServeurDepot:
     def demarrer(self):
         threading.Thread(target=self._http.serve_forever, daemon=True).start()
         self.exposer_projets()
-        if "projets" in self.partages:
-            threading.Thread(target=self._tenir_prets, daemon=True).start()
-            self.actualiser()
         # relais prêts dès le démarrage : les autres appareils n'attendent pas que quelqu'un ouvre la page
         for nom in page_appli.DECALAGE:
             if getattr(self, nom, None) and not self.public:
@@ -598,26 +595,6 @@ class ServeurDepot:
                     self.relayer(nom)
                 except OSError as exc:
                     self.sur_erreur(exc)
-
-    def actualiser(self):
-        """À appeler après une mise à jour : les ZIP des projets qui ont changé sont refaits en arrière-plan."""
-        self._a_refaire.set()
-
-    def _tenir_prets(self):
-        """Sans surveillance : ne travaille qu'au démarrage, puis à chaque appel d'actualiser()."""
-        while True:
-            self._a_refaire.wait()
-            self._a_refaire.clear()
-            if self._fin_prets.is_set():
-                return
-            for racine in self.cibles().values():
-                if self._fin_prets.is_set():
-                    return
-                try:
-                    preparer_zip(str(racine), self.partages["projets"], self.prets)
-                except Exception as exc:          # un projet illisible n'arrête pas les autres
-                    if not self._fin_prets.is_set():
-                        self.sur_erreur(exc)
 
     def relayer(self, nom: str) -> int:
         return page_appli.relayer(self, nom)
@@ -635,8 +612,6 @@ class ServeurDepot:
         self._http.server_close()      # jamais démarré : libère seulement le port
 
     def arreter(self):
-        self._fin_prets.set()
-        self._a_refaire.set()
         shutil.rmtree(self.prets, ignore_errors=True)
         self._fermer_relais()
         self._http.shutdown()
