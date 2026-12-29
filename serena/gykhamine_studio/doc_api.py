@@ -114,8 +114,9 @@ for path in flux_appareil("camera", intervalle=0.5):
 }
 
 # Ce qu'on veut construire -> numéros des sections (api_t<n>) copiées avec l'introduction.
-BUTS = {"script": (1, 2, 3, 4, 5, 6, 8, 9, 10, 18, 20, 17), "mobile": (1, 2, 7, 15, 9, 10, 16, 18, 20, 17), "pont": (1, 9, 10, 17), "plugin": (13, 9, 10, 17),
-        "extension": (14, 9, 10, 17), "gtk": (12, 9, 10, 17), "gnome": (19, 17), "hub": (11, 17)}
+BUTS = {"script": (21, 22, 1, 2, 3, 4, 5, 6, 8, 9, 10, 18, 20, 25, 17), "django": (21, 22, 23, 25, 17),
+        "mobile": (21, 22, 24, 1, 2, 7, 15, 9, 10, 16, 18, 20, 25, 17), "pont": (1, 9, 10, 25, 17), "plugin": (21, 22, 13, 9, 10, 25, 17),
+        "extension": (21, 22, 14, 9, 10, 25, 17), "gtk": (21, 22, 12, 9, 10, 25, 17), "gnome": (22, 19, 25, 17), "hub": (21, 11, 17)}
 
 # Français par défaut (sans Serena) ; les autres langues viennent de i18n_defaults/.
 TEXTES = {
@@ -125,7 +126,7 @@ TEXTES = {
     'api_tout': r"""Tout copier""",
     'api_copier': r"""Copier""",
     'api_t1': r"""1. Contexte et règles""",
-    'api_p1': r"""Tu écris des scripts d'automatisation Python pour Serena, un environnement de développement GTK avec un Control Panel.
+    'api_p1': r"""Cette documentation concerne les scripts d'automatisation Python exécutés par Serena, et chaque type de projet géré par Serena. Sauf mention contraire, « script » désigne un tel script, quel que soit le type du projet.
 - Le script se trouve dans le projet de l'utilisateur, qui le lance depuis la page du serveur de fichiers (fichiers du projet > Exécuter).
 - Il s'exécute sur l'ordinateur de Serena : dossier courant = racine du projet, aucun bac à sable, droits de Serena, pas de saisie au clavier (sauf applications mobiles, section 14).
 - Les arguments de ligne de commande sont facultatifs (sys.argv).
@@ -308,7 +309,9 @@ Les fichiers rendus restent aussi affichés sous la page. Un téléchargement pa
     'api_but_gtk': r"""Projet GTK""",
     'api_but_gnome': r"""Extension GNOME""",
     'api_but_hub': r"""Publication Hub""",
-    'api_intro': r"""Tu travailles avec moi sur Serena, un environnement de développement GTK 4 sous Linux. Voici le contrat à respecter.
+    'api_intro': r"""Tu travailles avec moi sur Serena, un environnement de développement sous Linux. Serena sert à créer et piloter des projets de natures différentes : projets Django, applications mobiles, extensions Serena, plugins, interfaces GTK, extensions GNOME, projets simples.
+L'interface de Serena est en GTK 4, mais cela ne dit rien de la technologie de mon projet. Détermine d'abord le type du projet ; s'il n'est pas clair, demande-le. N'applique jamais les règles d'un type à un autre.
+Voici le contrat à respecter.
 - N'invente ni route, ni méthode, ni fichier : si une information manque, demande-la.
 - Code court et intelligent ; réutilise ce qui existe.
 - Interfaces : du texte, pas d'icônes ni d'emojis. Textes traduits (i18n, français et anglais).
@@ -361,6 +364,79 @@ Appareils, résultat et options (en plus de texte, affiché avant « Autoriser �
 - Fichier reçu : 50 Mo au maximum.
 - OpenCV ne voit pas la caméra du navigateur : lis les images reçues avec cv2.imread.
 - Entre deux morceaux audio en direct, une courte coupure est possible.""",
+    'api_t21': r"""Identifier le type de projet (avant de coder)""",
+    'api_p21': r"""Serena devine le type d'après les fichiers à la racine. Le premier cas vrai l'emporte :
+1. plugin.json -> plugin (section 12)
+2. extension.json ou extension.py -> extension Serena (section 13)
+3. mobile.json -> application mobile (section 14)
+4. manage.py -> projet Django
+5. .gscode_gtk.json -> interface GTK de projet (section 11)
+6. sinon -> projet simple
+
+Le champ "type" de deploy/hub.json, s'il est valide, remplace le type affiché (Hub et page web). Il peut valoir aussi serena, api ou blackops.
+
+Conséquences de l'ordre :
+- Un projet Django qui contient mobile.json est affiché comme application mobile.
+- Un projet Django qui contient aussi .gscode_gtk.json reste un projet Django ; son interface GTK est un complément, pas son interface web.
+- Une extension GNOME Shell (metadata.json, extension.js) n'est pas une extension Serena. Elle n'est pas dans cette détection.
+
+Si la demande ne nomme pas le type et que les fichiers ne sont pas fournis, pose la question avant d'écrire du code.""",
+    'api_t22': r"""Où s'exécute le code, et quelle interface""",
+    'api_p22': r"""Trois lieux à ne pas confondre :
+- L'ordinateur de Serena : les scripts Python, les serveurs, les bases de données.
+- Le processus GTK de Serena : plugins, extensions, interfaces GTK de projet, et les appels faits par import serena.
+- Le navigateur (téléphone ou autre ordinateur) : la page web de Serena, les pages renvoyées par envoyer_page, les pages d'un site Django.
+
+Interface à produire selon le type :
+- Projet Django : HTML, CSS, JavaScript, gabarits Django. Pas de GTK.
+- Application mobile : boutons et formulaires de la page web, et pages HTML renvoyées. Pas de GTK.
+- Plugin : une fenêtre Gtk.Window.
+- Extension Serena : des ajouts à l'interface GTK existante, par l'objet api.
+- Interface GTK de projet : une sous-classe de Gtk.Window.
+- Extension GNOME Shell : JavaScript (GJS). Pas de Python, pas de Gtk dans extension.js.
+- Script ou projet simple : texte avec print(), sauf demande d'une interface.
+
+L'interface web et le Control Panel GTK pilotent les mêmes services sur la même machine, avec des écrans différents. Un bouton cliqué sur le téléphone n'affiche rien sur le téléphone s'il ouvre un dialogue GTK : le dialogue apparaît sur l'ordinateur de Serena.""",
+    'api_t23': r"""Projets Django""",
+    'api_p23': r"""Reconnu à manage.py. C'est une application web : son interface est faite de gabarits et de fichiers statiques.
+
+Un projet créé par Serena part de django-admin startproject, puis reçoit, s'ils manquent : .gitignore, .env.example, requirements.txt, templates/base.html, static/css/app.css, static/js/app.js, media/, logs/. Un projet existant peut être organisé autrement : lis-le avant de modifier.
+
+Environnement Python : le venv du projet (dossier « venv » par défaut) voit aussi les paquets du système. S'il est complet, Serena l'utilise pour les commandes Django, gunicorn et uvicorn ; sinon son propre interpréteur.
+
+Depuis un script :
+- Serveurs : actions _start_devserver, _start_gunicorn, _start_uvicorn, _stop_all_services (section 4).
+- Migrations et tests, quand le résultat compte : lance manage.py avec sys.executable (section 5).
+- Services nécessaires (PostgreSQL, Redis) : démarre-les et vérifie leur état avant de migrer.
+
+À ne pas faire : créer une fenêtre GTK pour une fonction du site, ni supposer des applications, modèles ou réglages que tu n'as pas lus.""",
+    'api_t24': r"""Application mobile : ce qui change""",
+    'api_p24': r"""Il n'y a pas d'application native à compiler : ni APK, ni Kotlin, ni Swift. L'application est un dossier de scripts Python présentés sur la page web de Serena.
+
+Structure :
+- mobile.json : nom, description, version.
+- skill/skill.json : liste des scripts exposés. Un script absent de la liste n'a pas de bouton.
+- actions/<nom>.py : un bouton.
+- skill/actions/<nom>.txt et .png : fiche et logo facultatifs.
+- pages/*.html : pages autonomes (section 15).
+- i18n/fr.json et en.json : textes.
+
+Règles :
+- Le code s'exécute sur l'ordinateur de Serena, pas sur le téléphone. Un fichier ou un capteur du téléphone passe par la page (section 15) ou par demander_appareil.
+- Saisies par input() ou getpass.getpass() ; ne lis pas sys.stdin directement.
+- Résultat : print(), envoyer_au_canal() ou envoyer_page().
+- Jamais de Gtk, ni de fenêtre, ni de serveur sur un autre port.
+- Pense à un petit écran tactile.""",
+    'api_t25': r"""Erreurs fréquentes à éviter""",
+    'api_p25': r"""- « Serena est en GTK, donc mon projet aussi » : faux. Regarde le type du projet.
+- Répondre à une demande d'application mobile par une fenêtre GTK ou un projet Android : faux, voir la section 14.
+- Ajouter un bouton dans l'interface de Serena par un plugin : un plugin ouvre sa propre fenêtre ; pour modifier l'interface existante, il faut une extension.
+- Confondre extension Serena (Python, activate(api)) et extension GNOME Shell (JavaScript, enable/disable).
+- Importer serena dans le code d'un site Django : le pont sert aux scripts lancés par Serena ou reliés à elle (section 8), pas au site en production.
+- Croire qu'une action du Control Panel acceptée a réussi : vérifie l'effet (section 5).
+- Installer une extension comme un plugin : elle va dans <plugins>/extensions/<id>/.
+- Réécrire un projet entier pour un petit changement : modifie seulement les fichiers concernés, rendus entiers.""",
+    'api_but_django': r"""Projet Django""",
 }
 
 
@@ -368,4 +444,4 @@ def sections(textes: dict) -> list[tuple[str, str]]:
     """(titre, texte) de chaque section dans la langue de `textes`, blocs de code insérés à leur marque [nom]."""
     code = {**CODE, "canal": CODE["canal"].replace("Hors du projet : ", textes["api_hors"]).replace("Aucun projet ouvert dans Serena", textes["api_aucun"])}
     return [(textes[f"api_t{i}"], re.sub(r"^\[(\w+)\]$", lambda m: code[m[1]], textes[f"api_p{i}"], flags=re.M))
-            for i in range(1, 21)]
+            for i in range(1, 26)]

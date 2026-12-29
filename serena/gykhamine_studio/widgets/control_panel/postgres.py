@@ -63,7 +63,7 @@ class PostgresMixin:
                 GLib.idle_add(self.terminal._log, t("widgets/control_panel/postgres.py:r:62:50"))
                 status = self._sudo_run(["sudo", "-u", "postgres", "pg_ctl", "-D", mount_point, "status"], capture_output=True)
                 if status.returncode != 0:
-                    self._sudo_run(["sudo", "-u", "postgres", "pg_ctl", "-D", mount_point, "start"], check=True)
+                    self._sudo_run(["sudo", "-u", "postgres", "pg_ctl", "-D", mount_point, "-l", str(Path(mount_point) / "pg_ctl.log"), "start"], check=True)
                     GLib.idle_add(self.terminal._log, t("widgets/control_panel/postgres.py:r:66:54"))
                 else: 
                     GLib.idle_add(self.terminal._log, t("widgets/control_panel/postgres.py:r:68:54"))
@@ -161,7 +161,7 @@ class PostgresMixin:
                 
                 if not is_running:
                     GLib.idle_add(self.terminal._log, t("widgets/control_panel/postgres.py:r:162:54"))
-                    self._sudo_run(["sudo", "-u", "postgres", "pg_ctl", "-D", pgdata, "start"], check=True)
+                    self._sudo_run(["sudo", "-u", "postgres", "pg_ctl", "-D", pgdata, "-l", str(Path(pgdata) / "pg_ctl.log"), "start"], check=True)
                 else:
                     GLib.idle_add(self.terminal._log, t("widgets/control_panel/postgres.py:r:165:54"))
 
@@ -191,7 +191,7 @@ class PostgresMixin:
                         GLib.idle_add(self.terminal._log, t("widgets/control_panel/postgres.py:r:190:58"))
                     
                     GLib.idle_add(self.terminal._log, t("widgets/control_panel/postgres.py:r:192:54"))
-                    self._sudo_run(["sudo", "-u", "postgres", "pg_ctl", "-D", pgdata, "restart", "-m", "fast"], check=True)
+                    self._sudo_run(["sudo", "-u", "postgres", "pg_ctl", "-D", pgdata, "-l", str(Path(pgdata) / "pg_ctl.log"), "restart", "-m", "fast"], check=True)
                 
                 elif auto_ip and not ip_auto_val.startswith("127."):
                     # Mode automatique : accès limité au réseau /24 de l'adresse disponible (jamais ouvert à tout Internet).
@@ -202,7 +202,7 @@ class PostgresMixin:
                         GLib.idle_add(self.terminal._log, tf("widgets/control_panel/postgres.py:r:201:58", ip_auto_val, reseau))
                         rule = f"\n# --- Ajouté automatiquement par Serena (suit l'IP) ---\nhost    all             all             {reseau}               scram-sha-256\n"
                         self._sudo_run(["sudo", "tee", "-a", str(pg_hba_path)], input=rule, text=True, check=True)
-                    self._sudo_run(["sudo", "-u", "postgres", "pg_ctl", "-D", pgdata, "restart", "-m", "fast"], check=True)
+                    self._sudo_run(["sudo", "-u", "postgres", "pg_ctl", "-D", pgdata, "-l", str(Path(pgdata) / "pg_ctl.log"), "restart", "-m", "fast"], check=True)
 
                 GLib.idle_add(self.show_toast, t("widgets/control_panel/postgres.py:r:206:47"))
                 GLib.idle_add(self.terminal._log, "=== READY ===")
@@ -502,7 +502,7 @@ class PostgresMixin:
                         GLib.idle_add(self.terminal._log, t("widgets/control_panel/postgres.py:r:496:58"))
 
                 GLib.idle_add(self.terminal._log, t("widgets/control_panel/postgres.py:r:498:50"))
-                self._sudo_run(["sudo", "-u", "postgres", "pg_ctl", "-D", pgdata, "restart", "-m", "fast"], check=True)
+                self._sudo_run(["sudo", "-u", "postgres", "pg_ctl", "-D", pgdata, "-l", str(Path(pgdata) / "pg_ctl.log"), "restart", "-m", "fast"], check=True)
 
                 GLib.idle_add(self.show_toast, t("widgets/control_panel/postgres.py:r:501:47"))
                 GLib.idle_add(self.terminal._log, t("widgets/control_panel/postgres.py:r:502:50"))
@@ -586,7 +586,7 @@ class PostgresMixin:
                 self._sudo_run(["sudo", "chown", "-R", "postgres:postgres", pgdata], check=True)
 
                 GLib.idle_add(self.terminal._log, t("widgets/control_panel/postgres.py:r:582:50"))
-                self._sudo_run(["sudo", "-u", "postgres", "pg_ctl", "-D", pgdata, "start"], check=True)
+                self._sudo_run(["sudo", "-u", "postgres", "pg_ctl", "-D", pgdata, "-l", str(Path(pgdata) / "pg_ctl.log"), "start"], check=True)
 
                 check = self._sudo_run(["sudo", "-u", "postgres", "psql", "-tAc", "SELECT pg_is_in_recovery();"], capture_output=True, text=True).stdout.strip()
                 if check == "t":

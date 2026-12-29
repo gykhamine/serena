@@ -42,8 +42,10 @@ def page(depot, adresse: str, titre: str = "Agent GY") -> str:
             '#haut #qui,#haut #barre>button{background-color:Canvas}#haut[hidden]{display:none}#haut #tete{position:static;pointer-events:none}#haut>img{margin:0 auto}#haut .nom{margin:0 auto;width:fit-content}'
             # la poignée : collée au coin en bas à droite, sans marge
             '#p{position:fixed;right:0;bottom:0;z-index:7;margin:0;padding:0;width:2em;height:2em;line-height:2em;border:0;'
-            'border-radius:.8em 0 0 0;background:rgba(88,128,184,.55);color:#fff;cursor:pointer}</style></head><body>'
-            f'<iframe id="app" src="{html.escape(adresse)}" allow="camera; microphone; fullscreen; clipboard-read; clipboard-write; geolocation" allowfullscreen></iframe>'
+            'border-radius:.8em 0 0 0;background:rgba(88,128,184,.55);color:#fff;cursor:pointer}'
+            '#reprise{position:fixed;inset:0;z-index:5;background:Canvas;display:flex;align-items:center;justify-content:center}#reprise[hidden]{display:none}</style></head><body>'
+            f'<iframe id="app" data-src="{html.escape(adresse)}" allow="camera; microphone; fullscreen; clipboard-read; clipboard-write; geolocation" allowfullscreen></iframe>'
+            f'<div id="reprise" hidden><button id="ouvrir" type="button">{html.escape(depot.textes["appli_ouvrir"].format(titre))}</button></div>'
             '<div id="haut"><header id="tete">'
             f'<div id="av"{cache}><svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><circle cx="12" cy="9" r="4.2"/>'
             f'<path d="M3.5 22c.6-4.8 4.1-7.5 8.5-7.5s7.9 2.7 8.5 7.5z"/></svg>{image}</div>'
@@ -51,8 +53,14 @@ def page(depot, adresse: str, titre: str = "Agent GY") -> str:
             f'<div id="barre"><button id="retour" type="button">&#8592; {html.escape(depot.textes["page_retour"])}</button></div></header>'
             f'{logo}<div class="nom serena">Serena</div></div>'
             f'<button id="p" type="button" aria-label="{html.escape(depot.textes["menu"])}">&#9776;</button>'
-            '<script>(()=>{const h=document.getElementById("haut");let m;const armer=()=>{clearTimeout(m);m=setTimeout(()=>{h.hidden=true},5000)};'
-            'document.getElementById("p").onclick=()=>{h.hidden=!h.hidden;armer()};h.onpointerdown=armer;armer();'
+            '<script>(()=>{const h=document.getElementById("haut"),a=document.getElementById("app"),r=document.getElementById("reprise");'
+            # l'en-tête reste visible tant que l'application n'est pas chargée
+            'let m,pret=false;const armer=()=>{clearTimeout(m);if(pret)m=setTimeout(()=>{h.hidden=true},5000)};'
+            'document.getElementById("p").onclick=()=>{h.hidden=!h.hidden;armer()};h.onpointerdown=armer;'
+            # recharger = sortir d'une application qui fige la page : elle n'est alors pas relancée d'office
+            'const lancer=()=>{r.hidden=true;a.onload=()=>{pret=true;armer()};setTimeout(()=>{a.src=a.dataset.src},300)};'
+            'document.getElementById("ouvrir").onclick=lancer;'
+            'if(performance.getEntriesByType("navigation")[0]?.type==="reload")r.hidden=false;else lancer();'
             f'document.getElementById("retour").onclick=()=>{{document.cookie="serena_page_{depot.port}=; Path=/; Max-Age=0";location.href="/appli"}}}})()</script></body></html>')
 
 

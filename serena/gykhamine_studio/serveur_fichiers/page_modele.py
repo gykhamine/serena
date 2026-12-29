@@ -247,7 +247,10 @@ function ligne(x){const p=document.createElement("p"),h=document.createElement("
  const d=document.createElement("button");d.type="button";d.textContent=T.fp_supprimer;d.onclick=()=>{journal=journal.filter(j=>j!==x);p.remove();try{sessionStorage.setItem("log",JSON.stringify(journal))}catch(e){}garder()};
  const m=document.createElement("span");m.textContent=x.texte;if(/^ *\\^$/m.test(x.texte))m.style.fontFamily="monospace";  // le ^ reste sous la faute
  const coche=creerEl("input",{type:"checkbox",className:"lc",entree:x});coche.style.cssText="display:inline;width:auto;margin-right:.6em";coche.setAttribute("aria-label",x.heure);
- h.append(coche,s,b,d);p.append(h,m,retours(x.fichiers));lignes.set(x,p);$("lj").prepend(p)}
+ // « Garder » : l'entrée reste quand on vide le log
+ const g=creerEl("input",{type:"checkbox",checked:!!x.garde}),gl=creerEl("label");g.style.cssText="display:inline;width:auto;margin:0 .3em 0 .6em";gl.style.display="inline";gl.append(g,T.fp_log_garder);
+ g.onchange=e=>{e.stopPropagation();x.garde=g.checked;try{sessionStorage.setItem("log",JSON.stringify(journal))}catch(y){}garder()};
+ h.append(coche,s,b,d,gl);p.append(h,m,retours(x.fichiers));lignes.set(x,p);$("lj").prepend(p)}
 // sélection multiple dans le Log, comme pour les exécutions du Canal
 {const barre=creerEl("div",{hidden:true}),tout=creerEl("input",{type:"checkbox"}),etiquette=creerEl("label"),effacer=creerEl("button",{type:"button",id:"lsu"});
  tout.style.cssText="display:inline;width:auto;margin-right:.6em";etiquette.append(tout,T.canal_tout);barre.append(etiquette,effacer);$("lj").before(barre);
@@ -285,12 +288,14 @@ async function notifier(x){if(!notifActives()||pushActif&&/^\\d{15,}$/.test(x.id
  const titre="Serena",options={body:x.texte.trim().slice(-300),tag:String(x.id||"log-"+Date.now()+"-"+ ++numero),renotify:true,icon:"/icone.png"};
  // Android n'accepte que la notification d'un service worker ; à défaut, notification directe
  try{const r=await preparerSW();if(r)await r.showNotification(titre.slice(0,120),options);else new Notification(titre.slice(0,120),options).onclick=()=>window.focus()}catch(e){if(e.name=="TypeError")avisCertificat();else consigner(String(e),false,true)}}
-function consigner(texte,ok=true,muet=false){const x={texte:String(texte).slice(0,20000),ok,heure:instant()};journal=[...journal,x].slice(-200);ligne(x);if(!muet)notifier(x);try{sessionStorage.setItem("log",JSON.stringify(journal))}catch(e){}garder()}
+// les entrées gardées ne sont jamais poussées dehors par la limite
+function rogner(l,max){let trop=l.length-max;return trop>0?l.filter(x=>x.garde||trop--<=0):l}
+function consigner(texte,ok=true,muet=false){const x={texte:String(texte).slice(0,20000),ok,heure:instant()};journal=rogner([...journal,x],200);ligne(x);if(!muet)notifier(x);try{sessionStorage.setItem("log",JSON.stringify(journal))}catch(e){}garder()}
 function sortie(id,texte,ok=true,fichiers=[]){let x=journal.find(j=>j.id==id);
- if(!x){x={id,texte,ok,fichiers,heure:instant()};journal=[...journal,x].slice(-200);ligne(x);notifier(x)}
+ if(!x){x={id,texte,ok,fichiers,heure:instant()};journal=rogner([...journal,x],200);ligne(x);notifier(x)}
  else if(x.texte!=texte||x.ok!=ok||JSON.stringify(x.fichiers||[])!=JSON.stringify(fichiers)){const memes=JSON.stringify(x.fichiers||[])==JSON.stringify(fichiers),change=x.ok!=ok||x.texte.split("\\n")[0]!=texte.split("\\n")[0];Object.assign(x,{texte,ok,fichiers});if(change)notifier(x);const p=lignes.get(x);if(p){p.className=ok?"":"err";p.childNodes[1].textContent=texte;if(!memes)p.lastChild.replaceWith(retours(fichiers))}}else return;
  try{sessionStorage.setItem("log",JSON.stringify(journal))}catch(e){}garder()}
-$("lv").onclick=()=>{journal=[];$("lj").replaceChildren();try{sessionStorage.removeItem("log")}catch(e){}};
+$("lv").onclick=()=>{journal=journal.filter(x=>x.garde);$("lj").replaceChildren();journal.forEach(ligne);try{sessionStorage.setItem("log",JSON.stringify(journal))}catch(e){}garder()};
 function noter(texte,ok=true,duree=ok?4000:8000){consigner(texte,ok);clearTimeout(minuterie);const n=$("n");minuterie=setTimeout(()=>n.hidden=true,duree);{const i=new Image(),d=document.createElement("div"),t=document.createElement("b");i.src="/icone.png";i.alt="";i.onerror=()=>i.remove();t.textContent="Serena";d.append(t,String(texte).split("\\n")[0]);n.replaceChildren(i,d)}n.className=ok?"":"err";n.hidden=false;if(navigator.vibrate)navigator.vibrate(ok?200:[100,80,100])}
 {const b=$("bnotif"),libelle=()=>b.textContent=notifActives()?T.notif_desactiver:T.notif_activer,
   choisir=oui=>{notifOui=oui;try{localStorage.setItem("notifs",oui?"1":"0")}catch(e){}libelle()};
@@ -304,8 +309,9 @@ function noter(texte,ok=true,duree=ok?4000:8000){consigner(texte,ok);clearTimeou
   choisir(true);try{await abonnerPush();noter(T.notif_push)}catch(e){noter(T.notif_sans_push+" : "+e,false)}};
  if(notifActives()&&$("c").value.trim().length==$("c").maxLength)abonnerPush().catch(e=>{if(e!="Service Worker")consigner(String(e),false)})}
 $("n").onclick=()=>{$("n").hidden=true;onglet(cartes.findIndex(c=>c.id=="lg"))};
-for(const b of document.querySelectorAll(".dc"))b.onclick=async()=>{const d=b.dataset.s,t=[...document.querySelectorAll(d||"#intro,#doc h3,#doc pre")].map(p=>p.textContent).join("\\n\\n");
+for(const b of document.querySelectorAll(".dc"))b.onclick=async()=>{const d=b.dataset.s,t=[...document.querySelectorAll(d||"#intro,#docser h3,#docser pre")].map(p=>p.textContent).join("\\n\\n");
  const ok=await copier(t);noter(ok?T.fp_copie:T.echec,ok)};
+for(const b of document.querySelectorAll(".dso"))b.onclick=()=>{for(const a of document.querySelectorAll(".dso")){a.setAttribute("aria-pressed",a===b);$(a.dataset.p).hidden=a!==b}};
 // Documentation API : un titre du sommaire mène à sa section, sous la barre ; tout choix referme son pop-up
 for(const m of document.querySelectorAll("#docs,#docc"))m.addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;m.hidePopover();
  if(b.dataset.t){const haut=$("tete")?.offsetHeight||0,h=$(b.dataset.t);$("docb").style.top=haut+"px";h.style.scrollMarginTop=haut+$("docb").offsetHeight+8+"px";h.scrollIntoView({block:"start"})}});
@@ -1118,7 +1124,7 @@ if($("bc")){
  let envol=false;
  const ecrire=async plus=>{clearTimeout(minuteur);minuteur=0;if(!pret||!$("c").value)return;
   if(envol&&!plus)return garder();
-  const base=etat(),j=JSON.stringify(journal.slice(-100).map(x=>({...x,texte:x.texte.slice(0,2000)}))),change=j!=dernierJournal;
+  const base=etat(),j=JSON.stringify(rogner(journal,100).map(x=>({...x,texte:x.texte.slice(0,2000)}))),change=j!=dernierJournal;
   if(base==dernierEtat&&!change)return;
   envol=true;
   try{const r=await envoyer(change?base.slice(0,-1)+',"journal":'+j+"}":base,plus);if(r.ok){dernierEtat=base;dernierJournal=j}}catch(e){}
@@ -1129,7 +1135,7 @@ if($("bc")){
   let e=null;try{const r=await envoyer("");if(r.ok)e=await r.json()}catch(x){}
   if(!e){enCours=false;if(fpEtat)await fpEtat.restaurer();return}
   try{
-   if(e.journal){journal=[...e.journal,...journal.slice(avant)].slice(-200);$("lj").replaceChildren();journal.forEach(ligne)}
+   if(e.journal){journal=rogner([...e.journal,...journal.slice(avant)],200);$("lj").replaceChildren();journal.forEach(ligne)}
    if(e.zoom){zoom=e.zoom;zoomer(0)}
    const v=e.champs||{},existe=x=>[...x.options].some(o=>o.value==v[x.id]);
    for(const x of champs())if(x.id in v&&x.id!="fq"&&x.id!="nbf"){       // cases et listes d'abord : elles préremplissent des textes
