@@ -183,6 +183,25 @@ def _zip_en_cache(origine: str, dossier) -> Path:
     return Path(temp)
 
 
+def _zip_pret(origine: str) -> Path | None:
+    """ZIP encore en cache pour ce projet, sans le recalculer."""
+    with _verrou_cache:
+        entree = _cache_zip.get(origine)
+        return Path(entree[1]) if entree and os.path.exists(entree[1]) else None
+
+
+def _garder_zip(origine: str, duree: int = 600) -> None:
+    """Laisse au navigateur le temps de prendre le ZIP préparé (fenêtre « Télécharger ? », second toucher)."""
+    with _verrou_cache:
+        entree = _cache_zip.get(origine)
+        if entree:
+            entree[2].cancel()
+            minuterie = threading.Timer(duree, _oublier_zip, (origine, entree[1]))
+            minuterie.daemon = True
+            minuterie.start()
+            _cache_zip[origine] = (entree[0], entree[1], minuterie)
+
+
 def installer_projet(archive, projets, nom: str = "", secours: str = "projet") -> Path:
     """Extrait un zip en <projets>/<nom> (jamais d'écrasement : « nom (2) »). Le dossier unique qui enveloppe tout est retiré.
     Refuse les chemins et les liens qui sortent du projet ; les hooks Git du zip ne sont pas installés."""

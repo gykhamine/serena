@@ -17,7 +17,7 @@ try:
 except ImportError:
     import inventaire
 from .rendu import (_IMAGES)
-from .projets import (_origine_zip, _zip_en_cache, dans_projet)
+from .projets import (_origine_zip, _zip_en_cache, _zip_pret, _garder_zip, dans_projet)
 from .fichiers import (lister)
 from .page_pont import script_pont
 
@@ -40,12 +40,16 @@ class _Contenus:
             return self._repondre(404)
         origine = _origine_zip(Path(dossier) / nom) if zone == "projets" and nom.endswith(".zip") else ""
         if os.path.isabs(origine):   # export d'un projet : ZIP construit maintenant (ou repris du cache)
+            q = parse_qs(url.query)
             try:
-                frais = _zip_en_cache(origine, dossier)
+                # « pret » : le ZIP que la page vient de faire préparer, même si le projet a changé depuis (base, journaux)
+                frais = (_zip_pret(origine) if q.get("pret") else None) or _zip_en_cache(origine, dossier)
+                if q.get("preparer"):
+                    _garder_zip(origine)
             except OSError as exc:
                 depot.sur_erreur(exc)
                 return self._repondre(500, str(exc).encode("utf-8", errors="replace"))
-            if parse_qs(url.query).get("preparer"):   # la page attend le ZIP (et voit l'erreur) avant de lancer le téléchargement
+            if q.get("preparer"):   # la page attend le ZIP (et voit l'erreur) avant de lancer le téléchargement
                 return self._repondre(204)
             return self._envoyer_fichier(frais, nom)
         self._envoyer_fichier(Path(dossier) / nom, nom)

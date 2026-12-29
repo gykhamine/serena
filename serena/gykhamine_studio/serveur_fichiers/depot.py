@@ -465,9 +465,11 @@ class ServeurDepot:
         buts = "".join(f'<button type="button" class="dc" data-s="#intro,{",".join(f"#th{n},#doc{n}" for n in numeros)}">{html.escape(self.textes["api_but_" + but])}</button>'
                        for but, numeros in BUTS_API.items())
         agent = {c: html.escape(self.textes["agent_" + c]) for c in ("onglet", "onglet_serena", "copier_tout", "intro")}
+        sections_ag = list(enumerate(sections_agent(self.textes), 1))
+        sommaire_ag = "".join(f'<button type="button" data-t="agh{n}">{html.escape(titre)}</button>' for n, (titre, _) in sections_ag)
         blocs = "".join(f'<h3 id="agh{n}">{html.escape(titre)}</h3><button type="button" class="dc" data-s="#agi,#agh{n},#agd{n}">{d["copier"]} : {html.escape(titre)}</button>'
                         f'<pre id="agd{n}" style="white-space:pre-wrap;overflow-wrap:anywhere">{html.escape(texte)}</pre>'
-                        for n, (titre, texte) in enumerate(sections_agent(self.textes), 1))
+                        for n, (titre, texte) in sections_ag)
         page = page.replace("__DOCAPI__", "" if public or not self.canal else (
             f'<details class="carte" open id="doc" data-onglet="{d["titre"]}"><summary>{d["titre"]}</summary>'
             f'<div class="actions" role="group"><button type="button" class="dso" data-p="docser" aria-pressed="true">{agent["onglet_serena"]}</button>'
@@ -480,7 +482,11 @@ class ServeurDepot:
             + "".join(f'<h3 id="th{n}">{html.escape(titre)}</h3><button type="button" class="dc" data-s="#doc{n}">{d["copier"]} : {html.escape(titre)}</button>'
                       f'<pre id="doc{n}" style="white-space:pre-wrap;overflow-wrap:anywhere">{html.escape(texte)}</pre>'
                       for n, (titre, texte) in sections) +
-            f'</div><div id="docag" hidden><button type="button" class="dc" data-s="#agi,#docag h3,#docag pre:not(#agi)">{agent["copier_tout"]}</button>'
+            f'</div><div id="docag" hidden>'
+            f'<div id="docbag" style="position:sticky;top:4em;z-index:2;display:flex;justify-content:flex-end;gap:.4em;padding:.3em 0;background:Canvas">'
+            f'<button type="button" class="gm-t" popovertarget="docsag">☰ {d["sommaire"]}</button><div id="docsag" class="gm-p" popover>{sommaire_ag}</div>'
+            f'<button type="button" class="gm-t" popovertarget="doccag">⋯ {d["copier"]}</button><div id="doccag" class="gm-p" popover>'
+            f'<button type="button" class="dc" data-s="#agi,#docag h3,#docag pre:not(#agi)">{agent["copier_tout"]}</button></div></div>'
             f'<pre id="agi" style="white-space:pre-wrap;overflow-wrap:anywhere">{agent["intro"]}</pre>{blocs}</div></details>'))
         noms = [] if public else list(self.cibles())
         x = {k[3:]: html.escape(v) for k, v in self.textes.items() if k.startswith("fp_")}
