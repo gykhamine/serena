@@ -59,9 +59,9 @@ BOUTONS = {"postgresql": {"start": "_run_pg_rundb", "stop": "_run_pg_stopdb"},
 _VERROU = threading.Lock()      # une action web à la fois : le journal capté reste celui de cette action
 
 
-def _cliquer(panneau, methode, sur_principal, delai):
+def _cliquer(panneau, methode, sur_principal, delai, journal):
     """Exécute le bouton du panneau et attend la fin. Renvoie "" si le panneau annonce la réussite (« === … »), sinon la fin du journal."""
-    journal, terminal = [], panneau.terminal
+    terminal, debut = panneau.terminal, len(journal)
     propre = "_log" in vars(terminal)
     origine = terminal._log
 
@@ -77,18 +77,19 @@ def _cliquer(panneau, methode, sur_principal, delai):
         sur_principal(lambda: None)      # laisse passer les lignes encore en file
     finally:
         sur_principal(lambda: setattr(terminal, "_log", origine) if propre else delattr(terminal, "_log"))
-    if any(ligne.startswith("=== ") for ligne in journal):
+    lignes = journal[debut:]      # celles de CE bouton seulement
+    if any(ligne.startswith("=== ") for ligne in lignes):
         return ""
-    return "\n".join(journal[-4:]) or methode
+    return "\n".join(lignes[-4:]) or methode
 
 
 def agir(nom, action, panneau, sur_principal, delai=120) -> dict:
     if nom not in BOUTONS or action not in ("start", "stop", "restart"):
         return {"erreur": "action"}
-    erreur = ""
+    erreur, journal = "", []
     with _VERROU:
         for pas in (("stop", "start") if action == "restart" else (action,)):
-            erreur = _cliquer(panneau, BOUTONS[nom][pas], sur_principal, delai)
+            erreur = _cliquer(panneau, BOUTONS[nom][pas], sur_principal, delai, journal)
             if erreur:
                 break
-    return {"erreur": erreur, "services": etats(panneau.get_config())}
+    return {"erreur": erreur, "journal": "\n".join(journal[-200:]), "services": etats(panneau.get_config())}
