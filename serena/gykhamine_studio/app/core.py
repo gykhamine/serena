@@ -809,6 +809,8 @@ class GykhamineStudioApp(ServersMixin, ShellMixin, NetworkMixin, ProjectsMixin, 
             self._projet_gtk_verifier_demarrage()   # projet GTK à lancement automatique : vérifié aussi au démarrage
 
             GLib.idle_add(self.file_panel._load_recent_projects, self.config)
+            # page Serena (QR codes) affichée au démarrage, une fois le projet rouvert
+            GLib.idle_add(lambda: self.control_panel._open_file_server_window() and False)
 
         GLib.idle_add(_load_startup_project)
         threading.Thread(target=self._autoconnect_wifi_startup, daemon=True).start()

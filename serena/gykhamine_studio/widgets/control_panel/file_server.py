@@ -157,6 +157,8 @@ class FileServerMixin:
     _depot_demarrage = False
 
     _depot_ui = None
+    _depot_dialog = None
+    _depot_montrer = False      # démarrage : ramener la page devant dès que le serveur est prêt
     _depot_export = False      # un export de projet est en cours
     _depot_qr_cache: dict = {}  # contenu → image PNG
     _depot_onion = ""          # URL .onion du serveur, tant qu'il est exposé sur Tor
@@ -187,6 +189,15 @@ class FileServerMixin:
             logo.add_css_class("serena-logo")
         nom = Gtk.Label(label="Serena"); nom.add_css_class("title-2"); nom.add_css_class("serena-nom"); boite.append(nom)
         ui = {}
+        onglets, pages = Gtk.Notebook(vexpand=True, hexpand=True), {}
+        for cle in ("qr", "serveur", "partage"):      # QR codes en premier
+            pages[cle] = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+            set_margins(pages[cle], 12)
+            defil = Gtk.ScrolledWindow(vexpand=True, hexpand=True)
+            defil.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
+            defil.set_child(pages[cle])
+            onglets.append_page(defil, Gtk.Label(label=_k("onglet_" + cle)))
+        entete, boite = boite, pages["serveur"]
         for cle, choix in _CHOIX.items():
             boite.append(Gtk.Label(label=_k(cle), xalign=0))
             dd = Gtk.DropDown.new_from_strings([_k(c) for c in choix])
@@ -217,22 +228,22 @@ class FileServerMixin:
         valider = Gtk.Button(label=_k("code_admin_enregistrer"))
         valider.connect("clicked", lambda *_: self._depot_changer_code_admin(champ)); boite.append(valider)
         self._depot_section_2fa(boite)
-        self._depot_section_qr(boite, ui, "adresse", "onion")      # adresses : aucun secret, toujours visibles
+        boite = pages["qr"]
+        self._depot_section_qr(boite, ui, "code", "adresse", "onion")      # QR de connexion en premier : scanner suffit
         ui["voir"] = Gtk.ToggleButton()      # codes et leurs QR masqués tant qu'on ne les demande pas (capture d'écran)
         ui["voir"].connect("toggled", lambda *_: self._depot_afficher())
         ui["voir"].connect("unmap", lambda b: b.set_active(False))      # fenêtre réduite ou fermée : de nouveau masqués
         boite.append(ui["voir"])
-        self._depot_section_qr(boite, ui, "code", "admin")
+        self._depot_section_qr(boite, ui, "admin")
         ui["info"] = Gtk.Label(wrap=True, selectable=True, justify=Gtk.Justification.CENTER)
         boite.append(ui["info"])
-        self._depot_section_partage(dialog, boite, ui)
-        defil = Gtk.ScrolledWindow(vexpand=True, hexpand=True)
-        defil.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
-        defil.set_child(boite)
-        dialog.get_content_area().append(defil)
+        self._depot_section_partage(dialog, pages["partage"], ui)
+        entete.append(onglets)
+        dialog.get_content_area().append(entete)
         self._depot_ui = ui
         self._depot_afficher()
         self._depot_lister()
+        self._depot_dialog = dialog
         dialog.present()
 
     def _depot_section_qr(self, boite, ui, *noms):
@@ -459,7 +470,7 @@ class FileServerMixin:
         # (titre, contenu) de chaque QR ; contenu vide : ni fabriqué ni affiché
         qr = {"adresse": (_k("qr_adresse"), depot.url if depot else ""),
               "onion": (_k("qr_onion"), self._depot_onion if depot else ""),
-              "code": (_k("qr_code_connexion"), f"{depot.url}#{quote(depot.code, safe='')}" if depot and voir else ""),
+              "code": (_k("qr_code_connexion"), f"{depot.url}#{quote(depot.code, safe='')}" if depot else ""),      # visible sans clic (pas de clavier ni souris)
               "admin": (_k("qr_admin"), depot.code_admin if depot and voir else "")}
         manque = False
         for nom, (titre, donnees) in qr.items():
@@ -533,13 +544,22 @@ class FileServerMixin:
         self._depot_afficher()
 
     def _depot_reprendre(self, essais=20):
-        """Au démarrage de Serena : relance le serveur s'il était actif, sans aucune fenêtre de mot de passe."""
-        if self._depot or self._depot_demarrage or not lire_etat(_fichier_etat()).get("actif"):
+        """Au démarrage de Serena : allume le serveur, sans aucune fenêtre de mot de passe."""
+        if self._depot or self._depot_demarrage :
             return False
         if self._depot_reglage("dossier") == "projet" and not self.get_project_root() and essais:
             GLib.timeout_add_seconds(3, self._depot_reprendre, essais - 1)   # le projet n'est pas encore rouvert
             return False
+        self._depot_montrer = True
         self._run_file_server_start(reprise=True)
+        return False
+
+    def _depot_suivre_adresse(self, depot, essais):
+        if self._depot is not depot:
+            return False
+        self._depot_afficher()
+        if essais > 1:
+            GLib.timeout_add_seconds(5, self._depot_suivre_adresse, depot, essais - 1)
         return False
 
     def _depot_profil(self, action, corps):
@@ -758,6 +778,10 @@ class FileServerMixin:
         self._depot_afficher()
         self._depot_tor_voulu, self._depot_tor_essais = False, 0
         self._depot_exposer_tor(depot)      # serveur actif = adresse .onion active, sans rien à cliquer
+        if self._depot_montrer:      # fin du démarrage : le QR repasse devant
+            self._depot_montrer = False
+            self._depot_dialog.present()
+            GLib.timeout_add_seconds(5, self._depot_suivre_adresse, depot, 36)      # Wi-Fi connecté après coup : QR refait
         return False
 
     # ── Accès par adresse .onion (même processus Tor que les autres serveurs) ──
