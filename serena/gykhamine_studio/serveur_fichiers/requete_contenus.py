@@ -45,6 +45,8 @@ class _Contenus:
             except OSError as exc:
                 depot.sur_erreur(exc)
                 return self._repondre(500, str(exc).encode("utf-8", errors="replace"))
+            if parse_qs(url.query).get("preparer"):   # la page attend le ZIP (et voit l'erreur) avant de lancer le téléchargement
+                return self._repondre(204)
             return self._envoyer_fichier(frais, nom)
         self._envoyer_fichier(Path(dossier) / nom, nom)
 

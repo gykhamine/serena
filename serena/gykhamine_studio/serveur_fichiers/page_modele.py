@@ -618,6 +618,12 @@ function carte(f){const el=(t,c,x)=>{const e=document.createElement(t);e.classNa
  const a=el("a","dl"),v=el("span","vg"),n=el("span","dn"),ext=f.nom.includes(".")?f.nom.split(".").pop().slice(0,4).toUpperCase():"—";
  a.href=f.url;a.download=f.nom;v.textContent=ext;if(f.type)a.classList.add("t-"+f.type);const g=GENRES.find(x=>x[1].test(f.nom));if(g)v.style.background=g[0];
  if(/\\.(png|jpe?g|gif|webp|bmp)$/i.test(f.nom)&&f.taille<8388608){const i=el("img","");i.alt="";i.loading="lazy";i.onerror=()=>i.remove();i.src=f.url;v.append(i)}
+ if(f.url.startsWith("/f/projets/"))a.onclick=async e=>{e.preventDefault();if(a.dataset.cours)return;a.dataset.cours=1;
+  const w=attente(T.fp_telecharger+" : "+f.nom);
+  try{const r=await fetch(f.url+"&preparer=1");
+   if(!r.ok)noter(f.nom+" : "+(await r.text()||T.echec),false,15000);
+   else{if(r.status!=204)await r.body.cancel();const l=document.createElement("a");l.href=f.url;l.download=f.nom;l.click()}
+  }catch(x){noter(f.nom+" : "+T.echec,false)}w.fin();delete a.dataset.cours};
  n.append(el("b","",f.nom),el("small","",[poids(f.taille),f.type,f.detail].filter(Boolean).join(" · ")));a.append(v,n,el("span","fl","↓"));return a}
 function secondCode(){
  const el=(t,c,x)=>{const e=document.createElement(t);e.className=c;if(x)e.textContent=x;return e};

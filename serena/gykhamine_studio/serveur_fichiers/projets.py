@@ -59,6 +59,7 @@ def _copier_projet(racine: Path, copie: Path, interdits: set[Path]) -> None:
             chemin = Path(courant, n)
             mode = chemin.lstat().st_mode
             if (chemin.relative_to(racine).as_posix() in exclus or chemin in interdits
+                    or n == "__pycache__" or (stat.S_ISDIR(mode) and (chemin / "pyvenv.cfg").is_file())   # venv : lourd, et inutilisable ailleurs
                     or not (stat.S_ISREG(mode) or stat.S_ISDIR(mode) or stat.S_ISLNK(mode))):   # socket, tube : rien à copier
                 ecartes.add(n)
         return ecartes
@@ -130,7 +131,7 @@ def _etat_projet(racine: Path) -> str:
     """Empreinte des noms, tailles et dates de tout le projet : elle change à la moindre mise à jour."""
     h = hashlib.sha256()
     for courant, sous, fichiers in os.walk(racine):
-        sous.sort()
+        sous[:] = sorted(d for d in sous if d != "__pycache__" and not os.path.isfile(os.path.join(courant, d, "pyvenv.cfg")))
         for n in [*sous, *sorted(fichiers)]:
             chemin = os.path.join(courant, n)
             try:
