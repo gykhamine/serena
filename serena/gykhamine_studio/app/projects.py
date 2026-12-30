@@ -229,6 +229,8 @@ class ProjectsMixin:
                 nonlocal essais
                 if self.project_root != path:
                     return False  # un autre projet a été ouvert entre-temps
+                if self._projet_gtk_attend(path):
+                    return False  # lancé à la première connexion (_projet_gtk_liberer)
                 if not _STACK_HOST.get("make_slot") and essais > 0:
                     essais -= 1
                     return True
@@ -236,6 +238,17 @@ class ProjectsMixin:
                 return False
             GLib.timeout_add(300, _essai)
         run_async(lambda: projet_gtk.lire(path), _suite)
+
+    def _projet_gtk_attend(self, racine) -> bool:
+        """Vrai tant que le projet rouvert au démarrage attend la première connexion à l'interface web."""
+        return bool(racine) and getattr(self, "_projet_gtk_retenu", None) == racine
+
+    def _projet_gtk_liberer(self):
+        """Première connexion web : l'interface GTK retenue est lancée (les connexions suivantes ne font rien)."""
+        retenu, self._projet_gtk_retenu = getattr(self, "_projet_gtk_retenu", None), None
+        if retenu and self.project_root == retenu:
+            self._projet_gtk_verifier_demarrage()
+        return False
 
     def _projet_gtk_verifier_demarrage(self, essais=20):
         """Au DÉMARRAGE de l'interface : si le projet rouvert est un projet GTK à lancement automatique et que son interface n'est
@@ -249,6 +262,8 @@ class ProjectsMixin:
                 return essais > 0   # projet pas encore rouvert : on réessaie un moment
             def _suite(conf):
                 if conf["auto"] and conf["entree"] and self.project_root == racine and getattr(self, "_projet_gtk_win", None) is None:
+                    if self._projet_gtk_attend(racine):
+                        global_log(tf("app/projects.py:projet_gtk:attente", racine.name)); return
                     global_log(tf("app/projects.py:projet_gtk:auto_demarrage", racine.name))
                     self._projet_gtk_lancer()
             run_async(lambda: projet_gtk.lire(racine), _suite)

@@ -51,6 +51,8 @@ from .page_services import carte as carte_services
 
 
 class ServeurDepot:
+    sur_connexion = staticmethod(lambda: None)      # appelé à chaque code accepté (l'application le remplace)
+
     def __init__(self, dossier, port: int = PORT, textes: dict | None = None,
                  sur_recu=lambda p: None, sur_erreur=lambda e: None,
                  public: bool = False, partages: dict | None = None,

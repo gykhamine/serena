@@ -66,13 +66,16 @@ def list_entries(plugins_dir: Path) -> list[Path]:
 def plugin_root(path: Path) -> Path:
     """Dossier du plugin dont `path` est le point d'entrée ; `path` lui-même pour un ancien plugin-fichier."""
     p = Path(path)
-    return p.parent if (p.parent / MARKER).is_file() else p
+    if (p.parent / MARKER).is_file():
+        return p.parent
+    return next((d for d in p.parent.parents if (d / MARKER).is_file() and entry_of(d) == p), p)   # point d'entrée dans un sous-dossier
 
 
 def plugin_id(path: Path) -> str:
     """Identifiant d'un plugin : nom de son dossier (ancien plugin-fichier : nom du fichier sans .py)."""
     p = Path(path)
-    return p.parent.name if plugin_root(p) != p else p.stem
+    root = plugin_root(p)
+    return root.name if root != p else p.stem
 
 
 def remove_plugin(path: Path) -> None:
@@ -178,6 +181,34 @@ def install_sources(plugins_dir: Path, sources) -> list[str]:
             installed += _install_tree(plugins_dir, src, src.name)
             _noter(plugins_dir, installed[avant:], "dossier", str(src))
     return installed
+
+
+def installer_projet(plugins_dir: Path, racine: Path, entree: str) -> str:
+    """Installe (ou met à jour) un projet plugin ou GTK ouvert. Ne remplace que ce qui vient de ce projet (FileExistsError sinon)."""
+    from .addon_update import lire_origine
+    plugins_dir, racine = Path(plugins_dir), Path(racine).resolve()
+    cible, tmp = plugins_dir / racine.name, plugins_dir / f".tmp_{racine.name}"
+    marque = (racine / MARKER).is_file()
+    if cible.exists():
+        origine = lire_origine(cible)
+        if entry_of(cible) is None or not (origine["valeur"] == str(racine) if origine else marque):
+            raise FileExistsError(str(cible))
+    plugins_dir.mkdir(parents=True, exist_ok=True)
+    shutil.rmtree(tmp, ignore_errors=True)
+    try:
+        shutil.copytree(racine, tmp, ignore=_IGNORE)
+        if not marque:
+            _write_marker(tmp, entree, racine.name)
+        if entry_of(tmp) is None:
+            raise ValueError("gtk_entree")
+        if (cible / "data").is_dir() and not (tmp / "data").exists():
+            shutil.move(cible / "data", tmp / "data")   # données du plugin conservées à la mise à jour
+        shutil.rmtree(cible, ignore_errors=True)
+        tmp.rename(cible)
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+    _noter(plugins_dir, [cible.name], "dossier", str(racine))
+    return cible.name
 
 
 def _marked_folders(root: Path) -> list[Path]:

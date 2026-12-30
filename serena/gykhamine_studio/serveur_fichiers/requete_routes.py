@@ -180,6 +180,7 @@ class _Routes:
                 return self._repondre(423, depot.textes["occupe"].encode())
             self.cookie_connexion = (f"serena_auth_{depot.port}={depot.jeton('connexion', depot.code)}; Path=/; Max-Age=2592000; HttpOnly; SameSite=Lax"
                                      + ("; Secure" if depot.https else ""))
+            depot.sur_connexion()
             return self._repondre(200, self._autres_adresses().encode())
         if url.path == "/liste":
             if self._occupe():
@@ -195,6 +196,7 @@ class _Routes:
                 return self._repondre(428)
             if not self._prendre_session():
                 return self._repondre(423, depot.textes["occupe"].encode())
+            depot.sur_connexion()
             depot.exposer_projets(attente=5)      # projet ajouté depuis le démarrage
             contenu = depot.contenu()
             if not self._restreint():

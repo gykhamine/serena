@@ -88,11 +88,11 @@ class _Admin:
     def _gestion(self, taille: int, action: str):
         """Changer de projet ; en supprimer un ou ouvrir un dossier du serveur (code administrateur). Jamais en accès public."""
         depot = self.server.depot
-        if self._restreint() or not depot.gestion or taille > 10_000 or action not in ("etat", "ouvrir", "ouvrir_dossier", "supprimer"):
+        if self._restreint() or not depot.gestion or taille > 10_000 or action not in ("etat", "ouvrir", "retour", "installer_ajout", "reglage_gtk", "lancer_gtk", "lancer_gtk_separe", "ouvrir_dossier", "supprimer"):
             self._vider(taille)
             return self._repondre(409, depot.textes["git_refuse"].encode())
         brut = self.rfile.read(taille)
-        if action in ("ouvrir_dossier", "supprimer") and not self._admin():
+        if action in ("installer_ajout", "ouvrir_dossier", "supprimer") and not self._admin():
             return self._repondre(403, depot.textes["refus"].encode())
         try:
             reponse = depot.gestion(action, json.loads(brut or b"{}"))
@@ -100,6 +100,8 @@ class _Admin:
                 noms = {d.resolve(): n for n, d in depot.cibles().items()}
                 for p in reponse["projets"]:
                     p["cle"] = noms.get(Path(p["chemin"]).resolve(), "")
+            if action == "installer_ajout":
+                reponse = {"texte": depot.textes[reponse["cle"]]}
             self._repondre(200, json.dumps(reponse).encode(), "application/json")
         except ValueError as exc:      # la raison est une clé de texte
             self._repondre(422, depot.textes.get(f"pj_{exc}", depot.textes["echec"]).encode())

@@ -29,6 +29,7 @@ from ...serveur_fichiers import suppression_permise, code_valide, ServeurDepot, 
 from ...config import set_margins, enable_window_controls, get_graphical_session_user, work_subdir
 from ...database import save_config, get_recent_projects, get_recent_projects_full, delete_recent_project
 from ...ui_icons import tab_label_box
+from ..plugin_loader import get_plugins_dir
 from .. import super_admin, tor_hidden_service_dialog as tor
 from ...serveur_fichiers.relais import DECALAGE
 from ...serveur_fichiers.page_llama import PageLlama
@@ -199,6 +200,7 @@ class FileServerMixin:
         boite.append(haut)
         ui = {}
         onglets, pages = Gtk.Notebook(vexpand=True, hexpand=True), {}
+        self._depot_onglets = onglets
         for cle in ("qr", "serveur", "partage"):      # QR codes en premier
             pages[cle] = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
             set_margins(pages[cle], 12)
@@ -707,6 +709,7 @@ class FileServerMixin:
         except (OSError, ValueError, subprocess.SubprocessError) as exc:
             self.show_toast(tf("serveur_fichiers:erreur", exc))
             self.terminal._log(tf("serveur_fichiers:erreur", exc)); return
+        depot.sur_connexion = lambda: GLib.idle_add(self.app_principale._projet_gtk_liberer)
         self._depot_demarrage = True
         self._depot_afficher()
 
@@ -934,14 +937,133 @@ class FileServerMixin:
         self._depot_afficher()
         threading.Thread(target=tor.remove_hidden_service, args=(_SERVICE_ONION, self._depot_log), daemon=True).start()
 
+    def _depot_sur_gtk(self, fonction, attente=5):
+        """Exécute `fonction` sur le fil GTK depuis le fil du serveur ; rend son résultat ou relève son erreur."""
+        fini, resultat, erreur = threading.Event(), [None], []
+
+        def faire():
+            try:
+                resultat[0] = fonction()
+            except Exception as exc:
+                erreur.append(exc)
+            finally:
+                fini.set()
+            return False
+        GLib.idle_add(faire)
+        if not fini.wait(attente):
+            raise TimeoutError
+        if erreur:
+            raise erreur[0]
+        return resultat[0]
+
+    def _depot_extension_etat(self) -> str:
+        """Projet ouvert = extension : « installer » ou « maj » ; sinon (ou déjà à sa place d'installation) « »."""
+        from ..extension_creator import est_extension
+        r = self.get_project_root()
+        if not r or not est_extension(r):
+            return ""
+        cible = Path(self.app_principale.extensions.root()) / Path(r).name
+        if cible.resolve() == Path(r).resolve():
+            return ""
+        return "maj" if cible.exists() else "installer"
+
+    def _depot_extension_installer(self) -> str:
+        """Installe puis active l'extension ouverte ; rend la clé du message."""
+        from ..extension_creator import installer
+        if not self._depot_extension_etat():
+            raise ValueError("protege")
+        app = self.app_principale
+        try:
+            installee = installer(app.extensions.root(), self.get_project_root())
+        except FileExistsError:
+            raise ValueError("ext_conflit")
+        if (app.config or {}).get("extensions_enabled", True) is False:
+            return "pj_ext_inactive"
+        app.extensions.set_enabled(installee.name, True)
+        return "pj_ext_ok"
+
+    def _depot_gtk(self) -> dict | None:
+        """Projet ouvert plugin ou GTK : réglage et points d'entrée proposés (None sinon)."""
+        from ... import projet_gtk as pg
+        from ..plugin_install import entry_of
+        r = self.get_project_root()
+        if not r or (Path(r) / "extension.py").is_file() or pg.contient_gscode(r):
+            return None
+        r = Path(r)
+        vu = getattr(self, "_depot_detection", None)
+        if not vu or vu[0] != r or time.monotonic() - vu[1] > 30:      # l'onglet relit toutes les 4 s
+            vu = self._depot_detection = (r, time.monotonic(), pg.detecter(r))
+        conf, plugin = pg.lire(r), entry_of(r)
+        propres = [x for x in (conf["entree"], plugin.relative_to(r).as_posix() if plugin else "") if pg.entree_valide(r, x)]
+        entrees = list(dict.fromkeys(propres + vu[2]))
+        return {**conf, "chemin": str(r), "entree": entrees[0], "entrees": entrees} if entrees else None
+
+    def _depot_ajout(self, gtk) -> str:
+        """Proposition d'installation : « ei »/« em » (extension), « pi »/« pm » (plugin), « » sinon."""
+        if etat := self._depot_sur_gtk(self._depot_extension_etat):
+            return "e" + etat[0]
+        if not gtk:
+            return ""
+        dossier, r = get_plugins_dir(self.get_config()), Path(gtk["chemin"])
+        if r.resolve().parent == dossier.resolve():
+            return ""
+        return "pm" if (dossier / r.name).exists() else "pi"
+
+    def _depot_gtk_action(self, action, d):
+        """Réglage, lancement et installation en plugin du projet ouvert, avec le code de l'application."""
+        from ... import projet_gtk as pg
+        from ..plugin_install import installer_projet
+        gtk = self._depot_gtk()
+        if action == "installer_ajout" and self._depot_sur_gtk(self._depot_extension_etat):
+            return {"cle": self._depot_sur_gtk(self._depot_extension_installer, 60)}
+        if not gtk or d.get("chemin") != gtk["chemin"]:      # projet changé entre-temps
+            raise ValueError("protege")
+        if pg.ecrire(gtk["chemin"], d.get("entree"), d.get("auto"), d.get("plein_ecran")) or not d.get("entree"):
+            raise ValueError("gtk_entree")
+        app = self.app_principale
+        self._depot_sur_gtk(app._projet_gtk_refresh_button)
+        if action == "installer_ajout":
+            try:
+                installer_projet(get_plugins_dir(self.get_config()), gtk["chemin"], d["entree"])
+            except FileExistsError:
+                raise ValueError("plugin_conflit")
+            self._depot_sur_gtk(self._refresh_plugins)
+            return {"cle": "pj_plugin_ok"}
+        lancer = {"lancer_gtk": app._projet_gtk_lancer, "lancer_gtk_separe": app._projet_gtk_lancer_separe}.get(action)
+        if lancer and not self._depot_sur_gtk(lancer, 60):
+            raise ValueError("gtk_lancement")
+        return {}
+
+    def _depot_interface_devant(self) -> bool:
+        """L'interface GTK du projet est-elle la page affichée ?"""
+        app = self.app_principale
+        win = app._projet_gtk_vivante()
+        return win is not None and win._gy_stack_slot is app._main_stack.get_visible_child()
+
+    def _depot_retour_principal(self):
+        """Ramène la page du serveur de fichiers (onglet QR codes) ; l'interface du projet reste ouverte derrière."""
+        dialog = getattr(self, "_depot_dialog", None)
+        slot = getattr(dialog, "_gy_stack_slot", None)
+        if slot is not None and slot.get_parent() is self.app_principale._main_stack:
+            dialog.present()
+        else:                       # page fermée : reconstruite
+            self._open_file_server_window()
+        self._depot_onglets.set_current_page(0)
+
     def _depot_gestion(self, action, d):
         """Liste, ouvre ou supprime un projet depuis la page (fil du serveur)."""
         racine = work_subdir("projects").resolve()
         connus = {p.resolve() for p in racine.iterdir() if p.is_dir() and not p.name.startswith(".")} if racine.is_dir() else set()
         connus |= set(self._depot_projets())
         actif = Path(r).resolve() if (r := self.get_project_root()) else None
+        if action == "retour":      # interface du projet → page du serveur de fichiers, onglet QR codes
+            self._depot_sur_gtk(self._depot_retour_principal)
+            return {}
+        if action in ("installer_ajout", "reglage_gtk", "lancer_gtk", "lancer_gtk_separe"):
+            return self._depot_gtk_action(action, d)
         if action == "etat":
-            return {"projets": [{"nom": p.name, "chemin": str(p), "actif": p == actif}
+            gtk = self._depot_gtk()
+            return {"gtk": gtk, "ajout": self._depot_ajout(gtk), "interface": self._depot_sur_gtk(self._depot_interface_devant), "projets": [{"nom": p.name, "chemin": str(p), "actif": p == actif}
                                 for p in sorted(connus, key=lambda p: (p != actif, p.name.lower()))]}
         saisi = Path(str(d.get("chemin", "")))
         cible = saisi.resolve()
