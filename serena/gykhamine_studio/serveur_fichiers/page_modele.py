@@ -1230,6 +1230,7 @@ from .page_appareil import SCRIPT as _APPAREIL
 from .page_attente import SCRIPT as _ATTENTE
 from .page_dictee import SCRIPT as _DICTEE
 from .page_discussion import SCRIPT as _DISCUSSION
+from .bulle_chemins import SCRIPT as _BULLE
 from .page_editeur import SCRIPT as _EDITEUR
 from .page_menus import SCRIPT as _MENUS
 from .page_nocode import SCRIPT as _NOCODE
@@ -1248,3 +1249,4 @@ const geste=e=>{if(e.isTrusted&&Date.now()-dernier>60000){dernier=Date.now();dir
 for(const t of ["pointerdown","keydown","input","wheel","touchmove"])addEventListener(t,geste,{capture:true,passive:true});
 setInterval(()=>dire(false),60000);document.addEventListener("visibilitychange",()=>{if(!document.hidden)dire(false)})})();</script>"""
 _PAGE = _PAGE.replace("</script></body></html>", "</script>" + _ACTIVITE + _APPAREIL + _DICTEE + _EDITEUR + _NOCODE + _DISCUSSION + _BLACKOPS + _AGENTGY + _SERVEURS + _MENUS + _SUPERADMIN + _SERVICES + _OPS + _CLUSTER + "</body></html>")
+_PAGE = _PAGE.replace("</body></html>", _BULLE + "</body></html>")

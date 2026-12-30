@@ -10,6 +10,7 @@ from urllib.parse import urlsplit
 from .relais import (DECALAGE, DECALAGE_TOR, Relais)
 from .reglages import (LOGO)
 from .rendu import (_IMAGES)
+from .bulle_chemins import SCRIPT as _BULLE
 
 
 def _profil(depot) -> tuple[str, str, str]:
@@ -61,7 +62,8 @@ def page(depot, adresse: str, titre: str = "Agent GY", retour: str = "/appli", d
             'const lancer=()=>{r.hidden=true;a.onload=()=>{pret=true;armer()};setTimeout(()=>{a.src=a.dataset.src},300)};'
             'document.getElementById("ouvrir").onclick=lancer;'
             f'if({"false&&" if direct else ""}performance.getEntriesByType("navigation")[0]?.type==="reload")r.hidden=false;else lancer();'
-            f'document.getElementById("retour").onclick=()=>{{document.cookie="serena_page_{depot.port}=; Path=/; Max-Age=0";location.href="{retour}"}}}})()</script></body></html>')
+            f'document.getElementById("retour").onclick=()=>{{document.cookie="serena_page_{depot.port}=; Path=/; Max-Age=0";location.href="{retour}"}}}})()</script>'
+            + (_BULLE if direct else "") + '</body></html>')
 
 
 class _Appli:
