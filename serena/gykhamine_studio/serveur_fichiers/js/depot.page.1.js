@@ -1,0 +1,1 @@
+(()=>{const a=document.getElementById("cp_admin");try{a.value=sessionStorage.getItem("admin")||""}catch(e){}a.addEventListener("input",()=>{try{sessionStorage.setItem("admin",a.value)}catch(e){}})})()

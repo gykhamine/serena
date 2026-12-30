@@ -1,5 +1,6 @@
 """Classe publique ServeurDepot."""
 from __future__ import annotations
+from .charger_js import js as _js
 
 import hashlib
 import hmac
@@ -431,8 +432,7 @@ class ServeurDepot:
             # code administrateur : saisi une fois, repris partout tant que l'onglet du navigateur reste ouvert ;
             # rétabli ici, avant les blocs qui s'en servent dès le chargement (Services)
             if self.code_admin:
-                comptes_bloc += ('<script>(()=>{const a=document.getElementById("cp_admin");try{a.value=sessionStorage.getItem("admin")||""}catch(e){}'
-                                 'a.addEventListener("input",()=>{try{sessionStorage.setItem("admin",a.value)}catch(e){}})})()</script>')
+                comptes_bloc += (('<script>' + _js("depot.page.1.js") + '</script>'))
         if public or not self.profil:
             onglet += comptes_bloc
         if not public:
