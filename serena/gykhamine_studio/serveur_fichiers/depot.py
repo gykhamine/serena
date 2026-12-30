@@ -455,7 +455,7 @@ class ServeurDepot:
         if self.langue:
             actuelle, codes = self.langue[0]()
             noms = {"auto": self.textes["langue_auto"], "fr": "Français", "en": "English", "es": "Español", "de": "Deutsch"}
-            choix_langue = (f'<label for="lg">{html.escape(self.textes["langue_titre"])}</label><select id="lg">'
+            choix_langue = (f'<label for="lgs">{html.escape(self.textes["langue_titre"])}</label><select id="lgs">'
                             + "".join(f'<option value="{c}"{" selected" if c == actuelle else ""}>{html.escape(noms.get(c, c))}</option>'
                                       for c in ("auto", *codes)) + '</select>')
         profil = "" if public or not self.profil else (

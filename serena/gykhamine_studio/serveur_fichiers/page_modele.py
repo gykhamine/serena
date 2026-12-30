@@ -897,7 +897,7 @@ if($("fp")){let dossier="",ouvert=null,vise=null,lien=null;
   restaurer:async e=>{if(e&&[...q.options].some(o=>o.value==e.projet)){q.value=e.projet;publiable();dossier=e.dossier||"";ouverts.clear();(e.ouverts||[]).forEach(o=>ouverts.add(o))}
    choisi();await montrer(dossier);if(e&&e.fichier&&q.value==e.projet){vise=e.fichier;lien=e.lien;await editer(e.fichier)}}};
  $("c").addEventListener("change",()=>{if(!ouvert)montrer(dossier)})}
-if($("lg"))$("lg").onchange=async()=>{const s=$("lg");s.disabled=true;
+if($("lgs"))$("lgs").onchange=async()=>{const s=$("lgs");s.disabled=true;
  try{const r=await fetch("/langue?code="+encodeURIComponent(s.value),{method:"POST",headers:{"X-Code":$("c").value.trim()}});
   if(r.ok){location.reload();return}noter(r.status==403?T.refus:await r.text()||T.echec,false)}catch(e){noter(T.echec,false)}s.disabled=false};
 if($("pr")){const champs=["prenom","nom","profession","raison","biographie"],options=["publier","ia"];
@@ -1145,7 +1145,7 @@ if($("bc")){
  $("c").addEventListener("change",charger);charger()}
 // état de la page gardé côté serveur : rendu à chaque rechargement
 {let pret=false,enCours=false,minuteur,dernierEtat="",dernierJournal="";const avant=journal.length;
- const champs=()=>[...document.querySelectorAll("input[id],select[id]")].filter(x=>x.type!="file"&&!x.dataset.otp&&!["c","gb","lg"].includes(x.id));   // lg : la langue est un réglage de Serena, la rejouer rechargerait la page en boucle
+ const champs=()=>[...document.querySelectorAll("input[id],select[id]")].filter(x=>x.type!="file"&&!x.dataset.otp&&!["c","gb","lgs"].includes(x.id));   // lg : la langue est un réglage de Serena, la rejouer rechargerait la page en boucle
  const envoyer=(corps,plus)=>fetch("/memoire",{method:"POST",headers:{"X-Code":$("c").value.trim()},body:corps,...plus});
  const etat=()=>JSON.stringify({onglet:cartes.find(c=>!c.hidden)?.dataset.onglet,zoom,defile:scrollY,fp:fpEtat&&fpEtat.lire(),
   champs:Object.fromEntries(champs().map(x=>[x.id,x.type=="checkbox"?x.checked:x.value]))});

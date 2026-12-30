@@ -14,7 +14,7 @@ else{try{chemins=JSON.parse(lire("localStorage","chemins"))}catch(e){chemins=nul
 if(!chemins.length)return;
 const boite=document.createElement("div"),tete=document.createElement("button"),liste=document.createElement("div");
 boite.id="bch";boite.style.cssText="position:fixed;right:calc(.6em + env(safe-area-inset-right,0px));z-index:8;display:flex;flex-direction:column;align-items:flex-end;gap:.35em;transition:opacity .25s,visibility .25s;opacity:0;visibility:hidden";
-liste.style.cssText="flex-direction:column;align-items:flex-end;gap:.35em;display:none";
+liste.style.cssText="flex-direction:column;align-items:flex-end;gap:.35em;display:none;max-height:calc(100vh - 14em);overflow-y:auto";
 const habiller=b=>{b.type="button";b.style.cssText="width:auto;min-width:2.8em;height:2.8em;margin:0;padding:0 .9em;border-radius:1.4em;border:1px solid #8886;background:Canvas;color:CanvasText;box-shadow:0 2px 6px #0006;cursor:pointer"};
 habiller(tete);tete.textContent="⇄";tete.setAttribute("aria-label",chemins.map(x=>x[1]).join(", "));
 let m=0,ouverte=false;
