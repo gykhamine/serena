@@ -943,10 +943,22 @@ class FileServerMixin:
         if action == "etat":
             return {"projets": [{"nom": p.name, "chemin": str(p), "actif": p == actif}
                                 for p in sorted(connus, key=lambda p: (p != actif, p.name.lower()))]}
-        cible = Path(str(d.get("chemin", ""))).resolve()
-        if cible not in connus:      # seuls les projets listés : jamais un chemin libre
+        saisi = Path(str(d.get("chemin", "")))
+        cible = saisi.resolve()
+        if action == "ouvrir_dossier":      # chemin libre (administrateur) : jamais « / » ni un dossier qui contient les projets
+            if not saisi.is_absolute() or not cible.is_dir() or cible == racine or cible in racine.parents:
+                raise ValueError("dossier")
+        elif cible not in connus:      # seuls les projets listés
             raise ValueError("protege")
-        if action == "ouvrir":
+
+        def charge():      # le projet ouvert est la cible, ou la copie de travail qui en a été faite
+            if not (r := self.get_project_root()):
+                return False
+            r = Path(r).resolve()
+            marque = r / ".gscode_origin"
+            return r == cible or marque.is_file() and marque.read_text(encoding="utf-8").strip() == str(cible)
+
+        if action in ("ouvrir", "ouvrir_dossier"):
             fini = threading.Event()
 
             def ouvrir():
@@ -956,7 +968,7 @@ class FileServerMixin:
                     fini.set()
                 return False
             GLib.idle_add(ouvrir)
-            if not fini.wait(30) or not (r := self.get_project_root()) or Path(r).resolve() != cible:
+            if not fini.wait(30) or not charge():
                 raise ValueError("echecouvrir")
             return {}
         if cible == actif:

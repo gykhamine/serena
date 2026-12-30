@@ -86,13 +86,13 @@ class _Admin:
             self._repondre(500, depot.textes["echec"].encode())
 
     def _gestion(self, taille: int, action: str):
-        """Changer de projet ou en supprimer un (code administrateur). Jamais en accès public."""
+        """Changer de projet ; en supprimer un ou ouvrir un dossier du serveur (code administrateur). Jamais en accès public."""
         depot = self.server.depot
-        if self._restreint() or not depot.gestion or taille > 10_000 or action not in ("etat", "ouvrir", "supprimer"):
+        if self._restreint() or not depot.gestion or taille > 10_000 or action not in ("etat", "ouvrir", "ouvrir_dossier", "supprimer"):
             self._vider(taille)
             return self._repondre(409, depot.textes["git_refuse"].encode())
         brut = self.rfile.read(taille)
-        if action == "supprimer" and not self._admin():
+        if action in ("ouvrir_dossier", "supprimer") and not self._admin():
             return self._repondre(403, depot.textes["refus"].encode())
         try:
             reponse = depot.gestion(action, json.loads(brut or b"{}"))

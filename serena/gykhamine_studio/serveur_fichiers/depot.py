@@ -513,12 +513,14 @@ class ServeurDepot:
                                for cle, nom in ((CLE_SERENA, "serena_installee"), (MODELES, "modeles_dossier")))
         choix = x["choisir"]
         y = {k: html.escape(self.textes[k]) for k in ("arborescence", "fermer", "actions")}
-        gestion = ""
+        gestion = depuis_serveur = ""
         if self.gestion and not public:
             p = {k[3:]: html.escape(v) for k, v in self.textes.items() if k.startswith("pj_")}
             admin = ""      # code administrateur : saisi dans le Profil seulement
             gestion = (f'<div id="pj" hidden data-confirmer="{p["confirmer"]}"><p id="pje" hidden>{p["actif"]}</p><button id="pjo" type="button">{p["ouvrir"]}</button>'
                        f'<div id="pjg">{admin}<button id="pjs" type="button">{p["supprimer"]}</button></div></div>')
+            if self.canal:      # l'arbre du disque passe par le canal
+                depuis_serveur = f'<button id="pjd" type="button">{p["ouvrir_serveur"]}</button><div id="pja"></div>'
         page = page.replace("__FP__", "" if not noms and (public or not self.serena) else (
             f'<details class="carte" open id="fp" data-onglet="{x["titre"]}"><summary>{x["titre"]}</summary>'
             f'<button id="fo" type="button">{y["arborescence"]}</button>'
@@ -526,6 +528,7 @@ class ServeurDepot:
             ('' if not self.serena or public else ''.join(f'<button id="{i}" type="button">{html.escape(self.textes[k])}</button>' for i, k in (("so", "serena_ouvrir"), ("smo", "modeles_ouvrir")))) +
             f'<button id="fu" type="button" hidden>{x["mettre_a_jour"]}</button><div id="fur"></div><div id="vo" hidden></div>'
             f'<aside id="sb" aria-label="{y["arborescence"]}"><button id="sx" type="button">✕ {y["fermer"]}</button>'
+            f'{depuis_serveur}'
             f'<label for="fq">{x["projet"]}</label><select id="fq">{"" if len(noms) == 1 else f"<option value={chr(34) * 2}>{choix}</option>"}{options}</select>'
             f'{gestion}'
             f'<div id="fn" hidden><p><b id="fd"></b></p>'
@@ -544,6 +547,12 @@ class ServeurDepot:
             '<pre id="fe" tabindex="0"></pre><textarea id="fs" rows="20" wrap="off" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" hidden></textarea><div id="fg" hidden></div></div>'
             '<input id="fi" type="file" multiple hidden><input id="fr" type="file" hidden></details>'
         ))
+        if self.gestion and not public:      # dernier onglet
+            try:
+                from .page_gtk import onglet as onglet_gtk
+            except ImportError:
+                from page_gtk import onglet as onglet_gtk
+        page = page.replace("__GTK__", onglet_gtk(self.textes) if self.gestion and not public else "")
         for cle in ("log", "log_vider", "titre", "code", "choisir", "envoyer", "telecharger", "afficher", "menu", "voir_code", "masquer_code"):
             page = page.replace(f"__{cle.upper()}__", html.escape(self.textes[cle]))
         js = json.dumps({**{k: v for k, v in self.textes.items() if k.startswith("param_")}, **{k: v for k, v in self.textes.items() if k.startswith("bac_")}, "profil_ok": self.textes["profil_ok"], **{k: self.textes[k] for k in ("serena_installee", "serena_admin_requis", "modeles_dossier")}, "profil_refus": self.textes["profil_refus"], "param_fermer": self.textes["fermer"], **{k: self.textes[k] for k in ("otp_titre", "otp_valider", "otp_faux", "attente", "traitement", "reste", "recu", "refus", "occupe", "echec", "projets", "bac", "vide", "voir_code", "maj_analyse", "maj_illisible", "maj_choisir", "maj_choisir_cible", "maj_vide",

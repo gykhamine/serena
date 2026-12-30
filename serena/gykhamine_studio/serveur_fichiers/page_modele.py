@@ -74,7 +74,7 @@ __LOGO__
 <label for="x">__CHOISIR__</label><input id="x" type="file" multiple required><div id="xn" role="status" style="white-space:pre-wrap;overflow-wrap:anywhere;font-weight:bold"></div>__MAJ____INSTALLER____MODELE__<button id="b">__ENVOYER__</button></form>
 <ul id="l"></ul></details>__GIT__
 __TOR____FP____CANAL____DOCAPI____SERENA____HUB____IA____LLAMA__
-<details class="carte" open data-onglet="__TELECHARGER__"><summary>__TELECHARGER__</summary><button id="v" type="button">__AFFICHER__</button><div id="t"></div></details>__CREER__<details class="carte" open id="lg" data-onglet="__LOG__"><summary>__LOG__</summary><button id="lv" type="button">__LOG_VIDER__</button><button id="bnotif" type="button" hidden></button><div id="lj" role="log"></div></details><div id="cv" hidden><div class="actions"><button type="button" class="zm" data-d="-2">A−</button><button type="button" class="zm" data-d="2">A+</button><button type="button" id="cx">✕</button></div><p><b id="cn"></b></p><pre id="ce" tabindex="0"></pre></div><script>
+<details class="carte" open data-onglet="__TELECHARGER__"><summary>__TELECHARGER__</summary><button id="v" type="button">__AFFICHER__</button><div id="t"></div></details>__CREER__<details class="carte" open id="lg" data-onglet="__LOG__"><summary>__LOG__</summary><button id="lv" type="button">__LOG_VIDER__</button><button id="bnotif" type="button" hidden></button><div id="lj" role="log"></div></details>__GTK__<div id="cv" hidden><div class="actions"><button type="button" class="zm" data-d="-2">A−</button><button type="button" class="zm" data-d="2">A+</button><button type="button" id="cx">✕</button></div><p><b id="cn"></b></p><pre id="ce" tabindex="0"></pre></div><script>
 const T=__JS__,$=i=>document.getElementById(i);
 function teinter(s){const t=s.selectedOptions[0]?.dataset.t;s.className=t?"t-"+t:""}
 for(const s of document.querySelectorAll("select"))if(s.querySelector("option[data-t]")){
@@ -113,15 +113,8 @@ const demandeFichier=t=>/fichier|file|photo|image|logo|document|pdf|csv|excel|zi
  !/dossier|r[ée]pertoire|folder|director|emplacement|destination|sortie|output|enregistr|sauvegard|export/i.test(t);
 // referme l'exploration sans rien choisir (bouton en haut et en bas : la liste peut être longue)
 function fermable(bloc){const b=()=>bouton(T.fp_fermer_arbre,()=>bloc.replaceChildren());bloc.prepend(b());bloc.append(b())}
-function zoneFichier(projet,choisi,libelle=""){const z=creerEl("div"),arbre=creerEl("div"),envoi=creerEl("input",{type:"file"}),chemin=creerEl("input",{autocomplete:"off",autocapitalize:"none",spellcheck:false});
- z.append(bouton(T.canal_arbre,async()=>{try{const d=await canalAppel({action:"arbre",projet}),dossiers=new Map([["",arbre]]);arbre.replaceChildren();
-   for(const f of d.fichiers){const parties=f.split("/");let cle="",parent=arbre;
-    for(const nom of parties.slice(0,-1)){cle+=nom+"/";let n=dossiers.get(cle);if(!n){n=creerEl("details");n.style.marginLeft=".8em";n.append(creerEl("summary",{textContent:""+nom}));parent.append(n);dossiers.set(cle,n)}parent=n}
-    parent.append(bouton(""+parties.at(-1),()=>choisi(f)))}
-   arbre.prepend(filtreArbre(arbre,"button"));fermable(arbre)}catch(e){noter(String(e),false)}}),arbre,
-  ...(demandeFichier(libelle)?[creerEl("label",{textContent:T.canal_appareil}),envoi]:[]),creerEl("label",{textContent:T.canal_chemin}),chemin,bouton(T.canal_valider,()=>{if(chemin.value.trim())choisi(chemin.value.trim())}));
- // parcours du serveur depuis « / » : un arbre, chaque dossier se déplie sur place
- arbre.className="arbre-fs";
+// parcours du serveur depuis « / » : un arbre, chaque dossier se déplie sur place (choix d'un chemin, ouverture d'un projet)
+function arbreServeur(choisi,{avecFichiers=true,deplier=()=>{}}={}){
  const racine=creerEl("div",{className:"arbre-fs"}),corpsFs=creerEl("div"),filtre=champ(T.fp_chercher);
  const trier=(bloc,q)=>[...bloc.children].filter(x=>x.dataset.nom!=null).map(x=>{const moi=normer(x.dataset.nom).includes(q),
    dedans=x.tagName=="DETAILS"&&trier(x.lastChild,moi?"":q);x.hidden=!!q&&!moi&&!dedans;return !x.hidden}).includes(true);
@@ -131,14 +124,25 @@ function zoneFichier(projet,choisi,libelle=""){const z=creerEl("div"),arbre=cree
    const dossiers=d.dossiers.map(n=>{const p=creerEl("details"),c=creerEl("div");p.dataset.nom=n;c.style.marginLeft=".8em";
      p.append(creerEl("summary",{textContent:"📁 "+n}),c);
      p.charger=()=>p.attente||=remplir(sous(n),c).catch(x=>{p.attente=null;noter(String(x),false)});
-     p.ontoggle=()=>{if(p.open){chemin.value=sous(n);p.charger()}};return p});
-   const fichiers=d.fichiers.map(n=>{const b=bouton("📄 "+n,()=>choisi(sous(n)));b.dataset.nom=n;b.style.display="block";return b});
+     p.ontoggle=()=>{if(p.open){deplier(sous(n));p.charger()}};return p});
+   const fichiers=(avecFichiers?d.fichiers:[]).map(n=>{const b=bouton("📄 "+n,()=>choisi(sous(n)));b.dataset.nom=n;b.style.display="block";return b});
    dans.replaceChildren(bouton(T.fp_choisir_dossier,()=>choisi(d.chemin)),...dossiers,...fichiers,
      ...(d.plus?[creerEl("small",{textContent:T.fp_liste_coupee})]:[]));filtre.oninput()};
- z.append(bouton(T.fp_parcourir,async()=>{try{const vise=chemin.value.trim();await remplir("/",corpsFs);racine.replaceChildren(filtre,corpsFs);fermable(racine);
+ return async(vise="")=>{await remplir("/",corpsFs);racine.replaceChildren(filtre,corpsFs);fermable(racine);
    let bloc=corpsFs;// un chemin déjà saisi est déplié jusqu'à lui
    for(const nom of vise.startsWith("/")?vise.split("/").filter(Boolean):[]){const p=[...bloc.children].find(x=>x.tagName=="DETAILS"&&x.dataset.nom==nom);
-     if(!p)break;await p.charger();p.open=true;bloc=p.lastChild}}catch(e){noter(String(e),false)}}),racine);
+     if(!p)break;await p.charger();p.open=true;bloc=p.lastChild}
+   return racine}}
+function zoneFichier(projet,choisi,libelle=""){const z=creerEl("div"),arbre=creerEl("div"),envoi=creerEl("input",{type:"file"}),chemin=creerEl("input",{autocomplete:"off",autocapitalize:"none",spellcheck:false});
+ z.append(bouton(T.canal_arbre,async()=>{try{const d=await canalAppel({action:"arbre",projet}),dossiers=new Map([["",arbre]]);arbre.replaceChildren();
+   for(const f of d.fichiers){const parties=f.split("/");let cle="",parent=arbre;
+    for(const nom of parties.slice(0,-1)){cle+=nom+"/";let n=dossiers.get(cle);if(!n){n=creerEl("details");n.style.marginLeft=".8em";n.append(creerEl("summary",{textContent:""+nom}));parent.append(n);dossiers.set(cle,n)}parent=n}
+    parent.append(bouton(""+parties.at(-1),()=>choisi(f)))}
+   arbre.prepend(filtreArbre(arbre,"button"));fermable(arbre)}catch(e){noter(String(e),false)}}),arbre,
+  ...(demandeFichier(libelle)?[creerEl("label",{textContent:T.canal_appareil}),envoi]:[]),creerEl("label",{textContent:T.canal_chemin}),chemin,bouton(T.canal_valider,()=>{if(chemin.value.trim())choisi(chemin.value.trim())}));
+ arbre.className="arbre-fs";
+ const boiteFs=creerEl("div"),parcourirFs=arbreServeur(choisi,{deplier:c=>{chemin.value=c}});
+ z.append(bouton(T.fp_parcourir,async()=>{try{boiteFs.replaceChildren(await parcourirFs(chemin.value.trim()))}catch(e){noter(String(e),false)}}),boiteFs);
  envoi.onchange=async()=>{const f=envoi.files[0];if(!f)return;const w=attente(T.attente);try{choisi((await canalAppel({action:"envoyer",projet,nom:f.name},f)).chemin)}catch(e){noter(String(e),false)}w.fin()};
  return z}
 const questions=new Set();let questionOuverte=null;
@@ -350,7 +354,7 @@ $("lj").addEventListener("click",async e=>{const a=e.target.closest("a[href]");i
  a.title=a.ariaLabel=cartes[i].dataset.onglet;a.onclick=()=>onglet(i);a.onkeydown=e=>{if(e.key=="Enter"||e.key==" "){e.preventDefault();onglet(i)}}}}
 let depart=0;try{depart=+(sessionStorage.getItem("onglet")??cartes.findIndex(c=>c.id=="nbk"))||0}catch(e){}onglet(cartes[depart]&&cartes[depart].id!="lla"?depart:0);
 // en bas à droite, sur tous les onglets : aller tout en haut ou tout en bas, seulement quand la page défile
-{const d=creerEl("div",{id:"hb",hidden:true}),marge=creerEl("div",{hidden:true});marge.style.height="7em";
+{const d=creerEl("div",{id:"hautbas",hidden:true}),marge=creerEl("div",{hidden:true});marge.style.height="7em";
  d.style.cssText="position:fixed;right:calc(.6em + env(safe-area-inset-right,0px));bottom:calc(.6em + env(safe-area-inset-bottom,0px));z-index:4;display:flex;flex-direction:column;gap:.4em";
  for(const [signe,nom,cible] of [["⤒",T.fp_nb_haut,()=>0],["⤓",T.fp_nb_bas,()=>document.documentElement.scrollHeight]]){
   const b=creerEl("button",{type:"button",textContent:signe,title:nom,onclick:()=>scrollTo({top:cible(),behavior:"smooth"})});b.setAttribute("aria-label",nom);
@@ -359,7 +363,7 @@ let depart=0;try{depart=+(sessionStorage.getItem("onglet")??cartes.findIndex(c=>
  let prevu=0;const ajuster=()=>{prevu=0;const e=document.documentElement,defile=e.scrollHeight-marge.offsetHeight>e.clientHeight+8;d.hidden=marge.hidden=!defile};
  const prevoir=()=>{prevu=prevu||requestAnimationFrame(ajuster)};
  // jamais par-dessus une fenêtre ouverte (documentation, page de garde…)
- document.body.append(marge,d,creerEl("style",{textContent:"body:has(dialog[open]:not(.integre)) #hb{display:none!important}"}));
+ document.body.append(marge,d,creerEl("style",{textContent:"body:has(dialog[open]:not(.integre)) #hautbas{display:none!important}"}));
  new ResizeObserver(prevoir).observe(document.body);addEventListener("resize",prevoir);prevoir()}
 const taches=new Set();let tictac=0,executions=[];
 // pop-up des processus : ce qui tourne, avec Arrêter, Tuer et Relancer
@@ -884,6 +888,13 @@ if($("fp")){let dossier="",ouvert=null,vise=null,lien=null;
  for(const [bouton_,cle,nom] of [["so","@serena","serena_installee"],["smo","@modeles","modeles_dossier"]])if($(bouton_))$(bouton_).onclick=()=>{const a=$("cp_admin");if(a&&!a.value){noter(T.serena_admin_requis,false,8000);viser(a,a);return}
   if(![...q.options].some(o=>o.value==cle))q.add(new Option(T[nom],cle));
   q.value=cle;dossier="";onglet(cartes.indexOf($("fp")));q.onchange();lateral(true)};
+ // ouvrir comme projet un dossier quelconque du serveur (code administrateur)
+ if($("pjd")){const zone=$("pja"),parcourirFs=arbreServeur(async chemin=>{
+   if(!await demander($("pjd").textContent+" : "+chemin+" ?"))return;const w=attente(chemin);
+   try{const r=await fetch("/gestion?action=ouvrir_dossier",{method:"POST",headers:{"X-Code":$("c").value.trim(),"X-Admin":encodeURIComponent($("cp_admin")?$("cp_admin").value.trim():"")},body:JSON.stringify({chemin})});
+    if(!r.ok)throw r.status==403?T.refus:await r.text()||T.echec;location.reload()}catch(e){noter(String(e),false)}finally{w.fin()}},{avecFichiers:false});
+  $("pjd").onclick=async()=>{const a=$("cp_admin");if(a&&!a.value){noter(T.sys_admin,false,8000);viser(a,a);return}
+   try{zone.replaceChildren(await parcourirFs())}catch(e){noter(String(e),false)}}}
  // ouvrir ou supprimer le projet du sélecteur
  let connus=[];const courant=()=>connus.find(p=>p.cle==q.value);
  function choisi(){if(!$("pj"))return;const p=courant();$("pj").hidden=!p;if(p){$("pje").hidden=!p.actif;$("pjg").hidden=p.actif}}
