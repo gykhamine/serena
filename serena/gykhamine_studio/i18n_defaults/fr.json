@@ -11766,6 +11766,7 @@
   "serveur_fichiers:page_installer_refuse": "Installation refusée : accès public ou zip invalide",
   "serveur_fichiers:installe": "Projet installé : {0}",
   "serveur_fichiers:page_maj_case": "Ce zip est une mise à jour de projet",
+  "serveur_fichiers:page_maj_beta": "Version bêta (pas d'installation automatique)",
   "serveur_fichiers:page_maj_cible": "Cible de la mise à jour",
   "serveur_fichiers:page_maj_choisir_cible": "Choisissez le projet à mettre à jour",
   "serveur_fichiers:page_maj_consigne": "Cochez les dossiers et fichiers à écarter.",

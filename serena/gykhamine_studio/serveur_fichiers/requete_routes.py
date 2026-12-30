@@ -316,7 +316,8 @@ class _Routes:
             return self._comparer(taille, parse_qs(url.query).get("projet", [""])[0])
         if url.path == "/maj":
             q = parse_qs(url.query)
-            return self._mettre_a_jour(taille, q.get("projet", [""])[0], q.get("jeton", [""])[0], q.get("examen", [""])[0] == "1")
+            return self._mettre_a_jour(taille, q.get("projet", [""])[0], q.get("jeton", [""])[0], q.get("examen", [""])[0] == "1",
+                                        q.get("beta", [""])[0])
         temp = None
         try:
             if shutil.disk_usage(depot.dossier).free < taille + MARGE_DISQUE:

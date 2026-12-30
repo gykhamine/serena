@@ -5,6 +5,7 @@ try:
 except ImportError:
     from i18n import tf
 
+import io
 import json
 import os
 import secrets
@@ -36,6 +37,16 @@ from .projets import (chercher, completer_zip, contenu_dossier, contient_protege
     exporter_projet, fichiers_identiques, installer_projet, modifies_git, plan_git)
 
 from .installee import CLE, MODELES, LECTURE_MAX, racine_modeles, ecrire as ecrire_installee
+
+def _sans_drapeau(donnees: bytes) -> bytes:
+    """Le même zip sans `.use/maj_auto` : la case « bêta » de la page fait foi."""
+    tampon = io.BytesIO()
+    with zipfile.ZipFile(io.BytesIO(donnees)) as source, zipfile.ZipFile(tampon, "w", zipfile.ZIP_DEFLATED) as cible:
+        for info in source.infolist():
+            if info.filename != ".use/maj_auto" and not info.filename.endswith("/.use/maj_auto"):
+                cible.writestr(info, source.read(info))
+    return tampon.getvalue()
+
 
 class _Projets:
     def _memoriser(self, taille: int):
@@ -529,7 +540,7 @@ class _Projets:
         depot.comparaisons[nom] = (jeton, identiques)
         self._repondre(200, json.dumps({"jeton": jeton, "identiques": list(identiques)}).encode(), "application/json")
 
-    def _mettre_a_jour(self, taille: int, nom: str, jeton: str = "", examen: bool = False):
+    def _mettre_a_jour(self, taille: int, nom: str, jeton: str = "", examen: bool = False, beta: str = ""):
         """Passe le zip filtré par la page au moteur de mise à jour. Jamais en accès public."""
         depot = self.server.depot
         projet = depot.cibles().get(nom)      # seuls les projets exposés peuvent être visés
@@ -543,7 +554,23 @@ class _Projets:
                 if jeton != attendu:
                     raise ValueError(depot.textes["fp_comparaison_perimee"])
                 donnees = completer_zip(donnees, identiques)
-            resultat = (depot.examiner if examen else depot.appliquer)(projet, donnees)
+            paquet = None
+            if not examen and beta in ("0", "1"):
+                try:
+                    from .. import maj_auto
+                except ImportError:      # importé hors du paquet (tests)
+                    import maj_auto
+                paquet = maj_auto.paquet(projet)
+            if paquet is None:
+                resultat = (depot.examiner if examen else depot.appliquer)(projet, donnees)
+            else:      # bêta / stable : réglé avant l'application, pour partir dans le même commit ; le zip ne décide pas
+                avant = maj_auto.autorisee(paquet)
+                maj_auto.regler(paquet, beta == "0")
+                try:
+                    resultat = depot.appliquer(projet, _sans_drapeau(donnees))
+                except Exception:
+                    maj_auto.regler(paquet, avant)
+                    raise
             if not examen:      # présélectionné aux prochains chargements, sur tous les appareils
                 try:
                     depot.garder_memoire("maj", {"projet": nom})

@@ -50,6 +50,16 @@ from . import page_appli
 from .page_services import carte as carte_services
 
 
+def _data_auto(dossier) -> str:
+    """Projet Serena seulement : attribut portant l'état de sa mise à jour automatique (" data-auto=1" : stable ; 0 : bêta)."""
+    try:
+        from .. import maj_auto
+    except ImportError:      # importé hors du paquet (tests)
+        import maj_auto
+    d = maj_auto.paquet(dossier)
+    return "" if d is None else f" data-auto={int(maj_auto.autorisee(d))}"
+
+
 class ServeurDepot:
     sur_connexion = staticmethod(lambda: None)      # appelé à chaque code accepté (l'application le remplace)
 
@@ -311,12 +321,13 @@ class ServeurDepot:
         cibles = [] if public or not self.appliquer else list(self.cibles())
         x = {k: html.escape(self.textes["maj_" + k]) for k in ("case", "cible", "choisir_cible", "consigne")}
         dernier = self.lire_memoire("maj").get("projet") if cibles else None
-        options = "".join(f'<option{" selected" if n == dernier else ""} value="{html.escape(n)}" data-t="{self._type(n, d)}"{"" if any((p / ".git").exists() for p in (d, *d.parents)) else " data-sansgit=1"}{" data-serveur=1" if serveurs_projet.detecter(d) else ""}{" data-django=1" if serveurs_projet.manage_py(d) else ""}>{html.escape(n)}</option>'
+        options = "".join(f'<option{" selected" if n == dernier else ""} value="{html.escape(n)}" data-t="{self._type(n, d)}"{"" if any((p / ".git").exists() for p in (d, *d.parents)) else " data-sansgit=1"}{" data-serveur=1" if serveurs_projet.detecter(d) else ""}{" data-django=1" if serveurs_projet.manage_py(d) else ""}{_data_auto(d)}>{html.escape(n)}</option>'
                           for n, d in (self.cibles().items() if cibles else ()))
         bloc = "" if not cibles else (
             f'<label><input id="m" type="checkbox" style="display:inline;width:auto"> {x["case"]}</label>'
             f'<div id="d" hidden><label for="q">{x["cible"]}</label>'
-            f'<select id="q"><option value="">{x["choisir_cible"]}</option>{options}</select>{self._bloc_preparation()}'
+            f'<select id="q"><option value="">{x["choisir_cible"]}</option>{options}</select>'
+            f'<label id="bl" hidden><input id="bt" type="checkbox" style="display:inline;width:auto"> {html.escape(self.textes["maj_beta"])}</label>{self._bloc_preparation()}'
             f'<button id="mb" type="button">{html.escape(self.textes["arborescence"])}</button><div id="mv" hidden></div>'
             f'<aside id="ma" aria-label="{x["consigne"]}"><button id="mx" type="button">✕ {html.escape(self.textes["fermer"])}</button>'
             f'<p><b>{x["consigne"]}</b></p><div id="a"></div></aside><p id="r" role="status"></p></div>')
