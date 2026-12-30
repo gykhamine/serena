@@ -210,7 +210,7 @@ class _Routes:
                 except Exception as exc:
                     depot.sur_erreur(exc)
             return self._repondre(200, json.dumps(contenu).encode(), "application/json")
-        if url.path not in ("/push", "/inventaire", "/envoi", "/maj", "/comparer", "/git", "/serena", "/hub", "/ia", "/installer", "/creer", "/cloner", "/colorer", "/completer", "/fichiers", "/lire", "/ecrire", "/nocode", "/nb", "/memoire", "/otp", "/executer", "/canal", "/competences", "/langue", "/profil", "/systeme", "/comptes", "/gestion", "/superadmin", "/services", "/ops", "/liberer", "/blackops", "/agentgy", "/serveurs", "/tache", "/transcrire"):
+        if url.path not in ("/push", "/inventaire", "/envoi", "/maj", "/comparer", "/git", "/serena", "/hub", "/ia", "/installer", "/creer", "/cloner", "/colorer", "/completer", "/fichiers", "/lire", "/ecrire", "/nocode", "/nb", "/memoire", "/otp", "/executer", "/canal", "/competences", "/langue", "/profil", "/systeme", "/comptes", "/gestion", "/superadmin", "/services", "/ops", "/liberer", "/blackops", "/agentgy", "/serveurs", "/tache", "/transcrire", "/modele"):
             return self._repondre(404)
         try:
             taille = int(self.headers.get("Content-Length", ""))
@@ -294,6 +294,9 @@ class _Routes:
             return self._blackops(taille, "serveurs")
         if url.path == "/ia":
             return self._ia(taille)
+        if url.path == "/modele":
+            q = parse_qs(url.query)
+            return self._modele(taille, q.get("nom", [""])[0], q.get("dossier", [""])[0])
         if url.path == "/transcrire":
             return self._transcrire(taille)
         if url.path == "/completer":

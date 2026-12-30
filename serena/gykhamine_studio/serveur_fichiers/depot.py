@@ -354,6 +354,11 @@ class ServeurDepot:
             f'<label><input id="i" type="checkbox" style="display:inline;width:auto"> {x["case"]}</label>'
             f'<div id="id" hidden><label for="in">{x["nom"]}</label><input id="in" form="">'
             f'<progress id="ip" max="1" hidden></progress></div>'))
+        y2 = {k: html.escape(self.textes["envm_" + k]) for k in ("case", "cible")}
+        page = page.replace("__MODELE__", "" if public or not self.ia else (
+            f'<label><input id="k" type="checkbox" style="display:inline;width:auto"> {y2["case"]}</label>'
+            f'<div id="kd" hidden><label for="kq">{y2["cible"]}</label><select id="kq"><option value="llama">Llama</option>'
+            f'<option value="whisper">Whisper</option><option value="crispasr">CrispASR</option></select></div>'))
         exposes = {} if public or not self.git else self.cibles()
         ouvert = self.projet() if exposes else None
         x = {k: html.escape(self.textes["git_" + k]) for k in ("message", "commit", "push", "fetch_merge", "cible", "choisir", "branche", "nouvelle", "creer_branche")}

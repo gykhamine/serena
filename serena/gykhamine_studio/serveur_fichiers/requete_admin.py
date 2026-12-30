@@ -13,12 +13,13 @@ import json
 import os
 import re
 import secrets
+import shutil
 import tempfile
 import zipfile
 from pathlib import Path
 from urllib.parse import unquote
-from .reglages import (BLOC, ESSAIS_MAX, SOURCE_ZIP_MAX)
-from .fichiers import (code_valide, nom_sur)
+from .reglages import (BLOC, ESSAIS_MAX, MARGE_DISQUE, SOURCE_ZIP_MAX)
+from .fichiers import (code_valide, nom_sur, rendre_au_proprietaire)
 from .projets import (dans_projet, empreinte)
 from .rendu import (decoder)
 from .depot_git import (hors_ligne)
@@ -423,6 +424,42 @@ class _Admin:
             depot.sur_erreur(exc)
             return self._repondre(500, str(exc).encode(errors="replace"))
         self._repondre(200, json.dumps({"texte": texte}).encode(errors="replace"), "application/json")
+
+    def _modele(self, taille: int, nom: str, dossier: str):
+        """Modèle envoyé depuis l'onglet « Envoyer » : rangé dans « models/<destination> ». Code administrateur, jamais en accès public."""
+        depot = self.server.depot
+        if self._restreint() or not depot.ia:
+            self._vider(taille)
+            return self._repondre(409, depot.textes["fp_refuse"].encode())
+        if not self._admin():
+            self._vider(taille)
+            return self._repondre(401, depot.textes["serena_admin_refus"].encode())
+        try:
+            try:
+                from ..page_modeles import destination, dossier_modeles, recevoir
+            except ImportError:
+                from page_modeles import destination, dossier_modeles, recevoir
+            racine = dossier_modeles()
+            fin = destination(racine, dossier, nom)
+            fin.parent.mkdir(parents=True, exist_ok=True)
+            if shutil.disk_usage(fin.parent).free < taille + MARGE_DISQUE:
+                self._vider(taille)
+                return self._repondre(507, depot.textes["envm_place"].encode())
+        except ValueError as exc:
+            self._vider(taille)
+            return self._repondre(409, str(exc).encode(errors="replace"))
+        except OSError as exc:
+            depot.sur_erreur(exc)
+            self._vider(taille)
+            return self._repondre(500, str(exc).encode(errors="replace"))
+        try:
+            recevoir(self.rfile, taille, fin, BLOC)
+            rendre_au_proprietaire(fin.parent, racine)
+            rendre_au_proprietaire(fin, racine)
+        except Exception as exc:
+            depot.sur_erreur(exc)
+            return self._repondre(500, str(exc).encode(errors="replace"))
+        self._repondre(200, f"{dossier}/{fin.name}".encode())
 
     def _ia(self, taille: int):
         """Propose le texte d'un fichier d'un projet exposé (page_ia.py), sans rien écrire. Jamais en accès public."""

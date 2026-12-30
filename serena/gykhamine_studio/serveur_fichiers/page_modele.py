@@ -71,7 +71,7 @@ __LOGO__
 <div id="n" role="alert" hidden></div>
 <div id="w" role="status" hidden><i></i><span id="wt"></span></div>
 <details class="carte" open data-onglet="__ENVOYER__"><summary>__ENVOYER__</summary><form id="f">
-<label for="x">__CHOISIR__</label><input id="x" type="file" multiple required><div id="xn" role="status" style="white-space:pre-wrap;overflow-wrap:anywhere;font-weight:bold"></div>__MAJ____INSTALLER__<button id="b">__ENVOYER__</button></form>
+<label for="x">__CHOISIR__</label><input id="x" type="file" multiple required><div id="xn" role="status" style="white-space:pre-wrap;overflow-wrap:anywhere;font-weight:bold"></div>__MAJ____INSTALLER____MODELE__<button id="b">__ENVOYER__</button></form>
 <ul id="l"></ul></details>__GIT__
 __TOR____FP____CANAL____DOCAPI____SERENA____HUB____IA____LLAMA__
 <details class="carte" open data-onglet="__TELECHARGER__"><summary>__TELECHARGER__</summary><button id="v" type="button">__AFFICHER__</button><div id="t"></div></details>__CREER__<details class="carte" open id="lg" data-onglet="__LOG__"><summary>__LOG__</summary><button id="lv" type="button">__LOG_VIDER__</button><button id="bnotif" type="button" hidden></button><div id="lj" role="log"></div></details><div id="cv" hidden><div class="actions"><button type="button" class="zm" data-d="-2">A−</button><button type="button" class="zm" data-d="2">A+</button><button type="button" id="cx">✕</button></div><p><b id="cn"></b></p><pre id="ce" tabindex="0"></pre></div><script>
@@ -600,6 +600,21 @@ function installer(file){return new Promise(fin=>{
  r.onerror=()=>dire(T.echec,false);r.send(file)})}
 if($("i")){const voir=()=>{const oui=$("i").checked;$("id").hidden=!oui;if(oui&&$("m")&&$("m").checked){$("m").checked=false;$("m").onchange()}$("x").multiple=!oui&&!($("m")&&$("m").checked)};
  $("i").onchange=voir;if($("m"))$("m").addEventListener("change",()=>{if($("m").checked){$("i").checked=false;$("id").hidden=true}})}
+// troisième case : le fichier envoyé est un modèle ; les trois cases s'excluent
+if($("k")){const voirk=()=>{const oui=$("k").checked;$("kd").hidden=!oui;if(oui)for(const i of ["m","i"])if($(i)&&$(i).checked){$(i).checked=false;$(i).onchange()}
+  if(oui)$("x").multiple=true};$("k").onchange=voirk;
+ for(const i of ["m","i"])if($(i))$(i).addEventListener("change",()=>{if($(i).checked){$("k").checked=false;$("kd").hidden=true}})}
+function envoyerModele(file,dossier){return new Promise(fin=>{
+ const a=$("cp_admin");if(a&&!a.value.trim()){noter(T.ia_srv_code_requis,false,8000);viser(a,a);return fin(false)}
+ const li=document.createElement("li"),p=document.createElement("progress"),s=document.createElement("span");
+ s.textContent=file.name;li.append(s,p);$("l").prepend(li);p.max=1;p.value=0;
+ const w=attente(file.name),r=new XMLHttpRequest(),clore=(t,ok,suite)=>{w.fin();li.remove();noter(file.name+" : "+t,ok,12000);fin(suite)};
+ r.open("POST","/modele?"+new URLSearchParams({nom:file.name,dossier}));
+ r.setRequestHeader("X-Code",$("c").value.trim());r.setRequestHeader("X-Admin",encodeURIComponent(a?.value.trim()||""));
+ r.upload.onprogress=e=>{if(e.lengthComputable){p.value=e.loaded/e.total;w.avance(p.value)}};
+ r.onload=()=>clore(r.status==200?T.envm_ok+" "+r.responseText:r.status==403?T.refus:r.responseText||T.echec,r.status==200,r.status!=401&&r.status!=403);
+ r.onerror=()=>clore(T.echec,false,true);r.onabort=()=>clore(T.canal_arrete,false,false);w.arretable(()=>r.abort());
+ r.send(file)})}
 if($("nt")){const champs=()=>{const c=$("nt").selectedOptions[0].dataset.champs;for(const [bloc,n] of [["nu","uuid"],["nd","desc"]])$(bloc).hidden=!c.includes(n);$("ni").required=c.includes("uuid");$("nl").hidden=$("nt").value!="django"};$("nt").onchange=champs;champs()}
 if($("nf"))$("nf").onsubmit=async e=>{e.preventDefault();const w=attente(T.creer_cours);$("nb").disabled=true;
  try{const r=await fetch("/creer?"+new URLSearchParams({type:$("nt").value,nom:$("nn").value.trim(),uuid:$("ni").value.trim(),desc:$("ne").value.trim(),dans:$("nt").value=="django"?$("nq").value:""}),{method:"POST",headers:{"X-Code":$("c").value.trim()}});
@@ -607,10 +622,19 @@ if($("nf"))$("nf").onsubmit=async e=>{e.preventDefault();const w=attente(T.creer
   else{const d=await r.json();memoire($("c").value.trim());noter((d.expose?T.creer_ok:T.creer_non_expose)+" : "+d.nom);setTimeout(()=>location.reload(),4000)}
  }catch(x){noter(T.echec,false)}w.fin();$("nb").disabled=false};
 $("x").addEventListener("change",()=>{$("xn").textContent=[...$("x").files].map(f=>f.name).join("\\n")});
+// envois en arrière-plan : le formulaire est libre aussitôt ; les fichiers partent un par un, les suivants attendent
+let fileEnvoi=Promise.resolve(),aEnvoyer=0;
+function enFond(fichiers,envoyer){
+ const lot=fichiers.map(f=>{const li=document.createElement("li");li.textContent=f.name+" : "+T.envm_attente;$("l").prepend(li);return[f,li]});
+ aEnvoyer+=lot.length;$("x").value="";$("xn").textContent="";
+ fileEnvoi=fileEnvoi.then(async()=>{let suite=true;
+  for(const [f,li] of lot){li.remove();try{if(suite)suite=await envoyer(f)}catch(e){noter(f.name+" : "+T.echec,false)}finally{aEnvoyer--}}})}
+addEventListener("beforeunload",e=>{if(aEnvoyer){e.preventDefault();e.returnValue=""}});
 $("f").onsubmit=async e=>{e.preventDefault();$("b").disabled=true;
+ if($("k")&&$("k").checked){const d=$("kq").value;enFond([...$("x").files],f=>envoyerModele(f,d));$("b").disabled=false;return}
  if($("i")&&$("i").checked){await installer($("x").files[0]);$("b").disabled=false;return}
  if($("m")&&$("m").checked){await appliquer();$("b").disabled=false;return}
- for(const f of [...$("x").files])if(!await un(f))break;$("b").disabled=false};
+ enFond([...$("x").files],un);$("b").disabled=false};
 function dire(texte){const p=document.createElement("p");p.textContent=texte;$("t").replaceChildren(p)}
 function qui(u){if(!u)return;$("qui").dataset.compte=u.compte;      // avatar et nom ne disparaissent jamais une fois affichés
  $("qui").hidden=$("av").hidden=!u;const p=$("ph");p.hidden=true;p.onload=()=>p.hidden=false;p.onerror=()=>p.hidden=true;
