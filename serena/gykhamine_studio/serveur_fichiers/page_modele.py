@@ -9,6 +9,7 @@ _PAGE = """<!doctype html><html><head><meta charset="utf-8">
 img{display:block;width:96px;height:96px;object-fit:contain;margin:0 auto}.nom{text-align:center;font-size:1.6em;font-weight:bold;margin:.2em 0 0}h1{text-align:center}
 img.serena{filter:drop-shadow(0 0 5px rgba(47,128,237,.8)) drop-shadow(0 0 14px rgba(47,128,237,.5))}.nom.serena{text-shadow:0 0 6px rgba(47,128,237,.85),0 0 16px rgba(47,128,237,.55)}
 :root{background:Canvas;color-scheme:light dark;-webkit-text-size-adjust:none;text-size-adjust:none}body{overflow-wrap:anywhere;font:17px system-ui,sans-serif;max-width:30em;margin:0 auto;padding:1em}
+#iam>summary,#cp>summary,#cpc>summary{margin:.6em 0;padding:.7em;border-radius:.6em;background:#3b6ea8;color:#fff;font-weight:700;cursor:pointer}
 label,input,button{display:block;width:100%;box-sizing:border-box;margin:.4em 0}select{display:block;width:100%;box-sizing:border-box;margin:.4em 0}input,button,select{font:inherit;padding:.7em}
 .oeil{display:inline;width:auto;margin:0 0 0 .5em;padding:0 .25em;border:0;background:none;color:inherit;font-size:.8em;line-height:1;vertical-align:middle;cursor:pointer}#cv{position:fixed;inset:0;z-index:8;background:Canvas;overflow:auto;padding:.8em}#cv #ce{max-height:75vh}progress{width:100%}#a{margin:.6em 0}#a label,#a summary{overflow-wrap:anywhere;padding:.35em 0;margin:0}#a details>div{margin-left:1.1em}#a label{padding-left:1.1em}#a input{display:inline;width:auto;margin:0 .5em 0 0}li{overflow-wrap:anywhere}
 [hidden]{display:none!important}#a{max-height:50vh;overflow:auto}.rg{display:flex;align-items:flex-start}.rg>.ln{flex:1;min-width:0}.rg>.pp{width:auto;flex:none;margin:0;padding:.35em .8em;border:0;background:none;color:inherit}.sm{margin:0 0 .4em 2em}
@@ -178,7 +179,7 @@ if($("cp")){const v=n=>$("cp_"+n)?$("cp_"+n).value.trim():"";
   const donnees=a=="git"||a=="identite"?Object.fromEntries(champs.map(n=>[n,v(n)])):{valeur:v(champs[0])};
   if(!await agir(a,donnees))return;noter($("cp").dataset.ok);
   if(a=="code"){$("c").value=donnees.valeur;location.reload();return}
-  if(a=="admin"&&$("cp_admin"))$("cp_admin").value=donnees.valeur;
+  if(a=="admin"&&$("cp_admin")){$("cp_admin").value=donnees.valeur;try{sessionStorage.setItem("admin",donnees.valeur)}catch(e){}}
   for(const n of ["jeton","api","code_admin"])$("cp_"+n).value="";charger()}}
 async function parametres(appel,q,titre,parti){
  // spinner dès le lancement : un script court finit avant la première liste des exécutions
@@ -334,7 +335,7 @@ function viser(n,saisie){if(!n)return;const i=cartes.findIndex(c=>c.contains(n))
 // le log d'une exécution, ou directement son fichier s'il en a rendu un
 function montrerLog(id){const x=journal.find(j=>j.id==id),p=x&&lignes.get(x);if(!p)return;
  lateral(false);onglet(cartes.findIndex(c=>c.id=="lg"));viser(x.fichiers?.length?p.lastChild.firstChild:p)}
-cartes.forEach((c,i)=>{const b=document.createElement("button");b.type="button";b.textContent=c.dataset.onglet;b.onclick=()=>onglet(i);$("o").append(b)});
+cartes.forEach((c,i)=>{const b=document.createElement("button");b.type="button";b.textContent=c.dataset.onglet;b.onclick=()=>c.id=="lla"?location.assign("/discussion-ia"):onglet(i);$("o").append(b)});
 // chaque champ de code (administrateur, comptes, jeton) a son bouton Afficher ; celui du haut a déjà le sien
 for(const c of document.querySelectorAll("input[type=password]:not(#c)")){const b=document.createElement("button");b.type="button";b.textContent=$("cc").dataset.voir||$("cc").textContent;
  const voir=b.textContent;b.onclick=()=>{const v=c.type=="password";c.type=v?"text":"password";b.textContent=v?$("cc").dataset.masquer:voir};c.after(b)}
@@ -347,7 +348,7 @@ $("lj").addEventListener("click",async e=>{const a=e.target.closest("a[href]");i
 // le profil s'ouvre par l'avatar, pas par le menu (le bouton reste en place, masqué : le menu suit l'ordre des cartes)
 {const i=cartes.findIndex(c=>c.id=="pr"),a=$("av");if(i>=0){$("o").children[i].style.display="none";a.style.cursor="pointer";a.tabIndex=0;a.setAttribute("role","button");
  a.title=a.ariaLabel=cartes[i].dataset.onglet;a.onclick=()=>onglet(i);a.onkeydown=e=>{if(e.key=="Enter"||e.key==" "){e.preventDefault();onglet(i)}}}}
-let depart=0;try{depart=+(sessionStorage.getItem("onglet")??cartes.findIndex(c=>c.id=="nbk"))||0}catch(e){}onglet(cartes[depart]?depart:0);
+let depart=0;try{depart=+(sessionStorage.getItem("onglet")??cartes.findIndex(c=>c.id=="nbk"))||0}catch(e){}onglet(cartes[depart]&&cartes[depart].id!="lla"?depart:0);
 // en bas à droite, sur tous les onglets : aller tout en haut ou tout en bas, seulement quand la page défile
 {const d=creerEl("div",{id:"hb",hidden:true}),marge=creerEl("div",{hidden:true});marge.style.height="7em";
  d.style.cssText="position:fixed;right:calc(.6em + env(safe-area-inset-right,0px));bottom:calc(.6em + env(safe-area-inset-bottom,0px));z-index:4;display:flex;flex-direction:column;gap:.4em";
@@ -856,7 +857,7 @@ if($("fp")){let dossier="",ouvert=null,vise=null,lien=null;
   }catch(e){noter(titre+(typeof e=="string"?e:T.echec),false,12000)}w?.fin();$("fu").disabled=q.disabled=false};
  q.onchange=()=>{$("fur").textContent="";fermer();ouverts.clear();publiable();if($("fbz"))$("fbz").hidden=q.value=="@serena";montrer();choisi()};
  // bouton de l'onglet Serena : la Serena qui tourne, ouverte dans « Fichiers du projet »
- if($("so"))$("so").onclick=()=>{const a=$("cp_admin");if(a&&!a.value){noter(T.serena_admin_requis,false,8000);a.focus();return}
+ if($("so"))$("so").onclick=()=>{const a=$("cp_admin");if(a&&!a.value){noter(T.serena_admin_requis,false,8000);viser(a,a);return}
   if(![...q.options].some(o=>o.value=="@serena"))q.add(new Option(T.serena_installee,"@serena"));
   q.value="@serena";dossier="";onglet(cartes.indexOf($("fp")));q.onchange();lateral(true)};
  // ouvrir ou supprimer le projet du sélecteur

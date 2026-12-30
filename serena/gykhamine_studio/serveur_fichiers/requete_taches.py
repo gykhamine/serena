@@ -3,6 +3,10 @@
 La requête portant « X-Fond » est lue en entier, acquittée (202 + X-Tache), puis traitée par les mêmes méthodes
 qu'avant ; leur réponse est gardée pour « /tache?id= ». La coupure de l'appareil n'arrête pas l'opération."""
 from __future__ import annotations
+try:
+    from ..i18n import tf
+except ImportError:
+    from i18n import tf
 
 import secrets
 import tempfile
@@ -56,7 +60,7 @@ class _Taches:
         while reste:
             bloc = self.rfile.read(min(BLOC, reste))
             if not bloc:
-                raise ConnectionError("envoi interrompu")
+                raise ConnectionError(tf("serveur_fichiers:page_srv_envoi_coupe"))
             tampon.write(bloc)
             reste -= len(bloc)
         tampon.seek(0)

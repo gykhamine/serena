@@ -26,7 +26,7 @@ def _profil(depot) -> tuple[str, str, str]:
         return "", "", ""
 
 
-def page(depot, adresse: str, titre: str = "Agent GY") -> str:
+def page(depot, adresse: str, titre: str = "Agent GY", retour: str = "/appli", direct: bool = False) -> str:
     # les styles de la page principale, repris tels quels : même en-tête, même logo, mêmes boutons
     styles = "".join(re.findall(r"<style>.*?</style>", depot.page(False), re.S))
     prenom, profession, photo = _profil(depot)
@@ -60,8 +60,8 @@ def page(depot, adresse: str, titre: str = "Agent GY") -> str:
             # recharger = sortir d'une application qui fige la page : elle n'est alors pas relancée d'office
             'const lancer=()=>{r.hidden=true;a.onload=()=>{pret=true;armer()};setTimeout(()=>{a.src=a.dataset.src},300)};'
             'document.getElementById("ouvrir").onclick=lancer;'
-            'if(performance.getEntriesByType("navigation")[0]?.type==="reload")r.hidden=false;else lancer();'
-            f'document.getElementById("retour").onclick=()=>{{document.cookie="serena_page_{depot.port}=; Path=/; Max-Age=0";location.href="/appli"}}}})()</script></body></html>')
+            f'if({"false&&" if direct else ""}performance.getEntriesByType("navigation")[0]?.type==="reload")r.hidden=false;else lancer();'
+            f'document.getElementById("retour").onclick=()=>{{document.cookie="serena_page_{depot.port}=; Path=/; Max-Age=0";location.href="{retour}"}}}})()</script></body></html>')
 
 
 class _Appli:

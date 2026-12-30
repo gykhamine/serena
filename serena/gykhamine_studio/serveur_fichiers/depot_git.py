@@ -1,5 +1,9 @@
 """Synchronisation Git."""
 from __future__ import annotations
+try:
+    from ..i18n import tf
+except ImportError:
+    from i18n import tf
 
 import os
 import re
@@ -26,7 +30,7 @@ def synchroniser_git(url: str, branche: str, dossier: Path, env=None) -> Path:
     Copie absente, d'un autre dépôt ou abîmée : nouveau clonage."""
     git = shutil.which("git")
     if not git:
-        raise RuntimeError("git introuvable")
+        raise RuntimeError(tf("serveur_fichiers:page_srv_git"))
 
     def lancer(*args):
         try:

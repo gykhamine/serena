@@ -1,5 +1,9 @@
 """Requêtes HTTP : méthodes _admin à _vider."""
 from __future__ import annotations
+try:
+    from ..i18n import tf
+except ImportError:
+    from i18n import tf
 
 import contextlib
 import hashlib
@@ -215,7 +219,7 @@ class _Admin:
                 while reste:
                     bloc = self.rfile.read(min(BLOC, reste))
                     if not bloc:
-                        raise ConnectionError("envoi interrompu")
+                        raise ConnectionError(tf("serveur_fichiers:page_srv_envoi_coupe"))
                     recu.write(bloc)
                     reste -= len(bloc)
                 recu.flush()

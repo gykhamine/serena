@@ -50,7 +50,11 @@ class TestPageLlama(unittest.TestCase):
             with self.assertRaises(urllib.error.HTTPError) as etrangere:
                 lire("/llama/models/load", b"{}", {"Origin": "http://ailleurs.example"})
             self.assertEqual(etrangere.exception.code, 403)
-            self.assertIn('href="/llama/"', depot.page(public))
+            self.assertIn('href="/discussion-ia"', depot.page(public))
+            cadre = lire("/discussion-ia")
+            self.assertIn('data-src="/llama/"', cadre)
+            self.assertIn('id="retour"', cadre)
+            self.assertIn('location.href="/"', cadre)
         finally:
             depot.arreter()
             llama.shutdown()

@@ -33,7 +33,7 @@ def modeles_de(liste: list[str], nom: str) -> list[str]:
 def _port(v) -> str:
     v = str(v).strip()
     if not (v.isascii() and v.isdigit() and 0 < int(v) < 65536):
-        raise ValueError("Port invalide : " + v)
+        raise ValueError(tf("serveur_fichiers:page_ia_srv_port_invalide", v))
     return v
 
 
@@ -41,7 +41,7 @@ def _sur(v) -> str:
     """Valeur passée en argument à un serveur lancé avec sudo : jamais une option."""
     v = str(v).strip()
     if v.startswith("-"):
-        raise ValueError("Valeur refusée : " + v)
+        raise ValueError(tf("serveur_fichiers:page_ia_srv_valeur_refusee", v))
     return v
 
 
@@ -115,30 +115,31 @@ def traiter(app, d: dict) -> dict:
             "periodes": TOKEN_RESET_PERIOD_LABELS, "cible": rot.describe_target(cfg), "bascule": rot.endpoint_active()}
 
 
-ONGLET = r"""<details id="iam"><summary>Serveurs de modèles</summary></details>
+ONGLET = r"""<details id="iam"><summary>__titre__</summary></details>
 <script>(()=>{const h=i=>document.getElementById(i),el=(t,p,...e)=>{const x=Object.assign(document.createElement(t),p||{});x.append(...e);return x};
-const nb=n=>Number(n).toLocaleString("fr-FR");
+const nb=n=>Number(n).toLocaleString();
 // même panneau dans « IA Serena » et dans « État du serveur »
-window.panneauIA=racine=>{const adm=el("input",{type:"password",placeholder:"Code administrateur",autocomplete:"off"}),zone=el("div");
- async function env(d){const w=attente(T.attente);try{const r=await fetch("/ia",{method:"POST",headers:{"X-Code":h("c").value.trim(),"X-Admin":encodeURIComponent(adm.value.trim())},body:JSON.stringify(d)});
+window.panneauIA=racine=>{const zone=el("div"),adm=()=>h("cp_admin");
+ async function env(d){const a=adm();if(d.serveur!="etat"&&a&&!a.value.trim()){noter(T.ia_srv_code_requis,false,8000);if(!racine.closest("dialog"))viser(a,a);return}
+  const w=attente(T.attente);try{const r=await fetch("/ia",{method:"POST",headers:{"X-Code":h("c").value.trim(),"X-Admin":encodeURIComponent(a?.value.trim()||"")},body:JSON.stringify(d)});
   if(!r.ok){noter(await r.text()||T.echec,false,12000);return}dessiner(await r.json())}catch(e){noter(T.echec,false)}finally{w.fin()}}
  const b=(t,f)=>el("button",{type:"button",textContent:t,onclick:f}),
   champ=(v,p)=>el("input",{value:v,placeholder:p,title:p}),
   choix=(noms,v)=>{const s=el("select");s.style.width="100%";s.append(...noms.map(([k,n])=>new Option(n,k,false,k==v)));return s},
   carte=(...e)=>{const c=el("div",0,...e);c.style.cssText="border:1px solid #8886;border-radius:.6em;padding:.4em;margin:.4em 0;min-width:0;overflow-wrap:anywhere";return c};
- function dessiner(j){const k=j.tokens,per=choix(Object.entries(j.periodes),k.reset_period),port=champ("","Port"),adr=champ("","Adresse (hôte:port ou URL)");
+ function dessiner(j){const k=j.tokens,per=choix(Object.entries(j.periodes).map(([c,n])=>[c,T["ia_srv_per_"+c]||n]),k.reset_period),port=champ("",T.ia_srv_port),adr=champ("",T.ia_srv_adresse);
   per.onchange=()=>env({serveur:"periode",valeur:per.value});
-  zone.replaceChildren(carte(el("b",{textContent:"Compteur de tokens : "+nb(k.total_tokens)}),
-    ...["Envoyés : "+nb(k.prompt_tokens),"Reçus : "+nb(k.completion_tokens),"Depuis : "+k.period_start_display,"Cumul : "+nb(k.lifetime_total)].map(t=>el("div",{textContent:t})),
-    per,b("Réinitialiser",()=>env({serveur:"raz"}))),
-   carte(el("b",{textContent:"Serveur d'inférence"}),el("div",{textContent:j.cible}),port,b("Appliquer le port",()=>env({serveur:"port",valeur:port.value})),
-    adr,b("Appliquer l'adresse",()=>env({serveur:"adresse",valeur:adr.value})),...(j.bascule?[b("Rétablir la configuration",()=>env({serveur:"retablir"}))]:[])),
-   el("small",{textContent:"Dossier : "+j.dossier+(j.modeles.length?"":" (aucun modèle)")}),
-   ...j.services.map(s=>{const m=choix(s.modeles.map(n=>[n,n]),s.modele),ho=champ(s.hote,"Hôte"),po=champ(s.port,"Port"),plus={};
-    if(s.nom=="crispasr_tts"){plus.backend=champ(j.crispasr.backend,"Moteur");plus.voix=champ(j.crispasr.voice,"Voix");plus.codec=choix([["","Codec : celui de la configuration"],...s.modeles.map(n=>[n,n])],"")}
+  zone.replaceChildren(carte(el("b",{textContent:T.ia_srv_compteur+nb(k.total_tokens)}),
+    ...[T.ia_srv_envoyes+nb(k.prompt_tokens),T.ia_srv_recus+nb(k.completion_tokens),T.ia_srv_depuis+k.period_start_display,T.ia_srv_cumul+nb(k.lifetime_total)].map(t=>el("div",{textContent:t})),
+    per,b(T.ia_srv_raz,()=>env({serveur:"raz"}))),
+   carte(el("b",{textContent:T.ia_srv_inference}),el("div",{textContent:j.cible}),port,b(T.ia_srv_port_appliquer,()=>env({serveur:"port",valeur:port.value})),
+    adr,b(T.ia_srv_adresse_appliquer,()=>env({serveur:"adresse",valeur:adr.value})),...(j.bascule?[b(T.ia_srv_retablir,()=>env({serveur:"retablir"}))]:[])),
+   el("small",{textContent:T.ia_srv_dossier+j.dossier+(j.modeles.length?"":T.ia_srv_aucun_modele)}),
+   ...j.services.map(s=>{const m=choix(s.modeles.map(n=>[n,n]),s.modele),ho=champ(s.hote,T.ia_srv_hote),po=champ(s.port,T.ia_srv_port),plus={};
+    if(s.nom=="crispasr_tts"){plus.backend=champ(j.crispasr.backend,T.ia_srv_moteur);plus.voix=champ(j.crispasr.voice,T.ia_srv_voix);plus.codec=choix([["",T.ia_srv_codec],...s.modeles.map(n=>[n,n])],"")}
     return carte(el("b",{textContent:(s.actif?"🟢 ":"⚪ ")+s.titre}),m,ho,po,...Object.values(plus),
-     b("▶ Démarrer / changer de modèle",()=>env({serveur:"demarrer",nom:s.nom,modele:m.value,hote:ho.value,port:po.value,...Object.fromEntries(Object.entries(plus).map(([c,v])=>[c,v.value]))})),
-     b("■ Arrêter tout",()=>env({serveur:"arreter",nom:s.nom})),
+     b(T.ia_srv_demarrer,()=>env({serveur:"demarrer",nom:s.nom,modele:m.value,hote:ho.value,port:po.value,...Object.fromEntries(Object.entries(plus).map(([c,v])=>[c,v.value]))})),
+     b(T.ia_srv_arreter,()=>env({serveur:"arreter",nom:s.nom})),
      ...s.instances.map(i=>el("div",0,(i.actif?"🟢 ":"⚪ ")+"port "+i.port+" : "+i.modele+" ",b("■",()=>env({serveur:"arreter",nom:s.nom,port:i.port})))))}))}
- racine.append(adm,zone,b("Actualiser",()=>env({serveur:"etat"})));env({serveur:"etat"})};
+ racine.append(zone,b(T.ia_srv_actualiser,()=>env({serveur:"etat"})));env({serveur:"etat"})};
 let monte=false;h("iam").ontoggle=()=>{if(h("iam").open&&!monte){monte=true;panneauIA(h("iam"))}}})()</script>"""

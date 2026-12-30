@@ -1,5 +1,9 @@
 """Requêtes HTTP : méthodes _memoriser à _maj_depot."""
 from __future__ import annotations
+try:
+    from ..i18n import tf
+except ImportError:
+    from i18n import tf
 
 import json
 import os
@@ -280,7 +284,7 @@ class _Projets:
                 while reste:
                     bloc = self.rfile.read(min(BLOC, reste))
                     if not bloc:
-                        raise ConnectionError("envoi interrompu")
+                        raise ConnectionError(tf("serveur_fichiers:page_srv_envoi_coupe"))
                     sortie.write(bloc)
                     reste -= len(bloc)
             taille = 0      # corps lu : un refus n'a plus rien à vider
@@ -469,7 +473,7 @@ class _Projets:
                 while reste:
                     bloc = self.rfile.read(min(BLOC, reste))
                     if not bloc:
-                        raise ConnectionError("envoi interrompu")
+                        raise ConnectionError(tf("serveur_fichiers:page_srv_envoi_coupe"))
                     recu.write(bloc)
                     reste -= len(bloc)
                 recu.seek(0)

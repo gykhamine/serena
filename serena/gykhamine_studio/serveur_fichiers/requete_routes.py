@@ -1,5 +1,9 @@
 """Requêtes HTTP : méthodes _envoyer_fichier à do_POST."""
 from __future__ import annotations
+try:
+    from ..i18n import tf
+except ImportError:
+    from i18n import tf
 
 import html
 import json
@@ -32,14 +36,13 @@ class _Routes:
             return
         try:
             self.server.depot.sur_journal(
-                f"[téléchargement] {unquote(url.path[3:])} · {self.client_address[0]} · {texte} · "
-                f"{self.headers.get('User-Agent', '?')[-90:]}")
+                tf("serveur_fichiers:page_srv_dl", unquote(url.path[3:]), self.client_address[0], texte, self.headers.get("User-Agent", "?")[-90:]))
         except Exception as exc:
             self.server.depot.sur_erreur(exc)
 
     def send_response(self, code, message=None):
         super().send_response(code, message)
-        self._suivre(f"réponse {code}, Range={self.headers.get('Range', '-')}")
+        self._suivre(tf("serveur_fichiers:page_srv_dl_reponse", code, self.headers.get("Range", "-")))
 
     def _envoyer_fichier(self, chemin: Path, nom: str, voir: bool = False):
         try:
@@ -91,12 +94,11 @@ class _Routes:
                     reste -= len(bloc)
                 self.wfile.flush()
             except OSError as exc:
-                self._suivre(f"COUPÉ après {a_envoyer - reste} / {a_envoyer} octets en {time.monotonic() - debut:.1f} s : "
-                             f"{type(exc).__name__} {exc}")
+                self._suivre(tf("serveur_fichiers:page_srv_dl_coupe", a_envoyer - reste, a_envoyer, f"{time.monotonic() - debut:.1f}", f"{type(exc).__name__} {exc}"))
                 self.close_connection = True
                 return
-            self._suivre(f"{'envoi terminé' if not reste else 'INCOMPLET'} : {a_envoyer - reste} / {a_envoyer} octets "
-                         f"en {time.monotonic() - debut:.1f} s")
+            self._suivre(tf("serveur_fichiers:page_srv_dl_fini" if not reste else "serveur_fichiers:page_srv_dl_incomplet",
+                            a_envoyer - reste, a_envoyer, f"{time.monotonic() - debut:.1f}"))
 
     def do_GET(self):
         if not self._local():
@@ -321,7 +323,7 @@ class _Routes:
                 while reste:
                     bloc = self.rfile.read(min(BLOC, reste))
                     if not bloc:
-                        raise ConnectionError("envoi interrompu")
+                        raise ConnectionError(tf("serveur_fichiers:page_srv_envoi_coupe"))
                     sortie.write(bloc)
                     reste -= len(bloc)
             q = parse_qs(url.query)

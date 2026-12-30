@@ -1,5 +1,9 @@
 """Export ZIP, installation, comparaison."""
 from __future__ import annotations
+try:
+    from ..i18n import tf
+except ImportError:
+    from i18n import tf
 
 from ..recherche_fichiers import CONTENT_MAX, IGNORED_DIRS, normaliser, rang, scan_contents
 import hashlib
@@ -241,7 +245,7 @@ def installer_projet(archive, projets, nom: str = "", secours: str = "projet") -
             nom = nom.strip() or next(iter(racines))
             entrees = [(p[1:], i) for p, i in entrees if len(p) > 1]
         if not entrees:
-            raise ValueError("zip vide")
+            raise ValueError(tf("serveur_fichiers:page_srv_zip_vide"))
         nom = nom_sur(nom.strip() or secours.strip() or "projet")
         if shutil.disk_usage(projets).free < sum(i.file_size for _p, i in entrees) + MARGE_DISQUE:
             raise OSError(28, os.strerror(28), str(projets))

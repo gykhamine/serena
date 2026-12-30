@@ -1,6 +1,10 @@
 """Onglet Notebook de la page : un noyau Python par projet (KernelSession de Serena). Sans ipykernel, un
 interpréteur persistant de la bibliothèque standard prend le relais."""
 from __future__ import annotations
+try:
+    from ..i18n import tf
+except ImportError:
+    from i18n import tf
 
 import ast
 import atexit
@@ -281,7 +285,7 @@ class _Session:
                 if not self.cours:
                     return self.demarrer(code, cwd, canal, projet, fichier)
             time.sleep(0.1)
-        raise ValueError("occupé")
+        raise ValueError(tf("serveur_fichiers:page_srv_occupe"))
 
     def importer(self, noyau, imports, textes_echec="Import") -> bool:
         """Lance les cellules d'imports pas encore faites sur ce noyau. False : interrompu, la cellule ne doit pas partir."""
@@ -501,7 +505,7 @@ def carnet(projet: str, cwd: str, d: dict, message: str = "Python", canal=None, 
             s.echec_import = (textes or {}).get("fp_nb_import_echec", "Import")
             s.demarrer(code, cwd, canal, projet, str(d.get("fichier") or ""), [x for x in autres if imports_seuls(x)])
         elif action == "executer":
-            raise ValueError("occupé")
+            raise ValueError(tf("serveur_fichiers:page_srv_occupe"))
         elif action == "repondre":      # réponse à un input() en attente
             question = _question(s)
             if not question or question["n"] != d["n"]:

@@ -11,12 +11,14 @@ import time
 from urllib.parse import urlsplit
 
 from .. import ai_instances
+from . import page_appli
 from .relais import _lire_entete, reponse_vers_navigateur, requete_vers_app
 
 PREFIXE = "/llama/"
+PLEIN_ECRAN = "/discussion-ia"      # cadre + en-tête « Retour », comme Agent GY
 DUREE_VUE = 3.0
 CARTE_LLAMA = ('<details class="carte" open id="lla" data-onglet="{titre}"><summary>{titre}</summary>'
-               f'<a class="dl" href="{PREFIXE}">{{ouvrir}}</a></details>')
+               f'<a class="dl" href="{PLEIN_ECRAN}">{{ouvrir}}</a></details>')
 
 
 def carte(textes: dict) -> str:
@@ -44,11 +46,19 @@ class _Llama:
 
     def _est_llama(self) -> bool:
         chemin = urlsplit(self.path).path
-        return bool(getattr(self.server.depot, "llama", None)) and (chemin == PREFIXE[:-1] or chemin.startswith(PREFIXE))
+        return bool(getattr(self.server.depot, "llama", None)) and (chemin in (PREFIXE[:-1], PLEIN_ECRAN) or chemin.startswith(PREFIXE))
 
     def _vers_llama(self):
         depot = self.server.depot
         self.close_connection = True
+        if urlsplit(self.path).path == PLEIN_ECRAN:
+            if not self._connecte():      # session expirée : retour à la page de connexion
+                self.send_response(303)
+                self.send_header("Location", "/")
+                self.send_header("Content-Length", "0")
+                self.end_headers()
+                return
+            return self._repondre(200, page_appli.page(depot, PREFIXE, "Serena", retour="/", direct=True).encode(), "text/html; charset=utf-8")
         origine = self.headers.get("Origin")      # une page étrangère ne pilote pas le modèle avec le cookie de l'appareil
         if not self._connecte() or (origine and urlsplit(origine).netloc != self.headers.get("Host", "")):
             return self._repondre(403, depot.textes.get("fp_refuse", "").encode())
@@ -75,7 +85,7 @@ class _Llama:
                     llama.sendall(bloc)
                     reste -= len(bloc)
                 tete, debut = _lire_entete(llama)
-                tete = reponse_vers_navigateur(tete, port, "")
+                tete = reponse_vers_navigateur(tete, port, "'self'")      # affichable dans le cadre de Serena, et lui seul
                 envoye = True
                 self.wfile.write("\r\n".join(tete).encode("latin-1") + b"\r\n\r\n" + debut)
                 self.wfile.flush()

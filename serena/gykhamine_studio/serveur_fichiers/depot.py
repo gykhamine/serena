@@ -410,6 +410,11 @@ class ServeurDepot:
                        + f'<details id="cpc"><summary>{x["codes"]}</summary>'
                        + champ("code", "password") + valider("code")
                        + champ("code_admin", "password") + valider("admin") + '</details></details>')
+            # code administrateur : saisi une fois, repris partout tant que l'onglet du navigateur reste ouvert ;
+            # rétabli ici, avant les blocs qui s'en servent dès le chargement (Services)
+            if self.code_admin:
+                comptes_bloc += ('<script>(()=>{const a=document.getElementById("cp_admin");try{a.value=sessionStorage.getItem("admin")||""}catch(e){}'
+                                 'a.addEventListener("input",()=>{try{sessionStorage.setItem("admin",a.value)}catch(e){}})})()</script>')
         if public or not self.profil:
             onglet += comptes_bloc
         if not public:
@@ -434,7 +439,7 @@ class ServeurDepot:
             except ImportError:
                 from page_modeles import ONGLET as onglet_modeles
             # dans la carte « IA Serena » : hors d'une carte, le panneau s'affichait sous tous les onglets
-            bloc_ia = onglet_ia(self.textes, projets_ia).replace("</details>\n<script>", onglet_modeles + "</details>\n<script>", 1)
+            bloc_ia = onglet_ia(self.textes, projets_ia).replace("</details>\n<script>", onglet_modeles.replace("__titre__", html.escape(self.textes["ia_srv_titre"])) + "</details>\n<script>", 1)
         page = page.replace("__IA__", bloc_ia)
         k = {"titre": html.escape(self.textes["canal_titre"])}
         champs = "".join(f'<label for="pr_{c}">{html.escape(self.textes["profil_" + c])}</label>'

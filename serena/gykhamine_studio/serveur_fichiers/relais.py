@@ -2,6 +2,10 @@
 (8902), avec la même connexion que la page. Si la case est cochée,
 Agent GY s'ouvre aussi aux autres appareils du réseau (ses propres comptes les identifient). Jamais en accès public. Tests : tests/test_relais.py"""
 from __future__ import annotations
+try:
+    from ..i18n import tf
+except ImportError:
+    from i18n import tf
 
 import ipaddress
 import secrets
@@ -50,7 +54,7 @@ def _lire_entete(prise) -> tuple[list[str], bytes]:
     while b"\r\n\r\n" not in recu:
         bloc = prise.recv(8192)
         if not bloc or len(recu) > _ENTETE_MAX:
-            raise OSError("en-tête incomplet")
+            raise OSError(tf("serveur_fichiers:page_srv_entete"))
         recu += bloc
     tete, _, reste = recu.partition(b"\r\n\r\n")
     return tete.decode("latin-1").split("\r\n"), reste
@@ -176,7 +180,7 @@ class _Gestionnaire(socketserver.BaseRequestHandler):
         while reste > 0:
             bloc = prise.recv(min(65536, reste))
             if not bloc:
-                raise OSError("corps incomplet")
+                raise OSError(tf("serveur_fichiers:page_srv_corps"))
             app.sendall(bloc)
             reste -= len(bloc)
 

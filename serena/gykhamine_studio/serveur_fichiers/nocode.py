@@ -1,5 +1,9 @@
 """No code d'un bloc depuis la page : registre et moteurs de Serena, sans GTK. Sans état : le code entre, le code sort."""
 from __future__ import annotations
+try:
+    from ..i18n import tf
+except ImportError:
+    from i18n import tf
 
 import ast
 import re
@@ -171,7 +175,7 @@ def _modifier_element(n, op: dict) -> None:
     balise = str(op["balise"]).strip()
     attrs = [(str(a).strip(), str(v)) for a, v in op["attrs"] if str(a).strip()]
     if not re.fullmatch(r"[A-Za-z][\w:.-]*", balise) or any(re.search(r"[\s\"'<>/=]", a) for a, _ in attrs):
-        raise ValueError("Nom de balise ou d'attribut invalide")
+        raise ValueError(tf("serveur_fichiers:page_srv_balise"))
     n.tag, n.void = balise, balise.lower() in ir.VOID_ELEMENTS
     n.attrs = [ir.HtmlAttr(name=a, value=v or None) for a, v in attrs]
 
