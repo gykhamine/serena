@@ -806,7 +806,7 @@ class GykhamineStudioApp(ServersMixin, ShellMixin, NetworkMixin, ProjectsMixin, 
 
             self._terminer_reprise()   # dernier fichier + rappel de la dernière mise à jour / installation
 
-            self._projet_gtk_retenu = self.project_root   # son interface GTK automatique attend la première connexion web (QR d'abord)
+            self._projet_gtk_retenu = None if self.control_panel._depot_eteint() else self.project_root   # web éteint : pas d'attente ; son interface GTK automatique attend la première connexion web (QR d'abord)
             self._projet_gtk_verifier_demarrage()   # projet GTK à lancement automatique : vérifié aussi au démarrage
 
             GLib.idle_add(self.file_panel._load_recent_projects, self.config)

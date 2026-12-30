@@ -567,9 +567,13 @@ class FileServerMixin:
         self.show_toast(_k("code_reinitialise"))
         self._depot_afficher()
 
+    def _depot_eteint(self) -> bool:
+        """Vrai seulement après un arrêt explicite (au premier lancement, rien n'est écrit : le serveur démarre)."""
+        return lire_etat(_fichier_etat()).get("actif") is False
+
     def _depot_reprendre(self, essais=20):
         """Au démarrage de Serena : allume le serveur, sans aucune fenêtre de mot de passe."""
-        if self._depot or self._depot_demarrage :
+        if self._depot or self._depot_demarrage or self._depot_eteint():
             return False
         if self._depot_reglage("dossier") == "projet" and not self.get_project_root() and essais:
             GLib.timeout_add_seconds(3, self._depot_reprendre, essais - 1)   # le projet n'est pas encore rouvert
@@ -1396,6 +1400,7 @@ class FileServerMixin:
                 return True
             if not (self._depot or self._depot_demarrage):
                 self._depot_montrer = True
+                ecrire_etat(_fichier_etat(), actif=True)      # redémarrage demandé : ce n'est pas une extinction
                 self._run_file_server_start()
             return False
         GLib.timeout_add(200, relancer)
