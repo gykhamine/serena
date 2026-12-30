@@ -11651,7 +11651,6 @@
   "serveur_fichiers:page_gtk_ouvrir": "Ouvrir dans GTK",
   "serveur_fichiers:page_gtk_retour": "Retourner à l’interface principale",
   "serveur_fichiers:page_gtk_ext_question": "Ce projet est une extension Serena. Voulez-vous l’installer ?",
-  "serveur_fichiers:page_gtk_ext_code": "Code administrateur",
   "serveur_fichiers:page_gtk_ext_installer": "Installer et activer l’extension",
   "serveur_fichiers:page_gtk_ext_maj": "Mettre à jour l’extension",
   "serveur_fichiers:page_pj_ext_ok": "Extension installée, activation lancée",

@@ -14,7 +14,7 @@ CARTE = """<details class="carte" open id="gtkp" data-onglet="{titre}"><summary>
 <div id="gtkg" hidden data-ok="{reglage_ok}"><label for="gtkn">{entree}</label><select id="gtkn"></select>
 <label><input id="gtkau" type="checkbox" style="width:auto"> {auto}</label><label><input id="gtkpl" type="checkbox" style="width:auto"> {plein}</label>
 <button id="gtkl" type="button">{lancer}</button><button id="gtkls" type="button">{separe}</button></div>
-<div id="gtkx" hidden><p id="gtkq"></p><label for="gtkm">{ext_code}</label><input id="gtkm" type="password" autocomplete="off">
+<div id="gtkx" hidden data-admin="{code_requis}"><p id="gtkq"></p>
 <button id="gtki" type="button" data-eq="{ext_question}" data-ei="{ext_installer}" data-em="{ext_maj}" data-pq="{plugin_question}" data-pi="{plugin_installer}" data-pm="{plugin_maj}"></button></div>
 <p id="gtkok" role="status"></p>
 <p id="gtke" role="alert" hidden></p></details>
@@ -45,9 +45,10 @@ b.onclick=async()=>{{const texte=b.textContent;occupe=true;regler();b.textConten
 ret.onclick=async()=>{{ret.disabled=true;dire("");
  try{{await appel("retour");ret.hidden=true}}catch(e){{dire(e.message)}}
  ret.disabled=false;lire()}};
-bi.onclick=async()=>{{bi.disabled=true;dire("");$("gtkok").textContent="";
- try{{const r=await fetch("/gestion?action=installer_ajout",{{method:"POST",headers:{{"X-Code":$("c").value.trim(),"X-Admin":encodeURIComponent($("gtkm").value)}},body:JSON.stringify(reglage())}});
-  if(!r.ok)throw new Error(await r.text()||t.erreur);$("gtkok").textContent=(await r.json()).texte;$("gtkm").value=""}}
+bi.onclick=async()=>{{const a=$("cp_admin");if(a&&!a.value.trim()){{dire(bx.dataset.admin);return}}
+ bi.disabled=true;dire("");$("gtkok").textContent="";
+ try{{const r=await fetch("/gestion?action=installer_ajout",{{method:"POST",headers:{{"X-Code":$("c").value.trim(),"X-Admin":encodeURIComponent(a?.value.trim()||"")}},body:JSON.stringify(reglage())}});
+  if(!r.ok)throw new Error(await r.text()||t.erreur);$("gtkok").textContent=(await r.json()).texte}}
  catch(e){{dire(e.message)}}
  bi.disabled=false;lire()}};
 const agir=async(action,b2)=>{{b2.disabled=true;dire("");$("gtkok").textContent="";
@@ -60,4 +61,4 @@ $("c").addEventListener("change",lire);document.addEventListener("visibilitychan
 
 
 def onglet(textes: dict) -> str:
-    return CARTE.format(**{c: html.escape(textes["gtk_" + c]) for c in ("titre", "courant", "choisir", "ouvrir", "retour", "ext_question", "ext_code", "ext_installer", "ext_maj", "plugin_question", "plugin_installer", "plugin_maj", "entree", "auto", "plein", "lancer", "separe", "reglage_ok", "cours", "aucun", "erreur")})
+    return CARTE.format(**{c: html.escape(textes["gtk_" + c]) for c in ("titre", "courant", "choisir", "ouvrir", "retour", "ext_question", "ext_installer", "ext_maj", "plugin_question", "plugin_installer", "plugin_maj", "entree", "auto", "plein", "lancer", "separe", "reglage_ok", "cours", "aucun", "erreur")}, code_requis=html.escape(textes["sys_admin"]))
