@@ -8,6 +8,16 @@ from pathlib import Path
 
 CLE = "@serena"      # valeur du sélecteur de projet : jamais dans cibles(), réservée à _fichier_projet et /p
 RACINE = Path(__file__).resolve().parents[1]
+MODELES = "@modeles"      # dossier des modèles d'IA, réservé au propriétaire comme Serena
+LECTURE_MAX = 5 * 1024 * 1024      # au-delà, un modèle n'est pas chargé en mémoire pour être affiché
+
+
+def racine_modeles() -> Path:
+    try:
+        from ..page_modeles import dossier_modeles
+    except ImportError:      # importé hors du paquet (tests)
+        from page_modeles import dossier_modeles
+    return dossier_modeles()
 
 
 def ecrire(racine: Path, copier: dict, supprimer=()) -> None:

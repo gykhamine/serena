@@ -29,6 +29,17 @@ def sous_dossier(nom: str) -> str:
     return "crispasr" if nom == "crispasr_tts" else nom
 
 
+def adopter(cfg, fin: Path, dossier: str) -> None:
+    """Un modèle qui arrive devient le modèle choisi de son serveur (pas les compagnons ni les morceaux suivants)."""
+    cle = {"llama": "llama_model_path", "whisper": "whisper_model_path", "crispasr": "crispasr_model_path"}.get(dossier)
+    bas = fin.name.lower()
+    if not cle or any(x in bas for x in ("mmproj", "codec", "tokenizer", "voice")) or ("-of-" in bas and "-00001-of-" not in bas):
+        return
+    from .database import save_config
+    cfg[cle] = str(fin)
+    save_config(cfg)
+
+
 def modeles_de(liste: list[str], nom: str) -> list[str]:
     """Les seuls modèles du sous-dossier de ce serveur."""
     return [m for m in liste if m.startswith(sous_dossier(nom) + "/")]
@@ -197,7 +208,12 @@ def traiter(app, d: dict) -> dict:
     """d : {serveur: etat | demarrer | arreter, nom, modele}. ValueError ou RuntimeError : message pour la page."""
     if str(d.get("serveur")).startswith("hf_"):
         from . import modeles_hf
-        return modeles_hf.traiter(dossier_modeles(), d["serveur"], d)
+        arrive = None
+        if d["serveur"] == "hf_installer":
+            from . import automation as auto
+            cfg = auto._instance(app, *auto._IA).get_config()
+            arrive = lambda fin, dossier: adopter(cfg, fin, dossier)
+        return modeles_hf.traiter(dossier_modeles(), d["serveur"], d, arrive)
     from . import automation as auto
     ia = auto._instance(app, *auto._IA)
     cfg, dossier, action = ia.get_config(), dossier_modeles(), d.get("serveur")
@@ -349,6 +365,7 @@ window.panneauIA=racine=>{const zone=el("div"),adm=()=>h("cp_admin");
   async function suivre(){if(!racine.isConnected)return;const j=await hf({serveur:"hf_suivi"},true);if(j)montrer(j);else minuteur=setTimeout(suivre,5000)}
   q.onkeydown=e=>{if(e.key=="Enter"){e.preventDefault();chercher()}};
   suivre();return groupe(T.ia_hf_titre,"#8a4fbf",q,jeton,b(T.ia_hf_chercher,chercher),res,files)}
+ addEventListener("modele-arrive",()=>{if(racine.isConnected)env({serveur:"etat"})});
  racine.append(zone,installateur(),b(T.ia_srv_actualiser,()=>env({serveur:"etat"})));env({serveur:"etat"})};
 let monte=false;h("iam").ontoggle=()=>{if(h("iam").open&&!monte){monte=true;panneauIA(h("iam"))}}})()</script>"""
 

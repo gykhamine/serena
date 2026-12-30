@@ -35,7 +35,7 @@ from .fichiers import (_reserver, avec_extension, nom_sur, preparer_partage, ren
 from .projets import (chercher, completer_zip, contenu_dossier, contient_protege, dans_projet, empreinte,
     exporter_projet, fichiers_identiques, installer_projet, modifies_git, plan_git)
 
-from .installee import CLE, ecrire as ecrire_installee
+from .installee import CLE, MODELES, LECTURE_MAX, racine_modeles, ecrire as ecrire_installee
 
 class _Projets:
     def _memoriser(self, taille: int):
@@ -132,7 +132,8 @@ class _Projets:
         """Liste, lit ou écrit un fichier d'un projet exposé. Jamais en accès public."""
         depot = self.server.depot
         installee = q.get("projet", "") == CLE and depot.serena is not None
-        racine = depot.serena_racine if installee else depot.cibles().get(q.get("projet", ""))
+        modeles = q.get("projet", "") == MODELES and depot.serena is not None
+        racine = depot.serena_racine if installee else racine_modeles() if modeles else depot.cibles().get(q.get("projet", ""))
         chemin, mode, temp = q.get("chemin", ""), q.get("mode", ""), None
         voir = q.get("caches") == "1"      # « Afficher les fichiers cachés » (déjà refusé en accès public)
 
@@ -153,7 +154,7 @@ class _Projets:
                 return json_(formation(chemin))
             if self._restreint() or racine is None:
                 return refuser(409, "refuse")
-            if installee and not self._proprietaire():      # le code qui tourne : la machine elle-même ou l'administrateur
+            if (installee or modeles) and not self._proprietaire():      # le code qui tourne : la machine elle-même ou l'administrateur
                 self._vider(taille)
                 return self._repondre(401, depot.textes["serena_admin_requis"].encode())
             if route == "/fichiers":
@@ -200,6 +201,8 @@ class _Projets:
                 self._vider(taille)
                 if not cible.is_file():
                     return refuser(409, "refuse")
+                if modeles and cible.stat().st_size > LECTURE_MAX:
+                    return refuser(415, "non_texte")
                 donnees = cible.read_bytes()
                 try:
                     texte = decoder(donnees)[0]

@@ -84,7 +84,7 @@ def _avec_morceaux(choisi: str, liste: list[dict]) -> list[dict]:
     return sorted(voulus, key=lambda f: f["chemin"])
 
 
-def installer(racine: Path, depot: str, chemin: str, dossier: str, jeton: str = "", lancer=True) -> list[str]:
+def installer(racine: Path, depot: str, chemin: str, dossier: str, jeton: str = "", lancer=True, arrive=None) -> list[str]:
     """Met en route le téléchargement ; rend les chemins relatifs des fichiers attendus."""
     depot = _depot(depot)
     if dossier not in DOSSIERS:
@@ -108,11 +108,11 @@ def installer(racine: Path, depot: str, chemin: str, dossier: str, jeton: str = 
         for f, nom in zip(voulus, noms):
             _taches[nom] = {"etat": "cours", "recu": 0, "taille": f["taille"], "erreur": "", "annule": False}
     if lancer:
-        threading.Thread(target=_telecharger, args=(Path(racine), depot, list(zip(voulus, noms)), jeton), daemon=True).start()
+        threading.Thread(target=_telecharger, args=(Path(racine), depot, list(zip(voulus, noms)), jeton, arrive), daemon=True).start()
     return noms
 
 
-def _telecharger(racine: Path, depot: str, voulus: list, jeton: str) -> None:
+def _telecharger(racine: Path, depot: str, voulus: list, jeton: str, arrive=None) -> None:
     for f, nom in voulus:
         tache, fin = _taches[nom], racine / nom
         partiel = fin.with_name(fin.name + ".part")
@@ -144,6 +144,13 @@ def _telecharger(racine: Path, depot: str, voulus: list, jeton: str) -> None:
                 partiel.unlink()
                 raise _erreur("empreinte")
             partiel.replace(fin)
+            # dernier fichier, les autres réussis : choisi avant d'annoncer « fini », la page relit alors le bon choix
+            if arrive and nom == voulus[-1][1] and all(_taches[n]["etat"] == "fini" for _, n in voulus[:-1]):
+                try:
+                    premier = racine / voulus[0][1]
+                    arrive(premier, voulus[0][1].split("/")[0])
+                except Exception as exc_:      # le modèle est bien là : seul le choix automatique a échoué
+                    tache["erreur"] = str(exc_)
             tache.update(etat="fini", recu=f["taille"])
         except Exception as exc:      # tout échec se lit sur la page ; le fichier partiel sert à reprendre
             message = str(exc) if isinstance(exc, ValueError) else tf("serveur_fichiers:page_ia_hf_reseau", type(exc).__name__)
@@ -159,7 +166,7 @@ def suivi() -> list[dict]:
     return [{"nom": n, **{c: t[c] for c in ("etat", "recu", "taille", "erreur")}} for n, t in list(_taches.items())]
 
 
-def traiter(racine: Path, action: str, d: dict) -> dict:
+def traiter(racine: Path, action: str, d: dict, arrive=None) -> dict:
     """Actions « hf_… » de la page. Seule hf_suivi se passe du code administrateur."""
     jeton = str(d.get("jeton") or "").strip()
     if action == "hf_chercher":
@@ -167,7 +174,7 @@ def traiter(racine: Path, action: str, d: dict) -> dict:
     if action == "hf_fichiers":
         return {"depot": _depot(d.get("depot")), "fichiers": fichiers(d.get("depot"), jeton)}
     if action == "hf_installer":
-        installer(racine, d.get("depot"), d.get("fichier"), d.get("dossier"), jeton)
+        installer(racine, d.get("depot"), d.get("fichier"), d.get("dossier"), jeton, arrive=arrive)
     elif action == "hf_annuler":
         annuler(str(d.get("nom")))
     elif action != "hf_suivi":

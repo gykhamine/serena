@@ -397,7 +397,7 @@ class ServeurDepot:
                      f'<div data-src="zip" hidden><label for="sz">{x["zip"]}</label><input id="sz" type="file" accept=".zip,application/zip"></div>'
                      f'<div data-src="dossier" hidden><label for="smd">{x["chemin"]}</label><input id="smd" {brut}></div>')
             onglet = (f'<details class="carte" open id="s" data-onglet="Serena"><summary>Serena</summary>{veilleuse}{admin}{bascule}{choix}'
-                      f'<button id="sv" type="button">{x["verifier"]}</button><button id="sm" type="button">{x["maj"]}</button><button id="so" type="button">{x["ouvrir"]}</button></details>')
+                      f'<button id="sv" type="button">{x["verifier"]}</button><button id="sm" type="button">{x["maj"]}</button><button id="so" type="button">{x["ouvrir"]}</button><button id="smo" type="button">{html.escape(self.textes["modeles_ouvrir"])}</button></details>')
         if self.comptes and not public:
             x = {k[3:]: html.escape(v) for k, v in self.textes.items() if k.startswith("cp_")}
             def champ(nom, type_="text", valeur=""):
@@ -542,7 +542,7 @@ class ServeurDepot:
         ))
         for cle in ("log", "log_vider", "titre", "code", "choisir", "envoyer", "telecharger", "afficher", "menu", "voir_code", "masquer_code"):
             page = page.replace(f"__{cle.upper()}__", html.escape(self.textes[cle]))
-        js = json.dumps({**{k: v for k, v in self.textes.items() if k.startswith("param_")}, **{k: v for k, v in self.textes.items() if k.startswith("bac_")}, "profil_ok": self.textes["profil_ok"], "profil_refus": self.textes["profil_refus"], "param_fermer": self.textes["fermer"], **{k: self.textes[k] for k in ("otp_titre", "otp_valider", "otp_faux", "attente", "traitement", "reste", "recu", "refus", "occupe", "echec", "projets", "bac", "vide", "voir_code", "maj_analyse", "maj_illisible", "maj_choisir", "maj_choisir_cible", "maj_vide",
+        js = json.dumps({**{k: v for k, v in self.textes.items() if k.startswith("param_")}, **{k: v for k, v in self.textes.items() if k.startswith("bac_")}, "profil_ok": self.textes["profil_ok"], **{k: self.textes[k] for k in ("serena_installee", "serena_admin_requis", "modeles_dossier")}, "profil_refus": self.textes["profil_refus"], "param_fermer": self.textes["fermer"], **{k: self.textes[k] for k in ("otp_titre", "otp_valider", "otp_faux", "attente", "traitement", "reste", "recu", "refus", "occupe", "echec", "projets", "bac", "vide", "voir_code", "maj_analyse", "maj_illisible", "maj_choisir", "maj_choisir_cible", "maj_vide",
                                                     "maj_cours", "maj_identiques", "maj_examen", "maj_nouveaux", "maj_modifies", "maj_rien", "maj_valider", "maj_annuler", "maj_ecrits", "maj_supprimes", "maj_commit",
                                                     "hors_ligne", "git_cours", "git_ok", "git_choisir", "serena_redemarre", "serena_maj", "serena_admin_seul", "depot_confirmer", "depot_public",
                                                     "installer_cours", "installer_ok", "installer_non_expose",

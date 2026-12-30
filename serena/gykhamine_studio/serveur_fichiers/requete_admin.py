@@ -456,6 +456,14 @@ class _Admin:
             recevoir(self.rfile, taille, fin, BLOC)
             rendre_au_proprietaire(fin.parent, racine)
             rendre_au_proprietaire(fin, racine)
+            try:
+                try:
+                    from ..page_modeles import adopter
+                except ImportError:
+                    from page_modeles import adopter
+                adopter(depot.ia.app.config, fin, dossier)
+            except Exception as exc:      # le modèle est reçu : seul le choix automatique a échoué
+                depot.sur_erreur(exc)
         except Exception as exc:
             depot.sur_erreur(exc)
             return self._repondre(500, str(exc).encode(errors="replace"))

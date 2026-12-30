@@ -26,7 +26,7 @@ from .projets import (_origine_zip, dans_projet, preparer_zip)
 from .fichiers import (lister)
 from .page_pont import script_pont
 
-from .installee import CLE
+from .installee import CLE, MODELES, racine_modeles
 from .edition import _serena
 from .transcription import synthetiser
 
@@ -105,7 +105,7 @@ class _Contenus:
         if self._restreint() or not secrets.compare_digest(q.get("j", "").encode(), depot.jeton("p:" + projet, chemin).encode()):
             return self._repondre(403)
         # Serena installée : le jeton n'a été donné qu'au propriétaire, par la liste des fichiers
-        racine = depot.serena_racine if projet == CLE and depot.serena is not None else depot.cibles().get(projet)
+        racine = depot.serena_racine if projet == CLE and depot.serena is not None else racine_modeles() if projet == MODELES and depot.serena is not None else depot.cibles().get(projet)
         try:
             cible = dans_projet(racine, chemin, caches=True) if racine else None
         except (OSError, ValueError):

@@ -103,6 +103,7 @@ function editeurCode(ta,nom,projet){
   for(const [t,f] of [[T.fp_tout_selectionner,()=>{ta.focus();ta.select()}],
     [T.fp_coller,async()=>{if(ta.readOnly||ta.disabled)return;let t;try{t=await navigator.clipboard.readText()}catch(e){return aLaMain()}inserer(t)}]]){
    const b=creerEl("button",{type:"button",textContent:t});b.onpointerdown=e=>e.preventDefault();b.onclick=e=>{e.preventDefault();f()};groupe.append(b)}
+  window.boutonsRamener?.(ta,groupe,inserer);
   barre.prepend(groupe)}
  const desc=Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,"value");
  Object.defineProperty(ta,"value",{configurable:true,get(){return desc.get.call(this)},set(v){desc.set.call(this,v);rendre()}});

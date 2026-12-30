@@ -612,7 +612,7 @@ function envoyerModele(file,dossier){return new Promise(fin=>{
  r.open("POST","/modele?"+new URLSearchParams({nom:file.name,dossier}));
  r.setRequestHeader("X-Code",$("c").value.trim());r.setRequestHeader("X-Admin",encodeURIComponent(a?.value.trim()||""));
  r.upload.onprogress=e=>{if(e.lengthComputable){p.value=e.loaded/e.total;w.avance(p.value)}};
- r.onload=()=>clore(r.status==200?T.envm_ok+" "+r.responseText:r.status==403?T.refus:r.responseText||T.echec,r.status==200,r.status!=401&&r.status!=403);
+ r.onload=()=>(r.status==200&&dispatchEvent(new Event("modele-arrive")),clore(r.status==200?T.envm_ok+" "+r.responseText:r.status==403?T.refus:r.responseText||T.echec,r.status==200,r.status!=401&&r.status!=403));
  r.onerror=()=>clore(T.echec,false,true);r.onabort=()=>clore(T.canal_arrete,false,false);w.arretable(()=>r.abort());
  r.send(file)})}
 if($("nt")){const champs=()=>{const c=$("nt").selectedOptions[0].dataset.champs;for(const [bloc,n] of [["nu","uuid"],["nd","desc"]])$(bloc).hidden=!c.includes(n);$("ni").required=c.includes("uuid");$("nl").hidden=$("nt").value!="django"};$("nt").onchange=champs;champs()}
@@ -707,7 +707,7 @@ if($("fp")){let dossier="",ouvert=null,vise=null,lien=null;
   if(["/fichiers","/lire","/ecrire"].includes(route))params={...params,...avecCaches()};
   const w=attente(T.attente+" "+(params.chemin||q.value));
   const entetes={"X-Code":$("c").value.trim()};
-  if(q.value=="@serena"&&$("cp_admin"))entetes["X-Admin"]=encodeURIComponent($("cp_admin").value.trim());
+  if(["@serena","@modeles"].includes(q.value)&&$("cp_admin"))entetes["X-Admin"]=encodeURIComponent($("cp_admin").value.trim());
   try{const r=await fetch(route+"?"+new URLSearchParams({projet:q.value,...params}),{method:"POST",headers:entetes,body:corps});
    if(!r.ok)throw r.status==403?T.refus:await r.text()||T.echec;memoire($("c").value.trim());return await r.json()}finally{w.fin()}}
  $("fo").onclick=()=>lateral(true);$("sx").onclick=$("vo").onclick=()=>lateral(false);menu($("fa"),$("fm"));
@@ -879,11 +879,11 @@ if($("fp")){let dossier="",ouvert=null,vise=null,lien=null;
    const r=await fetch("/git?action=commit&projet="+encodeURIComponent(projet),{method:"POST",headers:{"X-Code":$("c").value.trim()},body:T.fp_maj_message});
    const t=await r.text();if(r.status==202)consigner(titre+T.hors_ligne+"\\n"+t);else noter(titre+(r.status==403?T.refus:(r.ok?T.git_ok:T.echec)+"\\n"+t),r.ok,r.ok?5000:12000);if(r.ok)await montrer(dossier)
   }catch(e){noter(titre+(typeof e=="string"?e:T.echec),false,12000)}w?.fin();$("fu").disabled=q.disabled=false};
- q.onchange=()=>{$("fur").textContent="";fermer();ouverts.clear();publiable();if($("fbz"))$("fbz").hidden=q.value=="@serena";montrer();choisi()};
+ q.onchange=()=>{$("fur").textContent="";fermer();ouverts.clear();publiable();if($("fbz"))$("fbz").hidden=["@serena","@modeles"].includes(q.value);montrer();choisi()};
  // bouton de l'onglet Serena : la Serena qui tourne, ouverte dans « Fichiers du projet »
- if($("so"))$("so").onclick=()=>{const a=$("cp_admin");if(a&&!a.value){noter(T.serena_admin_requis,false,8000);viser(a,a);return}
-  if(![...q.options].some(o=>o.value=="@serena"))q.add(new Option(T.serena_installee,"@serena"));
-  q.value="@serena";dossier="";onglet(cartes.indexOf($("fp")));q.onchange();lateral(true)};
+ for(const [bouton_,cle,nom] of [["so","@serena","serena_installee"],["smo","@modeles","modeles_dossier"]])if($(bouton_))$(bouton_).onclick=()=>{const a=$("cp_admin");if(a&&!a.value){noter(T.serena_admin_requis,false,8000);viser(a,a);return}
+  if(![...q.options].some(o=>o.value==cle))q.add(new Option(T[nom],cle));
+  q.value=cle;dossier="";onglet(cartes.indexOf($("fp")));q.onchange();lateral(true)};
  // ouvrir ou supprimer le projet du sélecteur
  let connus=[];const courant=()=>connus.find(p=>p.cle==q.value);
  function choisi(){if(!$("pj"))return;const p=courant();$("pj").hidden=!p;if(p){$("pje").hidden=!p.actif;$("pjg").hidden=p.actif}}
@@ -1231,6 +1231,7 @@ from .page_attente import SCRIPT as _ATTENTE
 from .page_dictee import SCRIPT as _DICTEE
 from .page_discussion import SCRIPT as _DISCUSSION
 from .bulle_chemins import SCRIPT as _BULLE
+from .ramener import SCRIPT as _RAMENER
 from .page_editeur import SCRIPT as _EDITEUR
 from .page_menus import SCRIPT as _MENUS
 from .page_nocode import SCRIPT as _NOCODE
@@ -1248,5 +1249,5 @@ const dire=async geste=>{try{const r=await fetch("/actif"+(geste?"?geste=1":""),
 const geste=e=>{if(e.isTrusted&&Date.now()-dernier>60000){dernier=Date.now();dire(true)}};
 for(const t of ["pointerdown","keydown","input","wheel","touchmove"])addEventListener(t,geste,{capture:true,passive:true});
 setInterval(()=>dire(false),60000);document.addEventListener("visibilitychange",()=>{if(!document.hidden)dire(false)})})();</script>"""
-_PAGE = _PAGE.replace("</script></body></html>", "</script>" + _ACTIVITE + _APPAREIL + _DICTEE + _EDITEUR + _NOCODE + _DISCUSSION + _BLACKOPS + _AGENTGY + _SERVEURS + _MENUS + _SUPERADMIN + _SERVICES + _OPS + _CLUSTER + "</body></html>")
+_PAGE = _PAGE.replace("</script></body></html>", "</script>" + _ACTIVITE + _APPAREIL + _DICTEE + _RAMENER + _EDITEUR + _NOCODE + _DISCUSSION + _BLACKOPS + _AGENTGY + _SERVEURS + _MENUS + _SUPERADMIN + _SERVICES + _OPS + _CLUSTER + "</body></html>")
 _PAGE = _PAGE.replace("</body></html>", _BULLE + "</body></html>")
