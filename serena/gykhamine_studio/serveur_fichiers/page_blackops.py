@@ -27,7 +27,7 @@ SCRIPT = r"""<script>
  for(const a of ["lancer","redemarrer","arreter"]){const b=boutons[a]=creerEl("button",{type:"button",onclick:()=>agir({action:a},b)});b.style.cssText="width:auto;margin:.15em";actions.append(b)}
  const projet=creerEl("select"),installer=creerEl("button",{type:"button",textContent:T.fp_bo_installer_projet}),detacher=creerEl("button",{type:"button",textContent:T.fp_bo_detacher}),suivi=creerEl("p"),lien=creerEl("div");
  suivi.style.overflowWrap="anywhere";
- const lister=()=>{const o=[...($("fq")?.options||[])],v=projet.value;if(o.length!=projet.options.length){projet.replaceChildren(...o.map(x=>x.cloneNode(true)));if(v)projet.value=v}};
+ const lister=()=>{const o=[...($("fq")?.options||[])].filter(x=>!x.value.startsWith("@")),v=projet.value;if(o.length!=projet.options.length){projet.replaceChildren(...o.map(x=>x.cloneNode(true)));if(v)projet.value=v}};
  projet.onfocus=projet.onpointerdown=lister;
  installer.onclick=()=>{if(projet.value)agir({action:"installer",projet:projet.value},installer)};
  detacher.onclick=()=>agir({action:"detacher"},detacher);
@@ -391,7 +391,7 @@ SCRIPT_SERVEURS = _PANNEAU + r"""(()=>{const zone=$("srv");if(!zone)return;const
  const source=creerEl("select"),port=creerEl("input",{type:"number",min:1,max:65535}),ajouter=creerEl("button",{type:"button",textContent:T.fp_sd_ajouter}),
   ls=creerEl("label",{textContent:T.fp_sd_source}),lp=creerEl("label",{textContent:T.fp_sd_port}),vide=creerEl("p",{textContent:T.fp_sd_vide}),boite=creerEl("div");
  ls.append(source);lp.append(port);corps.append(ls,lp,ajouter,vide,boite);
- const lister=()=>{const o=[...($("fq")?.options||[])],v=source.value;if(o.length!=source.options.length){source.replaceChildren(...o.map(x=>x.cloneNode(true)));if(v)source.value=v}};
+ const lister=()=>{const o=[...($("fq")?.options||[])].filter(x=>!x.value.startsWith("@")),v=source.value;if(o.length!=source.options.length){source.replaceChildren(...o.map(x=>x.cloneNode(true)));if(v)source.value=v}};
  source.onfocus=source.onpointerdown=lister;
  ajouter.onclick=()=>{if(source.value)agir({action:"ajouter",projet:source.value,port:port.value},ajouter)};
  function peindre(r){lister();vide.hidden=!!r.serveurs.length;if(port.value===""||port.value===propose)port.value=propose=String(r.libre);

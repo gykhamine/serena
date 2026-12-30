@@ -11535,6 +11535,8 @@
   "serveur_fichiers:page_serena_projet": "Projet contenant Serena",
   "serveur_fichiers:page_serena_projet_invalide": "Ce projet n'est plus disponible ou ne contient pas Serena",
   "serveur_fichiers:page_serena_ouvrir": "Ouvrir Serena installée (fichiers)",
+  "serveur_fichiers:page_modeles_ouvrir": "Ouvrir le dossier des modèles",
+  "serveur_fichiers:page_modeles_dossier": "Dossier des modèles",
   "serveur_fichiers:page_serena_installee": "Serena installée (en cours d'exécution)",
   "serveur_fichiers:page_serena_dispo": "Mise à jour disponible",
   "serveur_fichiers:page_serena_admin": "Code administrateur",

@@ -880,7 +880,7 @@ if($("fp")){let dossier="",ouvert=null,vise=null,lien=null;
    const t=await r.text();if(r.status==202)consigner(titre+T.hors_ligne+"\\n"+t);else noter(titre+(r.status==403?T.refus:(r.ok?T.git_ok:T.echec)+"\\n"+t),r.ok,r.ok?5000:12000);if(r.ok)await montrer(dossier)
   }catch(e){noter(titre+(typeof e=="string"?e:T.echec),false,12000)}w?.fin();$("fu").disabled=q.disabled=false};
  q.onchange=()=>{$("fur").textContent="";fermer();ouverts.clear();publiable();if($("fbz"))$("fbz").hidden=["@serena","@modeles"].includes(q.value);montrer();choisi()};
- // bouton de l'onglet Serena : la Serena qui tourne, ouverte dans « Fichiers du projet »
+ // boutons de l'onglet « Fichiers du projet » : la Serena qui tourne, ouverte dans « Fichiers du projet »
  for(const [bouton_,cle,nom] of [["so","@serena","serena_installee"],["smo","@modeles","modeles_dossier"]])if($(bouton_))$(bouton_).onclick=()=>{const a=$("cp_admin");if(a&&!a.value){noter(T.serena_admin_requis,false,8000);viser(a,a);return}
   if(![...q.options].some(o=>o.value==cle))q.add(new Option(T[nom],cle));
   q.value=cle;dossier="";onglet(cartes.indexOf($("fp")));q.onchange();lateral(true)};
@@ -1009,7 +1009,7 @@ if($("inv")){
 if($("bc")){
  // pop-up des compétences : le choix du projet y reflète celui de l'arborescence
  const pop=$("bd"),choixProjet=pop.querySelector(":scope>select");
- $("bo").onclick=()=>{choixProjet.replaceChildren(...[...$("fq").options].map(o=>o.cloneNode(true)));choixProjet.value=$("fq").value;pop.show();charger()};
+ $("bo").onclick=()=>{choixProjet.replaceChildren(...[...$("fq").options].filter(o=>!o.value.startsWith("@")).map(o=>o.cloneNode(true)));choixProjet.value=$("fq").value;pop.show();charger()};
  $("bx").onclick=()=>pop.close();
  const gx=creerEl("button",{type:"button",id:"bgx",textContent:"⋯"});gx.setAttribute("aria-label",T.bac_gestion);gx.setAttribute("aria-pressed","false");pop.prepend(gx);
  gx.onclick=()=>{const oui=pop.classList.toggle("gestion");gx.setAttribute("aria-pressed",oui);const d=pop.querySelector("#bl>details");if(d)d.open=oui};

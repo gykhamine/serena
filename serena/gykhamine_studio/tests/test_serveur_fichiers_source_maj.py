@@ -85,8 +85,11 @@ class Source(unittest.TestCase):
         with urllib.request.urlopen(urllib.request.Request(f"http://127.0.0.1:{self.depot.port}/",
                                     headers={"Cookie": f"serena_auth_{self.depot.port}={self.depot.jeton('connexion', self.depot.code)}"}), timeout=10) as r:
             page = r.read().decode()
-        for i in ('id="ss"', 'id="su"', 'id="sz"', 'id="smd"', 'id="so"', 'id="fq"'):
+        for i in ('id="ss"', 'id="su"', 'id="sz"', 'id="smd"', 'id="fq"', '<option value="@serena">', '<option value="@modeles">'):
             self.assertIn(i, page)
+        onglet_fichiers = page[page.index('id="fp"'):page.index('<aside id="sb"')]
+        for i in ('id="so"', 'id="smo"'):
+            self.assertIn(i, onglet_fichiers)
         ids = re.findall(r'<[a-z]+[^<>]*? id="([\w-]+)"', re.sub(r"<script.*?</script>", "", page, flags=re.S))
         self.assertEqual([i for i, n in Counter(ids).items() if n > 1], [])
 

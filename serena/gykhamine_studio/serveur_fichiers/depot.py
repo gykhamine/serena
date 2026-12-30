@@ -43,7 +43,7 @@ from .requete import (_Requete)
 from .serveur import (_Serveur)
 from .session import (_cle_durable)
 from .projets import (_origine_zip, exporter_projet, preparer_zip, _dossier_prets)
-from .installee import RACINE as RACINE_SERENA
+from .installee import CLE as CLE_SERENA, MODELES, RACINE as RACINE_SERENA
 from .reseau import (adresse_locale)
 from .fichiers import (code_valide, ecrire_etat, lire_etat, lister, nouveau_code)
 from . import page_appli
@@ -380,7 +380,7 @@ class ServeurDepot:
         if self.serena and not public:
             git = self.serena_git()
             x = {k: html.escape(self.textes["serena_" + k]) for k in (
-                "verifier", "maj", "basculer", "ouvrir", "source", "src_reglee", "src_projet", "projet", "src_git", "src_zip", "src_dossier", "url", "branche", "zip", "chemin")}
+                "verifier", "maj", "basculer", "source", "src_reglee", "src_projet", "projet", "src_git", "src_zip", "src_dossier", "url", "branche", "zip", "chemin")}
             bascule = "" if git or not self.serena_depot() else f'<button id="sg" type="button">{x["basculer"]}</button>'
             a = {k: html.escape(self.textes["serena_" + k]) for k in ("dispo", "admin")}
             veilleuse = f'<button id="sl" type="button" hidden><i></i><b>{a["dispo"]}</b></button><p id="sd" role="status" hidden></p>'
@@ -397,7 +397,7 @@ class ServeurDepot:
                      f'<div data-src="zip" hidden><label for="sz">{x["zip"]}</label><input id="sz" type="file" accept=".zip,application/zip"></div>'
                      f'<div data-src="dossier" hidden><label for="smd">{x["chemin"]}</label><input id="smd" {brut}></div>')
             onglet = (f'<details class="carte" open id="s" data-onglet="Serena"><summary>Serena</summary>{veilleuse}{admin}{bascule}{choix}'
-                      f'<button id="sv" type="button">{x["verifier"]}</button><button id="sm" type="button">{x["maj"]}</button><button id="so" type="button">{x["ouvrir"]}</button><button id="smo" type="button">{html.escape(self.textes["modeles_ouvrir"])}</button></details>')
+                      f'<button id="sv" type="button">{x["verifier"]}</button><button id="sm" type="button">{x["maj"]}</button></details>')
         if self.comptes and not public:
             x = {k[3:]: html.escape(v) for k, v in self.textes.items() if k.startswith("cp_")}
             def champ(nom, type_="text", valeur=""):
@@ -508,6 +508,9 @@ class ServeurDepot:
         x = {k[3:]: html.escape(v) for k, v in self.textes.items() if k.startswith("fp_")}
         dossiers = self.cibles() if noms else {}
         options = "".join(f'<option value="{html.escape(n)}" data-t="{self._type(n, dossiers.get(n))}"{" data-git=1" if self.git and n in dossiers and any((p / ".git").exists() for p in (dossiers[n], *dossiers[n].parents)) else ""}>{_libelle_projet(n, self._type(n, dossiers.get(n)))}</option>' for n in noms)
+        if self.serena and not public:      # la Serena qui tourne et ses modèles, directement dans l'arborescence
+            options += "".join(f'<option value="{cle}">{html.escape(self.textes[nom])}</option>'
+                               for cle, nom in ((CLE_SERENA, "serena_installee"), (MODELES, "modeles_dossier")))
         choix = x["choisir"]
         y = {k: html.escape(self.textes[k]) for k in ("arborescence", "fermer", "actions")}
         gestion = ""
@@ -520,6 +523,7 @@ class ServeurDepot:
             f'<details class="carte" open id="fp" data-onglet="{x["titre"]}"><summary>{x["titre"]}</summary>'
             f'<button id="fo" type="button">{y["arborescence"]}</button>'
             + ("" if not self.canal else f'<button id="bo" type="button">{html.escape(self.textes["bac_titre"])}</button>') +
+            ('' if not self.serena or public else ''.join(f'<button id="{i}" type="button">{html.escape(self.textes[k])}</button>' for i, k in (("so", "serena_ouvrir"), ("smo", "modeles_ouvrir")))) +
             f'<button id="fu" type="button" hidden>{x["mettre_a_jour"]}</button><div id="fur"></div><div id="vo" hidden></div>'
             f'<aside id="sb" aria-label="{y["arborescence"]}"><button id="sx" type="button">✕ {y["fermer"]}</button>'
             f'<label for="fq">{x["projet"]}</label><select id="fq">{"" if len(noms) == 1 else f"<option value={chr(34) * 2}>{choix}</option>"}{options}</select>'
