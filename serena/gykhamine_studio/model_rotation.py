@@ -84,9 +84,24 @@ def remember_loaded(kind: str, cfg: dict, path: str) -> None:
 
 
 # ───────────────────────────── liste des modèles ─────────────────────────────
+def racine_modeles(chemin) -> Path:
+    """Dossier « models » d'après un chemin de modèle, rangé dans un sous-dossier par serveur ou encore à plat."""
+    d = Path(str(chemin or "")).expanduser().parent
+    return d.parent if d.name in KINDS else d
+
+
 def models_dir(kind: str, cfg: dict) -> Path:
-    """Dossier des modèles = celui du modèle configuré (suit le dossier de travail : work_dir/models)."""
-    return Path(str(cfg.get(_CLES[kind][1]) or "")).expanduser().parent
+    """Sous-dossier des modèles de CE serveur : models/llama, models/whisper ou models/crispasr (jamais mélangés)."""
+    return racine_modeles(cfg.get(_CLES[kind][1])) / kind
+
+
+def resoudre(kind: str, chemin: str) -> str:
+    """Ancien réglage (modèle à la racine de « models », puis rangé) : le fichier du même nom dans le sous-dossier du serveur.
+    Sinon le chemin est rendu tel quel : jamais un autre modèle à la place de celui demandé."""
+    if not chemin:
+        return chemin
+    rangé = racine_modeles(chemin) / kind / Path(str(chemin)).name
+    return str(rangé) if rangé.is_file() else str(chemin)
 
 
 def list_models(kind: str, cfg: dict) -> list[str]:
@@ -108,7 +123,7 @@ def list_models(kind: str, cfg: dict) -> list[str]:
             continue
         out.append(str(f))
     cur = str(cfg.get(_CLES[kind][1]) or "")
-    if cur and Path(cur).is_file() and cur not in out:
+    if cur and Path(cur).is_file() and cur not in out and racine_modeles(cfg.get(_CLES[kind][1])) not in Path(cur).expanduser().parents:
         out.append(cur)          # le modèle configuré hors dossier reste sélectionnable
     return out
 
@@ -275,6 +290,7 @@ def swap(kind: str, cfg: dict, path: str, primary: bool = True) -> Swap:
     primary=False : serveur supplémentaire, l'identifiant de routeur « principal » (celui des requêtes par défaut) reste celui du serveur principal."""
     if kind not in KINDS:
         return Swap(False, False, kind)
+    path = resoudre(kind, path)
     if not Path(path).is_file():
         return Swap(False, False, tf("model_rotation.missing", path))
     if not _joignable(kind, cfg):

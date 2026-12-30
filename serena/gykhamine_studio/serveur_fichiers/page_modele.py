@@ -72,7 +72,7 @@ __LOGO__
 <details class="carte" open data-onglet="__ENVOYER__"><summary>__ENVOYER__</summary><form id="f">
 <label for="x">__CHOISIR__</label><input id="x" type="file" multiple required><div id="xn" role="status" style="white-space:pre-wrap;overflow-wrap:anywhere;font-weight:bold"></div>__MAJ____INSTALLER__<button id="b">__ENVOYER__</button></form>
 <ul id="l"></ul></details>__GIT__
-__TOR____FP____CANAL____DOCAPI____SERENA____HUB____IA__
+__TOR____FP____CANAL____DOCAPI____SERENA____HUB____IA____LLAMA__
 <details class="carte" open data-onglet="__TELECHARGER__"><summary>__TELECHARGER__</summary><button id="v" type="button">__AFFICHER__</button><div id="t"></div></details>__CREER__<details class="carte" open id="lg" data-onglet="__LOG__"><summary>__LOG__</summary><button id="lv" type="button">__LOG_VIDER__</button><button id="bnotif" type="button" hidden></button><div id="lj" role="log"></div></details><div id="cv" hidden><div class="actions"><button type="button" class="zm" data-d="-2">A−</button><button type="button" class="zm" data-d="2">A+</button><button type="button" id="cx">✕</button></div><p><b id="cn"></b></p><pre id="ce" tabindex="0"></pre></div><script>
 const T=__JS__,$=i=>document.getElementById(i);
 function teinter(s){const t=s.selectedOptions[0]?.dataset.t;s.className=t?"t-"+t:""}

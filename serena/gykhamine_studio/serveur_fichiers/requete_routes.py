@@ -101,6 +101,8 @@ class _Routes:
     def do_GET(self):
         if not self._local():
             return self._repondre(403)
+        if self._est_llama():
+            return self._vers_llama()
         if urlsplit(self.path).path not in ("/", "/logo.png", "/icone.png", "/favicon.ico", "/sw.js", "/ac.crt") and self._occupe():   # lien recopié sur un autre appareil
             return self._repondre(423)
         if (urlsplit(self.path).path.startswith("/f/") or urlsplit(self.path).path in ("/p", "/c")) and not self._verifie():
@@ -156,6 +158,8 @@ class _Routes:
         url = urlsplit(self.path)
         if not self._local():
             return self._repondre(403)
+        if self._est_llama():
+            return self._vers_llama()
         if url.path == "/actif":
             return self._activite(url.query == "geste=1")
         if url.path == "/connexion":

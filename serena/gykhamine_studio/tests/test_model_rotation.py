@@ -65,9 +65,12 @@ class _H(BaseHTTPRequestHandler):
 class Rotation(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
-        self.d = Path(self.tmp.name)
-        for n in ("a.gguf", "b.gguf", "mmproj-x.gguf", "ggml-base.bin", "ggml-small.bin", "ggml-silero-v5.bin", "notes.txt"):
-            (self.d / n).write_bytes(b"x")
+        self.racine = Path(self.tmp.name)
+        for serveur in ("llama", "whisper", "crispasr"):      # un sous-dossier de modèles par serveur
+            (self.racine / serveur).mkdir()
+            for n in ("a.gguf", "b.gguf", "mmproj-x.gguf", "ggml-base.bin", "ggml-small.bin", "ggml-silero-v5.bin", "notes.txt"):
+                (self.racine / serveur / n).write_bytes(b"x")
+        self.d = self.racine / "llama"
         self.srv = []
 
     def tearDown(self):
@@ -82,13 +85,20 @@ class Rotation(unittest.TestCase):
     def cfg(self, kind, srv):
         cle = {"llama": "llama", "whisper": "whisper", "crispasr": "crispasr"}[kind]
         return {f"{cle}_host": "127.0.0.1", f"{cle}_port": str(srv.server_port),
-                f"{cle}_model_path": str(self.d / ("ggml-base.bin" if kind == "whisper" else "a.gguf"))}
+                f"{cle}_model_path": str(self.racine / kind / ("ggml-base.bin" if kind == "whisper" else "a.gguf"))}
 
     def test_liste_ecarte_projecteur_vad_et_autres_extensions(self):
         cfg = self.cfg("llama", self.faux("llama"))
         self.assertEqual([Path(p).name for p in mr.list_models("llama", cfg)], ["a.gguf", "b.gguf"])
         cfg = self.cfg("whisper", self.faux("whisper"))
         self.assertEqual([Path(p).name for p in mr.list_models("whisper", cfg)], ["ggml-base.bin", "ggml-small.bin"])
+
+    def test_un_sous_dossier_par_serveur(self):
+        (self.racine / "ancien.gguf").write_bytes(b"x")
+        cfg = {"llama_model_path": str(self.racine / "ancien.gguf")}      # ancien réglage, à la racine
+        self.assertEqual({Path(p).parent.name for p in mr.list_models("llama", cfg)}, {"llama"})
+        self.assertEqual(mr.resoudre("llama", str(self.racine / "a.gguf")), str(self.racine / "llama" / "a.gguf"))
+        self.assertEqual(mr.resoudre("llama", str(self.racine / "ancien.gguf")), str(self.racine / "ancien.gguf"))
 
     def test_llama_bascule_sans_couper(self):
         s = self.faux("llama"); cfg = self.cfg("llama", s)
@@ -113,24 +123,24 @@ class Rotation(unittest.TestCase):
     def test_whisper_et_crispasr_load(self):
         for kind, f in (("whisper", "ggml-small.bin"), ("crispasr", "b.gguf")):
             s = self.faux(kind); cfg = self.cfg(kind, s); cfg["crispasr_backend"] = "kokoro"
-            r = mr.swap(kind, cfg, str(self.d / f))
+            r = mr.swap(kind, cfg, str(self.racine / kind / f))
             self.assertTrue(r.ok, r.message)
             chemin, corps = s.posts[-1]
-            self.assertEqual(chemin, "/load"); self.assertIn(str(self.d / f).encode(), corps)
-            self.assertEqual(mr.loaded_model(kind, cfg), str(self.d / f))
+            self.assertEqual(chemin, "/load"); self.assertIn(str(self.racine / kind / f).encode(), corps)
+            self.assertEqual(mr.loaded_model(kind, cfg), str(self.racine / kind / f))
         self.assertIn(b"kokoro", corps)
 
     def test_load_refuse_demande_la_relance(self):
         s = self.faux("whisper"); s.refuse_load = True
-        r = mr.swap("whisper", self.cfg("whisper", s), str(self.d / "ggml-small.bin"))
+        r = mr.swap("whisper", self.cfg("whisper", s), str(self.racine / "whisper" / "ggml-small.bin"))
         self.assertFalse(r.ok); self.assertTrue(r.fallback)
 
     def test_echecs_definitifs(self):
         s = self.faux("whisper"); cfg = self.cfg("whisper", s)
-        r = mr.swap("whisper", cfg, str(self.d / "absent.bin"))
+        r = mr.swap("whisper", cfg, str(self.racine / "whisper" / "absent.bin"))
         self.assertFalse(r.ok); self.assertFalse(r.fallback)
         s.shutdown(); s.server_close(); self.srv.remove(s)
-        r = mr.swap("whisper", cfg, str(self.d / "ggml-small.bin"))
+        r = mr.swap("whisper", cfg, str(self.racine / "whisper" / "ggml-small.bin"))
         self.assertFalse(r.ok); self.assertFalse(r.fallback)
 
     def test_arguments_routeur(self):

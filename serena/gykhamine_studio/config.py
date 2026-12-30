@@ -2146,9 +2146,9 @@ def derive_work_dir_paths(work_dir: str) -> dict:
         "nginx_media_path": str(wd / "nginx" / "media"),
         "coturn_dir": str(wd / "coturn"),
         "pg_backup_dir": str(wd / "backups" / "postgres"),
-        "llama_model_path": str(models_dir / Path(DEFAULT_CONFIG["llama_model_path"]).name),
-        "whisper_model_path": str(models_dir / Path(DEFAULT_CONFIG["whisper_model_path"]).name),
-        "crispasr_model_path": str(models_dir / Path(DEFAULT_CONFIG["crispasr_model_path"]).name),
+        "llama_model_path": str(models_dir / "llama" / Path(DEFAULT_CONFIG["llama_model_path"]).name),
+        "whisper_model_path": str(models_dir / "whisper" / Path(DEFAULT_CONFIG["whisper_model_path"]).name),
+        "crispasr_model_path": str(models_dir / "crispasr" / Path(DEFAULT_CONFIG["crispasr_model_path"]).name),
     }
 
 
@@ -2237,6 +2237,11 @@ def apply_work_dir(work_dir: str):
     wd = Path(work_dir)
     DEFAULT_CONFIG["work_dir"] = str(wd)
     DEFAULT_CONFIG.update(derive_work_dir_paths(work_dir))
+    for serveur in ("llama", "whisper", "crispasr"):      # un dossier de modèles par serveur
+        try:
+            (Path(DEFAULT_CONFIG["llama_model_path"]).parent.parent / serveur).mkdir(parents=True, exist_ok=True)
+        except OSError:
+            journaliser_erreur()
     _prepare_work_tree(wd)
     adopt_legacy_conf()
     from .droits import veiller
@@ -2505,7 +2510,7 @@ DEFAULT_CONFIG = {
 
     # LLaMA Server
     "llama_server_path": "/bin/llama-server",
-    "llama_model_path": str(GS_ROOT_DIR / "models" / "gysingner.gguf"),   # suit le dossier de travail (derive_work_dir_paths)
+    "llama_model_path": str(GS_ROOT_DIR / "models" / "llama" / "gysingner.gguf"),   # suit le dossier de travail (derive_work_dir_paths)
     "llama_host": "",
     "llama_port": "",
     # Rotation des modèles à chaud (model_rotation.py) : llama-server en mode routeur (--models-dir) pour changer de modèle sans redémarrer
@@ -2516,7 +2521,7 @@ DEFAULT_CONFIG = {
 
     # Whisper.cpp Server (reconnaissance vocale, mode "whispercpp")
     "whisper_server_path": "/bin/whisper-server",
-    "whisper_model_path": str(GS_ROOT_DIR / "models" / "ggml-base.bin"),   # suit le dossier de travail (derive_work_dir_paths)
+    "whisper_model_path": str(GS_ROOT_DIR / "models" / "whisper" / "ggml-base.bin"),   # suit le dossier de travail (derive_work_dir_paths)
     "whisper_host": "127.0.0.1",
     "whisper_port": "8081",
     "autocomplete_preload": True,  # autocomplétion : modules du projet et listes installées chargés en arrière-plan dès le premier éditeur
@@ -2530,7 +2535,7 @@ DEFAULT_CONFIG = {
     # famille que llama.cpp/whisper.cpp : un seul binaire C++, ggml, mode
     # --server avec endpoint OpenAI-compatible POST /v1/audio/speech)
     "crispasr_server_path": "/bin/crispasr",
-    "crispasr_model_path": str(GS_ROOT_DIR / "models" / "kokoro-82m.gguf"),   # suit le dossier de travail (derive_work_dir_paths)
+    "crispasr_model_path": str(GS_ROOT_DIR / "models" / "crispasr" / "kokoro-82m.gguf"),   # suit le dossier de travail (derive_work_dir_paths)
     "crispasr_codec_model_path": "",  # compagnon optionnel (codec/BERT) requis par certains backends (qwen3-tts, moss-tts, melotts…)
     "crispasr_voice_dir": "",         # dossier de voix (--voice-dir), optionnel
     "crispasr_backend": "kokoro",     # kokoro / qwen3-tts / chatterbox / piper / vibevoice-tts / etc.

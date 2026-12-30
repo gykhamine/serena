@@ -37,6 +37,7 @@ from .rendu import (_CSS_CHAMPS, _css_code, _css_types, _libelle_projet)
 from .page_modele import (_PAGE)
 from .carnet import carte as carte_carnet
 from .page_blackops import CARTE as CARTE_BLACKOPS, CARTE_AGENTGY, CARTE_SERVEURS
+from .page_llama import carte as carte_llama
 from .page_deeper import pop_up as pop_up_deeper
 from .requete import (_Requete)
 from .serveur import (_Serveur)
@@ -56,7 +57,7 @@ class ServeurDepot:
                  projet=lambda: None, appliquer=None, examiner=None, git=None,
                  serena_etat=lambda: "", code_admin: str = "",
                  code: str = "", serena=None, serena_git=lambda: False, serena_depot=lambda: False,
-                 projets=None, hub=None, ia=None, blackops=None, agentgy=None, serveurs=None, sur_installe=lambda p: None, sur_journal=lambda ligne: None, sur_modifie=lambda racine, fichier: None,
+                 projets=None, hub=None, ia=None, blackops=None, agentgy=None, llama=None, serveurs=None, sur_installe=lambda p: None, sur_journal=lambda ligne: None, sur_modifie=lambda racine, fichier: None,
                  langue=None, createur=None, comptes=None, gestion=None, superadmin=None, services=None, ops=None, types: dict | None = None, utilisateur=lambda: None, profil=None,
                  sur_deplace=lambda racine, ecrits, supprimes: None, hotes=lambda: (), session_unique: bool = False, tous_projets: bool = False, cloner=None, memoire=None, facteur=None, canal=None):
         self.hub, self.ia = hub, ia
@@ -91,6 +92,7 @@ class ServeurDepot:
         self.photo = ""
         self.blackops = blackops
         self.agentgy = agentgy
+        self.llama = llama
         self.serveurs = serveurs
         for nom, decalage in page_appli.DECALAGE.items():      # un relais par place : django0, django1…
             if nom.startswith("django"):
@@ -419,6 +421,7 @@ class ServeurDepot:
                 from ..page_hub import onglet as onglet_hub
             except ImportError:
                 from page_hub import onglet as onglet_hub
+        page = page.replace("__LLAMA__", carte_llama(self.textes) if self.llama else "")      # aussi en accès public
         page = page.replace("__HUB__", (carte_services(self.textes) if self.services and not public else "") + (onglet_hub(self.textes) if self.hub and not public else "") + ("" if public else pop_up_deeper(self.textes)))
         bloc_ia = ""
         if self.ia and not public and (projets_ia := list(self.cibles())):

@@ -31,6 +31,7 @@ from ...database import save_config, get_recent_projects, get_recent_projects_fu
 from ...ui_icons import tab_label_box
 from .. import super_admin, tor_hidden_service_dialog as tor
 from ...serveur_fichiers.relais import DECALAGE
+from ...serveur_fichiers.page_llama import PageLlama
 from .. import super_admin
 from ... import agentgy, blackops
 
@@ -180,14 +181,22 @@ class FileServerMixin:
     def _open_file_server_window(self, *_):
         self._term_armed = 0.0      # la fenêtre reste au premier plan (pas de retour au terminal)
         dialog = Gtk.Dialog(title=_k("section"), transient_for=self.get_root()); dialog.add_css_class("rounded-dialog")
-        dialog.set_default_size(520, 640)
+        dialog.set_default_size(980, 640)   # assez large pour les QR côte à côte
         enable_window_controls(dialog, _k("section"))
         boite = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
         set_margins(boite, 16)
+        haut = Gtk.CenterBox()
+        relancer = Gtk.Button(halign=Gtk.Align.START, valign=Gtk.Align.START)
+        relancer.set_child(tab_label_box("view-refresh-symbolic", _k("redemarrer")))
+        relancer.connect("clicked", self._run_file_server_restart)
+        haut.set_start_widget(relancer)
+        marque = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
         if LOGO.is_file():
-            logo = Gtk.Image.new_from_file(str(LOGO)); logo.set_pixel_size(96); boite.append(logo)
+            logo = Gtk.Image.new_from_file(str(LOGO)); logo.set_pixel_size(48); marque.append(logo)
             logo.add_css_class("serena-logo")
-        nom = Gtk.Label(label="Serena"); nom.add_css_class("title-2"); nom.add_css_class("serena-nom"); boite.append(nom)
+        nom = Gtk.Label(label="Serena"); nom.add_css_class("title-2"); nom.add_css_class("serena-nom"); marque.append(nom)
+        haut.set_center_widget(marque)
+        boite.append(haut)
         ui = {}
         onglets, pages = Gtk.Notebook(vexpand=True, hexpand=True), {}
         for cle in ("qr", "serveur", "partage"):      # QR codes en premier
@@ -229,12 +238,11 @@ class FileServerMixin:
         valider.connect("clicked", lambda *_: self._depot_changer_code_admin(champ)); boite.append(valider)
         self._depot_section_2fa(boite)
         boite = pages["qr"]
-        self._depot_section_qr(boite, ui, "code", "adresse", "onion")      # QR de connexion en premier : scanner suffit
+        self._depot_section_qr(boite, ui, "code", "adresse", "onion", "admin")      # côte à côte, connexion en premier
         ui["voir"] = Gtk.ToggleButton()      # codes et leurs QR masqués tant qu'on ne les demande pas (capture d'écran)
         ui["voir"].connect("toggled", lambda *_: self._depot_afficher())
         ui["voir"].connect("unmap", lambda b: b.set_active(False))      # fenêtre réduite ou fermée : de nouveau masqués
         boite.append(ui["voir"])
-        self._depot_section_qr(boite, ui, "admin")
         ui["info"] = Gtk.Label(wrap=True, selectable=True, justify=Gtk.Justification.CENTER)
         boite.append(ui["info"])
         self._depot_section_partage(dialog, pages["partage"], ui)
@@ -246,12 +254,25 @@ class FileServerMixin:
         self._depot_dialog = dialog
         dialog.present()
 
+        def suivre():
+            if self._depot_dialog is not dialog or not dialog.get_mapped():
+                return False
+            self._depot_afficher()      # adresse IP changée : QR refaits
+            return True
+        GLib.timeout_add_seconds(5, suivre)
+
     def _depot_section_qr(self, boite, ui, *noms):
-        """Un titre et une image par QR code, remplis par _depot_afficher."""
+        """QR codes côte à côte (retour à la ligne seulement si la fenêtre est étroite), remplis par _depot_afficher."""
+        rangee = Gtk.FlowBox(selection_mode=Gtk.SelectionMode.NONE, min_children_per_line=2, max_children_per_line=len(noms),
+                             column_spacing=8, row_spacing=8, halign=Gtk.Align.CENTER, hexpand=True)
         for nom in noms:
-            ui["titre_qr_" + nom] = Gtk.Label(wrap=True, justify=Gtk.Justification.CENTER)
+            case = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+            ui["titre_qr_" + nom] = Gtk.Label(wrap=True, justify=Gtk.Justification.CENTER, max_width_chars=22)
             ui["qr_" + nom] = Gtk.Picture(); ui["qr_" + nom].set_size_request(220, 220); ui["qr_" + nom].set_halign(Gtk.Align.CENTER)
-            boite.append(ui["titre_qr_" + nom]); boite.append(ui["qr_" + nom])
+            case.append(ui["titre_qr_" + nom]); case.append(ui["qr_" + nom])
+            rangee.append(case)
+            ui["case_qr_" + nom] = case.get_parent()
+        boite.append(rangee)
 
     def _depot_image_qr(self, donnees: str):
         """PNG du QR, gardé en cache : la fenêtre est rafraîchie souvent."""
@@ -480,6 +501,7 @@ class FileServerMixin:
             ui["qr_" + nom].set_visible(bool(image))
             ui["titre_qr_" + nom].set_label(titre)
             ui["titre_qr_" + nom].set_visible(bool(image))
+            ui["case_qr_" + nom].set_visible(bool(image))      # sinon la case vide garde sa place
         if not depot:
             ui["info"].set_label(_k("demarrage" if self._depot_demarrage else "arrete"))
             return
@@ -656,6 +678,7 @@ class FileServerMixin:
                 ia=PageIA(self.app_principale),
                 blackops=PageBlackOps(self.app_principale),
                 agentgy=PageAgentGy(self.app_principale),
+                llama=PageLlama(self.app_principale),
                 serveurs=PageServeursDjango(self.app_principale),
                 hub=PageHub(self.app_principale, work_subdir("conf") / "hub_sources.json", apres_maj=lambda d: GLib.idle_add(self._depot_hub_maj, d)),
                 serena_etat=self._depot_serena_etat,
@@ -1222,4 +1245,23 @@ class FileServerMixin:
                 self._depot_log(_k("arrete"))
             except Exception:
                 signaler_erreur()
-        threading.Thread(target=_travail, daemon=True).start()
+        self._depot_fil_arret = threading.Thread(target=_travail, daemon=True)
+        self._depot_fil_arret.start()
+
+    def _run_file_server_restart(self, *_):
+        """Arrêt puis démarrage, une fois le port et le pare-feu libérés. Serveur éteint : simple démarrage."""
+        if self._depot_demarrage:
+            return
+        fil = None
+        if self._depot:
+            self._run_file_server_stop()
+            fil = self._depot_fil_arret
+
+        def relancer():
+            if fil and fil.is_alive():
+                return True
+            if not (self._depot or self._depot_demarrage):
+                self._depot_montrer = True
+                self._run_file_server_start()
+            return False
+        GLib.timeout_add(200, relancer)

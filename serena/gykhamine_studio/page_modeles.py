@@ -12,12 +12,22 @@ NOMS = {"llama": "Llama", "whisper": "Whisper", "crispasr_tts": "CrispASR"}
 
 def dossier_modeles() -> Path:
     from .config import DEFAULT_CONFIG      # suit le dossier de travail (derive_work_dir_paths)
-    return Path(DEFAULT_CONFIG["llama_model_path"]).parent
+    from .model_rotation import racine_modeles
+    return racine_modeles(DEFAULT_CONFIG["llama_model_path"])
 
 
 def modeles(dossier: Path) -> list[str]:
     """Modèles du dossier, sous-dossiers compris (chemins relatifs)."""
     return sorted(p.relative_to(dossier).as_posix() for p in dossier.rglob("*") if p.suffix.lower() in EXTENSIONS and p.is_file())
+
+
+def sous_dossier(nom: str) -> str:
+    return "crispasr" if nom == "crispasr_tts" else nom
+
+
+def modeles_de(liste: list[str], nom: str) -> list[str]:
+    """Les seuls modèles du sous-dossier de ce serveur."""
+    return [m for m in liste if m.startswith(sous_dossier(nom) + "/")]
 
 
 def _port(v) -> str:
@@ -71,7 +81,7 @@ def traiter(app, d: dict) -> dict:
                 arret["port"] = _port(d["port"])
             auto.call_method(app, *auto._IA, "_stop_ai_service", arret)
         elif action == "demarrer":
-            if d.get("modele") not in liste:      # seulement un fichier du dossier « models »
+            if d.get("modele") not in modeles_de(liste, nom):      # seulement un fichier du dossier « models »
                 raise ValueError(tf("automation.py:err:ia_modele", nom, d.get("modele") or "-"))
             binaire = str(cfg.get(cle_bin) or "")
             if not (binaire and Path(binaire).is_file()):
@@ -81,7 +91,7 @@ def traiter(app, d: dict) -> dict:
                  "host": _sur(d.get("hote") or cfg.get(cle_hote) or "127.0.0.1"), "port": _port(d.get("port") or cfg.get(cle_port) or port0)}
             if nom == "crispasr_tts":
                 codec = d.get("codec")
-                if codec and codec not in liste:
+                if codec and codec not in modeles_de(liste, nom):
                     raise ValueError(str(codec))
                 p.update(codec_path=str(dossier / codec) if codec else str(cfg.get("crispasr_codec_model_path") or ""),
                          voice_dir=str(cfg.get("crispasr_voice_dir") or ""),
@@ -96,7 +106,7 @@ def traiter(app, d: dict) -> dict:
         port, courant = str(cfg.get(cle_port) or port0), Path(str(cfg.get(cle_mod) or ""))
         auto.call_method(app, *auto._IA, "_ai_scan", {"names": [nom]})
         instances = [{"port": str(i.port), "modele": Path(str(i.model or "")).name, "actif": bool(i.alive)} for i in ia._ai_reg().list(nom)]
-        services.append({"instances": instances, "hote": str(cfg.get(_hote) or "127.0.0.1"), "nom": nom, "titre": titre, "port": port, "actif": bool(ia._ai_service_alive(nom, port)),
+        services.append({"modeles": modeles_de(liste, nom), "instances": instances, "hote": str(cfg.get(_hote) or "127.0.0.1"), "nom": nom, "titre": titre, "port": port, "actif": bool(ia._ai_service_alive(nom, port)),
                          "modele": courant.relative_to(dossier).as_posix() if courant.is_relative_to(dossier) else ""})
     from . import model_rotation as rot
     from .database import TOKEN_RESET_PERIOD_LABELS, get_token_usage
@@ -124,8 +134,8 @@ window.panneauIA=racine=>{const adm=el("input",{type:"password",placeholder:"Cod
    carte(el("b",{textContent:"Serveur d'inférence"}),el("div",{textContent:j.cible}),port,b("Appliquer le port",()=>env({serveur:"port",valeur:port.value})),
     adr,b("Appliquer l'adresse",()=>env({serveur:"adresse",valeur:adr.value})),...(j.bascule?[b("Rétablir la configuration",()=>env({serveur:"retablir"}))]:[])),
    el("small",{textContent:"Dossier : "+j.dossier+(j.modeles.length?"":" (aucun modèle)")}),
-   ...j.services.map(s=>{const m=choix(j.modeles.map(n=>[n,n]),s.modele),ho=champ(s.hote,"Hôte"),po=champ(s.port,"Port"),plus={};
-    if(s.nom=="crispasr_tts"){plus.backend=champ(j.crispasr.backend,"Moteur");plus.voix=champ(j.crispasr.voice,"Voix");plus.codec=choix([["","Codec : celui de la configuration"],...j.modeles.map(n=>[n,n])],"")}
+   ...j.services.map(s=>{const m=choix(s.modeles.map(n=>[n,n]),s.modele),ho=champ(s.hote,"Hôte"),po=champ(s.port,"Port"),plus={};
+    if(s.nom=="crispasr_tts"){plus.backend=champ(j.crispasr.backend,"Moteur");plus.voix=champ(j.crispasr.voice,"Voix");plus.codec=choix([["","Codec : celui de la configuration"],...s.modeles.map(n=>[n,n])],"")}
     return carte(el("b",{textContent:(s.actif?"🟢 ":"⚪ ")+s.titre}),m,ho,po,...Object.values(plus),
      b("▶ Démarrer / changer de modèle",()=>env({serveur:"demarrer",nom:s.nom,modele:m.value,hote:ho.value,port:po.value,...Object.fromEntries(Object.entries(plus).map(([c,v])=>[c,v.value]))})),
      b("■ Arrêter tout",()=>env({serveur:"arreter",nom:s.nom})),

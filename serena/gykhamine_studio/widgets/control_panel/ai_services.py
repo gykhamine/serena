@@ -314,6 +314,7 @@ class AiServicesMixin:
         codec_path, voice_dir, backend, voice). Port où ce type tourne déjà -> changement de modèle à chaud ; port occupé par autre chose -> port libre voisin
         (réglage <type>_auto_port) ; sinon NOUVEAU serveur, à côté des autres."""
         kind, cfg, host = ai.KIND[name], self.get_config(), p.get("host") or "127.0.0.1"
+        p = {**p, "model_path": rot.resoudre(kind, p.get("model_path") or "")}
         try:
             port_int = int(p["port"])
         except (TypeError, ValueError, KeyError):

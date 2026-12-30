@@ -665,6 +665,8 @@ def _demarrer_modele(nom: str, attente: int) -> bool:
         executable = bool(binaire) and bool(shutil.which(binaire) or (Path(binaire).is_file() and os.access(binaire, os.X_OK)))
         if not executable:
             raise RuntimeError(tf("automation.py:err:ia_binaire", nom, binaire or "-"))
+        from .model_rotation import resoudre
+        modele = resoudre("crispasr" if nom == "crispasr_tts" else nom, modele)
         if not (modele and Path(modele).is_file()):
             raise RuntimeError(tf("automation.py:err:ia_modele", nom, modele or "-"))
         _exiger_sudo()

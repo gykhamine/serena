@@ -336,6 +336,15 @@ def brancher_webkit() -> bool:
             except Exception:  # noqa: BLE001
                 signaler_erreur()
             try:
+                from .anti_glisser import SCRIPT_WEB
+                ucm = self.get_user_content_manager()
+                if not getattr(ucm, "_gy_anti_glisser", False):
+                    ucm.add_script(wk.UserScript.new(SCRIPT_WEB, wk.UserContentInjectedFrames.ALL_FRAMES,
+                                                     wk.UserScriptInjectionTime.START, None, None))
+                    ucm._gy_anti_glisser = True
+            except Exception:  # noqa: BLE001
+                signaler_erreur()
+            try:
                 ucm = self.get_user_content_manager()
                 if not getattr(ucm, "_gy_sel_css", False):
                     ucm.add_style_sheet(wk.UserStyleSheet.new(WEB_CSS_CLAIR if est_clair() else WEB_CSS, wk.UserContentInjectedFrames.ALL_FRAMES,
@@ -480,6 +489,11 @@ def installer(css_app=None) -> None:
     from gi.repository import Adw, Gdk, Gtk
     if Gdk.Display.get_default() is None:
         return
+    try:
+        from . import anti_glisser
+        anti_glisser.installer()
+    except Exception:  # noqa: BLE001
+        signaler_erreur()
     gestionnaire = Adw.StyleManager.get_default()
     _aligner_adw(gestionnaire)
     import sys
