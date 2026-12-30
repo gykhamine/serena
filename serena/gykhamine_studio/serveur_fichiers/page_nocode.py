@@ -351,7 +351,7 @@ SCRIPT = SCRIPT[:-len("</script>")] + r"""
   api(c,actions);if(actions.children.length)c.sortie.append(actions);pincement(c);appliquerZoom(c)}
  let refuse="";      // nom que l'utilisateur n'a pas voulu remplacer : plus de question à chaque exécution
  async function sauver(dire){try{const r=await requete("/nb",{},JSON.stringify({action:"sauver",fichier:nomf.value,empreinte,cellules:donnees(),garde,script}));
-   nomf.value=r.fichier;empreinte=r.empreinte;garder();if(dire)noter(T.fp_enregistre+" : "+r.fichier+(/[.]pyw?$/i.test(r.fichier)?"":" · notebook_script/"));window.majArbre?.()}
+   nomf.value=r.fichier;empreinte=r.empreinte;garder();noterPropre();listerNb();if(dire)noter(T.fp_enregistre+" : "+r.fichier+(/[.]pyw?$/i.test(r.fichier)?"":" · notebook_script/"));window.majArbre?.()}
   catch(e){const nom=nomf.value.trim();
    if(e!=T.fp_existe||!nom)return noter(typeof e=="string"?e:T.echec,false,12000);
    // le fichier existe mais la page a perdu son lien avec lui : on le met à jour, avec accord
@@ -367,7 +367,7 @@ SCRIPT = SCRIPT[:-len("</script>")] + r"""
   let cible=choisi||script;
   if(!cible){cible=await demander(T.fp_nb_chemin_script,(nomf.value.trim().replace(/[.]ipynb$/i,"")||"script")+".py");if(!cible?.trim())return}
   try{const r=await requete("/nb",{},JSON.stringify({action:"script",cible,remplacer:!!remplacer,empreinte_script:cible==script?scriptE:"",fichier:nomf.value,empreinte,cellules:donnees()}));
-   script=r.script;scriptE=r.empreinte_script;if(r.empreinte)empreinte=r.empreinte;garder();noter(T.fp_enregistre+" : "+script);window.majArbre?.()}
+   script=r.script;scriptE=r.empreinte_script;if(r.empreinte)empreinte=r.empreinte;garder();noterPropre();listerNb();noter(T.fp_enregistre+" : "+script);window.majArbre?.()}
   catch(e){if((e==T.fp_existe||e==T.fp_conflit)&&!remplacer){if(await demander(cible+" : "+e+". "+T.fp_remplacer+" ?"))await ecrireScript(true,cible)}
    else noter(typeof e=="string"?e:T.echec,false,12000)}}
  // retours de l'API : page, fichiers du canal, journal
@@ -473,11 +473,27 @@ SCRIPT = SCRIPT[:-len("</script>")] + r"""
    {const a=creerEl("a",{href:URL.createObjectURL(new Blob([octets])),download:r.nom});a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}}
   catch(e){noter(typeof e=="string"?e:T.echec,false,12000)}finally{w.fin()}};
  let projetVu;
- projet.onchange=()=>{if(projet.value==projetVu)return;projetVu=projet.value;empreinte="";nomf.value="";garde=null;script=scriptE="";montrerGarde();cellules.forEach(c=>{c.canal=null;retours(c)});dessiner();garder()};
- nomf.onchange=()=>{empreinte="";script=scriptE="";garder()};
+ // choix d'un autre notebook (ou script) du projet, dans la barre latérale ; relu chaque fois que la liste redevient visible
+ const choixNb=creerEl("select");choixNb.setAttribute("aria-label",T.fp_nb_ouvrir);let listeVue="";
+ const contenu=()=>JSON.stringify(cellules.map(c=>[c.type,c.code]));
+ const noterPropre=()=>{try{sessionStorage.setItem("carnet2p",contenu())}catch(e){}};
+ const modifie=()=>{let p=null;try{p=sessionStorage.getItem("carnet2p")}catch(e){}return cellules.some(c=>c.code.trim())&&p!=contenu()};
+ const montrerChoix=()=>{choixNb.value=nomf.value;if(choixNb.selectedIndex<0)choixNb.value=""};
+ async function listerNb(){const nom=projet.value;let f=[];if(nom)try{f=(await canalAppel({action:"arbre",projet:nom})).fichiers}catch(e){}
+  if(nom!=projet.value)return;const vue=JSON.stringify([nom,f.filter(x=>/[.](ipynb|pyw?)$/i.test(x))]);
+  if(vue!=listeVue){listeVue=vue;const noms=JSON.parse(vue)[1];
+   choixNb.replaceChildren(new Option(T.fp_nb_ouvrir+"…",""),...[[".ipynb",/[.]ipynb$/i],[".py",/[.]pyw?$/i]].flatMap(([titre,motif])=>{const l=noms.filter(x=>motif.test(x));
+    if(!l.length)return [];const g=creerEl("optgroup",{label:titre});g.append(...l.map(x=>new Option(x,x)));return [g]}))}
+  montrerChoix()}
+ choixNb.onchange=async()=>{const nom=choixNb.value;montrerChoix();if(!nom||nom==nomf.value)return;
+  if(!actif&&modifie()&&!await demander(T.fp_nb_abandon))return;
+  await window.ouvrirNotebook(projet.value,nom);montrerChoix()};
+ new IntersectionObserver(v=>{if(v.some(x=>x.isIntersecting))listerNb()}).observe(choixNb);
+ projet.onchange=()=>{if(projet.value==projetVu)return;projetVu=projet.value;setTimeout(listerNb);empreinte="";nomf.value="";garde=null;script=scriptE="";montrerGarde();cellules.forEach(c=>{c.canal=null;retours(c)});dessiner();garder()};
+ nomf.onchange=()=>{empreinte="";script=scriptE="";garder();montrerChoix()};
  // ouverture d'un .ipynb depuis les fichiers du projet
  window.ouvrirNotebook=async(nom,chemin,texte)=>{if(actif)return noter(T.occupe,false);try{projet.value=nom;const r=await requete("/nb",{},JSON.stringify({action:"ouvrir",fichier:chemin,texte}));
-   cellules=[];nomf.value=r.fichier;empreinte=r.empreinte;garde=r.garde;script=r.script||"";scriptE=r.empreinte_script||"";montrerGarde();r.cellules.forEach(d=>ajouter(d));if(!cellules.length)ajouter();garder();
+   cellules=[];nomf.value=r.fichier;empreinte=r.empreinte;garde=r.garde;script=r.script||"";scriptE=r.empreinte_script||"";montrerGarde();r.cellules.forEach(d=>ajouter(d));if(!cellules.length)ajouter();garder();noterPropre();listerNb();
    onglet(cartes.findIndex(x=>x.id=="nbk"));dessiner()}catch(e){noter(typeof e=="string"?e:T.echec,false,12000)}};
  window.convertirNotebook=async(nom,chemin,texte)=>{if(actif)return noter(T.occupe,false);try{projet.value=nom;const r=await requete("/nb",{},JSON.stringify({action:"convertir",fichier:chemin,texte}));
    await window.ouvrirNotebook(nom,r.fichier,texte);window.majArbre?.();noter(r.fichier)}catch(e){noter(typeof e=="string"?e:T.echec,false,12000)}};
@@ -549,7 +565,7 @@ SCRIPT = SCRIPT[:-len("</script>")] + r"""
   barre.append(q,etat,btn("◀",()=>aller(-1)),btn("▶",()=>aller(1)));
   // barre latérale : projet, nom du fichier, actions et recherche ; les cellules gardent toute la place quand elle est fermée
   const carte=$("nbk"),cote=creerEl("div",{id:"nbcote"}),volet=creerEl("button",{type:"button",id:"nbvolet",textContent:"☰ "+T.fp_nb_panneau});
-  cote.append(projet,nomf,boutonsScript[0],carte.querySelector('[popovertarget="nbmenu"]'),$("nbmenu"),barre);zone.before(cote,volet);
+  cote.append(projet,choixNb,nomf,boutonsScript[0],carte.querySelector('[popovertarget="nbmenu"]'),$("nbmenu"),barre);zone.before(cote,volet);
   const ouvrirCote=oui=>{carte.classList.toggle("nb-cote",oui);volet.setAttribute("aria-expanded",oui)};
   let choix=null;try{choix=localStorage.getItem("nb_cote")}catch(e){}
   ouvrirCote(choix?choix=="1":matchMedia("(min-width:56em)").matches);

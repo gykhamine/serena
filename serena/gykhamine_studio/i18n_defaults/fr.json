@@ -11947,6 +11947,7 @@
   "serveur_fichiers:page_fp_nb_script_projet": "Enregistrer le script dans le projet",
   "serveur_fichiers:page_fp_nb_carnet_projet": "Enregistrer le notebook dans le projet",
   "serveur_fichiers:page_fp_nb_nom": "Nom du fichier dans le projet",
+  "serveur_fichiers:page_fp_nb_abandon": "Ce notebook a des modifications non enregistrées. Les abandonner ?",
   "serveur_fichiers:page_fp_nb_trop": "Retours trop volumineux pour être gardés",
   "serveur_fichiers:page_fp_nb_interprete": "Interpréteur arrêté",
   "serveur_fichiers:page_fp_nc_ajouter": "Ajouter",

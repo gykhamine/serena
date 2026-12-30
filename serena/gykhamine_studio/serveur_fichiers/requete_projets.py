@@ -218,7 +218,20 @@ class _Projets:
                 if q.get("blocs"):
                     return json_({"blocs": blocs(texte.replace("\r\n", "\n"), cible.name, q.get("vue", "")), "empreinte": empreinte(donnees)})
                 return json_({"texte": texte, "html": _colorer(texte, cible.name), "empreinte": empreinte(donnees)})
-            if mode in ("renommer", "supprimer"):      # fichier ou dossier, jamais le projet lui-même
+            if mode == "dossier":      # nouveau dossier : le parent doit exister, rien n'est écrasé
+                self._vider(taille)
+                taille = 0
+                if installee or cible == racine.resolve() or not cible.parent.is_dir():
+                    return refuser(409, "refuse")
+                if cible.name != voulu(cible.name):
+                    return refuser(400, "nom_invalide")
+                with depot.ecriture:
+                    if os.path.lexists(cible):
+                        return refuser(409, "existe")
+                    cible.mkdir()
+                    rendre_au_proprietaire(cible, cible.parent)
+                return json_({"nom": cible.name})
+            if mode in ("renommer", "deplacer", "supprimer"):      # fichier ou dossier, jamais le projet lui-même
                 self._vider(taille)
                 taille = 0
                 base = racine.resolve()
@@ -235,8 +248,13 @@ class _Projets:
                     if nom != voulu(nom):
                         return refuser(400, "nom_invalide")
                     nouveau = dans_projet(racine, f"{chemin.rstrip('/').rpartition('/')[0]}/{nom}", voir)
+                elif mode == "deplacer":      # même nom, autre dossier du projet, jamais d'écrasement
+                    vers = dans_projet(racine, q.get("vers", ""), voir)
+                    if not vers.is_dir() or (dossier and vers.is_relative_to(cible)):
+                        return refuser(409, "refuse")
+                    nouveau = dans_projet(racine, f"{q.get('vers', '')}/{nom}", voir)
                 if installee:      # renommer = copier sous le nouveau nom puis supprimer ; supprimer = vers la corbeille
-                    if mode == "renommer" and os.path.lexists(nouveau):
+                    if mode != "supprimer" and os.path.lexists(nouveau):
                         return refuser(409, "existe")
                     fichiers = [f for f in (cible.rglob("*") if dossier else [cible])
                                 if f.is_file() and not f.is_symlink() and "__pycache__" not in f.parts]
@@ -244,16 +262,17 @@ class _Projets:
                         return refuser(409, "refuse")
                     anciens = [f.relative_to(base).as_posix() for f in fichiers]
                     copies = {(nouveau / f.relative_to(cible)).relative_to(base).as_posix(): f.read_bytes()
-                              for f in fichiers} if mode == "renommer" else {}
+                              for f in fichiers} if mode != "supprimer" else {}
                     with depot.ecriture:
                         ecrire_installee(base, copies, anciens)
                     return json_({"nom": nom})
-                if mode == "renommer":
+                if mode != "supprimer":
                     with depot.ecriture:
                         # samefile : changer seulement la casse sur une clé FAT
                         if os.path.lexists(nouveau) and not (nom.lower() == cible.name.lower() and nouveau.samefile(cible)):
                             return refuser(409, "existe")
-                        os.rename(cible, nouveau)
+                        # shutil.move, comme dans Serena : passe aussi d'un disque monté à un autre
+                        shutil.move(cible, nouveau) if mode == "deplacer" else os.rename(cible, nouveau)
                     ancien, neuf = cible.relative_to(base).as_posix(), nouveau.relative_to(base).as_posix()
                     nouveaux = [neuf + a[len(ancien):] for a in anciens]
                 else:

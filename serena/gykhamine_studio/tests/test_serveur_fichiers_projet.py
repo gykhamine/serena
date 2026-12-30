@@ -75,6 +75,18 @@ class FichiersProjet(unittest.TestCase):
         self.assertEqual((self.p / "app" / "a.bin").read_bytes(), b"neuf")
         self.assertEqual(self.appel("ecrire", b"z", chemin="app/absent", mode="remplacer")[0], 409)
 
+    def test_dossier_et_deplacement(self):
+        self.assertEqual(self.appel("ecrire", chemin="doc", mode="dossier")[0], 200)
+        self.assertEqual(self.appel("ecrire", chemin="doc", mode="dossier")[0], 409)
+        self.assertEqual(self.appel("ecrire", chemin="app/v.py", mode="deplacer", vers="doc")[0], 200)
+        self.assertTrue((self.p / "doc" / "v.py").is_file())
+        self.assertEqual(self.appel("ecrire", chemin="doc", mode="deplacer", vers="app")[0], 200)
+        self.assertTrue((self.p / "app" / "doc" / "v.py").is_file())
+        for chemin, vers in (("app", "app/doc"), ("app/doc/v.py", ".."), ("app/doc/v.py", "absent"), ("secret.txt", "app")):
+            self.assertEqual(self.appel("ecrire", chemin=chemin, mode="deplacer", vers=vers)[0], 409, (chemin, vers))
+        self.assertEqual(self.appel("ecrire", chemin="app/doc/v.py", mode="deplacer", vers="")[0], 200)
+        self.assertTrue((self.p / "v.py").is_file())
+
     def test_nouveau_fichier_vide(self):
         for attendu in ("neuf.py", "neuf (2).py"):
             self.assertEqual(self.appel("ecrire", b"", chemin="app/neuf.py", mode="importer")[1]["nom"], attendu)

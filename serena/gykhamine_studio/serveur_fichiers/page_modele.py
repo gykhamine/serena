@@ -729,10 +729,10 @@ if($("fp")){let dossier="",ouvert=null,vise=null,lien=null;
    const b=ligne("▸ "+n,[...m].some(x=>x.startsWith(n+"/"))?"●":"",()=>essayer(async()=>{
     if(ouverts.delete(chemin)){sous.replaceChildren()}else{ouverts.add(chemin);dossier=chemin;await niveau(chemin,sous,prof+1)}
     $("fd").textContent="/"+dossier;b.textContent=b.textContent.replace(/^./,ouverts.has(chemin)?"▾":"▸");garder()}),
-    [...(window.rangerCompetence?[[T.bac_ranger,()=>window.rangerCompetence(q.value,chemin)]]:[]),[T.fp_renommer,()=>renommer(chemin)],[T.fp_supprimer,()=>supprimer(chemin,true)]]);
+    [...(window.rangerCompetence?[[T.bac_ranger,()=>window.rangerCompetence(q.value,chemin)]]:[]),[T.fp_renommer,()=>renommer(chemin)],[T.bac_deplacer,()=>deplacerVers(chemin)],[T.fp_supprimer,()=>supprimer(chemin,true)]]);
    boite.append(sous);if(ouverts.has(chemin)){b.textContent=b.textContent.replace("▸","▾");await niveau(chemin,sous,prof+1)}}
   const ouvrir=(n,url)=>{if(n.endsWith(".ipynb")&&window.ouvrirNotebook)return window.ouvrirNotebook(q.value,pre+n);fermer();vise=pre+n;lien=[url,n];editer(pre+n)};
-  const actions=(n,url)=>[...(n.endsWith(".py")?[[T.bac_signer,()=>essayer(async()=>{await appel("/competences",{action:"signer",projet:q.value,nom:pre+n});noter(T.bac_signe+" : "+pre+n);await niveau(d,boite,prof)})]]:[]),...($("exe")&&n.endsWith(".py")?[[T.canal_executer,()=>executer(pre+n)]]:[]),...($("ia")?[[T.fp_ia,()=>modifierIA(pre+n)]]:[]),...(window.rangerCompetence?[[T.bac_ranger,()=>window.rangerCompetence(q.value,pre+n)]]:[]),...(window.convertirNotebook&&/\\.pyw?$/i.test(n)?[[T.fp_nb_ouvrir,()=>{fermer();window.convertirNotebook(q.value,pre+n)}]]:[]),[T.fp_renommer,()=>renommer(pre+n)],[T.fp_remplacer,()=>{fermer();vise=pre+n;$("fr").value="";$("fr").click()}],
+  const actions=(n,url)=>[...(n.endsWith(".py")?[[T.bac_signer,()=>essayer(async()=>{await appel("/competences",{action:"signer",projet:q.value,nom:pre+n});noter(T.bac_signe+" : "+pre+n);await niveau(d,boite,prof)})]]:[]),...($("exe")&&n.endsWith(".py")?[[T.canal_executer,()=>executer(pre+n)]]:[]),...($("ia")?[[T.fp_ia,()=>modifierIA(pre+n)]]:[]),...(window.rangerCompetence?[[T.bac_ranger,()=>window.rangerCompetence(q.value,pre+n)]]:[]),...(window.convertirNotebook&&/\\.pyw?$/i.test(n)?[[T.fp_nb_ouvrir,()=>{fermer();window.convertirNotebook(q.value,pre+n)}]]:[]),[T.fp_renommer,()=>renommer(pre+n)],[T.bac_deplacer,()=>deplacerVers(pre+n)],[T.fp_remplacer,()=>{fermer();vise=pre+n;$("fr").value="";$("fr").click()}],
     [T.fp_telecharger,()=>{const a=document.createElement("a");a.href=url;a.target="_blank";a.rel="noopener";a.click()}],[T.fp_supprimer,()=>supprimer(pre+n)]];
   for(const [n,,url] of c.fichiers){
    ligne(""+n,m.has(n)?"M":"",()=>ouvrir(n,url),actions(n,url)).dataset.chemin=pre+n}
@@ -838,6 +838,14 @@ if($("fp")){let dossier="",ouvert=null,vise=null,lien=null;
  const renommer=async chemin=>{const ancien=chemin.split("/").pop(),nom=(await demander(T.fp_nouveau_nom,ancien)||"").trim();
   if(nom&&nom!=ancien)essayer(async()=>{const c=await appel("/ecrire",{chemin,mode:"renommer",nom});dire(T.fp_renomme+" : "+ancien+" → "+c.nom);
    await apres(chemin,(parent(chemin)?parent(chemin)+"/":"")+c.nom)})};
+ // dossier de destination parcouru niveau par niveau, dossiers vides compris
+ const deplacerVers=chemin=>{const projet=q.value,d=boite(T.bac_deplacer+" : "+chemin),titre=document.createElement("p"),liste=document.createElement("div");let vers="";
+  const voir=c=>essayer(async()=>{const r=await appel("/fichiers",{chemin:c}),pre=c?c+"/":"";vers=c;titre.textContent=T.bac_dans+" : /"+c;
+   liste.replaceChildren(...(c?[bouton("..",()=>voir(parent(c)))]:[]),...r.dossiers.filter(n=>!dedans(pre+n,chemin)).map(n=>bouton(n+"/",()=>voir(pre+n))));
+   for(const b of liste.children){b.style.display="block";b.style.width="100%";b.style.textAlign="left"}});
+  d.append(titre,liste,bouton(T.bac_valider,()=>{d.close();if(q.value!=projet||vers==parent(chemin))return;
+    essayer(async()=>{const c=await appel("/ecrire",{chemin,mode:"deplacer",vers}),neuf=(vers?vers+"/":"")+c.nom;dire(T.bac_deplacer+" : "+chemin+" → "+neuf);await apres(chemin,neuf)})}),
+   bouton(T.bac_annuler,()=>d.close()));d.showModal();voir("")};
  const supprimer=async(chemin,estDossier)=>{if(await demander((estDossier?T.fp_confirmer_suppr_dossier:T.fp_confirmer_suppr)+"\\n"+chemin))
   essayer(async()=>{await appel("/ecrire",{chemin,mode:"supprimer"});dire(T.fp_supprime+" : "+chemin);await apres(chemin,null)})};
  const executer=chemin=>essayer(()=>parametres(appel,{projet:q.value,chemin},chemin.split("/").pop(),
@@ -865,6 +873,10 @@ if($("fp")){let dossier="",ouvert=null,vise=null,lien=null;
  if(!$("fnf")){const b=bouton(T.fp_nouveau_fichier,()=>essayer(async()=>{const projet=q.value,dans=dossier,n=(await demander(T.fp_nom_fichier,"")||"").trim();if(!n||!projet)return;
   const c=await appel("/ecrire",{chemin:dans?dans+"/"+n:n,mode:"importer"},"");if(q.value!=projet)return;await montrer(dans);dire(T.fp_cree+" : "+(dans?dans+"/":"")+c.nom);vise=dans?dans+"/"+c.nom:c.nom;await editer(vise)}));
   b.id="fnf";$("fb").after(b)}
+ // dossier créé dans le dossier ouvert
+ if(!$("fnd")){const b=bouton(T.bac_dossier,()=>essayer(async()=>{const projet=q.value,dans=dossier,n=(await demander(T.bac_dossier,"")||"").trim();if(!n||!projet)return;
+  const chemin=dans?dans+"/"+n:n;await appel("/ecrire",{chemin,mode:"dossier"});if(q.value!=projet)return;await montrer(dans);dire(T.bac_dossier+" : "+chemin)}));
+  b.id="fnd";$("fnf").after(b)}
  $("fi").onchange=()=>essayer(async()=>{const noms=[];
   try{for(const f of [...$("fi").files]){const ext=await extension(f.name);if(ext===null)continue;const c=await appel("/ecrire",{chemin:joindre(f.name),mode:"importer",ext},f);noms.push(c.nom)}}
   finally{await montrer(dossier)}dire(T.fp_importe+" : "+noms.join(", "))});

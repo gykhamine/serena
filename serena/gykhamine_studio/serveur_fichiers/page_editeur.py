@@ -10,15 +10,29 @@ textarea.cc-z.cc-z{font-size:calc(var(--cb)*var(--ze))!important}
 .cc-sug{max-height:11em;overflow:auto}dialog .cc-sug{position:absolute;left:0;right:0;z-index:5;background:Canvas;box-shadow:0 6px 16px #0006;border-radius:.5em}.cc-sug:empty{display:none}.cc-sug button{display:block;width:100%;text-align:left;margin:.1em 0;overflow-wrap:anywhere}</style>
 <script>
 const zoomsChamps=new Map();
+// unité d'indentation du fichier (tabulation ou n espaces), comme _detecter_unite sur le bureau ; 4 espaces par défaut
+function uniteDe(v){let p=null,tabs=0;const d={};
+ for(const l of v.slice(0,30000).split("\n")){if(!l.trim())continue;const i=l.match(/^[ \t]*/)[0];if(i[0]=="\t")tabs++;
+  const n=p&&i.length-p[0].length;if(p&&/[:{]\s*$/.test(p[1])&&n>0&&n<=8&&!i.includes("\t"))d[n]=(d[n]||0)+1;p=[i,l]}
+ const n=Object.keys(d).sort((a,b)=>d[b]-d[a])[0];return n?" ".repeat(n):tabs?"\t":"    "}
+// la ligne validée ouvre-t-elle un bloc ? Les chaînes et le commentaire de fin de ligne sont ignorés.
+function ouvreBloc(nom,l){const x=(nom||"").split(".").pop().toLowerCase(),py=/^(py|pyw|pyi)$/.test(x),yml=/^(yml|yaml)$/.test(x),sh=/^(sh|bash|zsh)$/.test(x);
+ const s=l.replace(/(["'`])(?:\\.|(?!\1)[^\\])*\1/g,'""').replace(py?/#.*$/:yml||sh?/(^|\s)#.*$/:/\/\/.*$/,"").trimEnd();
+ return /[([{]$/.test(s)||(py||yml)&&s.endsWith(":")||sh&&/(^|[\s;])(then|do|else)$/.test(s)
+  ||/^(js|jsx|ts|tsx|c|h|cpp|hpp|cc|java|cs|php|go)$/.test(x)&&/^\s*(case\b.*|default):$/.test(s)
+  ||/\{%-?\s*(for|if|elif|else|empty|with|block)\b[^%]*%\}$/.test(s)}
 // fermeture automatique des paires, comme autoclose.py sur le bureau. Sur « input » : les claviers de téléphone n'envoient pas les touches.
 function fermerPaires(ta){const O={"(":")","[":"]","{":"}"},F=")]}",Q="\"'`";let avant=ta.value,sel="";
  ta.addEventListener("focus",()=>avant=ta.value);
  ta.addEventListener("beforeinput",e=>{avant=ta.value;sel=avant.slice(ta.selectionStart,ta.selectionEnd)});
- ta.addEventListener("input",e=>{if(!e.inputType)return;const v=ta.value,p=ta.selectionStart,c=v[p-1],n=v[p]||"",entoure=sel;sel="";
+ ta.addEventListener("input",e=>{if(!e.inputType)return;if(ta._colle){avant=ta.value;return}const v=ta.value,p=ta.selectionStart,c=v[p-1],n=v[p]||"",entoure=sel;sel="";
   const g=v.slice(v.lastIndexOf("\n",p-2)+1,p-1),nb=(t,x)=>t.split(x).length-1;
   const ecrire=(texte,debut,fin,a,b)=>{ta.setRangeText(texte,debut,fin);ta.setSelectionRange(a,b??a);avant=ta.value;ta.dispatchEvent(new Event("input"))};
   if(e.inputType=="deleteContentBackward"){const o=avant[p];if(v.length==avant.length-1&&(O[o]&&O[o]==n||Q.includes(o)&&o==n))ecrire("",p,p+1,p)}
-  else if(e.inputType=="insertLineBreak"||e.inputType=="insertParagraph"){const o=v[p-2];if(c=="\n"&&O[o]&&O[o]==n){const l=v.slice(v.lastIndexOf("\n",p-2)+1,p-1),i=l.match(/^[ \t]*/)[0],m=i+"    ";ecrire(m+"\n"+i,p,p,p+m.length)}}
+  else if(e.inputType=="insertLineBreak"||e.inputType=="insertParagraph"){if(c=="\n"){// Entrée : même retrait que la ligne validée, un niveau de plus si elle ouvre un bloc
+    const o=v[p-2],l=v.slice(v.lastIndexOf("\n",p-2)+1,p-1),i=l.match(/^[ \t]*/)[0],paire=O[o]&&O[o]==n;
+    const m=i+(paire||ouvreBloc(ta.dataset.nom,l)?uniteDe(v):""),reste=v.slice(p).match(/^[ \t]*/)[0].length;
+    if(paire)ecrire(m+"\n"+i,p,p,p+m.length);else if(m||reste)ecrire(m,p,p+reste,p+m.length)}}
   else if(e.inputType.startsWith("insert")&&entoure&&(O[c]||Q.includes(c))&&v.length==avant.length-entoure.length+1)ecrire(entoure+(O[c]||c),p,p,p,p+entoure.length);
   else if(e.inputType.startsWith("insert")&&v.length==avant.length+1){
    if(F.includes(c)){if(n==c&&nb(v,c)>nb(v,Object.keys(O)[F.indexOf(c)]))ecrire("",p-1,p,p)}
@@ -96,7 +110,8 @@ function editeurCode(ta,nom,projet){
  if(!ta.classList.contains("nc-ligne")){const groupe=creerEl("span",{className:"cc-pp"});
   const inserer=t=>window.avecSpinner(t?.length||0,()=>{if(!t||ta.readOnly||ta.disabled)return;ta.focus();
    // execCommand garde « Annuler » (Ctrl+Z) ; l'indentation est collée telle quelle
-   if(!document.execCommand("insertText",false,t)){ta.setRangeText(t,ta.selectionStart,ta.selectionEnd,"end");ta.dispatchEvent(new Event("input",{bubbles:true}))}fermer()});
+   ta._colle=true;const fait=document.execCommand("insertText",false,t);ta._colle=false;// un collage n'est pas réindenté
+   if(!fait){ta.setRangeText(t,ta.selectionStart,ta.selectionEnd,"end");ta.dispatchEvent(new Event("input",{bubbles:true}))}fermer()});
   // lecture refusée (page en http, réglage du navigateur) : on colle à la main dans un pop-up, puis c'est inséré
   const aLaMain=()=>{const a=ta.selectionStart,f=ta.selectionEnd,d=boite(T.fp_coller),z=creerEl("textarea",{rows:6});z.style.width="100%";
    d.append(creerEl("p",{textContent:T.fp_coller_aide}),z,bouton(T.fp_coller,()=>{const t=z.value;d.close();ta.focus();ta.setSelectionRange(a,f);inserer(t)}),bouton(T.fermer,()=>d.close()));d.showModal();z.focus()};

@@ -11947,6 +11947,7 @@
   "serveur_fichiers:page_fp_nb_script_projet": "Save script to project",
   "serveur_fichiers:page_fp_nb_carnet_projet": "Save notebook to project",
   "serveur_fichiers:page_fp_nb_nom": "File name in the project",
+  "serveur_fichiers:page_fp_nb_abandon": "This notebook has unsaved changes. Discard them?",
   "serveur_fichiers:page_fp_nb_trop": "Outputs too large to keep",
   "serveur_fichiers:page_fp_nb_interprete": "Interpreter stopped",
   "serveur_fichiers:page_fp_nc_ajouter": "Add",
