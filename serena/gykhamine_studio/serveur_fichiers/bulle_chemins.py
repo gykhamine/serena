@@ -1,15 +1,16 @@
-"""Bulle flottante des 3 chemins (Notebook, File Project, Discussion IA) et reprise de la dernière place.
+"""Bulle flottante des 6 chemins (Notebook, File Project, Discussion IA, Agent GY, Logs, Canal) et reprise de la dernière place.
 
 En haut à droite : elle apparaît quand on défile, disparaît quand tout est immobile. La page principale garde l'onglet
-et la hauteur de défilement ; la page de discussion rouvre la dernière conversation au lieu d'une page neuve."""
+et la hauteur de défilement ; la page de discussion rouvre la dernière conversation au lieu d'une page neuve.
+Agent GY : sa page s'ouvre si son serveur est prêt, sinon son onglet, pour le lancer."""
 
-SCRIPT = r"""<script>(()=>{const $=i=>document.getElementById(i),ids=["nbk","fp","lla"],app=$("app");
+SCRIPT = r"""<script>(()=>{const $=i=>document.getElementById(i),ids=["nbk","fp","lla","agy","lg","exe"],app=$("app");
 const lire=(s,k)=>{try{return window[s].getItem(k)}catch(e){return null}},ecrire=(s,k,v)=>{try{window[s].setItem(k,v)}catch(e){}};
 const cartes=()=>[...document.querySelectorAll("[data-onglet]")],ici=()=>app?"lla":cartes().find(c=>!c.hidden)?.id;
 let chemins=ids.map(i=>[i,$(i)?.dataset.onglet]).filter(x=>x[1]);
 if(!app)ecrire("localStorage","chemins",JSON.stringify(chemins));
 else{try{chemins=JSON.parse(lire("localStorage","chemins"))}catch(e){chemins=null}
- chemins=chemins||[["nbk","Notebook"],["fp","File Project"],["lla","IA"]]}
+ chemins=chemins||[["nbk","Notebook"],["fp","File Project"],["lla","IA"],["agy","Agent GY"],["lg","Log"],["exe","Canal"]]}
 if(!chemins.length)return;
 const boite=document.createElement("div"),tete=document.createElement("button"),liste=document.createElement("div");
 boite.id="bch";boite.style.cssText="position:fixed;right:calc(.6em + env(safe-area-inset-right,0px));z-index:8;display:flex;flex-direction:column;align-items:flex-end;gap:.35em;transition:opacity .25s,visibility .25s;opacity:0;visibility:hidden";
@@ -25,10 +26,13 @@ const montrer=()=>{if(document.querySelector("dialog[open]:not(.integre)"))retur
 function ouvrir(oui){ouverte=oui;liste.style.display=oui?"flex":"none";tete.setAttribute("aria-expanded",oui);
  for(const b of liste.children){const la=b.dataset.id==ici();b.style.fontWeight=la?"700":"";b.style.borderColor=la?"#5880b8":"#8886"}}
 tete.onclick=()=>{ouvrir(!ouverte);montrer()};
-const aller=id=>{if(id==ici())return cacher();
+// Agent GY : son onglet est déjà affiché ; serveur prêt, on passe à sa page
+const agent=()=>fetch("/agentgy",{method:"POST",headers:{"X-Code":$("c").value.trim()},body:'{"action":"etat"}'}).then(r=>r.ok?r.json():0)
+ .then(r=>{if(r&&r.marche&&r.pret&&ici()=="agy")location.assign("/appli?nom=agentgy")}).catch(()=>{});
+const aller=id=>{if(id==ici()&&id!="agy")return cacher();
  if(id=="lla")return location.assign("/discussion-ia");
- if(app){ecrire("sessionStorage","aller",id);return location.assign("/")}
- const i=cartes().indexOf($(id));if(i>=0){$("o").children[i].click();reprendre()}cacher()};
+ if(app){ecrire("sessionStorage","aller",id);for(const n of document.cookie.match(/serena_page_\d+/g)||[])document.cookie=n+"=; Path=/; Max-Age=0";return location.assign("/")}
+ const i=cartes().indexOf($(id));if(i>=0){$("o").children[i].click();reprendre();if(id=="agy")agent()}cacher()};
 for(const [id,nom] of chemins){const b=document.createElement("button");habiller(b);b.textContent=nom;b.dataset.id=id;b.onclick=()=>aller(id);liste.append(b)}
 boite.append(tete,liste);document.body.append(boite);
 addEventListener("scroll",montrer,{capture:true,passive:true});
@@ -41,7 +45,7 @@ if(!app){for(const e of ["pointerdown","wheel","keydown"])addEventListener(e,()=
  let t=0;addEventListener("scroll",()=>{clearTimeout(t);const id=ici();t=setTimeout(()=>{if(id==ici())ecrire("sessionStorage","defile:"+id,Math.round(scrollY))},200)},{passive:true});
  const voulu=lire("sessionStorage","aller");try{sessionStorage.removeItem("aller")}catch(e){}
  const i=voulu?cartes().indexOf($(voulu)):-1;if(i>=0)$("o").children[i].click();
- reprendre();return}
+ reprendre();if(i>=0&&voulu=="agy")agent();return}
 // discussion : la dernière adresse de la conversation est gardée et rouverte
 const base=app.dataset.src,garde=lire("localStorage","discussion");
 if(garde&&garde.startsWith(base))app.dataset.src=garde;
