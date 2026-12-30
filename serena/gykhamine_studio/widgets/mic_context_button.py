@@ -320,7 +320,7 @@ class MicContextButton(Gtk.MenuButton):
                     if resp.ok:
                         text = resp.text.strip()
                         if not text:
-                            error = "⚠️ Parole non reconnue (whisper.cpp)."
+                            error = t("stt:whisper_incompris")
                     else:
                         error = tf("widgets/mic_context_button.py:r:317:32", resp.status_code, resp.text[:200])
                 except requests.exceptions.RequestException as e:

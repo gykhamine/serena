@@ -433,7 +433,7 @@ class _Admin:
         try:
             d = json.loads(self.rfile.read(taille))
             if "serveur" in d:      # démarrer / arrêter un serveur de modèle : code administrateur exigé
-                if d["serveur"] != "etat" and not self._admin():
+                if d["serveur"] not in ("etat", "hf_suivi") and not self._admin():
                     return self._repondre(401, depot.textes["serena_admin_refus"].encode())
                 try:
                     from ..page_modeles import traiter

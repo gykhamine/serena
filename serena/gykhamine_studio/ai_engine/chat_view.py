@@ -397,7 +397,7 @@ class _ChatView(Gtk.Box):
                     if resp.ok:
                         text = resp.text.strip()
                         if not text:
-                            error = "⚠️ Parole non reconnue (whisper.cpp)."
+                            error = t("stt:whisper_incompris")
                     else:
                         error = tf("ai_engine/chat_view.py:r:392:32", resp.status_code, resp.text[:200])
                 except requests.exceptions.RequestException as e:

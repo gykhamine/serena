@@ -8,7 +8,7 @@ from ..config import global_log, get_graphical_session_user
 from ..database import is_port_in_use, find_free_port
 from ..i18n import tf
 from ..net_dualstack import url_host
-from .. import model_rotation
+from .. import ai_instances, model_rotation
 from ..i18n import t
 
 
@@ -37,6 +37,12 @@ def _ensure_whisper_server(cfg: dict) -> tuple[str, int, str]:
     lieu d'échouer sèchement. Le serveur déjà lancé par l'app est réutilisé
     tant qu'il répond, pour éviter d'en relancer un à chaque dictée."""
     global _whisper_proc, _whisper_host_port, _whisper_model
+    # Serveur déjà lancé sur le port réglé (Control Panel, page web) : utilisé tel quel, sans en démarrer un second.
+    with _whisper_lock:
+        hote_regle, port_regle = cfg.get("whisper_host") or "127.0.0.1", int(cfg.get("whisper_port") or 8081)
+        a_nous = _whisper_proc is not None and _whisper_proc.poll() is None
+        if not a_nous and is_port_in_use(port_regle, host=hote_regle) and str(port_regle) in map(str, ai_instances.discover("whisper")):
+            return hote_regle, port_regle, None
     bin_path = (cfg.get("whisper_server_path") or "").strip()
     model_path = (cfg.get("whisper_model_path") or "").strip()
     if not bin_path or not model_path:
@@ -247,18 +253,18 @@ def _recognize_audio_standalone(r, audio, engine: str, lang: str,
             else:
                 text = r.recognize_sphinx(audio, language=lang.replace("-", "_"))
         except sr.UnknownValueError:
-            error = "⚠️ Parole non reconnue (Sphinx)."
+            error = t("stt:sphinx_incompris")
         except sr.RequestError as e:
-            error = f"⚠️ Sphinx indisponible : {e} — installez pocketsphinx"
+            error = tf("stt:sphinx_absent", e)
         except Exception as e:
             error = tf("ai_engine/stt.py:r:238:20", type(e).__name__, e)
     else:
         try:
             text = r.recognize_google(audio, language=lang)
         except sr.UnknownValueError:
-            error = "⚠️ Parole non reconnue (Google)."
+            error = t("stt:google_incompris")
         except sr.RequestError as e:
-            error = f"⚠️ Service Google indisponible : {e}"
+            error = tf("stt:google_absent", e)
         except Exception as e:
             error = tf("ai_engine/stt.py:r:247:20", type(e).__name__, e)
     return text, error
