@@ -367,7 +367,7 @@ class FilePanel(FileOperationsMixin, SelectionMenuMixin, FileSearchMixin, Gtk.Bo
             cle, cible = "", ""
             try:
                 cle, cible, web = git_support.forker_depuis_url(git, *demande, log=self._log_depuis_fil)
-                texte = t("widgets/create_remote_dialog.py:" + cle) if cle.startswith("err_") else tf("serveur_fichiers:page_fork_" + cle, web or cible)
+                texte = t("widgets/create_remote_dialog.py:" + cle) if cle.startswith("err_") else tf("serveur_fichiers:page_fork_" + {"url": "url_refusee", "nom": "nom_refuse"}.get(cle, cle), web or cible)
             except Exception:
                 signaler_erreur()
                 texte = t("widgets/create_remote_dialog.py:err_other")

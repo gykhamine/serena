@@ -1259,7 +1259,7 @@ class FileServerMixin:
         cle, cible, web = git_support.forker_depuis_url(
             shutil.which("git") or "git", str(d.get("url", "")), projets, str(d.get("hote", "")), str(d.get("nom", "")),
             bool(d.get("prive", True)), lignes.append)
-        texte = t("widgets/create_remote_dialog.py:" + cle) if cle.startswith("err_") else tf("serveur_fichiers:page_fork_" + cle, web or cible)
+        texte = t("widgets/create_remote_dialog.py:" + cle) if cle.startswith("err_") else tf("serveur_fichiers:page_fork_" + {"url": "url_refusee", "nom": "nom_refuse"}.get(cle, cle), web or cible)
         sortie = "\n".join([texte, *lignes])
         GLib.idle_add(self.terminal._log, sortie)
         return cle, cible, sortie
