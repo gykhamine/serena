@@ -52,8 +52,26 @@ def lire_exclusions(racine) -> set[str]:
     return exclus
 
 
+# Bruit conventionnel, sans rôle dans le fonctionnement : jamais mis dans le ZIP téléchargé.
+BRUIT_DOSSIERS = {".git", ".hg", ".svn", ".github", ".gitlab", ".circleci", ".devcontainer", ".idea",
+                  "__pycache__", ".mypy_cache", ".pytest_cache", ".ruff_cache", ".tox", ".nox", ".cache",
+                  ".ipynb_checkpoints", "htmlcov", "__MACOSX", ".gyboard_corbeille"}
+BRUIT_FICHIERS = {".git", ".DS_Store", "Thumbs.db", "desktop.ini", ".coverage"}     # « .git » : fichier des sous-modules et worktrees
+BRUIT_SUFFIXES = ("~", ".swp", ".swo", ".bak", ".orig", ".rej", ".tmp", ".log")
+
+
+def _est_bruit(chemin: Path, dossier: bool) -> bool:
+    """`dossier` : vrai dossier (un lien symbolique est jugé comme un fichier)."""
+    nom = chemin.name
+    if not dossier:
+        return nom in BRUIT_FICHIERS or nom.endswith(BRUIT_SUFFIXES)
+    if nom == "node_modules":       # écarté seulement si package.json permet de le réinstaller
+        return (chemin.parent / "package.json").is_file()
+    return nom in BRUIT_DOSSIERS or (chemin / "pyvenv.cfg").is_file()      # venv : lourd, et inutilisable ailleurs
+
+
 def _copier_projet(racine: Path, copie: Path, interdits: set[Path]) -> None:
-    """Copie tout le projet dans `copie`, sans les exclusions. Les liens symboliques restent des liens (jamais suivis).
+    """Copie le projet dans `copie`, sans le bruit (`_est_bruit`) ni les exclusions. Les liens symboliques restent des liens (jamais suivis).
     `interdits` : les dossiers de l'export lui-même, s'ils se trouvent dans le projet."""
     exclus = lire_exclusions(racine)
 
@@ -63,7 +81,7 @@ def _copier_projet(racine: Path, copie: Path, interdits: set[Path]) -> None:
             chemin = Path(courant, n)
             mode = chemin.lstat().st_mode
             if (chemin.relative_to(racine).as_posix() in exclus or chemin in interdits
-                    or n == "__pycache__" or (stat.S_ISDIR(mode) and (chemin / "pyvenv.cfg").is_file())   # venv : lourd, et inutilisable ailleurs
+                    or _est_bruit(chemin, stat.S_ISDIR(mode))
                     or not (stat.S_ISREG(mode) or stat.S_ISDIR(mode) or stat.S_ISLNK(mode))):   # socket, tube : rien à copier
                 ecartes.add(n)
         return ecartes
@@ -132,11 +150,11 @@ _verrou_cache = threading.Lock()
 
 
 def _etat_projet(racine: Path) -> str:
-    """Empreinte des noms, tailles et dates de tout le projet : elle change à la moindre mise à jour."""
+    """Empreinte des noms, tailles et dates de ce qui est exporté : un commit seul ne fait pas reconstruire le ZIP."""
     h = hashlib.sha256()
     for courant, sous, fichiers in os.walk(racine):
-        sous[:] = sorted(d for d in sous if d != "__pycache__" and not os.path.isfile(os.path.join(courant, d, "pyvenv.cfg")))
-        for n in [*sous, *sorted(fichiers)]:
+        sous[:] = sorted(d for d in sous if os.path.islink(os.path.join(courant, d)) or not _est_bruit(Path(courant, d), True))
+        for n in [*sous, *sorted(f for f in fichiers if not _est_bruit(Path(courant, f), False))]:
             chemin = os.path.join(courant, n)
             try:
                 s = os.lstat(chemin)
