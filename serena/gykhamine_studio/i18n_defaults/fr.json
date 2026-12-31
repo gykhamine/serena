@@ -12481,6 +12481,7 @@
   "serveur_fichiers:page_agent_x_empty": "Table vide",
   "serveur_fichiers:page_agent_x_run": "Tâche exécutée à",
   "serveur_fichiers:page_agent_x_done": "Ligne traitée :",
+  "serveur_fichiers:page_err_reseau": "Aucune réponse de Serena ({0}). Vérifiez que Serena tourne sur l'ordinateur et que la liaison (réseau ou Tor) est active, puis recommencez.",
   "serveur_fichiers:page_fp_log_garder": "Garder",
   "serveur_fichiers:page_appli_ouvrir": "Ouvrir {0}",
   "serveur_fichiers:page_ia_srv_titre": "Serveurs de modèles",

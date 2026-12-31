@@ -1,6 +1,6 @@
 
 (()=>{const AGY=false,zone=$("bkops");if(!zone)return;const corps=$("boc");let minuteur=0,saisie=false;
- const appel=async d=>{const r=await fetch("/blackops",{method:"POST",headers:{"X-Code":$("c").value.trim()},body:JSON.stringify(d)});if(!r.ok)throw await r.text()||T.echec;return r.json()};
+ const appel=async d=>{const r=await fetch("/blackops",{method:"POST",headers:{"X-Code":$("c").value.trim()},body:JSON.stringify(d)});if(!r.ok)throw await r.text()||T.echec+" (HTTP "+r.status+")";return r.json()};
  // copie sans les dates : runserver, Gunicorn, Daphne et journaux Django
  const sansDate=t=>t.replace(/^(January|February|March|April|May|June|July|August|September|October|November|December) \d{1,2}, \d{4} - \d\d:\d\d:\d\d\n?/gm,"")
   .replace(/^\[?\d{4}-\d\d-\d\d[ T]\d\d:\d\d:\d\d(?:[.,]\d+)?(?: ?(?:Z|[+-]\d\d:?\d\d))?\]?[ \t]*/gm,"")
@@ -38,7 +38,7 @@
  {const b=creerEl("button",{type:"button",textContent:T.sa_titre,onclick:()=>superAdmin(AGY?(typeof idx=="number"?"@django-"+idx:"@agentgy"):"@blackops",T.sa_titre)});b.style.cssText="width:auto;margin:.15em";boutonsDj.push(b);dj.append(b)}
  for(const s of["gunicorn","uvicorn"]){const b=creerEl("button",{type:"button",textContent:T["op_a_tor_"+s],onclick:async()=>{b.disabled=true;
   try{const r=await fetch("/ops",{method:"POST",headers:{"X-Code":$("c").value.trim(),"X-Admin":encodeURIComponent($("cp_admin")?.value.trim()||"")},body:JSON.stringify({action:"tor_onglet",serveur:s,onglet:AGY?(typeof idx=="number"?"@django-"+idx:"@agentgy"):"@blackops"})});
-   if(!r.ok)throw await r.text()||T.echec;const d=await r.json();if(d.erreur)throw d.erreur;noter(T["op_a_tor_"+s],true,4000)}catch(e){noter(String(e),false,12000)}finally{b.disabled=false}}});
+   if(!r.ok)throw await r.text()||T.echec+" (HTTP "+r.status+")";const d=await r.json();if(d.erreur)throw d.erreur;noter(T["op_a_tor_"+s],true,4000)}catch(e){noter(motifErreur(e),false,12000)}finally{b.disabled=false}}});
   b.style.cssText="width:auto;margin:.15em";dj.append(b)}
  corps.append(etatp,...(AGY?[ouvrir]:[]),url,actions,dj,lien,lp,la,li,...(AGY?[lo,adr]:[]),ok,titre,outils,barre,journal);
  port.oninput=auto.onchange=ia.onchange=ou.onchange=()=>saisie=true;
@@ -60,7 +60,7 @@
   coche.onchange=()=>{coche.checked?choisies.add(repere+":"+rang):choisies.delete(repere+":"+rang);compter()};h.append(coche,s,boutonCopie(()=>sansDate(texte)),d);p.append(h,m);return p}
  async function agir(d,b){clearTimeout(minuteur);if($("c").value.trim().length!=$("c").maxLength)return;if(b)b.disabled=true;
   try{const r=await appel(d);if(d.action=="regler"&&r.ok)saisie=false;if(b)b.disabled=false;if((d.action=="lancer"||d.action=="redemarrer")&&r.ok)aOuvrir=true;if(d.action=="arreter")aOuvrir=false;peindre(r);if(r.message)noter(r.message,r.ok)}
-  catch(e){if(b){b.disabled=false;noter(typeof e=="string"?e:T.echec,false)}}
+  catch(e){if(b){b.disabled=false;noter(texteEchec(e),false)}}
   if(!zone.hidden)minuteur=setTimeout(()=>agir({action:"etat"}),4000)}
  // relu seulement tant que l'onglet est affiché
  new MutationObserver(()=>{clearTimeout(minuteur);if(!zone.hidden)agir({action:"etat"})}).observe(zone,{attributes:true,attributeFilter:["hidden"]});

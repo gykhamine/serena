@@ -12,7 +12,7 @@
   d.querySelectorAll("img").forEach(i=>i.style.maxWidth="100%");return d};
  async function apercu(c){if(!c.apercu.hidden){c.apercu.hidden=true;c.champ.hidden=false;c.bascule.textContent=T.fp_apercu;return}
   try{const r=await requete("/nb",{},JSON.stringify({action:"markdown",code:c.code}));c.apercu.replaceChildren(rendu(r.html));c.apercu.hidden=false;c.champ.hidden=true;c.bascule.textContent=T.fp_editer}
-  catch(e){noter(typeof e=="string"?e:T.echec,false)}}
+  catch(e){noter(texteEchec(e),false)}}
  // fichier rendu : la même carte que « À télécharger » et le canal (type, nom, taille, ↓)
  const fichierRendu=(c,[n,url,taille])=>{const i=n.lastIndexOf("/"),a=carte({nom:n.slice(i+1),url,taille:taille||0,detail:i<0?"":n.slice(0,i)});
   if(taille==null)a.querySelector("small").textContent=i<0?"":n.slice(0,i);a.querySelector("b").style.overflowWrap="anywhere";
@@ -25,7 +25,7 @@
      c.liens=neuf.liens||[];c.fichiers=neuf.fichiers||[];garder();
      const f=[...c.liens,...c.fichiers].find(f=>f[0]==n);if(!f)throw 404;url=f[1];a.href=url;r=await fetch(url)}
     if(!r.ok)throw r.status;const u=URL.createObjectURL(await r.blob());creerEl("a",{href:u,download:a.download}).click();setTimeout(()=>URL.revokeObjectURL(u),60000)}
-   catch(x){noter(T.echec+" ("+(typeof x=="number"?x:x.message||x)+")",false,12000)}finally{w.fin()}};
+   catch(x){noter(texteEchec(x),false,12000)}finally{w.fin()}};
   return a};
  // zoom du retour seul (boutons ou pincement à deux doigts), gardé avec la cellule
  function zoomer(c,z){const n=Math.round(Math.min(4,Math.max(.5,z))*100)/100;c.meta={...(c.meta||{}),gs_zoom_retour:n};appliquerZoom(c)}
@@ -61,11 +61,11 @@
  async function sauver(dire){try{const r=await requete("/nb",{},JSON.stringify({action:"sauver",fichier:nomf.value,empreinte,cellules:donnees(),garde,script}));
    nomf.value=r.fichier;empreinte=r.empreinte;garder();noterPropre();listerNb();if(dire)noter(T.fp_enregistre+" : "+r.fichier+(/[.]pyw?$/i.test(r.fichier)?"":" · notebook_script/"));window.majArbre?.()}
   catch(e){const nom=nomf.value.trim();
-   if(e!=T.fp_existe||!nom)return noter(typeof e=="string"?e:T.echec,false,12000);
+   if(e!=T.fp_existe||!nom)return noter(texteEchec(e),false,12000);
    // le fichier existe mais la page a perdu son lien avec lui : on le met à jour, avec accord
    if(!dire&&refuse==nom)return;
    if(!await demander(nom+" : "+e+". "+T.fp_remplacer+" ?")){refuse=nom;return}
-   try{empreinte=(await requete("/nb",{},JSON.stringify({action:"ouvrir",fichier:/[.](ipynb|pyw?)$/i.test(nom)?nom:nom+".ipynb"}))).empreinte}catch(x){return noter(typeof x=="string"?x:T.echec,false,12000)}
+   try{empreinte=(await requete("/nb",{},JSON.stringify({action:"ouvrir",fichier:/[.](ipynb|pyw?)$/i.test(nom)?nom:nom+".ipynb"}))).empreinte}catch(x){return noter(texteEchec(x),false,12000)}
    await sauver(dire)}}
  // script du projet mis à jour directement, sans enregistrer les cellules dans le notebook
  const boutonsScript=[0,1].map(()=>{const b=btn("",()=>ecrireScript());b.style.cssText="display:block;width:100%";b.hidden=true;return b});
@@ -77,7 +77,7 @@
   try{const r=await requete("/nb",{},JSON.stringify({action:"script",cible,remplacer:!!remplacer,empreinte_script:cible==script?scriptE:"",fichier:nomf.value,empreinte,cellules:donnees()}));
    script=r.script;scriptE=r.empreinte_script;if(r.empreinte)empreinte=r.empreinte;garder();noterPropre();listerNb();noter(T.fp_enregistre+" : "+script);window.majArbre?.()}
   catch(e){if((e==T.fp_existe||e==T.fp_conflit)&&!remplacer){if(await demander(cible+" : "+e+". "+T.fp_remplacer+" ?"))await ecrireScript(true,cible)}
-   else noter(typeof e=="string"?e:T.echec,false,12000)}}
+   else noter(texteEchec(e),false,12000)}}
  // retours de l'API : page, fichiers du canal, journal
  function api(c,actions){if(!c.canal)return;
   const page=(c.fichiers||[]).find(f=>f[0].endsWith(".page.html"));
@@ -89,7 +89,7 @@
    repondre:(n,valeur)=>requete("/nb",{},JSON.stringify({action:"repondre",n,valeur}))})}
   if(c.question?.n==q.n)return;c.question?.d.close();const d=boite(q.invite||T.canal_question);c.question={n:q.n,d};
   d.append(commandes());
-  const repondre=async v=>{try{await requete("/nb",{},JSON.stringify({action:"repondre",n:q.n,valeur:v}));d.close()}catch(e){noter(typeof e=="string"?e:T.echec,false)}};
+  const repondre=async v=>{try{await requete("/nb",{},JSON.stringify({action:"repondre",n:q.n,valeur:v}));d.close()}catch(e){noter(texteEchec(e),false)}};
   if(q.genre=="oui_non")d.append(bouton(T.canal_oui,()=>repondre(q.oui)),bouton(T.canal_non,()=>repondre(q.non)));
   else if(q.genre=="chemin")d.append(zoneFichier(projet.value,repondre,q.invite||""));
   else{const f=creerEl("form"),s=creerEl("input",{type:q.secret?"password":"text",autocomplete:"off",autocapitalize:"none",spellcheck:false});f.append(s,creerEl("button",{textContent:T.canal_valider}));f.onsubmit=e=>{e.preventDefault();repondre(s.value)};d.append(f)}
@@ -125,7 +125,7 @@
    if(page){garder();location.assign(page[1]+"&page=1")}      // envoyer_page() : ouverte directement
    else if(c.canal)window.suivreCanal?.();      // pour parler()
    return !r.sorties.some(o=>o.erreur)}
-  catch(e){c.sortie.textContent=typeof e=="string"?e:T.echec+" : "+(e?.message||e);return false}finally{w.fin();actif=null;c.question?.d.close();c.question=null;montrerSuivi(null)}}
+  catch(e){c.sortie.textContent=texteEchec(e);return false}finally{w.fin();actif=null;c.question?.d.close();c.question=null;montrerSuivi(null)}}
  const dessiner=()=>{zone.replaceChildren(...cellules.map(c=>c.vue));cellules.forEach(c=>c.entete());cellules.forEach(c=>c.monter());cellules.forEach((c,i)=>c.debut.style.display=i==cellules.length-1?"inline-block":"none")};
  function ajouter(d={},rang=cellules.length){const c={type:d.type||"code",code:d.code||"",brut:d.sorties||[],numero:d.numero||0,meta:d.meta,canal:d.canal,fichiers:d.fichiers,liens:d.liens},
    v=c.vue=creerEl("div"),z=creerEl("textarea",{value:c.code,spellcheck:false,autocapitalize:"off",wrap:"off"});c.sortie=creerEl("div");
@@ -154,7 +154,7 @@
    ...(c.type=="code"?[btn(T.fp_nocode,nocode),btn("✂ "+T.fp_nb_decouper,async()=>{const ancien=c.code;try{const r=await requete("/nb",{},JSON.stringify({action:"decouper",code:ancien}));
      if(!cellules.includes(c)||c.code!=ancien)return noter(T.fp_conflit,false);if(r.codes.length<2)return noter(T.fp_nb_un_bloc,true);
      const rang=cellules.indexOf(c),sorties=c.brut,numero=c.numero,canal=c.canal,fichiers=c.fichiers,liens=c.liens;cellules.splice(rang,1);
-     r.codes.forEach((code,i)=>ajouter(i==r.codes.length-1?{code,sorties,numero,canal,fichiers,liens,meta:c.meta}:{code},rang+i));garder()}catch(e){noter(typeof e=="string"?e:T.echec,false)}})]:[]),
+     r.codes.forEach((code,i)=>ajouter(i==r.codes.length-1?{code,sorties,numero,canal,fichiers,liens,meta:c.meta}:{code},rang+i));garder()}catch(e){noter(texteEchec(e),false)}})]:[]),
    btn("▲",()=>bouger(-1),T.fp_nc_monter),btn("▼",()=>bouger(1),T.fp_nc_descendre),btn("+",()=>{ajouter({},cellules.indexOf(c)+1).focus()},T.fp_nc_ajouter),boutonCopie(()=>c.code),
    btn(T.fp_supprimer,()=>{cellules.splice(cellules.indexOf(c),1);dessiner();garder()},T.fp_supprimer),...zoomCarte(v));
   if(c.type=="code"&&document.getElementById("ia"))outils.prepend(btn("✨ "+T.ia_generer,()=>iaCellule(c,z,poser,outils)));
@@ -170,7 +170,7 @@
     if(!cellules.includes(c)||c.code!=ancien){etat.textContent=T.fp_conflit;return}   // cellule modifiée entre-temps : rien n'est écrasé
     poser(JSON.parse(t).texte);d.close();
     if(ancien){const b=btn("↶ "+T.fp_annuler_ia,()=>{poser(ancien);b.remove()});outils.append(b)}}
-   catch(e){etat.textContent=T.echec}finally{w.fin();go.disabled=false}});
+   catch(e){etat.textContent=texteEchec(e)}finally{w.fin();go.disabled=false}});
   go.className="dep-ia";d.append(creerEl("label",{textContent:T.fp_ia_consigne}),q,boutonDictee(q),go,etat,bouton(T.fermer,()=>d.close()));d.showModal();q.focus()}
  // « Inclure le code » (PDF et Word) : décochée au départ ; les deux barres montrent le même choix, gardé par cet appareil
  let avecCode=false;try{avecCode=localStorage.getItem("nb_avec_code")=="1"}catch(e){}
@@ -179,7 +179,7 @@
  const exporter=async format=>{const w=attente(T.attente);try{const r=await requete("/nb",{},JSON.stringify({action:"exporter",format,cellules:donnees(),garde,avec_code:avecCode}));
    const octets=Uint8Array.from(atob(r.donnees),x=>x.charCodeAt(0));
    {const a=creerEl("a",{href:URL.createObjectURL(new Blob([octets])),download:r.nom});a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}}
-  catch(e){noter(typeof e=="string"?e:T.echec,false,12000)}finally{w.fin()}};
+  catch(e){noter(texteEchec(e),false,12000)}finally{w.fin()}};
  let projetVu;
  // choix d'un autre notebook (ou script) du projet, dans la barre latérale ; relu chaque fois que la liste redevient visible
  const choixNb=creerEl("select");choixNb.setAttribute("aria-label",T.fp_nb_ouvrir);let listeVue="";
@@ -202,12 +202,12 @@
  // ouverture d'un .ipynb depuis les fichiers du projet
  window.ouvrirNotebook=async(nom,chemin,texte)=>{if(actif)return noter(T.occupe,false);try{projet.value=nom;const r=await requete("/nb",{},JSON.stringify({action:"ouvrir",fichier:chemin,texte}));
    cellules=[];nomf.value=r.fichier;empreinte=r.empreinte;garde=r.garde;script=r.script||"";scriptE=r.empreinte_script||"";montrerGarde();r.cellules.forEach(d=>ajouter(d));if(!cellules.length)ajouter();garder();noterPropre();listerNb();
-   onglet(cartes.findIndex(x=>x.id=="nbk"));dessiner()}catch(e){noter(typeof e=="string"?e:T.echec,false,12000)}};
+   onglet(cartes.findIndex(x=>x.id=="nbk"));dessiner()}catch(e){noter(texteEchec(e),false,12000)}};
  window.convertirNotebook=async(nom,chemin,texte)=>{if(actif)return noter(T.occupe,false);try{projet.value=nom;const r=await requete("/nb",{},JSON.stringify({action:"convertir",fichier:chemin,texte}));
-   await window.ouvrirNotebook(nom,r.fichier,texte);window.majArbre?.();noter(r.fichier)}catch(e){noter(typeof e=="string"?e:T.echec,false,12000)}};
+   await window.ouvrirNotebook(nom,r.fichier,texte);window.majArbre?.();noter(r.fichier)}catch(e){noter(texteEchec(e),false,12000)}};
  $("nbmenu").addEventListener("click",e=>{if(e.target.closest("button:not(.zm)"))$("nbmenu").hidePopover()});
  $("nba").onclick=()=>ajouter().focus();
- $("nbr").onclick=()=>requete("/nb",{},JSON.stringify({action:"redemarrer"})).then(()=>noter(T.fp_nb_redemarrer),e=>noter(String(e),false));
+ $("nbr").onclick=()=>requete("/nb",{},JSON.stringify({action:"redemarrer"})).then(()=>noter(T.fp_nb_redemarrer),e=>noter(motifErreur(e),false));
  $("nbe").textContent="↓ .ipynb";$("nbe").onclick=()=>exporter("ipynb");
  $("nbe").after(btn("+ Markdown",()=>ajouter({type:"markdown"}).focus()),btn("▶▶ "+T.fp_nb_tout,()=>enchainer([...cellules])),
   btn(T.fp_nb_effacer,()=>{cellules.forEach(c=>{c.brut=[];c.numero=0;retours(c)});garder()}),caseCode(),btn("↓ PDF",()=>exporter("pdf")),btn("↓ Word",()=>exporter("docx")),btn("↓ "+T.fp_nb_script,()=>exporter("py")),
@@ -290,7 +290,7 @@
  // le logo est réduit dans le navigateur : la demande reste légère
  async function logoReduit(f){const img=await createImageBitmap(f),k=Math.min(1,500/Math.max(img.width,img.height)),c=creerEl("canvas",{width:Math.max(1,Math.round(img.width*k)),height:Math.max(1,Math.round(img.height*k))});
   c.getContext("2d").drawImage(img,0,0,c.width,c.height);return c.toDataURL("image/png").split(",")[1]}
- async function editerGarde(){let r;try{r=await requete("/nb",{},JSON.stringify({action:"garde"}))}catch(e){return noter(typeof e=="string"?e:T.echec,false)}
+ async function editerGarde(){let r;try{r=await requete("/nb",{},JSON.stringify({action:"garde"}))}catch(e){return noter(texteEchec(e),false)}
   const L=r.textes,g={...r.defaut,...(garde||{})},d=boite(L.title),champs={};d.style.width="min(40em,96vw)";
   const section=t=>d.append(creerEl("h4",{textContent:t}));
   const champ=(cle,libelle,aide)=>{const l=creerEl("label",{textContent:libelle}),z=creerEl("input",{value:g[cle]||"",placeholder:aide||""});l.append(z);d.append(l);champs[cle]=z;return l};

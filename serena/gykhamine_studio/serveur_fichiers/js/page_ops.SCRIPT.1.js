@@ -10,7 +10,7 @@ window.opsJournal=texte=>{const l=texte?texte.split("\n"):[];if(vu===null){vu=l;
 let dernier={},minuteur=0,restant=0;
 const appel=async(action,plus={})=>{if($("c").value.trim().length!=$("c").maxLength)return;
  try{const r=await fetch("/ops",{method:"POST",headers:{"X-Code":$("c").value.trim(),"X-Admin":encodeURIComponent(($("cp_admin")?.value.trim()||""))},body:JSON.stringify({...plus,action})});
-  if(!r.ok)throw await r.text()||T.echec;const d=await r.json();
+  if(!r.ok)throw await r.text()||T.echec+" (HTTP "+r.status+")";const d=await r.json();
   if(d.erreur){signaler((T["op_err_"+d.erreur]||d.erreur)+(d.champ?" : "+d.champ:""));return}
   montrer(d,action=="etat"&&!plus.remplir);return d}catch(e){signaler(String(e))}};
 const suivre=()=>{clearTimeout(minuteur);if(restant-->0)minuteur=setTimeout(async()=>{await appel("etat");suivre()},2000)};

@@ -5,7 +5,7 @@ window.superAdmin=(projet,nom)=>{
  const champ=(parent,texte,w)=>{const l=creerEl("label",{textContent:texte});l.style.display="block";if(w.type=="checkbox")l.prepend(w);else{w.style.cssText="display:block;width:100%;box-sizing:border-box";l.append(w)}parent.append(l);return w};
  const appel=async demande=>{etat.textContent=T.sa_patientez;zone.inert=true;
   try{const r=await fetch("/superadmin",{method:"POST",headers:{"X-Code":$("c").value.trim(),"X-Admin":encodeURIComponent(admin.value.trim())},body:JSON.stringify({...demande,projet,base})});
-   if(!r.ok)throw await r.text()||T.echec;const rep=await r.json();if(rep.erreur)throw["dernier","base_injoignable"].includes(rep.erreur)?T["sa_"+rep.erreur]:rep.erreur;etat.textContent="";return rep}
+   if(!r.ok)throw await r.text()||T.echec+" (HTTP "+r.status+")";const rep=await r.json();if(rep.erreur)throw["dernier","base_injoignable"].includes(rep.erreur)?T["sa_"+rep.erreur]:rep.erreur;etat.textContent="";return rep}
   catch(e){etat.textContent=/connection refused|could not connect|connection to server/i.test(String(e))?T.sa_serveur_arrete+"\n"+e:String(e)}finally{zone.inert=false}};
  const passe=parent=>{const a=champ(parent,T.sa_mdp,creerEl("input",{type:"password",autocomplete:"new-password"})),b=champ(parent,T.sa_confirmer,creerEl("input",{type:"password",autocomplete:"new-password"}));
   parent.append(bouton(T.sa_generer,()=>{const v=btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(18)))).replace(/[+]/g,"-").replace(/[/]/g,"_");a.value=b.value=v;a.type=b.type="text"}));

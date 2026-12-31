@@ -15,7 +15,7 @@ window.carteService=nom=>{let k=cartes.get(nom);if(k)return k;
 let derniere="";const signaler=m=>{if(m&&m!==derniere)noter(m,false);derniere=m};
 const appel=async demande=>{if($("c").value.trim().length!=$("c").maxLength)return;liste.inert=true;
  try{const r=await fetch("/services",{method:"POST",headers:{"X-Code":$("c").value.trim(),"X-Admin":encodeURIComponent(admin.value.trim())},body:JSON.stringify(demande)});
-  if(!r.ok)throw await r.text()||T.echec;const d=await r.json();if(d.services)montrer(d.services);const s=d.services?.find(x=>x.cle==demande.service),qui=s?s.nom+" : ":"";if(demande.action!="etat")derniere="";
+  if(!r.ok)throw await r.text()||T.echec+" (HTTP "+r.status+")";const d=await r.json();if(d.services)montrer(d.services);const s=d.services?.find(x=>x.cle==demande.service),qui=s?s.nom+" : ":"";if(demande.action!="etat")derniere="";
   // chaque geste laisse une entrée dans le Log : résultat en première ligne, puis tout le journal du service
   const erreur=d.erreur?qui+(d.erreur=="absent"?T.ms_absent:d.erreur):"";
   if(d.journal){const etat=s?qui+(s.actif?T.ms_actif:T.ms_arrete)+" ("+s.port+")":"";noter((d.erreur?qui+T.echec:etat)+"\n"+d.journal,!d.erreur)}

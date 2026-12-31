@@ -57,7 +57,7 @@ function arbreNoCode(bloc,appel,change,imports){
   try{const r=await appel(JSON.stringify({type:bloc.type,code,op}));code=r.code;famille=r.famille;info=r;change(code);zone.replaceChildren(niveau(r.arbre,[],r.ajouts));colorer();
    if(["py","js","c","sh"].includes(r.famille))zone.prepend(btn(T.fp_nc_explorer,"",()=>explorateur(r.famille,appel,(valeur,ajoutes)=>{
      ajoutes.forEach(i=>imports.add(i));faire({action:"inserer",liste:[],i:r.arbre.length,genre:"leaf",valeur})})))}
-  catch(e){err.textContent=typeof e=="string"?e:T.echec}finally{occupe=false}}
+  catch(e){err.textContent=texteEchec(e)}finally{occupe=false}}
  let famille="",info={};
  function ajout(liste,i,genres){if(famille=="py"){const s=creerEl("select",{className:"nc-plus",title:T.fp_nc_ajouter});s.setAttribute("aria-label",T.fp_nc_ajouter);
    s.append(new Option("+",""),...PY_AJOUTS.map((a,k)=>new Option(a[0],k)));
@@ -132,7 +132,7 @@ function fenetreNoCode(titre,corps,enregistrer){
  const d=boite(T.fp_nocode+" : "+titre),err=creerEl("p",{className:"err"});d.style.width="min(46em,96vw)";
  const btn=(t,f)=>creerEl("button",{type:"button",textContent:t,onclick:f});
  d.append(corps,err,btn(T.fp_nc_enregistrer,async e=>{e.target.disabled=true;
-   try{await enregistrer();d.close()}catch(x){err.textContent=typeof x=="string"?x:T.echec;e.target.disabled=false}}),btn(T.fermer,()=>d.close()));
+   try{await enregistrer();d.close()}catch(x){err.textContent=texteEchec(x);e.target.disabled=false}}),btn(T.fermer,()=>d.close()));
  d.showModal()}
 function noCode(bloc,appel,enregistrer){let code=bloc.texte;const imports=new Set();
  fenetreNoCode(bloc.nom,arbreNoCode(bloc,appel,c=>code=c,imports),async()=>{if(code!=bloc.texte)await enregistrer(code,[...imports])})}
@@ -176,7 +176,7 @@ function explorateur(famille,appel,inserer){
  const nav=popNav(T.fp_nc_explorer),d=nav.d,err=creerEl("p",{className:"err"}),sources=creerEl("div"),importes=creerEl("input",{type:"checkbox"}),racine=creerEl("div");
  let source="",tour=0;
  const lab=(t,w)=>{const l=creerEl("label",{textContent:t});l.append(w);return l};
- const env=async x=>{err.textContent=T.attente;try{const r=await appel(JSON.stringify({famille,explorer:x}));err.textContent="";return r}catch(e){err.textContent=typeof e=="string"?e:T.echec}};
+ const env=async x=>{err.textContent=T.attente;try{const r=await appel(JSON.stringify({famille,explorer:x}));err.textContent="";return r}catch(e){err.textContent=texteEchec(e)}};
  function liste(cible,ops){const cherche=creerEl("input",{placeholder:T.fp_nc_chercher}),zone=creerEl("div");
   const filtres=()=>ops.filter(o=>o.nom.toLowerCase().includes(cherche.value.toLowerCase()));
   cherche.oninput=()=>zone.replaceChildren(...filtres().slice(0,200).map(o=>rangee((o.explorer?"▸ ":"• ")+o.nom,()=>voir(o))));

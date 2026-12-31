@@ -11,7 +11,7 @@ function rechercheProjet(chercher,ouvrir){
    res.replaceChildren(...d.resultats.map(([chemin,ligne,texte,url])=>{const b=document.createElement("button"),s=document.createElement("small");
     b.type="button";b.textContent=chemin;s.textContent=ligne?ligne+" : "+texte:"";b.append(s);b.onclick=()=>ouvrir(chemin,ligne,url);premier=premier||b;return b}));
    if(!d.resultats.length)res.textContent=T.fp_aucun;if(d.plus)res.append(T.fp_limite)}
-  catch(e){if(n==tour)res.textContent=typeof e=="string"?e:T.echec}};
+  catch(e){if(n==tour)res.textContent=texteEchec(e)}};
  i.oninput=()=>{clearTimeout(delai);delai=setTimeout(lancer,300)};
  i.onkeydown=e=>{if(e.key=="Enter"){e.preventDefault();if(premier)premier.click()}else if(e.key=="Escape"){e.stopPropagation();i.value="";lancer()}};
  c.onchange=()=>{i.placeholder=c.checked?T.fp_chercher_contenu:T.fp_chercher;lancer()};

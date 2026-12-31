@@ -286,7 +286,7 @@ const nb=n=>Number(n).toLocaleString();
 window.panneauIA=racine=>{const zone=el("div"),adm=()=>h("cp_admin");
  async function env(d,ok){const a=adm();if(d.serveur!="etat"&&a&&!a.value.trim()){noter(T.ia_srv_code_requis,false,8000);if(!racine.closest("dialog"))viser(a,a);return}
   const w=attente(T.attente);try{const r=await fetch("/ia",{method:"POST",headers:{"X-Code":h("c").value.trim(),"X-Admin":encodeURIComponent(a?.value.trim()||"")},body:JSON.stringify(d)});
-  if(!r.ok){noter(await r.text()||T.echec,false,12000);return}dessiner(await r.json());if(ok)noter(ok)}catch(e){noter(T.echec,false)}finally{w.fin()}}
+  if(!r.ok){noter(await r.text()||T.echec+" (HTTP "+r.status+")",false,12000);return}dessiner(await r.json());if(ok)noter(ok)}catch(e){noter(texteEchec(e),false,12000)}finally{w.fin()}}
  const b=(t,f)=>el("button",{type:"button",textContent:t,onclick:f}),
   champ=(v,p)=>el("input",{value:v,placeholder:p,title:p}),
   choix=(noms,v)=>{const s=el("select");s.style.width="100%";s.append(...noms.map(([k,n])=>new Option(n,k,false,k==v)));return s};
@@ -343,7 +343,7 @@ window.panneauIA=racine=>{const zone=el("div"),adm=()=>h("cp_admin");
  // installateur Hugging Face : hors de « zone », pour que les rafraîchissements n'effacent pas la saisie
  async function hf(d,muet){const a=adm();if(d.serveur!="hf_suivi"&&a&&!a.value.trim()){noter(T.ia_srv_code_requis,false,8000);if(!racine.closest("dialog"))viser(a,a);return null}
   const w=muet?null:attente(T.attente);try{const r=await fetch("/ia",{method:"POST",headers:{"X-Code":h("c").value.trim(),"X-Admin":encodeURIComponent(a?.value.trim()||"")},body:JSON.stringify(d)});
-  if(!r.ok){if(!muet)noter(await r.text()||T.echec,false,12000);return null}return await r.json()}catch(e){if(!muet)noter(T.echec,false);return null}finally{w?.fin()}}
+  if(!r.ok){if(!muet)noter(await r.text()||T.echec+" (HTTP "+r.status+")",false,12000);return null}return await r.json()}catch(e){if(!muet)noter(texteEchec(e),false,12000);return null}finally{w?.fin()}}
  function installateur(){const q=champ("",T.ia_hf_recherche),jeton=champ("",T.ia_hf_jeton),res=el("div"),files=el("div"),
    dest=choix([["llama","Llama"],["whisper","Whisper"],["crispasr","CrispASR"]],"llama"),taille=n=>n>=1e9?(n/1e9).toFixed(2)+" GB":(n/1e6).toFixed(0)+" MB";
   jeton.type="password";jeton.autocomplete="off";let minuteur=0,finis=-1;

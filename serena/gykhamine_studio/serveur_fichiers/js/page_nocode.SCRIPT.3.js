@@ -3,7 +3,7 @@ async function manuelSerena(appel){
  const d=boite(T.fp_serena),etat=creerEl("p",{textContent:T.attente}),cherche=creerEl("input",{placeholder:T.fp_nc_chercher}),zone=creerEl("div");
  d.style.width="min(52em,96vw)";d.style.overflowWrap="anywhere";
  const pre=t=>{const p=creerEl("pre",{textContent:t});p.style.cssText="white-space:pre-wrap";return p};
- const env=async serena=>{try{const r=await appel({serena});etat.textContent="";return r}catch(e){etat.textContent=typeof e=="string"?e:T.echec}};
+ const env=async serena=>{try{const r=await appel({serena});etat.textContent="";return r}catch(e){etat.textContent=texteEchec(e)}};
  const tout=creerEl("button",{type:"button",textContent:"↓ "+T.fp_serena_tout,onclick:async()=>{const r=await env("tout");if(!r)return;
   const a=creerEl("a",{href:URL.createObjectURL(new Blob([r.texte],{type:"text/markdown"})),download:"DOC_SERENA.md"});a.click();URL.revokeObjectURL(a.href)}});
  const copieTout=creerEl("button",{type:"button",textContent:T.fp_copier_tout,onclick:async()=>{const r=await env("tout");if(!r)return;
@@ -16,7 +16,7 @@ async function manuelSerena(appel){
  zone.append(boutonCopie(()=>r.texte),pre(r.texte),cherche,...liste)}
 async function manuelSysteme(appel){
  const nav=popNav(T.fp_manuel),etat=creerEl("p"),racine=creerEl("div"),contenu=creerEl("div");let tour=0;
- const env=async(manuel,p)=>{etat.textContent=T.attente;try{const r=await appel({manuel,...p});etat.textContent="";return r}catch(e){etat.textContent=typeof e=="string"?e:T.echec}};
+ const env=async(manuel,p)=>{etat.textContent=T.attente;try{const r=await appel({manuel,...p});etat.textContent="";return r}catch(e){etat.textContent=texteEchec(e)}};
  const carte=(titre,corps)=>{const c=creerEl("div"),p=creerEl("pre",{textContent:corps});c.style.cssText="border:1px solid #8886;border-radius:.6em;padding:.4em .6em;margin:.4em 0;min-width:0";
   p.style.cssText="white-space:pre-wrap;margin:.2em 0";if(titre)c.append(creerEl("b",{textContent:titre}));c.append(p,boutonCopie(()=>[titre,corps].filter(Boolean).join("\n")));return c};
  function pages(cible,elements,rendre){let n=0;const zone=creerEl("div"),plus=rangee(T.fp_manuel_suite,()=>suite());
@@ -47,8 +47,8 @@ async function manuelSysteme(appel){
   try{const r=await appel({serena:"accueil"});etat.textContent="";if(n!=tour)return;
    filtrable(contenu,r.modules,m=>"serena."+m,m=>rangee("• serena."+m,async()=>{const v=nav.aller("serena."+m);
     try{const f=await appel({serena:m}),p=creerEl("pre",{textContent:f.texte});p.style.cssText="white-space:pre-wrap";v.replaceChildren(boutonCopie(()=>f.texte),p)}
-    catch(e){etat.textContent=typeof e=="string"?e:T.echec}}))}
-  catch(e){etat.textContent=typeof e=="string"?e:T.echec}}
+    catch(e){etat.textContent=texteEchec(e)}}))}
+  catch(e){etat.textContent=texteEchec(e)}}
  nav.corps.before(etat);nav.voir(T.fp_manuel,racine);
  const r=await env("accueil");if(!r)return;
  const onglets=choixPop([["py_installed","Python"],["serena","Serena"],["commands_path",T.fp_nc_src_commands_path],...(r.rpm?[["paquets",T.fp_manuel_paquets]]:[]),["mots",T.fp_manuel_mots]],

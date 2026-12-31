@@ -12481,6 +12481,7 @@
   "serveur_fichiers:page_agent_x_empty": "Empty table",
   "serveur_fichiers:page_agent_x_run": "Task run at",
   "serveur_fichiers:page_agent_x_done": "Row processed:",
+  "serveur_fichiers:page_err_reseau": "No answer from Serena ({0}). Check that Serena is running on the computer and that the connection (network or Tor) is up, then try again.",
   "serveur_fichiers:page_fp_log_garder": "Keep",
   "serveur_fichiers:page_appli_ouvrir": "Open {0}",
   "serveur_fichiers:page_ia_srv_titre": "Model servers",

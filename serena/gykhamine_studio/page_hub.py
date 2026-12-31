@@ -270,7 +270,7 @@ _ONGLET = r"""<details class="carte" open id="hb" data-onglet="Serena Hub"><summ
 <script>(()=>{const L=__JSON__,h=i=>document.getElementById(i),el=(n,p={})=>Object.assign(document.createElement(n),p);let page=0,charge=false,tour=0,delai;
 let vu="";
 async function appel(action,d={},muet=false){const w=muet?{fin(){}}:attente(L.cours);try{const r=await fetch("/hub?action="+action,{method:"POST",headers:{"X-Code":h("c").value.trim()},body:JSON.stringify({s:+h("hbs").value||0,tor:h("hbt").checked,...d})});
-const j=await r.json().catch(()=>({}));if(!r.ok||r.status==202){muet||noter(j.texte||L.echec+" ("+r.status+")",false);return null}return j}catch(e){muet||noter(String(e),false);return null}finally{w.fin()}}
+const j=await r.json().catch(()=>({}));if(!r.ok||r.status==202){muet||noter(j.texte||L.echec+" ("+r.status+")",false);return null}return j}catch(e){muet||noter(motifErreur(e),false);return null}finally{w.fin()}}
 function sources(j){h("hbs").replaceChildren(...j.sources.map((t,i)=>new Option(t,i)));h("hbs").value=j.choisie;h("hbr").disabled=!j.choisie}
 async function cartes(n=0,actualiser=false){const t=++tour,j=await appel("cartes",{page:n,actualiser,q:h("hbq").value.trim()});if(!j||t!=tour)return;charge=true;page=j.page;vu=JSON.stringify(j);dessiner(j)}
 function dessiner(j){h("hbl").replaceChildren(...j.cartes.map(carte));

@@ -14,8 +14,8 @@
    m.titre.textContent=(s.marche?"● ":"○ ")+s.nom+" — "+s.port}
   for(const [cle,m] of montes)if(!vus.has(cle)){m.d.remove();montes.delete(cle)}}
  async function agir(d,b){clearTimeout(minuteur);if($("c").value.trim().length!=$("c").maxLength)return;if(b)b.disabled=true;
-  try{const x=await fetch("/serveurs",{method:"POST",headers:{"X-Code":$("c").value.trim()},body:JSON.stringify(d)});if(!x.ok)throw await x.text()||T.echec;const r=await x.json();peindre(r);if(r.message)noter(r.message,r.ok)}
-  catch(e){if(d.action!="liste")noter(typeof e=="string"?e:T.echec,false)}
+  try{const x=await fetch("/serveurs",{method:"POST",headers:{"X-Code":$("c").value.trim()},body:JSON.stringify(d)});if(!x.ok)throw await x.text()||T.echec+" (HTTP "+x.status+")";const r=await x.json();peindre(r);if(r.message)noter(r.message,r.ok)}
+  catch(e){if(d.action!="liste")noter(texteEchec(e),false)}
   if(b)b.disabled=false;if(!zone.hidden)minuteur=setTimeout(()=>agir({action:"liste"}),4000)}
  new MutationObserver(()=>{clearTimeout(minuteur);if(!zone.hidden)agir({action:"liste"})}).observe(zone,{attributes:true,attributeFilter:["hidden"]});
  if(!zone.hidden)agir({action:"liste"});$("c").addEventListener("input",()=>agir({action:"liste"}))})();

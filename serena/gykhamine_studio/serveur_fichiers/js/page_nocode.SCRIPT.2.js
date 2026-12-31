@@ -6,7 +6,7 @@ async function livreDocstrings(appel,ouvrir){
  const f=(c,...a)=>a.reduce((s,v,k)=>s.replace("{"+k+"}",v),L[c]||"");
  async function charger(relire){const n=++tour;etat.textContent=L.scanning||T.attente;
   try{const x=await appel({filtre:cherche.value,page:i,...(relire?{relire:1}:{})});if(n!=tour)return;r=x;L=r.textes;i=r.i;afficher()}
-  catch(e){etat.textContent=typeof e=="string"?e:T.echec}}
+  catch(e){etat.textContent=texteEchec(e)}}
  const aller=n=>{i=n;som=false;charger()};
  function afficher(){cherche.placeholder=L.search_ph;
   etat.textContent=f("summary",r.docstrings,r.sommaire.length)+(r.ignores?" · "+f("skipped",r.ignores):"");

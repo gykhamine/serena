@@ -72,7 +72,7 @@
     const rep=await fetch("/transcrire",{method:"POST",headers:{"X-Code":$("c").value.trim()},body:await wav(new Blob(morceaux,{type:r.mimeType}))});
     if(!rep.ok)throw await rep.text()||T.echec+" (HTTP "+rep.status+")";
     const{texte}=await rep.json();if(champ.isConnected)inserer(champ,texte)}
-   catch(e){noter(typeof e=="string"?e:e?.name=="NotAllowedError"||e?.name=="SecurityError"?T.fp_dictee_micro:T.echec+" : "+(e?.message||e),false,12000)}
+   catch(e){noter(typeof e=="string"?e:e?.name=="NotAllowedError"||e?.name=="SecurityError"?T.fp_dictee_micro:texteEchec(e),false,12000)}
    finally{commande=null;clearInterval(chrono);clearInterval(veille);arreter?.();flux?.getTracks().forEach(t=>t.stop());if(enCours===moi)enCours=null;repos()}};
   return bloc};
  // consigne de l'onglet « IA Serena », déjà dans la page

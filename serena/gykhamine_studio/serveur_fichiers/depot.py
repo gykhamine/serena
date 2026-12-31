@@ -293,7 +293,7 @@ class ServeurDepot:
         page = _CONNEXION.replace("__CSS_CHAMPS__", _CSS_CHAMPS)
         for k in ("code", "connexion_bouton", "otp_titre", "otp_valider", "voir_code", "masquer_code"):
             page = page.replace(f"__{k}__", html.escape(t[k]))
-        js = json.dumps({k: t[k] for k in ("refus", "echec", "otp_faux")}).replace("<", "\\u003c")
+        js = json.dumps({k: t[k] for k in ("refus", "echec", "otp_faux", "err_reseau")}).replace("<", "\\u003c")
         if not self.code.isdigit():
             page = page.replace(' inputmode="numeric" maxlength', ' autocapitalize="none" spellcheck="false" maxlength')
         return page.replace("__LONGUEUR__", "64").replace("__JS__", js)

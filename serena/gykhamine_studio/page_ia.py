@@ -198,7 +198,7 @@ _ONGLET = r"""<details class="carte" open id="ia" data-onglet="__titre__"><summa
 <script>(()=>{const L=__JSON__,h=i=>document.getElementById(i);let cible=null;
 const code=()=>({"X-Code":h("c").value.trim()});
 async function post(url,body){const w=attente(L.cours);try{const r=await fetch(url,{method:"POST",headers:code(),body});const t=await r.text();
-if(!r.ok||r.status==202){noter(t||L.echec+" ("+r.status+")",false,12000);return null}return JSON.parse(t)}catch(e){noter(L.echec,false);return null}finally{w.fin()}}
+if(!r.ok||r.status==202){noter(t||L.echec+" ("+r.status+")",false,12000);return null}return JSON.parse(t)}catch(e){noter(texteEchec(e),false,12000);return null}finally{w.fin()}}
 const oublier=()=>{cible=null;h("iar").hidden=true};
 async function ouvrir(dossier=""){oublier();const j=await post("/fichiers?projet="+encodeURIComponent(h("iap").value)+"&chemin="+encodeURIComponent(dossier));if(!j)return;
 const base=dossier?dossier+"/":"",haut=dossier.split("/").slice(0,-1).join("/");
