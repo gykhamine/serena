@@ -55,6 +55,13 @@ class _Admin:
         depot.essais_admin += 0 if bon else 1
         return bon
 
+    def _cause(self, exc: Exception) -> bytes:
+        """« Échec : cause », dans la langue de la page."""
+        detail = str(exc).strip()
+        if not isinstance(exc, (ValueError, OSError, RuntimeError)) or not detail:
+            detail = f"{type(exc).__name__} : {detail}" if detail else type(exc).__name__
+        return f"{self.server.depot.textes['echec']} : {detail}".encode()
+
     def _comptes(self, taille: int, action: str):
         """Identifiants réglés depuis la page. Jamais en accès public ; tout changement demande le code administrateur."""
         depot = self.server.depot
@@ -83,7 +90,7 @@ class _Admin:
             self._repondre(422, depot.textes["cp_invalide"].encode())
         except Exception as exc:
             depot.sur_erreur(exc)
-            self._repondre(500, depot.textes["echec"].encode())
+            self._repondre(500, f"{depot.textes['echec']} : {type(exc).__name__}".encode())
 
     def _gestion(self, taille: int, action: str):
         """Changer de projet ; en supprimer un ou ouvrir un dossier du serveur (code administrateur). Jamais en accès public."""
@@ -104,7 +111,8 @@ class _Admin:
                 reponse = {"texte": depot.textes[reponse["cle"]]}
             self._repondre(200, json.dumps(reponse).encode(), "application/json")
         except ValueError as exc:      # la raison est une clé de texte
-            self._repondre(422, depot.textes.get(f"pj_{exc}", depot.textes["echec"]).encode())
+            cle = f"pj_{exc}"
+            self._repondre(422, depot.textes[cle].encode() if cle in depot.textes else self._cause(exc))
         except Exception as exc:
             depot.sur_erreur(exc)
             self._repondre(500, str(exc).encode())
@@ -121,11 +129,11 @@ class _Admin:
         try:
             d = json.loads(brut or b"{}")
             self._repondre(200, json.dumps(depot.services(str(d.get("action", "")), str(d.get("service", "")))).encode(), "application/json")
-        except (ValueError, AttributeError):
-            self._repondre(422, depot.textes["echec"].encode())
+        except (ValueError, AttributeError) as exc:
+            self._repondre(422, self._cause(exc))
         except Exception as exc:
             depot.sur_erreur(exc)
-            self._repondre(500, depot.textes["echec"].encode())
+            self._repondre(500, self._cause(exc))
 
     def _ops(self, taille: int):
         """Réplication et venv. Jamais en accès public ; depuis la machine elle-même ou avec le code administrateur."""
@@ -142,11 +150,11 @@ class _Admin:
             if d.get("action") == "tor_onglet":
                 d["racine"] = str(depot.racine_django(str(d.get("onglet", ""))))
             self._repondre(200, json.dumps(depot.ops(str(d.get("action", "")), d)).encode(), "application/json")
-        except (ValueError, KeyError, AttributeError, TypeError):
-            self._repondre(422, depot.textes["echec"].encode())
+        except (ValueError, KeyError, AttributeError, TypeError) as exc:
+            self._repondre(422, self._cause(exc))
         except Exception as exc:
             depot.sur_erreur(exc)
-            self._repondre(500, depot.textes["echec"].encode())
+            self._repondre(500, self._cause(exc))
 
     def _superadmin(self, taille: int):
         """Super administrateurs d'un projet. Jamais en accès public ; depuis la machine elle-même ou avec le code administrateur."""
@@ -163,11 +171,11 @@ class _Admin:
             if d.get("action") not in ("infos", "creer", "modifier", "mot_de_passe", "supprimer", "migrer"):
                 raise ValueError("action")
             self._repondre(200, json.dumps(depot.superadmin(racine, d)).encode(), "application/json")
-        except (ValueError, KeyError, AttributeError):
-            self._repondre(422, depot.textes["echec"].encode())
+        except (ValueError, KeyError, AttributeError) as exc:
+            self._repondre(422, self._cause(exc))
         except Exception as exc:
             depot.sur_erreur(exc)
-            self._repondre(500, depot.textes["echec"].encode())
+            self._repondre(500, self._cause(exc))
 
     def _serena(self, action: str, source: str = "", taille: int = 0):
         """Vérifie ou met à jour Serena. Jamais en accès public ; une seule opération à la fois.

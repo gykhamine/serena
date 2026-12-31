@@ -166,7 +166,7 @@
   const go=bouton(T.ia_generer,async()=>{const ancien=c.code,avant=cellules.slice(0,cellules.indexOf(c)).filter(x=>x.type=="code").map(x=>x.code).join("\n\n");
    go.disabled=true;etat.textContent=T.ia_cours;const w=attente(T.ia_cours);
    try{const r=await fetch("/ia",{method:"POST",headers:{"X-Code":$("c").value.trim()},body:JSON.stringify({cellule:ancien,avant:avant.slice(-20000),instruction:q.value})}),t=await r.text();
-    if(!r.ok||r.status==202){etat.textContent=t||T.echec;return}
+    if(!r.ok||r.status==202){etat.textContent=t||texteEchec(r.status);return}
     if(!cellules.includes(c)||c.code!=ancien){etat.textContent=T.fp_conflit;return}   // cellule modifiée entre-temps : rien n'est écrasé
     poser(JSON.parse(t).texte);d.close();
     if(ancien){const b=btn("↶ "+T.fp_annuler_ia,()=>{poser(ancien);b.remove()});outils.append(b)}}
@@ -302,7 +302,7 @@
   champ("title",L.f_title);champ("subtitle",L.f_subtitle);
   let logo=g.logo,nomLogo=g.logo_name;const etatLogo=creerEl("small"),fichier=creerEl("input",{type:"file",accept:"image/png,image/jpeg"});
   const voirLogo=()=>etatLogo.textContent=nomLogo||L.logo_none;voirLogo();
-  let lecture=Promise.resolve();fichier.onchange=()=>{const f=fichier.files[0];if(f)lecture=logoReduit(f).then(x=>{logo=x;nomLogo=f.name;voirLogo()},()=>noter(T.echec,false))};
+  let lecture=Promise.resolve();fichier.onchange=()=>{const f=fichier.files[0];if(f)lecture=logoReduit(f).then(x=>{logo=x;nomLogo=f.name;voirLogo()},x=>noter(texteEchec(x?.message||String(x),T.echec),false))};
   d.append(creerEl("label",{textContent:L.f_logo}),etatLogo,fichier,btn(L.logo_clear,()=>{logo=nomLogo="";fichier.value="";voirLogo()}));
   section(L.sec_authors);const auteurs=creerEl("div"),rangs=[];d.append(auteurs);
   const auteur=(a={})=>{const c=creerEl("div"),z=["first","last","id"].map((k,i)=>creerEl("input",{value:a[k]||"",placeholder:L[["a_first","a_last","a_id"][i]]}));

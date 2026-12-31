@@ -33,7 +33,7 @@
   q.style.cssText="width:100%;box-sizing:border-box;font:inherit";rep.style.whiteSpace="pre-wrap";
   const go=bouton(T.fp_demander,async()=>{if(!q.value.trim()||go.disabled)return;go.disabled=true;rep.textContent=T.ia_cours;
    try{const r=await fetch("/ia",{method:"POST",headers:{"X-Code":id("c").value.trim()},body:JSON.stringify({formation:chemin,question:q.value})}),t=await r.text();
-    rep.textContent=r.ok&&r.status!=202?JSON.parse(t).texte:t||T.echec}catch(e){rep.textContent=texteEchec(e)}finally{go.disabled=false}});
+    rep.textContent=r.ok&&r.status!=202?JSON.parse(t).texte:t||texteEchec(r.status)}catch(e){rep.textContent=texteEchec(e)}finally{go.disabled=false}});
   q.onkeydown=e=>{if(e.key=="Enter"){e.preventDefault();go.click()}};z.append(q,boutonDictee(q),go,rep);return z};
  const ouvrir=async chemin=>{const n=++tour;try{const r=await lire(chemin);if(n==tour)afficher(chemin,r)}catch(e){noter(e.message,false)}};
  const charger=async()=>{if(carte.hidden||charge||!id("c").value.trim())return;charge=true;

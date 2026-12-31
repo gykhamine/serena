@@ -273,8 +273,8 @@ cartes.forEach((c,i)=>{const b=document.createElement("button");b.type="button";
 for(const c of document.querySelectorAll("input[type=password]:not(#c)")){const b=document.createElement("button");b.type="button";b.textContent=$("cc").dataset.voir||$("cc").textContent;
  const voir=b.textContent;b.onclick=()=>{const v=c.type=="password";c.type=v?"text":"password";b.textContent=v?$("cc").dataset.masquer:voir};c.after(b)}
 // place de cet appareil rendue volontairement : depuis la page du profil (à défaut, le menu), ou en ouvrant une autre adresse depuis le Log
-async function liberer(vers){const r=await fetch("/liberer",{method:"POST",headers:{"X-Code":$("c").value.trim()}}).catch(()=>null);
- if(!r||!r.ok)return noter(T.echec,false);try{sessionStorage.clear()}catch(e){}if(vers)location.assign(vers);else location.reload()}
+async function liberer(vers){const r=await fetch("/liberer",{method:"POST",headers:{"X-Code":$("c").value.trim()}}).catch(x=>x);
+ if(!r.ok)return noter(texteEchec(r instanceof Error?r:r.status),false);try{sessionStorage.clear()}catch(e){}if(vers)location.assign(vers);else location.reload()}
 {const b=document.createElement("button");b.type="button";b.textContent=T.liberer;b.onclick=()=>liberer();($("pr")||$("o")).append(b)}
 $("lj").addEventListener("click",async e=>{const a=e.target.closest("a[href]");if(!a||!journal.some(x=>x.texte.startsWith(T.autres_adresses)&&x.texte.split("\n").includes(a.textContent)))return;
  e.preventDefault();await copier(a.textContent);liberer(a.href)},true);
@@ -331,7 +331,7 @@ async function un(file){const ext=await extension(file.name);if(ext===null)retur
  const w=attente(file.name),r=new XMLHttpRequest();r.open("POST","/envoi?"+new URLSearchParams({nom:file.name,ext}));
  r.setRequestHeader("X-Code",$("c").value.trim());
  r.upload.onprogress=e=>{if(e.lengthComputable){p.value=e.loaded/e.total;w.avance(p.value)}};
- r.onload=()=>{w.fin();li.remove();noter(file.name+" : "+(r.status==200?T.recu:r.status==403?T.refus:T.echec),r.status==200);fin(r.status!=403)};
+ r.onload=()=>{w.fin();li.remove();noter(file.name+" : "+(r.status==200?T.recu:r.status==403?T.refus:r.responseText||texteEchec(r.status)),r.status==200);fin(r.status!=403)};
  r.onerror=()=>{w.fin();li.remove();noter(file.name+" : "+coupure(T.envoyer),false);fin(true)};
  r.onabort=()=>{w.fin();li.remove();noter(file.name+" : "+T.canal_arrete,false);fin(true)};w.arretable(()=>r.abort());
  r.send(file)})}
@@ -530,7 +530,7 @@ function installer(file){return new Promise(fin=>{
  const r=new XMLHttpRequest();r.open("POST","/installer?nom="+encodeURIComponent($("in").value.trim()||file.name.replace(/\.zip$/i,""))+"&impose="+($("in").value.trim()?1:0));
  r.setRequestHeader("X-Code",$("c").value.trim());p.hidden=false;p.value=0;
  r.upload.onprogress=e=>{if(e.lengthComputable){p.value=e.loaded/e.total;w.avance(p.value)}};
- r.onload=()=>{if(r.status!=200)return dire(r.status==403?T.refus:r.responseText||T.echec,false);
+ r.onload=()=>{if(r.status!=200)return dire(r.status==403?T.refus:r.responseText||texteEchec(r.status),false);
   const d=JSON.parse(r.responseText);memoire($("c").value.trim());dire((d.expose?T.installer_ok:T.installer_non_expose)+" : "+d.nom,true);attente(T.attente);setTimeout(()=>location.reload(),4000)};
  r.onerror=()=>dire(coupure(T.envoyer),false);r.send(file)})}
 if($("i")){const voir=()=>{const oui=$("i").checked;$("id").hidden=!oui;if(oui&&$("m")&&$("m").checked){$("m").checked=false;$("m").onchange()}$("x").multiple=!oui&&!($("m")&&$("m").checked)};
@@ -547,7 +547,7 @@ function envoyerModele(file,dossier){return new Promise(fin=>{
  r.open("POST","/modele?"+new URLSearchParams({nom:file.name,dossier}));
  r.setRequestHeader("X-Code",$("c").value.trim());r.setRequestHeader("X-Admin",encodeURIComponent(a?.value.trim()||""));
  r.upload.onprogress=e=>{if(e.lengthComputable){p.value=e.loaded/e.total;w.avance(p.value)}};
- r.onload=()=>(r.status==200&&dispatchEvent(new Event("modele-arrive")),clore(r.status==200?T.envm_ok+" "+r.responseText:r.status==403?T.refus:r.responseText||T.echec,r.status==200,r.status!=401&&r.status!=403));
+ r.onload=()=>(r.status==200&&dispatchEvent(new Event("modele-arrive")),clore(r.status==200?T.envm_ok+" "+r.responseText:r.status==403?T.refus:r.responseText||texteEchec(r.status),r.status==200,r.status!=401&&r.status!=403));
  r.onerror=()=>clore(coupure(T.envoyer),false,true);r.onabort=()=>clore(T.canal_arrete,false,false);w.arretable(()=>r.abort());
  r.send(file)})}
 if($("nt")){const champs=()=>{const c=$("nt").selectedOptions[0].dataset.champs;for(const [bloc,n] of [["nu","uuid"],["nd","desc"]])$(bloc).hidden=!c.includes(n);$("ni").required=c.includes("uuid");$("nl").hidden=$("nt").value!="django"};$("nt").onchange=champs;champs()}
@@ -596,7 +596,7 @@ async function liste(){
  try{const r=await fetch("/liste",{method:"POST",headers:{"X-Code":$("c").value.trim()}});
   if(r.status==428){qui();return secondCode()}
   if(r.status==503){const m=await r.text();noter(m,false);return dire(m)}
-  if(!r.ok){qui();const m=r.status==403?T.refus:r.status==423?T.occupe:T.echec;noter(m,false);return dire(m)}
+  if(!r.ok){qui();const m=r.status==403?T.refus:r.status==423?T.occupe:await r.text()||texteEchec(r.status);noter(m,false);return dire(m)}
   memoire($("c").value.trim());if($("gb"))branches();
   const d=await r.json();$("t").replaceChildren();qui(d.utilisateur);veiller(true);
   for(const z of ["projets","bac"]){if(!d[z].length)continue;
@@ -788,7 +788,7 @@ if($("fp")){let dossier="",ouvert=null,vise=null,lien=null;
   d.style.width="min(46em,94vw)";consigne.style.cssText=large;resultat.style.cssText=large+";font-family:monospace;white-space:pre";etat.style.whiteSpace="pre-wrap";let empreinte="";
   const envoyer=async(url,corps)=>{etat.textContent=T.ia_cours;
    try{const r=await fetch(url,{method:"POST",headers:{"X-Code":$("c").value.trim()},body:corps}),t=await r.text();
-    if(!r.ok||r.status==202){etat.textContent=r.status==403?T.refus:t||T.echec;return null}etat.textContent="";return JSON.parse(t)}catch(e){etat.textContent=texteEchec(e);return null}};
+    if(!r.ok||r.status==202){etat.textContent=r.status==403?T.refus:t||texteEchec(r.status);return null}etat.textContent="";return JSON.parse(t)}catch(e){etat.textContent=texteEchec(e);return null}};
   const generer=bouton(T.ia_generer,async()=>{generer.disabled=true;resultat.hidden=garde.hidden=true;
    const j=await envoyer("/ia",JSON.stringify({projet,chemin,nouveau:false,instruction:consigne.value,...(bloc?{bloc:bloc.numero,empreinte:bloc.empreinte,vue:bloc.vue}:{})}));generer.disabled=false;
    if(j){empreinte=j.empreinte;resultat.value=j.texte;resultat.hidden=garde.hidden=false;editeurCode(resultat,chemin,projet)}});
