@@ -4,7 +4,7 @@ Même règles que automation.py : chaque action est sans fenêtre ni question (p
 lève une erreur claire si elle échoue (l'étape est alors retentée puis journalisée, la chaîne continue) et peut être rejouée sans effet de bord :
 déjà fait = rien à refaire, car la chaîne peut être relancée périodiquement.
 Les commandes root passent par `sudo -n` (jamais de fenêtre pkexec) ; sans sudo sans mot de passe, l'étape échoue net.
-Pensé pour Fedora (dnf, firewalld, SELinux) ; apt et ufw sont repris quand ils sont seuls présents.
+Pensé pour Fedora (dnf, firewalld, SELinux) ; apt est repris quand il est seul présent.
 Le catalogue (groupes, ordre) est dans automation._DEMARRAGE ; ce module n'est importé qu'au moment d'exécuter une étape."""
 from __future__ import annotations
 from .i18n import t, tf
@@ -220,13 +220,10 @@ def demarrer_uvicorn_tor(attente: int = 90) -> str:
 
 
 def activer_pare_feu() -> bool:
-    """Active et démarre le pare-feu (firewalld, ou ufw s'il est seul présent) au démarrage de la machine ; déjà actif = rien à faire."""
-    if shutil.which("firewall-cmd") or _run(["systemctl", "cat", "firewalld"]).returncode == 0:
-        service = "firewalld"
-    elif shutil.which("ufw"):
-        service = "ufw"
-    else:
-        raise RuntimeError(_m("err:pare_feu_absent", "Aucun pare-feu installé (firewalld ou ufw)."))
+    """Active et démarre le pare-feu (firewalld) au démarrage de la machine ; déjà actif = rien à faire."""
+    service = "firewalld"
+    if not shutil.which("firewall-cmd") and _run(["systemctl", "cat", service]).returncode != 0:
+        raise RuntimeError(_m("err:pare_feu_absent", "Aucun pare-feu installé (firewalld)."))
     if _run(["systemctl", "is-active", service]).stdout.strip() == "active" and _run(["systemctl", "is-enabled", service]).stdout.strip() == "enabled":
         return False
     _root_ok(["systemctl", "enable", "--now", service], 60)
@@ -234,7 +231,7 @@ def activer_pare_feu() -> bool:
 
 
 def ouvrir_ports_pare_feu(ports: str = "80/tcp 443/tcp 8000/tcp", zone: str = "") -> str:
-    """Ouvre les ports du serveur dans le pare-feu (firewalld : permanent puis rechargement ; ufw si seul présent) ; ports « 80/tcp 443 8000/udp » (tcp par défaut), zone vide = zone par défaut ; déjà ouverts = rien à faire ; renvoie les ports ajoutés."""
+    """Ouvre les ports du serveur dans le pare-feu (firewalld : permanent puis rechargement) ; ports « 80/tcp 443 8000/udp » (tcp par défaut), zone vide = zone par défaut ; déjà ouverts = rien à faire ; renvoie les ports ajoutés."""
     specs = []
     for p in _liste(ports):
         m = re.fullmatch(r"(\d{1,5})(?:-(\d{1,5}))?(?:/(tcp|udp))?", p.lower())
@@ -256,12 +253,8 @@ def ouvrir_ports_pare_feu(ports: str = "80/tcp 443/tcp 8000/tcp", zone: str = ""
             ajoutes.append(s)
         if ajoutes:
             _root_ok(["firewall-cmd", "--reload"], 60)
-    elif shutil.which("ufw"):
-        for s in specs:
-            _root_ok(["ufw", "allow", s.replace("-", ":") if "-" in s else s], 30)
-            ajoutes.append(s)
     else:
-        raise RuntimeError(_m("err:pare_feu_absent", "Aucun pare-feu installé (firewalld ou ufw)."))
+        raise RuntimeError(_m("err:pare_feu_absent", "Aucun pare-feu installé (firewalld)."))
     _a._log(_m("log:ports", t("ui3.002"), " ".join(ajoutes) if ajoutes else t("ui3.006")))
     return " ".join(ajoutes)
 

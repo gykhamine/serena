@@ -72,7 +72,7 @@ AUTRES = {
     "CrispASR": (("crispasr_",), {"crispasr_demarrer": _m("_start_crispasr_sudo", "crispasr_server_path", "crispasr_model_path",
                                   "crispasr_codec_model_path", "crispasr_voice_dir", "crispasr_backend", "crispasr_voice",
                                   "crispasr_host", "crispasr_port"), "crispasr_arreter": _m("_stop_crispasr")}),
-    "UFW": ((), {"ufw_" + x: (lambda p, c, x=x: p._run_ufw_command(x)) for x in UFW}),
+    "Firewalld": ((), {"firewalld_" + x: (lambda p, c, x=x: p._run_ufw_command(x)) for x in UFW}),
 }
 
 

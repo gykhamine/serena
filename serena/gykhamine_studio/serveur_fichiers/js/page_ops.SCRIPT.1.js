@@ -62,7 +62,7 @@ const ports=b=>{const n=creerEl("input",{type:"text",inputMode:"numeric",maxLeng
  const agir=ouvrir=>lancer("ufw_port",{port:n.value.trim(),proto:p.value,ouvrir});
  // fermer demande de retaper le port : fermer celui de la page couperait l'accès
  b.append(n,p,bouton(T.op_port_ouvrir,()=>agir(true)),bouton(T.op_port_fermer,async()=>{const v=n.value.trim();if(v&&await confirmer(T.op_port_fermer+" : "+v+"/"+p.value,v))agir(false)}))};
-const autres=l=>{if(autresFaits)return;autresFaits=true;for(const g of l){const b=bloc(g.titre),w={};if(g.titre=="UFW")ports(b);
+const autres=l=>{if(autresFaits)return;autresFaits=true;for(const g of l){const b=bloc(g.titre),w={};if(g.titre=="Firewalld")ports(b);
  for(const[c,v]of Object.entries(g.reglages)){const e=creerEl("label",{textContent:c}),i=creerEl("input",{type:/password|secret/.test(c)?"password":"text",value:v,autocomplete:"off",autocapitalize:"off"});e.style.display="block";i.style.cssText="display:block;width:100%;box-sizing:border-box";e.append(i);b.append(e);w[c]=i}
  for(const n of g.actions){const texte=T["op_a_"+n]||n.replaceAll("_"," ");b.append(bouton(texte,async()=>{if(/arreter|desactiver|disable|enable|dns_|stop|reset|restaurer/.test(n)&&!await confirmer(texte,g.titre))return;
   lancer("autre",{titre:g.titre,nom:n,reglages:Object.fromEntries(Object.entries(w).map(([c,i])=>[c,i.value.trim()]))})}))}}};

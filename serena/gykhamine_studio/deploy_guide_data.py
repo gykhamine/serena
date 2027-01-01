@@ -95,8 +95,8 @@ PLATEFORMES = {
         S("hs_signup", "https://www.hostinger.com/vps-hosting"),
         S("hs_ssh", None, "ssh root@{host}"),
         S("hs_user", None, "adduser deploy\nusermod -aG sudo deploy\nsu - deploy"),
-        S("hs_pkgs", None, "sudo apt update && sudo apt -y upgrade\nsudo apt -y install python3-venv python3-pip git nginx ufw",
-          "sudo ufw allow OpenSSH\nsudo ufw allow 'Nginx Full'\nsudo ufw --force enable"),
+        S("hs_pkgs", None, "sudo apt update && sudo apt -y upgrade\nsudo apt -y install python3-venv python3-pip git nginx firewalld",
+          "sudo systemctl enable --now firewalld\nsudo firewall-cmd --permanent --add-service=ssh --add-service=http --add-service=https\nsudo firewall-cmd --reload"),
         S("hs_clone", None, "git clone {repo} ~/{app}\ncd ~/{app}\npython3 -m venv .venv\nsource .venv/bin/activate\npip install -r requirements.txt"),
         S("hs_env", None, "cat > ~/{app}/.env <<EOF\nSECRET_KEY=$(python3 -c \"import secrets; print(secrets.token_urlsafe(50))\")\nDEBUG=0\n"
           "ALLOWED_HOSTS={host}\nCSRF_TRUSTED_ORIGINS=http://{host}\nEOF\nchmod 600 ~/{app}/.env"),

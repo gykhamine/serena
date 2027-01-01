@@ -47,15 +47,6 @@ def _ports_relais(port: int) -> list:
 
 _VERROU_PORTES = threading.Lock()      # Tor redémarre à chaque ajout : une porte à la fois
 
-_OUVRIR_FIREWALLD = """firewall-cmd --state >/dev/null 2>&1 || exit 3
-zones=$(firewall-cmd --get-active-zones | grep -v '^[[:space:]]' | awk '{{print $1}}')
-[ -n "$zones" ] || zones=$(firewall-cmd --get-default-zone)
-for z in $zones; do
-  firewall-cmd -q --zone="$z" --query-port={port}/tcp && continue
-  firewall-cmd -q --zone="$z" --add-port={port}/tcp && firewall-cmd -q --permanent --zone="$z" --add-port={port}/tcp && echo "$z"
-done"""
-
-
 _CHOIX = {"dossier": ("telechargements", "personnel", "projet"), "protocole": ("http", "https"),
           "acces": ("local", "public")}
 
@@ -155,7 +146,7 @@ class FileServerMixin:
     """Méthodes de ControlPanel : serveur de fichiers (activer / arrêter, dossier de destination, pare-feu)."""
 
     _depot = None
-    _depot_parefeu = None      # ("firewalld", [zones]) ou ("ufw", []) : seulement ce que NOUS avons ouvert
+    _depot_parefeu = None      # True : ports ouverts par le serveur, à refermer à « Éteindre »
     _depot_demarrage = False
 
     _depot_ui = None
@@ -729,14 +720,11 @@ class FileServerMixin:
                 except Exception as exc:
                     GLib.idle_add(self._depot_echec, depot, exc)
                     return
-            try:
-                ouvert = self._depot_ouvrir_port(depot.port, reprise)
-                for port in _ports_relais(depot.port):      # relais Agent GY et Django (jamais en accès public)
-                    if not depot.public and (plus := self._depot_ouvrir_port(port, reprise)):
-                        ouvert = (plus[0], sorted({*plus[1], *(ouvert[1] if ouvert else [])}))
-            except Exception:
-                signaler_erreur()
-                ouvert = None
+            ouvert = None
+            if not reprise:                                    # reprise : les règles --permanent sont déjà là
+                for port in [depot.port, *([] if depot.public else _ports_relais(depot.port))]:
+                    GLib.idle_add(self._ufw_allow_port, port, "tcp")      # même fonction que la page Pare-feu
+                ouvert = True
             GLib.idle_add(self._depot_pret, depot, ouvert)
         threading.Thread(target=_travail, daemon=True).start()
 
@@ -764,24 +752,6 @@ class FileServerMixin:
 
     def _depot_log(self, message):
         GLib.idle_add(self.terminal._log, message)
-
-    def _depot_ouvrir_port(self, port: int, silencieux=False):
-        """Ouverture gardée jusqu'à « Éteindre » ; avec ou sans pare-feu, le serveur démarre."""
-        if shutil.which("firewall-cmd"):
-            r = self._depot_root(["sudo", "sh", "-c", _OUVRIR_FIREWALLD.format(port=port)], silencieux)
-            if r.returncode == 3:
-                self._depot_log(_k("parefeu_inactif")); return None
-            if r.returncode != 0:
-                self._depot_log(tf("serveur_fichiers:parefeu_refus", port)); return None
-            zones = r.stdout.split()
-            return ("firewalld", zones) if zones else None
-        if shutil.which("ufw"):
-            r = self._depot_root(["sudo", "ufw", "allow", f"{str(port).replace('-', ':')}/tcp"], silencieux)
-            if r.returncode != 0:
-                self._depot_log(tf("serveur_fichiers:parefeu_refus", port)); return None
-            return None if "Skipping" in r.stdout else ("ufw", [])
-        self._depot_log(_k("parefeu_absent"))
-        return None
 
     def _depot_annoncer(self, depot):
         """Double facteur activé : l'adresse part par SMS ou e-mail au lancement et à chaque changement (annonce.py)."""
@@ -1369,17 +1339,13 @@ class FileServerMixin:
         self._set_dot("serveur_fichiers", False)
         self._depot_afficher()
 
+        if ouvert:
+            for port in [depot.port, *([] if depot.public else _ports_relais(depot.port))]:
+                self._ufw_deny_port(port, "tcp")               # même fonction que la page Pare-feu
+
         def _travail():
             try:
                 depot.arreter()
-                ports = [depot.port, depot.port + 1, *_ports_relais(depot.port)]      # + 1 : ancien relais, refermé
-                if ouvert and ouvert[0] == "firewalld":
-                    cmd = "; ".join(f"firewall-cmd -q --zone='{z}' --remove-port={p}/tcp; firewall-cmd -q --permanent --zone='{z}' --remove-port={p}/tcp"
-                                    for p in ports for z in ouvert[1] if z.replace("-", "").replace("_", "").isalnum())
-                    self._sudo_run(["sudo", "sh", "-c", cmd])
-                elif ouvert:
-                    for p in ports:
-                        self._sudo_run(["sudo", "ufw", "delete", "allow", f"{str(p).replace('-', ':')}/tcp"])
                 self._depot_log(_k("arrete"))
             except Exception:
                 signaler_erreur()
@@ -1392,6 +1358,7 @@ class FileServerMixin:
             return
         fil = None
         if self._depot:
+            self._depot_parefeu = None                         # redémarrage : les ports restent ouverts
             self._run_file_server_stop()
             fil = self._depot_fil_arret
 
