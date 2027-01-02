@@ -283,7 +283,7 @@ def traiter(app, d: dict) -> dict:
 ONGLET = r"""<details id="iam"><summary>__titre__</summary></details>
 <script>(()=>{const h=i=>document.getElementById(i),el=(t,p,...e)=>{const x=Object.assign(document.createElement(t),p||{});x.append(...e);return x};
 const nb=n=>Number(n).toLocaleString();
-// même panneau dans « IA Serena » et dans « État du serveur »
+// panneau de « IA Serena » seulement : « État du serveur » ne le recopie pas
 window.panneauIA=racine=>{const zone=el("div"),adm=()=>h("cp_admin");
  async function env(d,ok){const a=adm();if(d.serveur!="etat"&&a&&!a.value.trim()){noter(T.ia_srv_code_requis,false,8000);if(!racine.closest("dialog"))viser(a,a);return}
   const w=attente(T.attente);try{const r=await fetch("/ia",{method:"POST",headers:{"X-Code":h("c").value.trim(),"X-Admin":encodeURIComponent(a?.value.trim()||"")},body:JSON.stringify(d)});

@@ -15,7 +15,6 @@ c.addEventListener("input",relever);setTimeout(relever,500);setInterval(relever,
 b.onclick=async()=>{const p=document.createElement("dialog"),h=document.createElement("h3"),t=document.createElement("p"),f=document.createElement("button");
  p.className="pop";h.textContent=b.title;t.textContent="…";t.textContent="…";p.id="etat";f.type="button";f.textContent="✕";f.onclick=()=>p.close();
  p.onclose=()=>p.remove();const adm=document.createElement("input"),lad=document.createElement("label"),msg=document.createElement("p");adm.type="password";adm.autocomplete="off";msg.className="err";lad.hidden=true;p.append(h,lad,msg,t,f);document.body.append(p);p.showModal();
- if(window.panneauIA){const ia=document.createElement("div");p.insertBefore(ia,f);panneauIA(ia)}
  const n=(q,x)=>{const e=document.createElement(q);if(x!==undefined)e.textContent=x;return e};
  const carte=c=>{const s=n("section");s.append(n("h4",c.titre),...c.lignes.map(l=>{const d=n("div");d.append(n("b",l.nom),n("small",l.detail));if(l.action){const x=n("button",l.action.libelle);x.type="button";x.onclick=()=>agir(l.action);d.append(x)}if(l.plein!==null){const m=n("progress");m.max=100;m.value=l.plein;d.append(m)}return d}));return s};
  const agir=async a=>{if(!await demander(a.confirmer+(a.params.port?" "+a.params.port+"/"+a.params.proto:"")))return;
