@@ -46,7 +46,7 @@ def transcrire(cfg: dict, wav: bytes, textes: dict) -> str:
             try:
                 r = requests.post(_serena("net_dualstack").http_url(hote, port, "/inference"),
                                   files={"file": ("audio.wav", wav, "audio/wav")},
-                                  data={"response_format": "text", "language": (langue or "fr").split("-")[0]},
+                                  data={"response_format": "text", "translate": "false", "language": (langue or "fr").split("-")[0]},
                                   timeout=(10, None))      # aucune limite sur la durée d'une longue dictée
             except requests.exceptions.RequestException as exc:
                 raise ValueError(str(exc)) from exc

@@ -391,7 +391,7 @@ class _ChatView(Gtk.Box):
                     resp = requests.post(
                         http_url(host, port, "/inference"),
                         files={"file": ("audio.wav", wav_bytes, "audio/wav")},
-                        data={"response_format": "text", "language": (lang or "fr").split("-")[0]},
+                        data={"response_format": "text", "translate": "false", "language": (lang or "fr").split("-")[0]},
                         timeout=30,
                     )
                     if resp.ok:

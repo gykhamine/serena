@@ -512,7 +512,7 @@ class SettingsDialog(Gtk.Window):
                     engines = ["google", "sphinx", "whispercpp"]
                     self.config["stt_engine"] = engines[min(row.get_selected(), len(engines)-1)]
             elif hasattr(row, "get_text"): self.config[key] = row.get_text()
-        if self.config.get("stt_language", "") == i18n.speech_language({}):
+        if self.config.get("stt_language", "") == i18n.speech_language({**self.config, "stt_language": ""}):
             self.config["stt_language"] = ""  # inchangée : continue de suivre le système
         try:
             self.config["default_port_range_start"] = int(self.config.get("default_port_range_start", 8000))

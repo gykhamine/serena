@@ -106,11 +106,14 @@ _REGIONS = {"en": "US", "fr": "FR", "es": "ES", "de": "DE", "it": "IT", "pt": "P
 
 
 def speech_language(cfg) -> str:
-    """Langue de la reconnaissance vocale : réglage `stt_language` s'il est rempli, sinon la langue du système
-    (« fr_CA.UTF-8 » -> « fr-CA »), sinon l'anglais (en-US). Aucune langue n'est écrite en dur ailleurs."""
+    """Langue de la reconnaissance vocale : réglage `stt_language` s'il est rempli, sinon la langue choisie pour
+    l'application (réglage `language`), sinon celle du système (« fr_CA.UTF-8 » -> « fr-CA »), sinon l'anglais (en-US)."""
     v = str((cfg or {}).get("stt_language") or "").strip()
     if v:
         return v
+    appli = str((cfg or {}).get("language") or "").strip().lower()
+    if appli and appli != AUTO_LANGUAGE and appli in available_languages():
+        return f"{appli}-{_REGIONS[appli]}" if appli in _REGIONS else appli
     for name in _system_names():
         m = re.match(r"([A-Za-z]{2,3})(?:[_-]([A-Za-z]{2}))?(?![A-Za-z])", name.strip())
         if m and m.group(1).lower() not in ("c", "posix"):

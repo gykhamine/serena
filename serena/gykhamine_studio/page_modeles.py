@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import os
 import tempfile
+import threading
 import time
 from pathlib import Path
 
@@ -384,6 +385,48 @@ def destination(racine: Path, dossier: str, nom: str) -> Path:
     if fin.exists():
         raise ValueError(tf("serveur_fichiers:page_envm_existe", f"{dossier}/{nom}"))
     return fin
+
+
+_VERROU_ENVOI = threading.Lock()
+_ENVOIS: dict = {}      # fichier partiel -> requête qui l'écrit (la plus récente l'emporte)
+
+
+def partiel(fin: Path, total: int, marque: str) -> Path:
+    """Ce qui est déjà arrivé d'un envoi : la taille et la date du fichier d'origine évitent d'en mélanger deux."""
+    return fin.parent / f".envoi-{int(total)}-{int(marque or 0)}-{fin.name}.part"
+
+
+def reprendre(flux, taille: int, fin: Path, total: int, marque: str, debut: int, bloc: int = 1 << 20, actif=None) -> bool:
+    """Ajoute la suite d'un envoi à partir de l'octet `debut`. Coupé, ce qui est arrivé reste pour la reprise.
+    Vrai quand le modèle est complet et mis en place."""
+    temp, moi = partiel(fin, total, marque), object()
+    with _VERROU_ENVOI:
+        recu = temp.stat().st_size if temp.exists() else 0
+        if debut != recu or debut + taille != total:
+            raise ValueError(tf("serveur_fichiers:page_srv_envoi_coupe"))
+        _ENVOIS[temp] = moi
+    with open(temp, "ab", buffering=0) as sortie:
+        reste = taille
+        while reste:
+            morceau = flux.read(min(bloc, reste))
+            if not morceau:
+                raise ConnectionError(tf("serveur_fichiers:page_srv_envoi_coupe"))
+            with _VERROU_ENVOI:      # une reprise a pris la suite : l'ancienne requête n'écrit plus
+                if _ENVOIS.get(temp) is not moi:
+                    raise ConnectionError(tf("serveur_fichiers:page_srv_envoi_coupe"))
+                vue = memoryview(morceau)
+                while vue:
+                    vue = vue[sortie.write(vue):]
+            reste -= len(morceau)
+            if actif:
+                actif()
+    os.chmod(temp, 0o644)
+    try:
+        os.link(temp, fin)      # refuse un fichier apparu pendant l'envoi
+    finally:
+        os.unlink(temp)
+        _ENVOIS.pop(temp, None)
+    return True
 
 
 def recevoir(flux, taille: int, fin: Path, bloc: int = 1 << 20) -> None:

@@ -11614,6 +11614,7 @@
   "serveur_fichiers:page_canal_non": "Non",
   "serveur_fichiers:page_canal_valider": "Valider",
   "serveur_fichiers:page_canal_repondre": "Répondre",
+  "serveur_fichiers:page_canal_revenir": "Revenir au champ",
   "serveur_fichiers:page_ap_autoriser": "Autoriser",
   "serveur_fichiers:page_ap_attente": "En attente de l'autorisation…",
   "serveur_fichiers:page_ap_demarrer": "● Démarrer",
@@ -12549,6 +12550,7 @@
   "serveur_fichiers:page_ia_srv_pas_utilise": "Ce serveur tourne, mais la dictée utilise une autre source.",
   "serveur_fichiers:page_ia_srv_chemin_invalide": "Chemin introuvable : {0}",
   "serveur_fichiers:page_ia_srv_sphinx_incomplet": "Sphinx : indiquez les trois chemins, ou aucun",
+  "stt:whisper_anglais_seul": "⚠️ Le modèle {0} ne comprend que l’anglais. Choisissez un modèle multilingue, par exemple ggml-medium.bin.",
   "stt:whisper_incompris": "⚠️ Parole non reconnue (whisper.cpp).",
   "stt:sphinx_incompris": "⚠️ Parole non reconnue (Sphinx).",
   "stt:sphinx_absent": "⚠️ Sphinx indisponible : {0}. Installez pocketsphinx",
@@ -12603,5 +12605,9 @@
   "serveur_fichiers:page_envm_nom": "Nom de fichier refusé (extensions acceptées : {0})",
   "serveur_fichiers:page_envm_existe": "Déjà installé : {0}",
   "serveur_fichiers:page_envm_place": "Pas assez de place sur le disque",
+  "serveur_fichiers:page_envm_reprise": "connexion coupée, reprise automatique",
+  "serveur_fichiers:page_fp_lot_precedent": "Lot de blocs précédent",
+  "serveur_fichiers:page_fp_lot_suivant": "Lot de blocs suivant",
+  "serveur_fichiers:page_fp_lot_position": "{0}–{1} sur {2}",
   "serveur_fichiers:page_envm_attente": "en attente"
 }

@@ -11614,6 +11614,7 @@
   "serveur_fichiers:page_canal_non": "No",
   "serveur_fichiers:page_canal_valider": "Submit",
   "serveur_fichiers:page_canal_repondre": "Answer",
+  "serveur_fichiers:page_canal_revenir": "Back to the field",
   "serveur_fichiers:page_ap_autoriser": "Allow",
   "serveur_fichiers:page_ap_attente": "Waiting for permission…",
   "serveur_fichiers:page_ap_demarrer": "● Start",
@@ -12549,6 +12550,7 @@
   "serveur_fichiers:page_ia_srv_pas_utilise": "This server is running, but dictation uses another source.",
   "serveur_fichiers:page_ia_srv_chemin_invalide": "Path not found: {0}",
   "serveur_fichiers:page_ia_srv_sphinx_incomplet": "Sphinx: give all three paths, or none",
+  "stt:whisper_anglais_seul": "⚠️ Model {0} only understands English. Choose a multilingual model such as ggml-medium.bin.",
   "stt:whisper_incompris": "⚠️ Speech not recognized (whisper.cpp).",
   "stt:sphinx_incompris": "⚠️ Speech not recognized (Sphinx).",
   "stt:sphinx_absent": "⚠️ Sphinx unavailable: {0}. Install pocketsphinx",
@@ -12603,5 +12605,9 @@
   "serveur_fichiers:page_envm_nom": "File name refused (accepted extensions: {0})",
   "serveur_fichiers:page_envm_existe": "Already installed: {0}",
   "serveur_fichiers:page_envm_place": "Not enough disk space",
+  "serveur_fichiers:page_envm_reprise": "connection lost, resuming automatically",
+  "serveur_fichiers:page_fp_lot_precedent": "Previous batch of blocks",
+  "serveur_fichiers:page_fp_lot_suivant": "Next batch of blocks",
+  "serveur_fichiers:page_fp_lot_position": "{0}–{1} of {2}",
   "serveur_fichiers:page_envm_attente": "waiting"
 }

@@ -435,8 +435,9 @@ class _Admin:
             return self._repondre(500, str(exc).encode(errors="replace"))
         self._repondre(200, json.dumps({"texte": texte}).encode(errors="replace"), "application/json")
 
-    def _modele(self, taille: int, nom: str, dossier: str):
-        """Modèle envoyé depuis l'onglet « Envoyer » : rangé dans « models/<destination> ». Code administrateur, jamais en accès public."""
+    def _modele(self, taille: int, nom: str, dossier: str, q: dict | None = None):
+        """Modèle envoyé depuis l'onglet « Envoyer » : rangé dans « models/<destination> ». Code administrateur, jamais en accès public.
+        Avec « total » : envoi reprenable (« etat » rend les octets déjà reçus, « debut » envoie la suite)."""
         depot = self.server.depot
         if self._restreint() or not depot.ia:
             self._vider(taille)
@@ -446,13 +447,28 @@ class _Admin:
             return self._repondre(401, depot.textes["serena_admin_refus"].encode())
         try:
             try:
-                from ..page_modeles import destination, dossier_modeles, recevoir
+                from ..page_modeles import destination, dossier_modeles, partiel, recevoir, reprendre
             except ImportError:
-                from page_modeles import destination, dossier_modeles, recevoir
+                from page_modeles import destination, dossier_modeles, partiel, recevoir, reprendre
             racine = dossier_modeles()
+            q = q or {}
+            total, marque = int(q["total"]) if "total" in q else None, q.get("marque", "")
+            # tout était parti et la réponse s'est perdue : le modèle est déjà en place
+            if q.get("fini") and q.get("etat") and total is not None and nom == Path(nom).name:
+                deja = Path(racine) / Path(dossier).name / nom
+                if deja.is_file() and deja.stat().st_size == total:
+                    self._vider(taille)
+                    return self._repondre(200, b"fini")
             fin = destination(racine, dossier, nom)
             fin.parent.mkdir(parents=True, exist_ok=True)
-            if shutil.disk_usage(fin.parent).free < taille + MARGE_DISQUE:
+            temp = partiel(fin, total, marque) if total is not None else None
+            recu = temp.stat().st_size if temp and temp.exists() else 0
+            if q.get("annuler"):
+                self._vider(taille)
+                if temp:
+                    temp.unlink(missing_ok=True)
+                return self._repondre(200)
+            if shutil.disk_usage(fin.parent).free < (taille if total is None else total - recu) + MARGE_DISQUE:
                 self._vider(taille)
                 return self._repondre(507, depot.textes["envm_place"].encode())
         except ValueError as exc:
@@ -463,7 +479,18 @@ class _Admin:
             self._vider(taille)
             return self._repondre(500, str(exc).encode(errors="replace"))
         try:
-            recevoir(self.rfile, taille, fin, BLOC)
+            if total is None:
+                recevoir(self.rfile, taille, fin, BLOC)
+            elif q.get("etat"):
+                self._vider(taille)
+                return self._repondre(200, str(recu).encode())
+            else:
+                # l'envoi en cours compte comme une activité : la session n'expire pas au milieu
+                jetons = depot.sessions.intersection(self._jetons_session())
+                def actif():
+                    for jeton in jetons:
+                        depot.appareils.setdefault(jeton, {"debut": time.time()})["actif"] = time.time()
+                reprendre(self.rfile, taille, fin, total, marque, int(q.get("debut", 0)), BLOC, actif)
             rendre_au_proprietaire(fin.parent, racine)
             rendre_au_proprietaire(fin, racine)
             try:

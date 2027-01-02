@@ -2011,9 +2011,36 @@ def _parse_generic_blocks(code: str, file_path: str) -> list[dict]:
     return _reattach_gaps(blocks, lines) if blocks else [{"type": "other", "name": "Code", "code": code, "start": 0, "end": len(lines) - 1, "children": []}]
 
 
+def _json_entities(node, raw: bytes, prefix: str):
+    """(nœud, nom) de chaque entité, dans l'ordre. Une « collection » (tableau d'objets, ou objet dont toutes
+    les valeurs sont des objets) rangée sous une clé est ouverte : un bloc par entité, nommé « data[0] », « users.u1 »."""
+    index = 0
+    for m in node.kids:
+        if m.type == "comment":
+            yield m, "Comment"
+            continue
+        value = m
+        if m.type == "pair" and (k := m.field("key")) is not None:
+            key = raw[k.start_byte:k.end_byte].decode("utf-8", "replace").strip('"')
+            name = f"{prefix}.{key}" if prefix else key
+            value = m.field("value")
+        else:
+            name = f"{prefix}[{index}]"
+            index += 1
+        if value is not None and value.type in ("object", "array") and value.start_point.row != value.end_point.row:
+            kids = [c for c in value.kids if c.type != "comment"]
+            values = [c.field("value") for c in kids] if value.type == "object" else kids
+            if values and all(v is not None and v.type == "object" for v in values):
+                # un enregistrement seul (objet à une seule sous-clé) reste entier
+                if value.type == "array" or len(values) > 1:
+                    yield from _json_entities(value, raw, name)
+                    continue
+        yield m, name
+
+
 def _parse_json_blocks(code: str, file_path: str) -> list[dict]:
-    """Parseur JSON par Tree-sitter (libtree-sitter-json) : objet racine -> un bloc par paire « "clé": valeur » ; tableau racine -> un bloc
-    par élément ; accolades/crochets d'ouverture et de fermeture rattachés au premier/dernier bloc (aucune ligne perdue, `_reattach_gaps`).
+    """Parseur JSON par Tree-sitter (libtree-sitter-json) : un bloc par paire ou élément racine, et un bloc par entité des collections imbriquées
+    (voir _json_entities) ; accolades/crochets d'ouverture et de fermeture rattachés au premier/dernier bloc (aucune ligne perdue, `_reattach_gaps`).
     Tree-sitter absent, JSON invalide ou racine scalaire -> parseur générique."""
     lines = code.splitlines(keepends=True)
     try:
@@ -2024,15 +2051,11 @@ def _parse_json_blocks(code: str, file_path: str) -> list[dict]:
             if top is None or top.type not in ("object", "array") or top.start_point.row == top.end_point.row:
                 return _parse_generic_blocks(code, file_path)
             raw, blocks = code.encode("utf-8"), []
-            for m in top.kids:
+            for m, name in _json_entities(top, raw, ""):
                 a, b = m.start_point.row, m.end_point.row
-                if m.type == "pair" and (k := m.field("key")) is not None:
-                    name = raw[k.start_byte:k.end_byte].decode("utf-8", "replace").strip('"')
-                else:
-                    name = f"[{len(blocks)}]" if top.type == "array" else f"Bloc {len(blocks) + 1}"
                 if blocks and a <= blocks[-1]["end"]:   # deux éléments sur la même ligne : un seul bloc
                     blocks[-1]["end"] = max(blocks[-1]["end"], b)
-                    blocks[-1]["code"] = "".join(lines[blocks[-1]["start"]:b + 1])
+                    blocks[-1]["code"] = "".join(lines[blocks[-1]["start"]:blocks[-1]["end"] + 1])
                     continue
                 blocks.append({"type": "other", "name": name, "code": "".join(lines[a:b + 1]), "start": a, "end": b, "children": []})
     except Exception:

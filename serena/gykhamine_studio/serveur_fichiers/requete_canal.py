@@ -47,7 +47,8 @@ class _Canal:
             self._repondre(409, depot.textes["fp_refuse"].encode())
 
         envoi = route == "/canal" and q.get("action") == "envoyer"
-        if self._restreint() or not depot.canal or taille > (50_000_000 if envoi else 1_000_000 if route == "/competences" or route == "/executer" and q.get("donnees") else 10_000):
+        long = envoi or route == "/canal" and q.get("action") == "repondre"      # fichier, ou texte libre
+        if self._restreint() or not depot.canal or taille > (50_000_000 if long else 1_000_000 if route == "/competences" or route == "/executer" and q.get("donnees") else 10_000):
             self._vider(taille)
             return refuser()
         try:

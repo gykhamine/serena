@@ -7,7 +7,7 @@
   .replace(/^\[\d{1,2}\/[A-Za-z]{3}\/\d{4}[ :]\d\d:\d\d:\d\d[^\]\n]*\][ \t]*/gm,"")
   .replace(/ \[\d\d\/[A-Za-z]{3}\/\d{4}:\d\d:\d\d:\d\d [+-]\d{4}\]/g,"");
  const ou=creerEl("input",{type:"checkbox"}),lo=creerEl("label"),ot=creerEl("span"),adr=creerEl("a",{target:"_self"});ou.style.cssText="width:auto;margin-right:.5em";adr.style.cssText="display:block;overflow-wrap:anywhere";lo.append(ou,ot);
- const ouvrir=creerEl("button",{type:"button",textContent:T.fp_app_ouvrir,disabled:true,onclick:()=>location.href="/appli?nom=agentgy"});let aOuvrir=false;ouvrir.style.cssText="font-weight:bold";
+ const ouvrir=creerEl("button",{type:"button",textContent:T.fp_app_ouvrir,disabled:true,onclick:()=>(window.partir||(u=>location.assign(u)))("/appli?nom=agentgy")});let aOuvrir=false;ouvrir.style.cssText="font-weight:bold";
  const etatp=creerEl("p"),url=creerEl("small"),actions=creerEl("div"),port=creerEl("input",{type:"number",min:1,max:65535}),auto=creerEl("input",{type:"checkbox"}),ia=creerEl("input",{type:"checkbox"}),
   lp=creerEl("label"),la=creerEl("label"),li=creerEl("label"),ok=creerEl("button",{type:"button"}),titre=creerEl("b"),journal=creerEl("div",{id:"boj"}),boutons={};
  auto.style.cssText=ia.style.cssText="width:auto;margin-right:.5em";journal.style.cssText="overflow:auto;max-height:55vh;font-family:monospace";let vu="",entreesJ=[];
@@ -47,7 +47,7 @@
  function peindre(r){const T_=r.textes;etatp.textContent=r.present?(r.marche?(r.pret?"● "+T_.tip_marche:"◐ "+T_.etat_demarrage):"○ "+T_.tip_arrete):r.absent;etatp.style.color=r.marche?(r.pret?"#2a9d55":"#c98a10"):"";url.textContent=(r.marche&&r.pret?T_.ia_active+" — ":"")+r.url+(r.derniere?" — "+T_.derniere_maj+" "+r.derniere:"");
   for(const a in boutons)boutons[a].textContent=T_[a];maj.textContent=T_.maj;copie.textContent=T_.copier_journal;vide.textContent=T_.vider_journal;vide.style.cssText="width:auto;margin:.15em";maj.disabled=!r.source;installer.disabled=AGY&&r.marche;lt.textContent=T_.port;at.textContent=T_.auto;it.textContent=T_.ia;ok.textContent=T_.enregistrer;titre.textContent=T_.journal;
   boutons.lancer.disabled=r.marche||!r.present;boutons.arreter.disabled=!r.marche;boutons.redemarrer.disabled=!r.marche||!r.present;
-  ouvrir.disabled=!(r.marche&&r.pret);if(aOuvrir&&r.marche&&r.pret){aOuvrir=false;if(!zone.hidden)location.href="/appli?nom=agentgy"}
+  ouvrir.disabled=!(r.marche&&r.pret);if(aOuvrir&&r.marche&&r.pret){aOuvrir=false;if(!zone.hidden)(window.partir||(u=>location.assign(u)))("/appli?nom=agentgy")}
   ot.textContent=T.fp_app_partage;adr.hidden=!r.ouvert;adr.textContent=adr.href=location.protocol+"//"+location.hostname+":"+((Number(location.port)||0)+2)+"/";
   if(!saisie){port.value=r.port;auto.checked=r.auto;ia.checked=r.ia;ou.checked=r.ouvert}
   lister();detacher.hidden=!r.source;for(const b of boutonsDj)b.disabled=!r.present;

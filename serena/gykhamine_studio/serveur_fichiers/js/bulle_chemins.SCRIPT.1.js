@@ -22,9 +22,9 @@ function ouvrir(oui){ouverte=oui;liste.style.display=oui?"flex":"none";tete.setA
 tete.onclick=()=>{ouvrir(!ouverte);montrer()};
 // Agent GY : son onglet est déjà affiché ; serveur prêt, on passe à sa page
 const agent=()=>fetch("/agentgy",{method:"POST",headers:{"X-Code":$("c").value.trim()},body:'{"action":"etat"}'}).then(r=>r.ok?r.json():0)
- .then(r=>{if(r&&r.marche&&r.pret&&ici()=="agy")location.assign("/appli?nom=agentgy")}).catch(()=>{});
+ .then(r=>{if(r&&r.marche&&r.pret&&ici()=="agy")(window.partir||(u=>location.assign(u)))("/appli?nom=agentgy")}).catch(()=>{});
 const aller=id=>{if(id==ici()&&id!="agy")return cacher();
- if(id=="lla")return location.assign("/discussion-ia");
+ if(id=="lla")return (window.partir||(u=>location.assign(u)))("/discussion-ia");
  if(app){ecrire("sessionStorage","aller",id);for(const n of document.cookie.match(/serena_page_\d+/g)||[])document.cookie=n+"=; Path=/; Max-Age=0";return location.assign("/")}
  const i=cartes().indexOf($(id));if(i>=0){$("o").children[i].click();reprendre();if(id=="agy")agent()}cacher()};
 for(const [id,nom] of chemins){const b=document.createElement("button");habiller(b);b.textContent=nom;b.dataset.id=id;b.onclick=()=>aller(id);liste.append(b)}

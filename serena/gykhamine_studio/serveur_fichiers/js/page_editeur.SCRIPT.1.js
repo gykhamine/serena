@@ -135,8 +135,8 @@ setInterval(numeroterTout,400);document.addEventListener("scroll",e=>{if(e.targe
  addEventListener("pointerdown",e=>{const ouverts=[...document.querySelectorAll("dialog[open]")],modale=ouverts.filter(d=>d.matches(":modal")).pop(),n=document.getElementById("n");
   if(n)n.hidden=true;
   appui={cible:e.target,fermer:[],menus:[...document.querySelectorAll(".sm:not([hidden])")].filter(m=>!m.parentNode.contains(e.target))};
-  if(modale){if(e.target===modale&&dehors(modale,e))appui.fermer=[modale]}// fenêtre modale : seulement la plus haute, sur son fond
-  else if(!e.target.closest("dialog,[popover],#n"))appui.fermer=ouverts},true);
+  if(modale){if(e.target===modale&&!modale.dataset.attente&&dehors(modale,e))appui.fermer=[modale]}// fenêtre modale : seulement la plus haute, sur son fond
+  else if(!e.target.closest("dialog,[popover],#n"))appui.fermer=ouverts.filter(d=>!d.dataset.attente)},true);
  addEventListener("click",e=>{const a=appui;appui=null;if(!a||!e.isTrusted||e.target!==a.cible)return;// glissement ou défilement : rien
   a.fermer.forEach(d=>d.open&&d.close());
   a.menus.forEach(m=>{m.hidden=true;m.parentNode.querySelector("[aria-expanded]")?.setAttribute("aria-expanded",false)})},true)})();

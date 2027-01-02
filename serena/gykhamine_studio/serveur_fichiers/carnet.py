@@ -23,7 +23,7 @@ from . import carnet_projet
 from .edition import _serena, decouper
 
 _BOUCLE = r'''
-import ast, base64, codecs, io, json, os, re, shlex, shutil, subprocess, sys, threading, traceback, uuid, warnings
+import ast, base64, codecs, io, json, linecache, os, re, shlex, shutil, subprocess, sys, threading, traceback, uuid, warnings
 # canal privé : input() lit une entrée vide ; print(), logging et sous-processus écrivent dans un même tube, lu en direct
 entree, canal = os.fdopen(os.dup(0), encoding="utf-8"), os.fdopen(os.dup(1), "w", encoding="utf-8")
 lecture, ecriture = os.pipe()
@@ -151,15 +151,19 @@ def traduire(code):      # sans IPython : !commande, %cd, %pip, %%bash, %%sh et 
     return "\n".join(lignes)
 
 espace = {"__name__": "__main__", "display": display, "__commande__": commande}
-for ligne in entree:
+for numero, ligne in enumerate(entree, 1):
     erreur = ""
     sys.stdout = sys.stderr = flux
     try:
-        arbre = ast.parse(traduire(json.loads(ligne)))
+        source = traduire(json.loads(ligne))
+        # la source reste lisible (input() enveloppé par int/float, lignes dans les traces)
+        nom = f"<cellule {numero}>"
+        linecache.cache[nom] = (len(source), None, source.splitlines(True), nom)
+        arbre = ast.parse(source)
         fin = arbre.body.pop() if arbre.body and isinstance(arbre.body[-1], ast.Expr) else None
-        exec(compile(arbre, "<cellule>", "exec"), espace)
+        exec(compile(arbre, nom, "exec"), espace)
         if fin:
-            v = eval(compile(ast.Expression(fin.value), "<cellule>", "eval"), espace)
+            v = eval(compile(ast.Expression(fin.value), nom, "eval"), espace)
             if v is not None:
                 d = donnees(v)
                 if len(d) > 1:

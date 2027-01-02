@@ -82,24 +82,29 @@
  function api(c,actions){if(!c.canal)return;
   const page=(c.fichiers||[]).find(f=>f[0].endsWith(".page.html"));
   c.sortie.append(...(c.fichiers||[]).filter(f=>f!=page).map(f=>fichierRendu(c,f)));
-  if(page)actions.append(btn(T.fp_nb_page,()=>{garder();location.assign(page[1]+"&page=1")}))}
+  if(page)actions.append(btn(T.fp_nb_page,()=>{garder();partir(page[1]+"&page=1")}))}
  // input() de la cellule : texte, oui/non, ou fichier (arbre du projet, envoi depuis l'appareil, chemin) comme dans le canal
  function questionnerCellule(c,q){if(q.genre=="appareil"){c.demandeAppareil=q;return SerenaAppareil.ouvrir(q,{cle:"nb"+c.numero,
    lire:async()=>({fini:actif!==c,demande:c.demandeAppareil}),envoyer:async(nom,blob)=>(await canalAppel({action:"envoyer",projet:projet.value,nom},blob)).chemin,
    repondre:(n,valeur)=>requete("/nb",{},JSON.stringify({action:"repondre",n,valeur}))})}
-  if(c.question?.n==q.n)return;c.question?.d.close();const d=boite(q.invite||T.canal_question);c.question={n:q.n,d};
+  if(c.question?.n==q.n)return;oublierQuestion(c);const d=boite(q.invite||T.canal_question);c.question={n:q.n,q,d};d.dataset.attente="1";
   d.append(commandes());
-  const repondre=async v=>{try{await requete("/nb",{},JSON.stringify({action:"repondre",n:q.n,valeur:v}));d.close()}catch(e){noter(texteEchec(e),false)}};
+  const repondre=async v=>{try{await requete("/nb",{},JSON.stringify({action:"repondre",n:q.n,valeur:v}));brouillons.delete(q.n);if(c.question?.n==q.n)c.question.repondue=true;d.close()}catch(e){noter(texteEchec(e),false)}};
   if(q.genre=="oui_non")d.append(bouton(T.canal_oui,()=>repondre(q.oui)),bouton(T.canal_non,()=>repondre(q.non)));
   else if(q.genre=="chemin")d.append(zoneFichier(projet.value,repondre,q.invite||""));
-  else{const f=creerEl("form"),s=creerEl("input",{type:q.secret?"password":"text",autocomplete:"off",autocapitalize:"none",spellcheck:false});f.append(s,creerEl("button",{textContent:T.canal_valider}));f.onsubmit=e=>{e.preventDefault();repondre(s.value)};d.append(f)}
+  else d.append(champReponse(q,repondre));
   // téléphone : le panneau couvre les cellules, on le referme pour laisser voir la question
   if(matchMedia("(max-width:55.99em)").matches){$("nbk").classList.remove("nb-cote");$("nbvolet")?.setAttribute("aria-expanded",false)}
+  // champ refermé sans réponse : il se range à la même place, « Revenir au champ » le rouvre
+  d.append(bouton(T.fermer,()=>d.close()));
+  d.addEventListener("close",()=>{const x=c.question;if(x?.d!==d||x.repondue||c.saut||actif!==c)return;
+   x.retour=bouton(T.canal_revenir,()=>{x.retour.remove();c.question=null;questionnerCellule(c,q);viserQuestion(c.question.d)});c.vue.append(x.retour)});
   d.classList.add("integre");c.vue.append(d);d.show();d.scrollIntoView({block:"nearest"})}
+ function oublierQuestion(c){c.question?.retour?.remove();c.question?.d.close();c.question=null}
  // cellule en cours : laquelle, la voir, la sauter, ou tout arrêter
  let chaine=null;
  const interrompre=()=>requete("/nb",{},JSON.stringify({action:"interrompre"})).catch(()=>{});
- function sauter(){if(!actif)return;actif.saut=true;actif.question?.d.close();interrompre()}
+ function sauter(){if(!actif)return;actif.saut=true;oublierQuestion(actif);interrompre()}
  function toutArreter(){if(chaine)chaine.stop=true;sauter()}
  const commandes=()=>{const z=creerEl("div");z.style.cssText="display:flex;flex-wrap:wrap;gap:.4em";z.append(btn("⏭ "+T.fp_nb_sauter,sauter),btn("⏹ "+T.fp_nb_tout_arreter,toutArreter));return z};
  let suivi=null,suivie=null;
@@ -122,10 +127,10 @@
    window.SerenaVoix?.attendre(r.canal);c.canal=r.canal;c.fichiers=r.fichiers;c.liens=r.liens;retours(c);await sauver();
    if(c.saut){c.sortie.prepend(creerEl("small",{textContent:T.fp_nb_sautee}));return !chaine?.stop}      // sautée : la suite continue
    const page=(c.fichiers||[]).find(f=>f[0].endsWith(".page.html"));
-   if(page){garder();location.assign(page[1]+"&page=1")}      // envoyer_page() : ouverte directement
+   if(page){garder();partir(page[1]+"&page=1")}      // envoyer_page() : ouverte directement
    else if(c.canal)window.suivreCanal?.();      // pour parler()
    return !r.sorties.some(o=>o.erreur)}
-  catch(e){c.sortie.textContent=texteEchec(e);return false}finally{w.fin();actif=null;c.question?.d.close();c.question=null;montrerSuivi(null)}}
+  catch(e){c.sortie.textContent=texteEchec(e);return false}finally{w.fin();actif=null;oublierQuestion(c);montrerSuivi(null)}}
  const dessiner=()=>{zone.replaceChildren(...cellules.map(c=>c.vue));cellules.forEach(c=>c.entete());cellules.forEach(c=>c.monter());cellules.forEach((c,i)=>c.debut.style.display=i==cellules.length-1?"inline-block":"none")};
  function ajouter(d={},rang=cellules.length){const c={type:d.type||"code",code:d.code||"",brut:d.sorties||[],numero:d.numero||0,meta:d.meta,canal:d.canal,fichiers:d.fichiers,liens:d.liens},
    v=c.vue=creerEl("div"),z=creerEl("textarea",{value:c.code,spellcheck:false,autocapitalize:"off",wrap:"off"});c.sortie=creerEl("div");

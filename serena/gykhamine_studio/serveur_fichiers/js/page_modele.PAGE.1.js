@@ -74,17 +74,29 @@ function zoneFichier(projet,choisi,libelle=""){const z=creerEl("div"),arbre=cree
  z.append(bouton(T.fp_parcourir,async()=>{try{boiteFs.replaceChildren(await parcourirFs(chemin.value.trim()))}catch(e){noter(motifErreur(e),false)}}),boiteFs);
  envoi.onchange=async()=>{const f=envoi.files[0];if(!f)return;const w=attente(T.attente);try{choisi((await canalAppel({action:"envoyer",projet,nom:f.name},f)).chemin)}catch(e){noter(motifErreur(e),false)}w.fin()};
  return z}
-const questions=new Set();let questionOuverte=null;
+const questions=new Set(),brouillons=new Map();let questionOuverte=null;
+// réponse en texte : champ libre sur plusieurs lignes, le brouillon survit à la fermeture ; un secret reste masqué
+// int(input()) et float(input()) : champ numérique
+function champReponse(q,repondre){const nombre=q.genre=="nombre",f=creerEl("form"),s=creerEl(q.secret||nombre?"input":"textarea",{autocomplete:"off",autocapitalize:"none"});
+ if(q.secret)s.type="password";else if(nombre)s.type="number";else s.rows=4;
+ if(nombre){s.step=q.type=="int"?"1":"any";s.required=!q.vide;s.inputMode=q.type=="int"?"numeric":"decimal"}
+ s.value=brouillons.get(q.n)||"";s.oninput=()=>brouillons.set(q.n,s.value);
+ f.append(s,creerEl("button",{textContent:T.canal_valider}));f.onsubmit=x=>{x.preventDefault();repondre(s.value)};return f}
+const viserQuestion=d=>viser(d,d.querySelector("textarea,input:not([type=file]),button"));
 function questionner(e,suite,forcer){if(e.demande?.genre=="appareil")return SerenaAppareil.canal(e,suite);
- const q=e.demande;if(!q||questionOuverte||!forcer&&questions.has(q.n))return;questions.add(q.n);
- const d=questionOuverte=boite(e.projet+" / "+e.script);d.addEventListener("close",()=>{questionOuverte=null});
+ const q=e.demande;if(!q)return;
+ if(questionOuverte?.open&&questionOuverte.dataset.n==q.n){if(forcer)viserQuestion(questionOuverte);return}
+ if(forcer&&questionOuverte){questionOuverte.close();questionOuverte=null}
+ if(questionOuverte||!forcer&&questions.has(q.n))return;questions.add(q.n);
+ const d=questionOuverte=boite(e.projet+" / "+e.script);d.addEventListener("close",()=>{if(questionOuverte===d)questionOuverte=null});
+ d.dataset.n=q.n;d.dataset.attente="1";      // toucher à côté ne la ferme pas : le script attend
  const texte=creerEl("p",{textContent:q.invite||T.canal_question});texte.style.whiteSpace="pre-wrap";d.append(texte);
- let parti=false;const repondre=async v=>{if(parti)return;parti=true;try{await canalAppel({action:"repondre",id:e.id,n:q.n},v)}catch(x){noter(motifErreur(x),false)}d.close();suite()};
+ let parti=false;const repondre=async v=>{if(parti)return;parti=true;try{await canalAppel({action:"repondre",id:e.id,n:q.n},v);brouillons.delete(q.n)}catch(x){noter(motifErreur(x),false);questions.delete(q.n)}d.close();suite()};
  if(q.genre=="oui_non")d.append(bouton(T.canal_oui,()=>repondre(q.oui)),bouton(T.canal_non,()=>repondre(q.non)));
  else if(q.genre=="chemin")d.append(zoneFichier(e.projet,repondre,q.invite||""));
- else{const f=creerEl("form"),s=creerEl("input",{type:q.secret?"password":"text",autocomplete:"off",autocapitalize:"none",spellcheck:false});f.append(s,creerEl("button",{textContent:T.canal_valider}));f.onsubmit=x=>{x.preventDefault();repondre(s.value)};d.append(f)}
+ else d.append(champReponse(q,repondre));
  d.append(bouton(T.fermer,()=>d.close()));d.classList.add("saisie");integrer(d,true);
- viser(d,q.genre=="oui_non"?null:d.querySelector("input:not([type=file]),button"))}
+ viser(d,q.genre=="oui_non"?null:d.querySelector("textarea,input:not([type=file]),button"))}
 let dernierClic=null;addEventListener("click",e=>{dernierClic=e.target},true);
 // tout s'affiche dans la page, à côté de ce qui l'a demandé ; partout=true : en tête de page
 function integrer(d,partout){
@@ -268,7 +280,7 @@ function viser(n,saisie){if(!n)return;const i=cartes.findIndex(c=>c.contains(n))
 // le log d'une exécution, ou directement son fichier s'il en a rendu un
 function montrerLog(id){const x=journal.find(j=>j.id==id),p=x&&lignes.get(x);if(!p)return;
  lateral(false);onglet(cartes.findIndex(c=>c.id=="lg"));viser(x.fichiers?.length?p.lastChild.firstChild:p)}
-cartes.forEach((c,i)=>{const b=document.createElement("button");b.type="button";b.textContent=c.dataset.onglet;b.onclick=()=>c.id=="lla"?location.assign("/discussion-ia"):onglet(i);$("o").append(b)});
+cartes.forEach((c,i)=>{const b=document.createElement("button");b.type="button";b.textContent=c.dataset.onglet;b.onclick=()=>c.id=="lla"?partir("/discussion-ia"):onglet(i);$("o").append(b)});
 // chaque champ de code (administrateur, comptes, jeton) a son bouton Afficher ; celui du haut a déjà le sien
 for(const c of document.querySelectorAll("input[type=password]:not(#c)")){const b=document.createElement("button");b.type="button";b.textContent=$("cc").dataset.voir||$("cc").textContent;
  const voir=b.textContent;b.onclick=()=>{const v=c.type=="password";c.type=v?"text":"password";b.textContent=v?$("cc").dataset.masquer:voir};c.after(b)}
@@ -539,17 +551,38 @@ if($("i")){const voir=()=>{const oui=$("i").checked;$("id").hidden=!oui;if(oui&&
 if($("k")){const voirk=()=>{const oui=$("k").checked;$("kd").hidden=!oui;if(oui)for(const i of ["m","i"])if($(i)&&$(i).checked){$(i).checked=false;$(i).onchange()}
   if(oui)$("x").multiple=true};$("k").onchange=voirk;
  for(const i of ["m","i"])if($(i))$(i).addEventListener("change",()=>{if($(i).checked){$("k").checked=false;$("kd").hidden=true}})}
+// envoi reprenable : coupure, veille ou page rechargée (rechoisir le même fichier), il repart où le serveur en est
 function envoyerModele(file,dossier){return new Promise(fin=>{
  const a=$("cp_admin");if(a&&!a.value.trim()){noter(T.ia_srv_code_requis,false,8000);viser(a,a);return fin(false)}
  const li=document.createElement("li"),p=document.createElement("progress"),s=document.createElement("span");
  s.textContent=file.name;li.append(s,p);$("l").prepend(li);p.max=1;p.value=0;
- const w=attente(file.name),r=new XMLHttpRequest(),clore=(t,ok,suite)=>{w.fin();li.remove();noter(file.name+" : "+t,ok,12000);fin(suite)};
- r.open("POST","/modele?"+new URLSearchParams({nom:file.name,dossier}));
- r.setRequestHeader("X-Code",$("c").value.trim());r.setRequestHeader("X-Admin",encodeURIComponent(a?.value.trim()||""));
- r.upload.onprogress=e=>{if(e.lengthComputable){p.value=e.loaded/e.total;w.avance(p.value)}};
- r.onload=()=>(r.status==200&&dispatchEvent(new Event("modele-arrive")),clore(r.status==200?T.envm_ok+" "+r.responseText:r.status==403?T.refus:r.responseText||texteEchec(r.status),r.status==200,r.status!=401&&r.status!=403));
- r.onerror=()=>clore(coupure(T.envoyer),false,true);r.onabort=()=>clore(T.canal_arrete,false,false);w.arretable(()=>r.abort());
- r.send(file)})}
+ const w=attente(file.name),q={nom:file.name,dossier,total:file.size,marque:file.lastModified};
+ let xhr=null,arret=false,parti=false,coupe=false,minuteur=0;
+ const entetes=()=>({"X-Code":$("c").value.trim(),"X-Admin":encodeURIComponent(a?.value.trim()||"")});
+ const appel=extra=>fetch("/modele?"+new URLSearchParams({...q,...extra}),{method:"POST",headers:entetes()});
+ const clore=(t,ok,suite)=>{clearTimeout(minuteur);w.fin();li.remove();noter(file.name+" : "+t,ok,12000);fin(suite)};
+ const reussi=()=>{dispatchEvent(new Event("modele-arrive"));clore(T.envm_ok+" "+dossier+"/"+file.name,true,true)};
+ const plusTard=()=>{if(arret)return;if(!coupe){coupe=true;consigner(file.name+" : "+T.envm_reprise,false,true)}s.textContent=file.name+" : "+T.envm_reprise;minuteur=setTimeout(essayer,3000)};
+ const envoyer=debut=>{const r=xhr=new XMLHttpRequest();let garde=0;
+  // réseau changé : une requête peut rester muette sans jamais échouer
+  const veiller=()=>{clearTimeout(garde);garde=setTimeout(()=>r.abort(),60000)};
+  r.open("POST","/modele?"+new URLSearchParams({...q,debut}));for(const[n,v]of Object.entries(entetes()))r.setRequestHeader(n,v);
+  r.upload.onprogress=e=>{veiller();coupe=false;s.textContent=file.name;p.value=(debut+e.loaded)/(file.size||1);w.avance(p.value)};
+  r.upload.onload=()=>clearTimeout(garde);
+  r.onload=()=>{clearTimeout(garde);if(r.status==200)return reussi();plusTard()};      // l'état dira si le refus est définitif
+  r.onerror=r.onabort=()=>{clearTimeout(garde);plusTard()};
+  parti=true;veiller();r.send(file.slice(debut))};
+ const essayer=async()=>{let r,t;try{r=await appel({etat:1,...(parti?{fini:1}:{})});t=await r.text()}catch(e){return plusTard()}
+  if(arret)return;
+  if(r.status==200)return t=="fini"?reussi():envoyer(+t);
+  if([401,403,409,507].includes(r.status))return clore(r.status==403?T.refus:t||texteEchec(r.status),false,r.status!=401&&r.status!=403);
+  plusTard()};
+ w.arretable(()=>{arret=true;xhr?.abort();appel({annuler:1}).catch(()=>{});clore(T.canal_arrete,false,false)});
+ essayer()})}
+// pendant un envoi, la page qui l'envoie reste ouverte : les autres pages s'ouvrent à côté
+window.envois=()=>aEnvoyer;
+window.partir=url=>aEnvoyer?window.open(url,"_blank"):location.assign(url);
+addEventListener("click",e=>{const x=e.target.closest?.("a[href]");if(aEnvoyer&&x&&!x.target&&!x.download&&!x.getAttribute("href").startsWith("#"))x.target="_blank"},true);
 if($("nt")){const champs=()=>{const c=$("nt").selectedOptions[0].dataset.champs;for(const [bloc,n] of [["nu","uuid"],["nd","desc"]])$(bloc).hidden=!c.includes(n);$("ni").required=c.includes("uuid");$("nl").hidden=$("nt").value!="django"};$("nt").onchange=champs;champs()}
 if($("nf"))$("nf").onsubmit=async e=>{e.preventDefault();const w=attente(T.creer_cours);$("nb").disabled=true;
  try{const r=await fetch("/creer?"+new URLSearchParams({type:$("nt").value,nom:$("nn").value.trim(),uuid:$("ni").value.trim(),desc:$("ne").value.trim(),dans:$("nt").value=="django"?$("nq").value:""}),{method:"POST",headers:{"X-Code":$("c").value.trim()}});
@@ -683,17 +716,20 @@ if($("fp")){let dossier="",ouvert=null,vise=null,lien=null;
   if(s.value!=ouvert.texte.replace(/\r\n/g,"\n")){await garderSaisie(chemin,ouvert.empreinte,s.value);dire(T.ia_ecrit+" : "+chemin);await montrer(dossier)}
   await editer(chemin)});
  let vueB={c:0,e:[]},vueDe="";const vue=()=>JSON.stringify(vueB);
- const decouper=async chemin=>{if(chemin!=vueDe){vueDe=chemin;vueB={c:0,e:[]}}const c=await appel("/lire",{chemin,blocs:1,vue:vue()});
+ // blocs affichés par lots, comme sur le bureau : seules les cartes qui tiennent à l'écran sont dans la page
+ let lotDebut=0,lotPile=[],lotAller=()=>{};
+ const decouper=async chemin=>{if(chemin!=vueDe){vueDe=chemin;vueB={c:0,e:[]};lotDebut=0;lotPile=[]}const c=await appel("/lire",{chemin,blocs:1,vue:vue()});
   // découpage changé : on relit, sans perdre une saisie en cours sans le demander
-  const revoir=change=>essayer(async()=>{if($("fg").querySelector("textarea:not([hidden])")&&!await demander(T.fp_autres_saisies))return;change();await decouper(chemin)});$("fe").hidden=$("fs").hidden=$("fed").hidden=true;$("fg").hidden=false;$("fdb").textContent=T.fp_entier;
-  let suivante=1;
-  $("fg").replaceChildren(...c.blocs.map((b,i)=>{const debut=suivante;suivante+=b.texte.split("\n").length-1;const d=document.createElement("div"),titre=document.createElement("b"),pre=document.createElement("pre"),code=document.createElement("code"),z=document.createElement("textarea");
+  const cartesBlocs=[],saisiesOuvertes=()=>cartesBlocs.flatMap(d=>d?[...d.querySelectorAll("textarea:not([hidden])")]:[]);      // lots non affichés compris
+  const revoir=change=>essayer(async()=>{if(saisiesOuvertes().length&&!await demander(T.fp_autres_saisies))return;change();await decouper(chemin)});$("fe").hidden=$("fs").hidden=$("fed").hidden=true;$("fg").hidden=false;$("fdb").textContent=T.fp_entier;
+  let suivante=1;const debuts=c.blocs.map(b=>{const debut=suivante;suivante+=b.texte.split("\n").length-1;return debut});
+  const creer=(b,i)=>{const debut=debuts[i],d=document.createElement("div"),titre=document.createElement("b"),pre=document.createElement("pre"),code=document.createElement("code"),z=document.createElement("textarea");
    d.className="carte";d.dataset.num=b.num;titre.textContent=b.num+" · "+b.nom;if(!b.num)d.style.display="none";if(b.niveau){d.style.marginLeft=(b.niveau*20+10)+"px";d.style.borderLeft="2px solid #8888"}const info=document.createElement("small");info.textContent=" · "+(b.type||"other").toUpperCase()+" · "+b.lignes+" l."+(b.lignes>200?" (long)":"");code.innerHTML=b.html;const nums=document.createElement("span");nums.className="nl";nums.setAttribute("aria-hidden","true");nums.textContent=Array.from({length:code.textContent.replace(/\r?\n$/,"").split("\n").length},(_,k)=>debut+k).join("\n");pre.append(nums,code);pre.className="bn";pre.style.cssText="overflow:auto;font:calc(var(--z,14px)*var(--zi,1)) monospace";code.style.font="inherit";z.dataset.debut=debut;
    z.hidden=true;z.rows=Math.min(20,b.texte.split("\n").length+1);z.wrap="off";z.spellcheck=false;z.autocapitalize="off";z.setAttribute("autocorrect","off");
    const e=bouton(T.fp_editer,()=>essayer(async()=>{
     if(z.hidden){saisir(z,b.texte);z.hidden=false;editeurCode(z,chemin,q.value);pre.hidden=true;e.textContent=T.fp_apercu;return}
     if(z.value==b.texte){z.hidden=true;pre.hidden=false;e.textContent=T.fp_editer;return}
-    if([...$("fg").querySelectorAll("textarea:not([hidden])")].length>1&&!await demander(T.fp_autres_saisies))return;
+    if(saisiesOuvertes().length>1&&!await demander(T.fp_autres_saisies))return;
     await garderSaisie(chemin,c.empreinte,z.value,{bloc:i,vue:vue()});dire(T.ia_ecrit+" : "+chemin);await montrer(dossier);await decouper(chemin)}));
    d.append(titre,info,pre,z,e,bouton(T.fp_fiche,()=>voirFiche(chemin,i,b.nom,vue())),...zoomCarte(d,chemin+"#"+i));
    if(b.nc)d.append(bouton(T.fp_nocode,()=>noCode(b,corps=>appel("/nocode",{chemin},corps),async(code,imports)=>{
@@ -703,10 +739,36 @@ if($("fp")){let dossier="",ouvert=null,vise=null,lien=null;
    if(b.etendre)d.append(bouton(T.fp_etendre,()=>revoir(()=>vueB.e.push(b.etendre))));
    for(const [cle,nom] of b.replis)d.append(bouton("⤴ Replier "+nom,()=>revoir(()=>vueB.e=vueB.e.filter(x=>x!=cle))));
    const rang=document.createElement("div");rang.style.cssText="display:flex;flex-wrap:wrap;gap:.3em;align-items:center";rang.append(...d.querySelectorAll(":scope>button"));d.append(rang);
-   return d}));
-  if(!c.blocs.length)$("fg").textContent=T.fp_vide;
+   return d};
+  // une carte n'est construite qu'à son premier affichage, puis gardée : une saisie en cours survit au changement de lot
+  const carteBloc=i=>cartesBlocs[i]||=creer(c.blocs[i],i),tous=c.blocs.flatMap((b,i)=>b.num?[i]:[]);
+  const liste=creerEl("div"),position=creerEl("small");let choix=tous,debutLot=0,finLot=0;
+  const place=()=>Math.max(200,innerHeight-($("tete")?.offsetHeight||0)-barre.offsetHeight-pager.offsetHeight);
+  const afficher=depuis=>{debutLot=Math.max(0,Math.min(depuis,choix.length-1));liste.replaceChildren();let pris=0,k=debutLot;
+   while(k<choix.length){const d=carteBloc(choix[k]);liste.append(d);const h=d.offsetHeight;
+    if(k>debutLot&&(h?pris+h>place():k-debutLot>=8)){d.remove();break}pris+=h;k++}
+   finLot=k;pager.hidden=!debutLot&&finLot>=choix.length;precedent.disabled=!debutLot;suivant.disabled=finLot>=choix.length;
+   position.textContent=T.fp_lot_position.replace("{0}",debutLot+1).replace("{1}",finLot).replace("{2}",choix.length);
+   if(choix===tous)lotDebut=debutLot};
+  const changer=depuis=>{afficher(depuis);barre.scrollIntoView({block:"start"})};
+  const precedent=bouton("‹",()=>{let k=lotPile.pop();
+    if(k===undefined){let pris=0;k=debutLot;      // lot atteint par un saut : on recule de ce qui tient à l'écran
+     while(k>0){const d=carteBloc(choix[k-1]);liste.append(d);const h=d.offsetHeight;d.remove();if(k<debutLot&&(h?pris+h>place():debutLot-k>=8))break;pris+=h;k--}}
+    changer(k)}),
+   suivant=bouton("›",()=>{lotPile.push(debutLot);changer(finLot)}),pager=creerEl("div");
+  precedent.setAttribute("aria-label",T.fp_lot_precedent);suivant.setAttribute("aria-label",T.fp_lot_suivant);
+  pager.style.cssText="display:flex;justify-content:center;align-items:center;gap:.8em";pager.append(precedent,position,suivant);
+  // la recherche porte sur tous les blocs, et ses résultats s'affichent eux aussi par lots
+  const cherche=champ(T.fp_chercher_bloc);
+  cherche.oninput=()=>{const v=normer(cherche.value.trim()),n=/^#?[0-9]+([.][0-9]+)*$/.test(v)?tous.filter(i=>c.blocs[i].num==v.replace("#","")):[];
+   choix=!v?tous:n.length?n:tous.filter(i=>{const b=c.blocs[i];return normer(b.num+" · "+b.nom+" "+(b.type||"other")+" "+b.texte).includes(v)});
+   lotPile=[];afficher(v?0:lotDebut)};
   const barre=document.createElement("div");barre.className="actions";
-  barre.append(filtreBlocs($("fg")),bouton(vueB.c?T.fp_decoupage_normal:T.fp_decoupage_compact,()=>revoir(()=>vueB={c:vueB.c?0:1,e:[]})),bouton(T.fp_statistiques,()=>statistiques(chemin,c.blocs)));$("fg").prepend(barre)};
+  barre.append(cherche,bouton(vueB.c?T.fp_decoupage_normal:T.fp_decoupage_compact,()=>revoir(()=>vueB={c:vueB.c?0:1,e:[]})),bouton(T.fp_statistiques,()=>statistiques(chemin,c.blocs)));
+  $("fg").replaceChildren(barre,pager,liste);
+  if(!c.blocs.length)liste.textContent=T.fp_vide;
+  afficher(lotDebut);
+  lotAller=k=>{const r=tous.findIndex(i=>i>=k);if(r<0)return;choix=tous;cherche.value="";lotPile=[];afficher(r);liste.firstChild?.scrollIntoView({block:"start"})}};
  // statistiques du fichier, comme sur le bureau : blocs, lignes, répartition par type
  const statistiques=window.statistiques=(chemin,blocs,cellules,detail,aller)=>{const d=boite(T.fp_statistiques),el=(n,css,texte)=>{const x=document.createElement(n);x.style.cssText=css;if(texte!==undefined)x.textContent=texte;return x};
   const total=blocs.reduce((n,b)=>n+b.lignes,0),types={};for(const b of blocs){const t=types[b.type||"other"]||={n:0,l:0};t.n++;t.l+=b.lignes}
@@ -736,7 +798,7 @@ if($("fp")){let dossier="",ouvert=null,vise=null,lien=null;
  if(!$("flv")){const b=bouton(T.fp_livre,()=>livreDocstrings(p=>appel("/lire",{livre:1,...p}),(chemin,ligne,parBloc)=>essayer(async()=>{
    vise=chemin;await editer(chemin);
    if(parBloc){vueDe="";await decouper(chemin);const c=await appel("/lire",{chemin,blocs:1});let fin=0;
-    const k=c.blocs.findIndex(x=>(fin+=x.texte.split("\n").length-1)>=ligne);$("fg").children[k+1]?.scrollIntoView({block:"start"})}
+    const k=c.blocs.findIndex(x=>(fin+=x.texte.split("\n").length-1)>=ligne);lotAller(k)}
    else{const pre=$("fe"),h=parseFloat(getComputedStyle(pre).lineHeight)||17;pre.scrollTop=(ligne-1)*h;pre.scrollIntoView({block:"start"})}})));
   b.id="flv";$("ftb").after(b)}
  if(!$("fsd")){const b=bouton(T.fp_serena,()=>manuelSerena(p=>appel("/lire",p)));b.id="fsd";$("flv").after(b)}
@@ -885,6 +947,7 @@ if($("exe")){let minuteur=0,dernier="";
   try{const r=await fetch("/canal?"+new URLSearchParams({action,id}),{method:"POST",headers:{"X-Code":$("c").value.trim()}});
    if(!r.ok)return spinner([]);const d=await r.json(),brut=JSON.stringify(d);encours=d.executions.some(e=>e.etat=="cours"||e.ressources)||(d.voix||[]).some(e=>e.etat=="cours");spinner(d.executions);SerenaVoix.entendre([...d.executions,...(d.voix||[])]);
    if(brut!=dernier){dernier=brut;for(const e of d.executions)if(journal.some(x=>x.id==e.id))versLog(e);afficher(d.executions)}
+   if(questionOuverte&&!d.executions.some(e=>e.demande?.n==questionOuverte.dataset.n))questionOuverte.close();
    for(const e of d.executions)questionner(e,suivre)}
   catch(e){encours=true}
   if(encours)minuteur=setTimeout(suivre,2000)};
@@ -925,7 +988,7 @@ if($("exe")){let minuteur=0,dernier="";
  const attendues=()=>{try{return JSON.parse(sessionStorage.getItem("pages"))||[]}catch(x){return[]}},noterPages=l=>{try{sessionStorage.setItem("pages",JSON.stringify(l.slice(-50)))}catch(x){}};
  window.attendrePage=id=>noterPages([...attendues(),id]);
  const ouvrirPage=liste=>{for(const e of liste){if(e.etat=="cours"||!attendues().includes(e.id))continue;noterPages(attendues().filter(i=>i!=e.id));
-   const f=(e.fichiers||[]).find(x=>x[0].endsWith(".page.html"));if(f){garder();return location.assign(f[2]+"&page=1")}
+   const f=(e.fichiers||[]).find(x=>x[0].endsWith(".page.html"));if(f){garder();return partir(f[2]+"&page=1")}
    if(!document.querySelector("dialog.saisie[open]"))montrerLog(e.id)}};
  const carte=e=>{const c=el("div");
   c.append(el("b",titre(e)));

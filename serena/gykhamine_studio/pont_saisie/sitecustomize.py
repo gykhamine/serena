@@ -1,5 +1,5 @@
 """Chargé au démarrage des scripts du canal : input() et getpass() deviennent un formulaire sur la page."""
-import builtins, getpass, json, os, re, sys, time
+import ast, builtins, getpass, json, linecache, os, re, sys, time
 
 _FICHIER = os.environ.get("SERENA_DEMANDE")
 
@@ -26,10 +26,47 @@ def analyser_invite(invite):
     return {"genre": "chemin" if chemin or media else "texte"}
 
 
-def _demander(invite, secret=False):
+def enveloppe(cadre):
+    """int(input(…)), float(input(…)) : {"genre": "nombre", "type", "vide"} ; str(input(…)) : {"genre": "texte"} ;
+    None si la réponse n'est pas enveloppée."""
+    try:
+        code = cadre.f_code
+        lignes = linecache.getlines(code.co_filename, cadre.f_globals)
+        # une cellule peut contenir des « !commande » et « %magie » que Python ne sait pas lire
+        arbre = ast.parse("".join(re.sub(r"^([ \t]*)[!%].*", r"\1pass", x) for x in lignes))
+        appels = [n for n in ast.walk(arbre) if isinstance(n, ast.Call)
+                  and getattr(n.func, "id", getattr(n.func, "attr", "")) in ("input", "getpass")]
+        positions = list(code.co_positions())[cadre.f_lasti // 2] if hasattr(code, "co_positions") else None
+        exact = [n for n in appels if (n.lineno, n.end_lineno, n.col_offset, n.end_col_offset) == positions]
+        noeud = (exact or [n for n in appels if n.lineno <= cadre.f_lineno <= n.end_lineno])[0]
+        parents = {f: p for p in ast.walk(arbre) for f in ast.iter_child_nodes(p)}
+        vide = False
+        while True:
+            haut = parents.get(noeud)
+            if (isinstance(haut, ast.Attribute) and haut.attr in ("strip", "lstrip", "rstrip", "replace")
+                    and isinstance(parents.get(haut), ast.Call) and parents[haut].func is haut):
+                noeud = parents[haut]          # float(input().replace(",", "."))
+            elif isinstance(haut, ast.BoolOp) and isinstance(haut.op, ast.Or) and haut.values[0] is noeud:
+                noeud, vide = haut, True       # int(input() or 5) : réponse vide permise
+            else:
+                break
+        if isinstance(haut, ast.Call) and isinstance(haut.func, ast.Name) and haut.func.id in ("int", "float", "str") \
+                and haut.args and haut.args[0] is noeud:
+            if haut.func.id == "str":      # str(input()) : texte libre, quelle que soit la question
+                return {"genre": "texte"}
+            return {"genre": "nombre", "type": haut.func.id, "vide": vide}
+    except Exception:       # source illisible : champ texte ordinaire
+        pass
+    return None
+
+
+def _demander(invite, secret=False, cadre=None):
     invite = str(invite)
     print(invite, end="", flush=True)
-    demande = {**analyser_invite(invite), "n": str(time.time_ns()), "invite": invite, "secret": secret}
+    genre = analyser_invite(invite)
+    if genre["genre"] != "appareil":
+        genre = enveloppe(cadre) or genre
+    demande = {**genre, "n": str(time.time_ns()), "invite": invite, "secret": secret}
     with open(_FICHIER + ".tmp", "w", encoding="utf-8") as f:
         json.dump(demande, f)
     os.replace(_FICHIER + ".tmp", _FICHIER)
@@ -37,10 +74,12 @@ def _demander(invite, secret=False):
     if not ligne:
         raise EOFError
     reponse = ligne.rstrip("\n")
+    if reponse.startswith("\0"):           # réponse sur plusieurs lignes : transmise en JSON (canal.repondre)
+        reponse = json.loads(reponse[1:])
     print("***" if secret else reponse, flush=True)
     return reponse
 
 
 if _FICHIER:
-    builtins.input = lambda invite="": _demander(invite)
-    getpass.getpass = lambda prompt="Password: ", stream=None, **_: _demander(prompt, True)
+    builtins.input = lambda invite="": _demander(invite, cadre=sys._getframe(1))
+    getpass.getpass = lambda prompt="Password: ", stream=None, **_: _demander(prompt, True, sys._getframe(1))

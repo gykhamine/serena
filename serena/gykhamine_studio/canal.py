@@ -898,9 +898,12 @@ class Canal:
         with _VERROU:
             p = _PROCESSUS.get(ident)
             try:
-                if not p or json.loads(fichier.read_text(encoding="utf-8"))["n"] != numero or "\n" in valeur:
+                if not p or json.loads(fichier.read_text(encoding="utf-8"))["n"] != numero:
                     raise ValueError(numero)
                 fichier.unlink()
+                valeur = valeur.replace("\r\n", "\n")
+                if "\n" in valeur or valeur.startswith("\0"):      # une seule ligne sur le tube : voir pont_saisie
+                    valeur = "\0" + json.dumps(valeur)
                 p.stdin.write((valeur + "\n").encode())
                 p.stdin.flush()
             except OSError as exc:

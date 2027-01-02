@@ -2,11 +2,11 @@
 
 Extrait de `ai_engine.py` (scission par scripts/scinder_module.py, 1000 lignes maximum par fichier)."""
 from ..erreurs import signaler_erreur
-import threading, subprocess, os, time, traceback
+import threading, subprocess, os, re, time, traceback
 from pathlib import Path
 from ..config import global_log, get_graphical_session_user
 from ..database import is_port_in_use, find_free_port
-from ..i18n import tf
+from ..i18n import speech_language, tf
 from ..net_dualstack import url_host
 from .. import ai_instances, model_rotation
 from ..i18n import t
@@ -37,6 +37,9 @@ def _ensure_whisper_server(cfg: dict) -> tuple[str, int, str]:
     lieu d'échouer sèchement. Le serveur déjà lancé par l'app est réutilisé
     tant qu'il répond, pour éviter d'en relancer un à chaque dictée."""
     global _whisper_proc, _whisper_host_port, _whisper_model
+    modele = Path(str(cfg.get("whisper_model_path") or "")).name
+    if re.search(r"\.en(-\w+)?\.bin$", modele) and not speech_language(cfg).lower().startswith("en"):
+        return None, None, tf("stt:whisper_anglais_seul", modele)
     # Serveur déjà lancé sur le port réglé (Control Panel, page web) : utilisé tel quel, sans en démarrer un second.
     with _whisper_lock:
         hote_regle, port_regle = cfg.get("whisper_host") or "127.0.0.1", int(cfg.get("whisper_port") or 8081)

@@ -298,7 +298,7 @@ class _Routes:
             return self._ia(taille)
         if url.path == "/modele":
             q = parse_qs(url.query)
-            return self._modele(taille, q.get("nom", [""])[0], q.get("dossier", [""])[0])
+            return self._modele(taille, q.get("nom", [""])[0], q.get("dossier", [""])[0], {k: v[0] for k, v in q.items()})
         if url.path == "/transcrire":
             return self._transcrire(taille)
         if url.path == "/completer":

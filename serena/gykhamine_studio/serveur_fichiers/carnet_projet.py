@@ -28,13 +28,17 @@ def _dossier(racine: str) -> Path:
 
 # input() et getpass() d'une cellule : même question que le canal (analyser_invite de pont_saisie), par fichiers
 _SAISIE = '''def input(invite=""):
-    return _serena_demander(invite)
-def _serena_demander(invite, secret=False):
+    import sys
+    return _serena_demander(invite, cadre=sys._getframe(1))
+def _serena_demander(invite, secret=False, cadre=None):
     import json, os, time, runpy
     invite, demande = str(invite), os.environ["SERENA_SAISIE"]
     reponse = os.path.join(os.path.dirname(demande), "reponse.json")
     try:
-        genre = runpy.run_path(os.environ["SERENA_ANALYSE"])["analyser_invite"](invite)
+        analyse = runpy.run_path(os.environ["SERENA_ANALYSE"])
+        genre = analyse["analyser_invite"](invite)
+        if genre["genre"] != "appareil":
+            genre = analyse["enveloppe"](cadre) or genre      # int(input()) : champ numérique
     except OSError:
         genre = {"genre": "texte"}
     n = str(time.time_ns())
@@ -63,7 +67,7 @@ def _serena_demander(invite, secret=False):
     print("***" if secret else v, flush=True)
     return v
 import getpass as _getpass
-_getpass.getpass = lambda prompt="Password: ", stream=None, **_: _serena_demander(prompt, True)
+_getpass.getpass = lambda prompt="Password: ", stream=None, **_: _serena_demander(prompt, True, __import__("sys")._getframe(1))
 '''
 
 
