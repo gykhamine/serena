@@ -115,7 +115,9 @@
   if(c){suivi.firstChild.textContent=T.canal_cours+" : "+T.fp_nb_cellule+" "+(cellules.indexOf(c)+1)+" / "+cellules.length;c.vue.style.outline="2px solid rgb(88,128,184)"}}
  async function enchainer(liste){if(actif||chaine)return noter(T.occupe,false);const moi=chaine={stop:false};
   try{for(const x of liste){if(moi.stop||!await lancer(x))break}}finally{chaine=null}}
- async function lancer(c){c.liens=[];if(c.type=="markdown"&&c.code.trim()&&c.apercu.hidden)await apercu(c);if(!["code","commande"].includes(c.type)||!c.code.trim())return true;if(actif)return false;actif=c;c.canal=null;
+ // comme _offer_cell sur le bureau : la dernière cellule exécutée reçoit dessous une cellule vide, sans cliquer sur « + »
+ function offrir(c){if(c===cellules[cellules.length-1]&&c.code.trim())ajouter().focus({preventScroll:true})}
+ async function lancer(c){c.liens=[];if(c.type=="markdown"&&c.code.trim()&&c.apercu.hidden)await apercu(c);if(!["code","commande"].includes(c.type)||!c.code.trim()){if(c.type=="markdown")offrir(c);return true}if(actif)return false;actif=c;c.canal=null;
    // même spinner et même barre que les autres traitements de la page
    const w=attente(T.canal_cours+" : "+(nomf.value||"Notebook")+" · "+(cellules.indexOf(c)+1));w.executer();w.arretable(toutArreter);
    c.saut=false;montrerSuivi(c);
@@ -130,7 +132,7 @@
    if(page){garder();partir(page[1]+"&page=1")}      // envoyer_page() : ouverte directement
    else if(c.canal)window.suivreCanal?.();      // pour parler()
    return !r.sorties.some(o=>o.erreur)}
-  catch(e){c.sortie.textContent=texteEchec(e);return false}finally{w.fin();actif=null;oublierQuestion(c);montrerSuivi(null)}}
+  catch(e){c.sortie.textContent=texteEchec(e);return false}finally{w.fin();actif=null;oublierQuestion(c);montrerSuivi(null);offrir(c)}}
  const dessiner=()=>{zone.replaceChildren(...cellules.map(c=>c.vue));cellules.forEach(c=>c.entete());cellules.forEach(c=>c.monter());cellules.forEach((c,i)=>c.debut.style.display=i==cellules.length-1?"inline-block":"none")};
  function ajouter(d={},rang=cellules.length){const c={type:d.type||"code",code:d.code||"",brut:d.sorties||[],numero:d.numero||0,meta:d.meta,canal:d.canal,fichiers:d.fichiers,liens:d.liens},
    v=c.vue=creerEl("div"),z=creerEl("textarea",{value:c.code,spellcheck:false,autocapitalize:"off",wrap:"off"});c.sortie=creerEl("div");
