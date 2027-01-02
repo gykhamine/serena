@@ -267,10 +267,11 @@ def fiche(depot: str, via_tor: bool = False, src: Source = OFFICIELLE) -> dict:
     desc = _brut(depot, "deploy/description.txt", via_tor, src)
     logo = meta.get("logo") if isinstance(meta.get("logo"), str) else "logo.png"
     caps = meta.get("captures") if isinstance(meta.get("captures"), list) else []
+    drapeau = (_brut(depot, ".use/maj_auto", via_tor, src) or b"").strip().lower()      # état réglé à l'envoi
     type_ = str(meta.get("type", "")).strip().lower()
     if type_ == "serena" and not src.officielle:
         type_ = "projet"   # seul le compte officiel peut mettre Serena à jour
-    return {"source": src, "depot": depot, "nom": str(meta.get("nom") or depot), "version": str(meta.get("version") or ""), "date": str(meta.get("date") or ""),
+    return {"source": src, "depot": depot, "nom": str(meta.get("nom") or depot), "version": str(meta.get("version") or ""), "etat": {b"true": "stable", b"false": "beta"}.get(drapeau, ""), "date": str(meta.get("date") or ""),
             "type": type_ if type_ in TYPES else "projet", "developpeur": str(meta.get("developpeur") or ""), "compte": str(meta.get("compte") or ""),
             "description": desc.decode("utf-8", "replace").strip() if desc else "", "logo": _brut(depot, "deploy/" + logo, via_tor, src), "captures": [c for c in caps if isinstance(c, str)]}
 

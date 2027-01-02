@@ -560,12 +560,14 @@ class _Projets:
                     from .. import maj_auto
                 except ImportError:      # importé hors du paquet (tests)
                     import maj_auto
-                paquet = maj_auto.paquet(projet)
+                paquet = maj_auto.paquet(projet) or projet
             if paquet is None:
                 resultat = (depot.examiner if examen else depot.appliquer)(projet, donnees)
             else:      # bêta / stable : réglé avant l'application, pour partir dans le même commit ; le zip ne décide pas
                 avant = maj_auto.autorisee(paquet)
                 maj_auto.regler(paquet, beta == "0")
+                if paquet != projet:      # Serena en sous-dossier : la racine porte aussi l'état, lu par Serena Hub
+                    maj_auto.regler(projet, beta == "0")
                 try:
                     resultat = depot.appliquer(projet, _sans_drapeau(donnees))
                 except Exception:

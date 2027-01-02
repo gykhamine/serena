@@ -206,7 +206,7 @@ class SerenaHubDialog(Gtk.Window):
         carte.append(img)
         corps = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=3, hexpand=True)
         corps.append(Gtk.Label(label=f["nom"], xalign=0, css_classes=["heading"]))
-        meta = " · ".join(x for x in (f["type"], f["version"], f["date"], " ".join(x for x in (f["developpeur"], f["compte"]) if x)) if x)
+        meta = " · ".join(x for x in (f["type"], f.get("etat", ""), f["version"], f["date"], " ".join(x for x in (f["developpeur"], f["compte"]) if x)) if x)
         corps.append(Gtk.Label(label=meta, xalign=0, css_classes=["dim-label"], ellipsize=Pango.EllipsizeMode.END))
         if f["description"]:
             corps.append(Gtk.Label(label=f["description"], xalign=0, wrap=True, lines=3, ellipsize=Pango.EllipsizeMode.END))

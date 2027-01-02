@@ -11769,7 +11769,7 @@
   "serveur_fichiers:page_installer_refuse": "Installation refused: public access or invalid zip",
   "serveur_fichiers:installe": "Project installed: {0}",
   "serveur_fichiers:page_maj_case": "This zip is a project update",
-  "serveur_fichiers:page_maj_beta": "Beta version (no automatic installation)",
+  "serveur_fichiers:page_maj_beta": "Beta version (unchecked: stable version)",
   "serveur_fichiers:page_maj_cible": "Update target",
   "serveur_fichiers:page_maj_choisir_cible": "Choose the project to update",
   "serveur_fichiers:page_maj_consigne": "Tick the folders and files to leave out.",

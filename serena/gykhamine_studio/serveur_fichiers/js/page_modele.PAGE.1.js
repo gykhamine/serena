@@ -386,8 +386,8 @@ if($("m")){
   }catch(e){if(moi==tour){zip=null;a.textContent=T.maj_illisible;noter(T.maj_illisible,false)}}finally{w.fin()}};
  $("a").onchange=cocher;$("mb").onclick=()=>volet(true);$("mx").onclick=$("mv").onclick=()=>volet(false);
  addEventListener("keydown",e=>{if(e.key=="Escape")volet(false)});
- $("m").onchange=()=>{voir();lire()};$("x").onchange=lire;voir();
- const beta=()=>{const a=$("q").selectedOptions[0].dataset.auto;$("bl").hidden=a===undefined;$("bt").checked=a!=="1"};$("q").addEventListener("change",beta);beta()}
+ $("m").onchange=()=>{voir();lire();beta()};$("x").onchange=lire;voir();
+ const beta=()=>{const a=$("q").selectedOptions[0].dataset.auto;$("blbeta").hidden=a===undefined;$("bt").checked=a!=="1"};$("q").addEventListener("change",beta);beta()}
 // fichier seul : mis dans un zip d'une entrée, le processus de mise à jour reste le même
 async function emballer(f){
   const d=new Uint8Array(await f.arrayBuffer()),n=new TextEncoder().encode(f.name);let c=-1;
@@ -451,10 +451,10 @@ async function appliquer(){
   const plan=await e.json();w.fin();
   if(!await valider(s,plan))return;
   w=attente(T.maj_cours);
-  const r=await fetch(url+($("bl").hidden?"":"&beta="+($("bt").checked?1:0)),envoi);
+  const r=await fetch(url+($("blbeta").hidden?"":"&beta="+($("bt").checked?1:0)),envoi);
   if(!r.ok)throw r.status==403?T.refus:await r.text()||T.echec+" (HTTP "+r.status+")";
   const d=await r.json();
-  if(!$("bl").hidden)$("q").selectedOptions[0].dataset.auto=$("bt").checked?"0":"1";
+  if(!$("blbeta").hidden)$("q").selectedOptions[0].dataset.auto=$("bt").checked?"0":"1";
   noter(T.maj_ecrits+" : "+d.applied_files.length+", "+T.maj_supprimes+" : "+d.deleted_files.length+(d.committed?", "+T.maj_commit:"")+(deja.size?"\n"+T.maj_identiques+" : "+deja.size:"")+(d.git_output?"\n"+d.git_output:""))
  }catch(e){noter(texteEchec(e),false)}finally{w?.fin()}}
 async function git(action){const q=$("gq"),projet=q.value;if(!projet)return noter(T.git_choisir,false,4000);

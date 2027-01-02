@@ -110,7 +110,7 @@ class PageHub:
         return _normer(" ".join([depot, *(str(f.get(k) or "") for k in ("nom", "type", "developpeur", "compte", "description"))]))
 
     def _carte(self, f):
-        return {**{k: f[k] for k in ("depot", "nom", "type", "version", "date", "developpeur", "compte", "description")},
+        return {**{k: f[k] for k in ("depot", "nom", "type", "version", "date", "developpeur", "compte", "description")}, "etat": f.get("etat", ""),
                 "logo": _image(f["logo"]), "installe": f["type"] != "serena" and self._local(f) is not None}
 
     # ── ce qui est déjà là (mêmes règles que la fenêtre du Hub) ─────────────────────────────────────────────
@@ -276,7 +276,7 @@ async function cartes(n=0,actualiser=false){const t=++tour,j=await appel("cartes
 function dessiner(j){h("hbl").replaceChildren(...j.cartes.map(carte));
 h("hbn").textContent=(page+1)+" / "+j.pages+" · "+j.total;h("hbp").hidden=!page;h("hbx").hidden=page+1>=j.pages}
 function carte(f){const c=el("div",{className:"carte t-"+f.type});if(f.logo)c.append(el("img",{src:f.logo,alt:"",style:"width:6em;height:6em;object-fit:contain"}));
-c.append(el("h3",{textContent:f.nom}),el("p",{textContent:[f.type,f.version,f.date,f.developpeur,f.compte].filter(Boolean).join(" · ")}),el("p",{textContent:f.description}));
+c.append(el("h3",{textContent:f.nom}),el("p",{textContent:[f.type,f.etat,f.version,f.date,f.developpeur,f.compte].filter(Boolean).join(" · ")}),el("p",{textContent:f.description}));
 const lire=el("button",{type:"button",textContent:L.explorer}),zone=el("dialog",{style:"width:min(40em,94vw);max-height:85vh;box-sizing:border-box;overflow:auto;padding:0 1em 1em;border:1px solid #8886;border-radius:.8em;background:Canvas;color:CanvasText"}),etat=el("p",{style:"white-space:pre-wrap;overflow-wrap:anywhere"});
 lire.onclick=async()=>{if(zone.childNodes.length){zone.showModal();return}lire.disabled=true;const j=await appel("lire",{depot:f.depot});lire.disabled=false;if(!j||zone.childNodes.length)return;
 const g=el("div",{style:"display:flex;gap:.5em;overflow-x:auto"});g.append(...j.captures.map(src=>el("img",{src,alt:"",style:"height:14em"})));
